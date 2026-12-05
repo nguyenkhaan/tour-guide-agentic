@@ -82,6 +82,7 @@ async def execute_plan(
 class _Job:
     owner: str
     view: ChatPlanJobDTO
+    language: Language
     worker: asyncio.Task[None] | None = None
     supervisor: asyncio.Task[None] | None = None
     terminal_at: float | None = None
@@ -115,7 +116,9 @@ class ChatPlanJobManager:
             if index < excess or now - terminal_at >= 1200:
                 del self._jobs[job_id]
 
-    def reserve(self, owner: str, session_id: UUID, proposal: PlanProposalDTO) -> ChatPlanJobDTO:
+    def reserve(
+        self, owner: str, session_id: UUID, proposal: PlanProposalDTO, language: Language
+    ) -> ChatPlanJobDTO:
         if not self._accepting:
             raise ChatPlanCapacityError()
         self._prune()
@@ -149,21 +152,45 @@ class ChatPlanJobManager:
             created_at=now,
             updated_at=now,
         )
-        self._jobs[view.job_id] = _Job(owner, view)
+        self._jobs[view.job_id] = _Job(owner, view, language)
         return view
 
     def release(self, job_id: UUID) -> None:
-        self._jobs.pop(job_id).reservation_settled.set()
+        job = self._jobs.get(job_id)
+        if job is None or job.reservation_settled.is_set():
+            return
+        del self._jobs[job_id]
+        job.reservation_settled.set()
+
+    @staticmethod
+    def _settle_as_interrupted(job: _Job) -> None:
+        if job.reservation_settled.is_set():
+            return
+        job.view = job.view.model_copy(
+            update={
+                "status": "cancelled",
+                "items": tuple(
+                    item.model_copy(update={"status": "cancelled"}) for item in job.view.items
+                ),
+                "summary_answer": (
+                    "Plan approval was interrupted. Planning did not start."
+                    if job.language == "en"
+                    else "Xác nhận kế hoạch bị gián đoạn. Chưa tạo bản nháp."
+                ),
+                "updated_at": datetime.now(UTC),
+            }
+        )
+        job.terminal_at = monotonic()
+        job.reservation_settled.set()
 
     async def commit_approval(
         self,
         job_id: UUID,
         proposal: PlanProposalDTO,
-        language: Language,
         run_id: UUID,
         db: AsyncSession,
         factory: async_sessionmaker[AsyncSession],
-    ) -> None:
+    ) -> ChatPlanJobDTO:
         job = self._jobs[job_id]
         try:
             try:
@@ -173,16 +200,15 @@ class ChatPlanJobManager:
                 committed = await self._reconcile_approval(db, factory, job, run_id)
                 if committed is False:
                     self.release(job_id)
-                else:
-                    self.start(
-                        job_id, proposal, language, run_id, factory, cancel=committed is None
-                    )
+                elif committed is True:
+                    self.start(job_id, proposal, run_id, factory)
                 if committed is not True or isinstance(error, asyncio.CancelledError):
                     raise
             else:
-                self.start(job_id, proposal, language, run_id, factory)
+                self.start(job_id, proposal, run_id, factory)
+            return job.view
         finally:
-            job.reservation_settled.set()
+            self._settle_as_interrupted(job)
 
     @staticmethod
     async def _reconcile_approval(
@@ -228,26 +254,26 @@ class ChatPlanJobManager:
         self,
         job_id: UUID,
         proposal: PlanProposalDTO,
-        language: Language,
         run_id: UUID,
         sessionmaker: async_sessionmaker[AsyncSession],
-        *,
-        cancel: bool = False,
     ) -> None:
-        job = self._jobs[job_id]
+        job = self._jobs.get(job_id)
+        if job is None or job.reservation_settled.is_set():
+            return
+        if not self._accepting:
+            self._settle_as_interrupted(job)
+            return
         factory = self._sessionmaker if self._sessionmaker is not None else sessionmaker
-        job.worker = asyncio.create_task(self._run_plans(job, proposal, language, factory))
+        job.worker = asyncio.create_task(self._run_plans(job, proposal, job.language, factory))
         job.supervisor = asyncio.create_task(
-            self._finalize(job, job.worker, proposal, language, run_id, factory)
+            self._finalize(job, job.worker, proposal, job.language, run_id, factory)
         )
-        if cancel or not self._accepting:
-            self._cancel(job)
         job.reservation_settled.set()
 
     def _owned(self, owner: str, job_id: UUID) -> _Job:
         self._prune()
         job = self._jobs.get(job_id)
-        if job is None or job.owner != owner or job.supervisor is None:
+        if job is None or job.owner != owner or not job.reservation_settled.is_set():
             raise HTTPException(404, "Background planning job not found")
         return job
 
@@ -259,7 +285,9 @@ class ChatPlanJobManager:
         return tuple(
             job.view
             for job in reversed(self._jobs.values())
-            if job.owner == owner and job.view.agent_session_id == session_id and job.supervisor
+            if job.owner == owner
+            and job.view.agent_session_id == session_id
+            and job.reservation_settled.is_set()
         )
 
     @staticmethod
@@ -291,6 +319,9 @@ class ChatPlanJobManager:
                 await asyncio.gather(*(job.reservation_settled.wait() for job in jobs))
         except TimeoutError:
             logger.warning("Background plan approval settlement exceeded the shutdown deadline")
+        finally:
+            for job in jobs:
+                self._settle_as_interrupted(job)
         await asyncio.gather(*(job.supervisor for job in jobs if job.supervisor))
 
     def clear(self) -> None:

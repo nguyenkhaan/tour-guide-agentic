@@ -283,7 +283,9 @@ Ngày 05/12/2026, xác nhận bằng nút hoặc qua `PlanChatGraph` chỉ chố
 Các điểm đến khác nhau chạy song song với phiên DB riêng cho từng bản nháp; các biến thể cùng điểm đến chạy tuần tự và loại trừ POI đã dùng, không tính điểm lưu trú.
 Giới hạn một job mỗi phiên, hai mỗi người dùng và 16 toàn process; lỗi `409` không làm mất hiệu lực đề xuất.
 Ứng dụng dùng `GET /api/narration/sessions/{agent_session_id}/plan-jobs` để khôi phục tiến độ, `GET /api/narration/plan-jobs/{job_id}` để lấy trạng thái từng bản nháp và `POST /api/narration/plan-jobs/{job_id}/cancel` để huỷ phần chưa hoàn thành.
-Khi mọi bản nháp đã có kết quả, ứng dụng ngừng cho phép huỷ và tiếp tục lấy tiến độ cho đến khi lưu xong thông báo tổng kết.
+Khi mọi mục kế hoạch đã có kết quả, ứng dụng ngừng cho phép huỷ và tiếp tục lấy tiến độ cho đến khi lưu xong thông báo tổng kết.
+Yêu cầu huỷ đến muộn trả `200` kèm trạng thái hiện tại mà không làm gián đoạn việc lưu.
+Nếu xác nhận bị gián đoạn và không thể bắt đầu lập kế hoạch, job chuyển sang `cancelled` kèm thông báo có thể đóng khi mở lại phiên, không tự gửi lại xác nhận.
 Job có thời hạn chạy 600 giây và giữ kết quả trong process 1.200 giây; lỗi `404` sau khi restart không tự gửi lại xác nhận.
 Người dùng mở được từng bản nháp khi đã lưu; thông báo tổng kết lưu cùng hội thoại mà không cập nhật trạng thái đề xuất mới hơn.
 Chi tiết tại [ADR 2026-12-05](../adr/20261205-bg-multi-agent-chat-planning.md).

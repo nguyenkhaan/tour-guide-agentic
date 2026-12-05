@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page, type TestInfo } from "@playwright/test";
 
-import { assertDomGeometry, createInitialState, installMockApi, loginThroughUi } from "./support/tripMockApi";
+import { assertDomGeometry, assertTouchTarget44, createInitialState, installMockApi, loginThroughUi } from "./support/tripMockApi";
 
 const stamp = "2026-12-02T00:00:00Z";
 const sessionId = "87db5652-dfb6-4be5-8a30-45663ac0ebab";
@@ -24,7 +24,9 @@ const proposal = {
   }]
 };
 
-test("Sessions chat approves a plan, shows progress, opens the draft and returns to chat", async ({ page }, testInfo) => {
+const interruption = "Xác nhận kế hoạch bị gián đoạn. Chưa tạo bản nháp.";
+
+async function verifyPlanningJourney(page: Page, testInfo: TestInfo, interruptApproval: boolean) {
   const state = createInitialState();
   const trip = state.trips[0];
   trip.title = "Kế hoạch bên hồ";
@@ -47,7 +49,7 @@ test("Sessions chat approves a plan, shows progress, opens the draft and returns
     citations: [], poi_ids: [], clarification_options: [], insufficient_evidence: false,
     retryable: false, progress: [{ stage: "responding" }], ...fields
   });
-  const acknowledgement = "Đã bắt đầu tạo kế hoạch nháp.";
+  const acknowledgement = interruptApproval ? "Mình sẽ tạo kế hoạch nháp trong nền." : "Đã bắt đầu tạo kế hoạch nháp.";
   const concurrentQuestion = "Nhà ga Đà Lạt hoàn thành khi nào?";
   const concurrentAnswer = "Nhà ga hoàn thành năm 1938.";
   const completion = "Kế hoạch đã được tạo.";
@@ -92,7 +94,12 @@ test("Sessions chat approves a plan, shows progress, opens the draft and returns
   });
   await page.route("**/api/narration/sessions/*/plan-jobs", async (route) => {
     if (phase === "completed") addMessage(deliveryId, completion, { background_plan_delivery: true, plan_job_id: jobId, created_plans: cards });
-    await route.fulfill({ json: { items: submitted.some((turn) => turn.action === "approve_plan") ? [job()] : [] } });
+    const snapshot = job();
+    const interrupted = { ...snapshot, status: "cancelled", summary_answer: interruption,
+      items: snapshot.items.map((item) => ({ ...item, status: "cancelled", card: null })) };
+    const cancelledByUser = { ...interrupted, job_id: deliveryId, summary_answer: null };
+    const items = interruptApproval ? [interrupted, cancelledByUser] : [snapshot];
+    await route.fulfill({ json: { items: submitted.some((turn) => turn.action === "approve_plan") ? items : [] } });
   });
   await page.route(`**/api/narration/plan-jobs/${jobId}`, async (route) => {
     if (phase === "completed") addMessage(deliveryId, completion, { background_plan_delivery: true, plan_job_id: jobId, created_plans: cards });
@@ -108,6 +115,12 @@ test("Sessions chat approves a plan, shows progress, opens the draft and returns
       if (approved) {
         const fields = { plan_job: job(), plan_proposal: { ...proposal, status: "approved" } };
         addMessage(approvalRunId, acknowledgement, { plan_job_id: jobId, plan_proposal: fields.plan_proposal });
+        if (interruptApproval) {
+          const proposalMessage = messages.find((message) => message.message_id === intakeRunId);
+          if (proposalMessage) proposalMessage.plan_proposal = fields.plan_proposal;
+          await route.fulfill({ status: 202, json: { run_id: approvalRunId, destination_id: "da-lat", status: "failed", result: null } });
+          return;
+        }
         await route.fulfill({ status: 202, json: { run_id: approvalRunId, status: "completed", ...fields, result: result(approvalRunId, acknowledgement, fields) } });
         return;
       }
@@ -148,11 +161,32 @@ test("Sessions chat approves a plan, shows progress, opens the draft and returns
   await expect(page.getByRole("button", { name: "Huỷ", exact: true })).toHaveAttribute("data-testid", `chat-plan-cancel-${proposalId}`);
   await expect(page.getByText(summary, { exact: true })).toBeVisible();
   await expect(page.getByTestId(`chat-plan-card-${trip.trip_id}`)).toHaveCount(0);
-  await saveState("01-proposal");
+  if (!interruptApproval) await saveState("01-proposal");
 
   await approve.tap();
   await expect.poll(() => submitted[1]).toEqual(expect.objectContaining({ action: "approve_plan", proposal_id: proposalId, intent: "auto" }));
   const progress = page.getByTestId("chat-plan-bg-progress");
+  if (interruptApproval) {
+    await expect(page.getByText(/Chưa kết nối được dịch vụ trả lời/)).toBeVisible();
+    await page.getByRole("button", { name: "Quay lại", exact: true }).tap();
+    await page.getByRole("button", { name: /Lập kế hoạch/ }).tap();
+    await expect(page.getByText(acknowledgement, { exact: true })).toBeVisible();
+    await expect(progress.getByText(interruption, { exact: true })).toBeVisible();
+    await expect(progress.getByTestId("chat-plan-bg-cancel")).toHaveCount(0);
+    await expect(page.getByTestId(/^chat-plan-card-/)).toHaveCount(0);
+    await composer.fill(concurrentQuestion);
+    await expect(page.getByTestId("narration-send")).toBeEnabled();
+    const dismiss = progress.getByRole("button", { name: "Đóng", exact: true });
+    await assertTouchTarget44(dismiss, "Dismiss approval interruption");
+    await saveState("06-approval-interrupted-reopen");
+    await dismiss.tap();
+    await expect(progress).toHaveCount(0);
+    await page.getByTestId("narration-send").tap();
+    await expect(page.getByText(concurrentAnswer)).toBeVisible();
+    expect(submitted.filter((turn) => turn.action === "approve_plan")).toHaveLength(1);
+    expect(tripReads).toEqual([]);
+    return;
+  }
   await expect(progress).toBeVisible();
   await expect(progress.getByTestId("chat-plan-bg-cancel")).toBeVisible();
   await composer.fill(concurrentQuestion);
@@ -192,4 +226,12 @@ test("Sessions chat approves a plan, shows progress, opens the draft and returns
   await itinerary.getByRole("button", { name: "Quay lại", exact: true }).tap();
   await expect(board).toBeVisible();
   expect(submitted).toHaveLength(3);
+}
+
+test("Sessions chat approves a plan, shows progress, opens the draft and returns to chat", async ({ page }, testInfo) => {
+  await verifyPlanningJourney(page, testInfo, false);
+});
+
+test("Sessions chat reopens an interrupted approval without replaying it", async ({ page }, testInfo) => {
+  await verifyPlanningJourney(page, testInfo, true);
 });

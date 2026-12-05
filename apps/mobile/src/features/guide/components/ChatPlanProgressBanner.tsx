@@ -15,12 +15,13 @@ const stages: Record<ChatPlanJob["items"][number]["status"], [string, BadgeTone]
   cancelled: ["Đã huỷ", "neutral"],
 };
 
-export function ChatPlanProgressBanner({ job, cancelling, cancelFailed, onCancel, onOpen }: {
+export function ChatPlanProgressBanner({ job, cancelling, cancelFailed, onCancel, onOpen, onDismiss }: {
   job: ChatPlanJob;
   cancelling: boolean;
   cancelFailed: boolean;
   onCancel: () => void;
   onOpen?: (tripId: string) => void;
+  onDismiss?: () => void;
 }) {
   const cancellable = job.status === "running" && job.items.some(({ status }) =>
     status === "queued" || status === "planning_itinerary" || status === "reviewing_itinerary");
@@ -32,8 +33,9 @@ export function ChatPlanProgressBanner({ job, cancelling, cancelFailed, onCancel
             job.status === "running" ? "Đang lưu kết quả" : job.summary_answer}
         </Text>
         {cancellable && <AppButton label="Huỷ" accessibilityLabel="Huỷ tạo kế hoạch" size="sm" variant="ghost" fullWidth={false} disabled={cancelling} style={styles.action} testID="chat-plan-bg-cancel" onPress={onCancel} />}
+        {onDismiss && <AppButton label="Đóng" size="sm" variant="ghost" fullWidth={false} style={styles.action} onPress={onDismiss} />}
       </View>
-      {job.items.map((item) => {
+      {!onDismiss && job.items.map((item) => {
         const [label, tone] = stages[item.status];
         const tripId = item.card?.trip_id;
         return (

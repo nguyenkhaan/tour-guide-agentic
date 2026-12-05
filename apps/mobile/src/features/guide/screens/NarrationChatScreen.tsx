@@ -124,6 +124,7 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
   const [planProgress, setPlanProgress] = useState<NarrationRunResponse["plan_progress"]>(null);
   const [resolvedProposalIds, setResolvedProposalIds] = useState<ReadonlySet<string>>(() => new Set());
   const [staleProposalIds, setStaleProposalIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [dismissedApprovalJobs, setDismissedApprovalJobs] = useState<ReadonlySet<string>>(() => new Set());
   const [lastTurn, setLastTurn] = useState<{ question: string; result: NarrationResponse } | null>(null);
   const [pendingQuestion, setPendingQuestion] = useState("");
   const [sheet, setSheet] = useState<"scope" | "settings" | null>(null);
@@ -153,7 +154,9 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
   const background = useChatPlanJobs(api, jobSessionId, focused);
   const pendingDelivery = background.jobs.find((job) => job.agent_session_id === jobSessionId && job.status !== "running" &&
     (job.status !== "cancelled" || job.completed_count > 0) && !hasJobDelivery(messages, job));
-  const displayedJob = background.active ?? pendingDelivery;
+  const interruptedApproval = background.jobs.find((job) => job.agent_session_id === jobSessionId &&
+    job.status === "cancelled" && job.completed_count === 0 && Boolean(job.summary_answer) && !dismissedApprovalJobs.has(job.job_id));
+  const displayedJob = background.active ?? pendingDelivery ?? interruptedApproval;
   useEffect(() => { alive.current = true; return () => { alive.current = false; historyEpoch.current++; locationEpoch.current++; }; }, []);
 
   const beginHistoryScope = useCallback(() => {
@@ -452,7 +455,11 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
     </ScrollView>
     {archived ? <AppButton icon={RefreshCw} label="Khôi phục hội thoại" loading={restoring} onPress={() => void restore()} style={styles.restore} /> : <View style={styles.composerWrap}>
       {background.interrupted && <ChatPlanInterruption onDismiss={background.dismissInterruption} />}
-      {displayedJob && <ChatPlanProgressBanner job={displayedJob} cancelling={background.cancelling} cancelFailed={background.cancelFailed} onCancel={() => void background.cancel()} onOpen={onOpenPlan} />}
+      {displayedJob && <ChatPlanProgressBanner
+        job={displayedJob} cancelling={background.cancelling} cancelFailed={background.cancelFailed}
+        onCancel={() => void background.cancel()} onOpen={onOpenPlan}
+        onDismiss={displayedJob === interruptedApproval ? () => setDismissedApprovalJobs((previous) => new Set([...previous, displayedJob.job_id])) : undefined}
+      />}
       {voice.active ? <Text accessibilityLiveRegion="polite" style={styles.caption}>Đang nghe… Bấm micro để dừng rồi kiểm tra nội dung trước khi gửi.</Text> : null}
       {voice.error ? <Text accessibilityRole="alert" style={styles.error}>{voice.error}</Text> : null}
       {question.length > 400 ? <Text style={styles.caption}>{question.length}/500</Text> : null}

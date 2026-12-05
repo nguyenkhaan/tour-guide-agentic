@@ -809,7 +809,7 @@ class NarrationService:
                 return result
             factory = get_sessionmaker()
             await save_events()
-            job = CHAT_PLAN_JOBS.reserve(subject, session_id, resolved)
+            job = CHAT_PLAN_JOBS.reserve(subject, session_id, resolved, language)
             try:
                 self._resolve_proposal(row, state, resolved)
                 result = reply(
@@ -832,10 +832,10 @@ class NarrationService:
             except Exception:
                 CHAT_PLAN_JOBS.release(job.job_id)
                 raise
-            await CHAT_PLAN_JOBS.commit_approval(
-                job.job_id, resolved, language, run_id, self._db, factory
+            settled_job = await CHAT_PLAN_JOBS.commit_approval(
+                job.job_id, resolved, run_id, self._db, factory
             )
-            return result
+            return result.model_copy(update={"plan_job": settled_job})
 
         session = await self._session(
             session_id,
