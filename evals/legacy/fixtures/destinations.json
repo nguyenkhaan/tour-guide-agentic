@@ -1,0 +1,17 @@
+{
+  "version": "1.0.0",
+  "records": [
+    {
+      "destination_id": "da-lat",
+      "name_vi": "Đà Lạt",
+      "version": "1.0.0",
+      "synthetic": true
+    },
+    {
+      "destination_id": "nha-trang",
+      "name_vi": "Nha Trang",
+      "version": "1.0.0",
+      "synthetic": true
+    }
+  ]
+}

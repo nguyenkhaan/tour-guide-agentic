@@ -1,0 +1,18 @@
+destination_id: "da-lat"
+name_vi: "Đà Lạt"
+name_en: "Da Lat"
+enabled: true
+timezone: "Asia/Ho_Chi_Minh"
+bounds:
+  north: 12.1000
+  south: 11.6500
+  east: 108.5500
+  west: 108.2000
+schema_version: "1.0.0"
+data_version: "2026.11.20"
+poi_path: "pois.yaml"
+hotel_poi_path: "hotel-pois.yaml"
+restrictions_path: "restrictions.yaml"
+sources_path: "../../sources/inventory.yaml"
+corpus_path: "corpus/"
+travel_matrix_path: "travel_matrix.json"

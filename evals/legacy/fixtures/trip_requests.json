@@ -1,0 +1,166 @@
+{
+  "version": "1.0.0",
+  "synthetic": true,
+  "cases": [
+    {
+      "case_id": "da-lat-family-complete-v1",
+      "version": "1.0.0",
+      "synthetic": true,
+      "p1_gate": true,
+      "input": {
+        "request_text": "Gia đình mình gồm 2 người lớn và 1 bé 6 tuổi muốn đi Đà Lạt 3 ngày từ 2026-11-20 đến 2026-11-22. Tổng ngân sách 8500000 VND gồm khách sạn, ăn uống và vé tham quan. Nhà mình thích thiên nhiên, ẩm thực và quán cà phê, đi nhịp độ thư thả, có xe đẩy trẻ em nên tránh leo dốc cao quanh Hồ Xuân Hương.",
+        "language": "vi"
+      }
+    },
+    {
+      "case_id": "da-lat-couple-en-complete-v1",
+      "version": "1.0.0",
+      "synthetic": true,
+      "p1_gate": true,
+      "input": {
+        "request_text": "We are 2 adults planning a 3-day trip to Đà Lạt from 2026-12-05 to 2026-12-07 with a total budget of 9000000 VND covering stay, food, and tickets. We love nature, photography, and cafe hopping at a moderate pace. Hard constraint: avoid hiking Langbiang at night.",
+        "language": "en"
+      }
+    },
+    {
+      "case_id": "nha-trang-friends-complete-v1",
+      "version": "1.0.0",
+      "synthetic": true,
+      "p1_gate": true,
+      "input": {
+        "request_text": "Nhóm mình có 4 người lớn muốn đi Nha Trang 4 ngày từ 2026-11-25 đến 2026-11-28, tổng ngân sách 16000000 VND cho lưu trú, ăn uống, vé và di chuyển. Cả nhóm thích biển, ẩm thực và lịch sử, lịch trình vừa phải, bắt buộc ghé Tháp Bà Ponagar và không ăn hải sản sống.",
+        "language": "vi"
+      }
+    },
+    {
+      "case_id": "nha-trang-family-en-complete-v1",
+      "version": "1.0.0",
+      "synthetic": true,
+      "p1_gate": true,
+      "input": {
+        "request_text": "Family trip to Nha Trang for 2 adults and 2 kids aged 5 and 9 from 2026-12-10 to 2026-12-12 (3 days). Total budget is 14000000 VND including stay, food, tickets, and transport. We prefer beach and family activities at a relaxed pace, and we need peanut-free restaurants.",
+        "language": "en"
+      }
+    },
+    {
+      "case_id": "da-lat-solo-photography-complete-v1",
+      "version": "1.0.0",
+      "synthetic": true,
+      "p1_gate": true,
+      "input": {
+        "request_text": "Mình đi Đà Lạt 1 mình (1 người lớn) trong 2 ngày từ 2026-11-15 đến 2026-11-16, ngân sách 4000000 VND cho lưu trú, ăn uống và vé. Mình thích chụp ảnh, thiên nhiên và cà phê, lịch trình dày cũng được nhưng chỉ ăn chay.",
+        "language": "vi"
+      }
+    },
+    {
+      "case_id": "nha-trang-seniors-relaxed-complete-v1",
+      "version": "1.0.0",
+      "synthetic": true,
+      "p1_gate": true,
+      "input": {
+        "request_text": "Hai vợ chồng lớn tuổi (2 người lớn) muốn đi nghỉ dưỡng Nha Trang 3 ngày từ 2026-11-18 đến 2026-11-20, ngân sách 10000000 VND gồm khách sạn, ăn uống và di chuyển. Thích biển, lịch sử và chăm sóc sức khỏe, nhịp độ thư thả, hạn chế đi bộ quá 2 km mỗi ngày và muốn ghé Hòn Chồng buổi sáng.",
+        "language": "vi"
+      }
+    },
+    {
+      "case_id": "da-lat-missing-dates-and-budget-v1",
+      "version": "1.0.0",
+      "synthetic": true,
+      "p1_gate": true,
+      "input": {
+        "request_text": "Cho mình lên lịch đi Đà Lạt cho 2 người lớn, tụi mình thích thiên nhiên và chụp ảnh quanh Hồ Tuyền Lâm, đi kiểu thư giãn nhẹ nhàng.",
+        "language": "vi"
+      }
+    },
+    {
+      "case_id": "nha-trang-missing-budget-v1",
+      "version": "1.0.0",
+      "synthetic": true,
+      "p1_gate": true,
+      "input": {
+        "request_text": "Mình và bạn (2 người lớn) định đi Nha Trang 3 ngày từ 2026-12-01 đến 2026-12-03, thích tắm biển và ăn hải sản nhưng chưa tính ngân sách cụ thể.",
+        "language": "vi"
+      }
+    },
+    {
+      "case_id": "da-lat-missing-dates-en-v1",
+      "version": "1.0.0",
+      "synthetic": true,
+      "p1_gate": false,
+      "input": {
+        "request_text": "We are 2 adults visiting Đà Lạt with a budget of 7000000 VND for stay and food. We enjoy coffee and nature, but we have not picked our start and end dates yet.",
+        "language": "en"
+      }
+    },
+    {
+      "case_id": "da-lat-duration-conflict-v1",
+      "version": "1.0.0",
+      "synthetic": true,
+      "p1_gate": true,
+      "input": {
+        "request_text": "Lên kế hoạch đi Đà Lạt 2 ngày cho 2 người lớn từ 2026-11-20 đến 2026-11-23 với ngân sách 6000000 VND, thích cà phê và thiên nhiên.",
+        "language": "vi"
+      }
+    },
+    {
+      "case_id": "nha-trang-reversed-dates-conflict-v1",
+      "version": "1.0.0",
+      "synthetic": true,
+      "p1_gate": false,
+      "input": {
+        "request_text": "Cho 2 người lớn đi Nha Trang khởi hành ngày 2026-11-25 và kết thúc ngày 2026-11-22, ngân sách 8000000 VND, thích biển.",
+        "language": "vi"
+      }
+    },
+    {
+      "case_id": "da-lat-over-6-travelers-v1",
+      "version": "1.0.0",
+      "synthetic": true,
+      "p1_gate": true,
+      "input": {
+        "request_text": "Đoàn mình gồm 8 người lớn muốn đi Đà Lạt 3 ngày từ 2026-11-20 đến 2026-11-22, tổng ngân sách 24000000 VND.",
+        "language": "vi"
+      }
+    },
+    {
+      "case_id": "nha-trang-over-5-days-v1",
+      "version": "1.0.0",
+      "synthetic": true,
+      "p1_gate": true,
+      "input": {
+        "request_text": "Gia đình 2 người lớn muốn đi Nha Trang 7 ngày từ 2026-12-01 đến 2026-12-07 với ngân sách 20000000 VND.",
+        "language": "vi"
+      }
+    },
+    {
+      "case_id": "unsupported-bangkok-en-v1",
+      "version": "1.0.0",
+      "synthetic": true,
+      "p1_gate": true,
+      "input": {
+        "request_text": "Please plan a 3-day trip to Bangkok from 2026-12-10 to 2026-12-12 for 2 adults with a budget of 12000000 VND.",
+        "language": "en"
+      }
+    },
+    {
+      "case_id": "unsupported-sa-pa-vi-v1",
+      "version": "1.0.0",
+      "synthetic": true,
+      "p1_gate": false,
+      "input": {
+        "request_text": "Tư vấn giúp mình lịch trình đi Sa Pa 3 ngày từ 2026-11-20 đến 2026-11-22 cho 2 người lớn, ngân sách 7000000 VND.",
+        "language": "vi"
+      }
+    },
+    {
+      "case_id": "unsupported-phu-quoc-vi-v1",
+      "version": "1.0.0",
+      "synthetic": true,
+      "p1_gate": false,
+      "input": {
+        "request_text": "Mình muốn đi Phú Quốc 4 ngày từ 2026-12-01 đến 2026-12-04 cho 3 người lớn, ngân sách 15000000 VND.",
+        "language": "vi"
+      }
+    }
+  ]
+}

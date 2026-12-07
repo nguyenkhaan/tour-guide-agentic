@@ -1,0 +1,165 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+
+import { ApiClientError } from "../src/api/client/errors";
+import type { AuthApi, AuthTokens } from "../src/api/client/tourGuideApi";
+import { AuthProvider } from "../src/features/auth/AuthContext";
+import { AuthScreen } from "../src/features/auth/screens/AuthScreen";
+import { AuthNavigator } from "../src/features/auth/AuthNavigator";
+
+const tokens: AuthTokens = {
+  access_token: "mock_at",
+  refresh_token: "mock_rt",
+  token_type: "bearer",
+  expires_at: "2026-11-12T10:00:00Z",
+  email: "traveler@example.com",
+  display_name: "Traveler",
+  role: "user",
+  status: "active"
+};
+
+function createApi(): jest.Mocked<AuthApi> {
+  return {
+    getSession: jest.fn(),
+    register: jest.fn().mockResolvedValue(tokens),
+    login: jest.fn().mockResolvedValue(tokens),
+    refresh: jest.fn(),
+    logout: jest.fn()
+  };
+}
+
+describe("AuthScreen", () => {
+  it("recovers an account through separate OTP and password steps and returns to login", async () => {
+    const resetCredential = "synthetic-reset-token";
+    const api = {
+      ...createApi(),
+      requestPasswordReset: jest.fn().mockResolvedValue(undefined),
+      verifyPasswordReset: jest.fn().mockResolvedValue({ reset_token: resetCredential }),
+      confirmPasswordReset: jest.fn().mockResolvedValue(undefined)
+    };
+    render(<AuthProvider api={api}><AuthNavigator /></AuthProvider>);
+    fireEvent.press(screen.getByText("Quên mật khẩu?"));
+    fireEvent.changeText(await screen.findByLabelText("Email"), "TRAVELER@EXAMPLE.COM");
+    fireEvent.press(screen.getByText("Gửi mã xác minh"));
+    await screen.findByLabelText("Mã xác minh");
+    expect(api.requestPasswordReset).toHaveBeenCalledWith({ email: "traveler@example.com" });
+    expect(screen.queryByLabelText("Mật khẩu mới")).toBeNull();
+
+    fireEvent.changeText(screen.getByLabelText("Mã xác minh"), "123456");
+    fireEvent.press(screen.getByRole("button", { name: "Xác minh" }));
+    await screen.findByLabelText("Mật khẩu mới");
+    expect(api.verifyPasswordReset).toHaveBeenCalledWith({ email: "traveler@example.com", otp: "123456" });
+    expect(api.confirmPasswordReset).not.toHaveBeenCalled();
+
+    fireEvent.changeText(screen.getByLabelText("Mật khẩu mới"), "new-test-password");
+    fireEvent.changeText(screen.getByLabelText("Xác nhận mật khẩu"), "other-password");
+    fireEvent.press(screen.getByRole("button", { name: "Đổi mật khẩu" }));
+    expect(screen.getByText("Mật khẩu xác nhận chưa khớp.")).toBeTruthy();
+    expect(api.confirmPasswordReset).not.toHaveBeenCalled();
+
+    fireEvent.changeText(screen.getByLabelText("Xác nhận mật khẩu"), "new-test-password");
+    fireEvent.press(screen.getByRole("button", { name: "Đổi mật khẩu" }));
+    await screen.findByText("Đổi mật khẩu thành công. Hãy đăng nhập bằng mật khẩu mới.");
+    expect(api.confirmPasswordReset).toHaveBeenCalledWith({
+      email: "traveler@example.com", reset_token: resetCredential, password: "new-test-password"
+    });
+  });
+
+  it("stays on the OTP step when verification fails", async () => {
+    const api = {
+      ...createApi(),
+      requestPasswordReset: jest.fn().mockResolvedValue(undefined),
+      verifyPasswordReset: jest.fn().mockRejectedValue(
+        new ApiClientError("unauthorized", "Invalid code", 401)
+      ),
+      confirmPasswordReset: jest.fn()
+    };
+    render(<AuthProvider api={api}><AuthNavigator /></AuthProvider>);
+    fireEvent.press(screen.getByText("Quên mật khẩu?"));
+    fireEvent.changeText(await screen.findByLabelText("Email"), "traveler@example.com");
+    fireEvent.press(screen.getByText("Gửi mã xác minh"));
+    await screen.findByLabelText("Mã xác minh");
+
+    fireEvent.changeText(screen.getByLabelText("Mã xác minh"), "000000");
+    fireEvent.press(screen.getByRole("button", { name: "Xác minh" }));
+    await screen.findByText("Mã không đúng hoặc đã hết hạn. Hãy thử lại hoặc gửi mã mới.");
+    expect(screen.queryByLabelText("Mật khẩu mới")).toBeNull();
+    expect(api.confirmPasswordReset).not.toHaveBeenCalled();
+  });
+
+  it("renders the 01-dang-nhap layout and routes switch/forgot actions", () => {
+    const api = createApi();
+    const onSwitchMode = jest.fn();
+    const onForgotPassword = jest.fn();
+    render(
+      <AuthProvider api={api}>
+        <AuthScreen
+          mode="login"
+          onForgotPassword={onForgotPassword}
+          onSwitchMode={onSwitchMode}
+          passwordResetSuccess
+        />
+      </AuthProvider>
+    );
+
+    expect(screen.getByText("Tour Guide")).toBeTruthy();
+    expect(screen.getByText("Langbiang · Đà Lạt")).toBeTruthy();
+    expect(screen.getByText(/Hành trình của bạn/)).toBeTruthy();
+    expect(screen.getByText("bắt đầu từ đây")).toBeTruthy();
+    expect(screen.getByText("Tiếp tục hành trình Đà Lạt, Nha Trang")).toBeTruthy();
+    expect(screen.getByText("Đổi mật khẩu thành công. Hãy đăng nhập bằng mật khẩu mới.")).toBeTruthy();
+
+    fireEvent.press(screen.getByText(/Chưa có tài khoản\?/));
+    expect(onSwitchMode).toHaveBeenCalledTimes(1);
+
+    fireEvent.press(screen.getByText("Quên mật khẩu?"));
+    expect(onForgotPassword).toHaveBeenCalledTimes(1);
+  });
+
+  it("validates login fields before calling the API", () => {
+    const api = createApi();
+    render(<AuthProvider api={api}><AuthScreen mode="login" onSwitchMode={jest.fn()} /></AuthProvider>);
+
+    fireEvent.press(screen.getByRole("button", { name: "Đăng nhập" }));
+
+    expect(screen.getByText("Nhập email hợp lệ.")).toBeTruthy();
+    expect(screen.getByText("Mật khẩu cần ít nhất 8 ký tự.")).toBeTruthy();
+    expect(api.login).not.toHaveBeenCalled();
+  });
+
+  it("submits normalized login input", async () => {
+    const api = createApi();
+    render(<AuthProvider api={api}><AuthScreen mode="login" onSwitchMode={jest.fn()} /></AuthProvider>);
+
+    fireEvent.changeText(screen.getByTestId("email-input"), " TRAVELER@EXAMPLE.COM ");
+    fireEvent.changeText(screen.getByTestId("password-input"), "safe-password");
+    fireEvent.press(screen.getByRole("button", { name: "Đăng nhập" }));
+
+    await waitFor(() => expect(api.login).toHaveBeenCalledWith({ email: "traveler@example.com", password: "safe-password" }));
+  });
+
+  it("shows a safe conflict message from register", async () => {
+    const api = createApi();
+    api.register.mockRejectedValue(new ApiClientError("conflict", "Already registered", 409));
+    render(<AuthProvider api={api}><AuthScreen mode="register" onSwitchMode={jest.fn()} /></AuthProvider>);
+
+    fireEvent.changeText(screen.getByTestId("email-input"), "traveler@example.com");
+    fireEvent.changeText(screen.getByTestId("password-input"), "safe-password");
+    fireEvent.changeText(screen.getByTestId("confirm-password-input"), "safe-password");
+    fireEvent.press(screen.getByTestId("terms-checkbox"));
+    fireEvent.press(screen.getByRole("button", { name: "Đăng ký" }));
+
+    await waitFor(() => expect(screen.getByText("Email này đã được đăng ký. Hãy đăng nhập thay vì tạo tài khoản mới.")).toBeTruthy());
+  });
+
+  it("lets the user reveal and hide a password", () => {
+    const api = createApi();
+    render(<AuthProvider api={api}><AuthScreen mode="login" onSwitchMode={jest.fn()} /></AuthProvider>);
+
+    const password = screen.getByTestId("password-input");
+    expect(password.props.secureTextEntry).toBe(true);
+    fireEvent.press(screen.getByLabelText("Hiển thị mật khẩu"));
+    expect(password.props.secureTextEntry).toBe(false);
+    fireEvent.press(screen.getByLabelText("Ẩn mật khẩu"));
+    expect(password.props.secureTextEntry).toBe(true);
+  });
+});

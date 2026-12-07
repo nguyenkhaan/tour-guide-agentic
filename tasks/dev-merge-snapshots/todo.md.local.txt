@@ -1,0 +1,64 @@
+# Checklist issue #64 — PS3.1.6
+
+Chi tiết tiêu chí, phụ thuộc và file: [plan.md](plan.md). Ngày lập: 2026-11-30.
+
+## Trước triển khai
+
+- [x] Technical role admin/operator đã ghi trong decisions.
+- [x] Nguồn/cách áp dụng price card đã ghi trong decisions.
+- [x] Người dùng yêu cầu tiếp tục triển khai ba nhóm việc ngày 30/11/2026.
+- [x] Giữ nguyên thay đổi `.vscode/settings.json` và công việc không thuộc issue.
+
+## Luồng summary thật
+
+- [x] T01 — Chốt contract, quyền và required-event matrix.
+- [x] T02 — Owner đọc summary từ session request, có DTO/redaction/filters.
+- [x] T03 — Technical role có audit; DB chứng minh owner/destination/run/expiry.
+- [x] Checkpoint A — Backend checks và API isolation đạt.
+- [x] T04 — Phát OpenAPI, generated client, wrapper và HTTP integration.
+- [x] T05 — Viewer thật với loading/empty/error/retry và trạng thái rõ ràng.
+- [x] T06 — Tool trace có quyền, arguments/result summary đã che.
+- [x] Checkpoint B — UI dùng API thật, generated check và privacy tests đạt.
+
+## Model telemetry
+
+- [x] T07 — Ghi attempt/retry thực, giữ usage khi parse lỗi, không double count.
+- [x] T08 — Cost có nguồn/version và availability trung thực (unit tests; không đo provider live).
+- [x] Checkpoint C — Model/trace checks và contract tương thích.
+
+## Bằng chứng trace
+
+- [x] T09 — Eval kiểm completeness/correlation/destination, fail khi thiếu bước hoặc metadata.
+- [x] T10.01 — UC-01: node/route/model/error theo nhánh thực tế; runner dùng instrumented generator.
+- [x] T10.02 — UC-02: tool/skill → draft/round → violation → repair, tối đa 4 vòng; boundary tests.
+- [x] T10.03 — UC-03: retrieval/citation/no-answer/model/error theo luồng thực; boundary tests.
+- [x] T10.04 — UC-04 trace: checkpoint/pending decision/resume/version và failure giữ state; không tuyên bố hoàn tất incident deferred theo D-25.
+- [x] T10.06 — UC-06: reviewer/round/verdict/finding, planner revision và ba reviewer đủ 2 vòng.
+- [x] T10.07 — UC-07: confirmed-write→new-trip read, consent/denied/isolation, không lưu private memory vào trace.
+- [x] T10.B — Mock booking: approval confirm/cancel và guardrail, không token thô; boundary tests.
+- [x] Mỗi subtask T10 sửa tối đa 5 file implementation/test (JSONL và report là artifact); có positive/negative test và trace theo destination.
+- [x] Checkpoint D — Xóa từng required event đều fail; đủ coverage trace theo capability đã triển khai, các UC deferred ghi rõ trong report.
+
+## Nghiệm thu
+
+- [x] T11 — TTL 14 ngày ở biên, purge trong test schema, cron metadata chỉ đọc.
+- [x] T12 — HTTP thật → viewer cho hai destination, mobile/tablet, lỗi/retry/cache/fallback; 10/10 pass.
+- [x] T13 — Ma trận 11 tiêu chí issue trong docs/reports/PS3.1.6-acceptance.md, ghi rõ coverage còn thiếu.
+- [x] Backend format/lint/types/unit/integration pass; DB 20/20 và 66 regression tests cho lỗi CI.
+- [x] Mobile lint/types/generated/component/HTTP integration/E2E pass (468 component, 7 HTTP, 10 E2E).
+- [x] Secret scan cuối cùng pass.
+- [x] CI toàn repo lần cuối xanh ở closure-ci-final.log: nhóm backend 888/888, frontend 468/468, format/lint/types/generated/secrets pass.
+- [x] Tự review lại correctness/privacy/isolation/evidence; không còn blocker đã tái hiện trong phạm vi #64. Review/merge của nhóm là bước tiếp theo.
+- [x] Báo cáo và nội dung đề nghị đóng issue đã chuẩn bị; chưa publish/đóng GitHub, cần merge bản sửa trước.
+
+Không tick mục triển khai từ baseline review. Thiếu cấu hình, quyền, workflow hoặc evidence phải ghi blocker, không ghi pass.
+
+Trace evidence đã bao gồm checkpoint được serialize/reload rồi resume, UC-06 convergence hai vòng và UC-07 confirmed-write→cross-trip read. Full incident/application và business eval sáu UC vẫn có giới hạn riêng theo D-25; không tuyên bố hoàn tất các chức năng đó từ issue trace. Runner hiện có 25/25 pass; người dùng đã duyệt thay fixture/gold Companion cũ bằng case knowledge-tool-denied-v2 theo quyết định 29/11. Xem acceptance report trước khi merge và đóng issue.
+
+## Review remediation
+
+- [x] P0 itinerary deterministic test fixtures and regression suite.
+- [x] P0 eval missing evidence, booking rejection, Companion telemetry.
+- [x] P1 safe DTO/export/UI, generated contract.
+- [x] P1 isolated DB retention and real HTTP E2E.
+- [x] P2 trace evidence, full CI, final acceptance review.

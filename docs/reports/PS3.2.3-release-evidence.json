@@ -1,0 +1,259 @@
+{
+  "checked_at": "2026-12-01T09:38:21.057912+07:00",
+  "decision": "PENDING_REVERIFICATION",
+  "scope": "Historical passing working-tree snapshot for PS3.2.3. The follow-up adds missing tests and CI coverage; fresh full CI and accepted-commit identity are pending. Historical counts and hashes below refer to the earlier snapshot. Aggregate quality/native-device build belong to PS3.2.4/PS3.2.5.",
+  "follow_up": {
+    "date": "2026-12-01",
+    "ci_unit_modules_listed": 93,
+    "ci_unit_modules_present": 93,
+    "targeted_offline_passed_before_memory_unit_update": 88,
+    "memory_proposal_unit_passed_after_update": 26,
+    "controlled_provider_integration_passed": 2,
+    "ruff_format_files": 401,
+    "ruff_lint_passed": true,
+    "offline_ci_exit_code": 0,
+    "offline_backend_unit_passed": 1068,
+    "mypy_source_files": 263,
+    "mobile_typecheck_lint_contract_passed": true,
+    "jest_tests_passed": 511,
+    "jest_suites_passed": 63,
+    "full_ci_exit_code": 2,
+    "full_ci_failure": "UV cache lock access denied (os error 5) after successful secret scan",
+    "database_integration_failure": "PermissionError: [WinError 5] Access is denied during test setup; escalation not executed due to automatic review usage limit",
+    "release_accepted": false
+  },
+  "pr143_review_reverification": {
+    "code_snapshot_commit": "cd4723813bf4cefa9a793de4e58e7442329fc5a7",
+    "base_dev_commit": "2f4e2e653585d8372e530a94320e0586c582671b",
+    "review_findings_addressed": ["reviewer slot_ref to previous_slots context", "MinIO presigned URL expiry test timing"],
+    "merge_conflicts_resolved": ["apps/backend/tests/integration/test_trip_service.py", "apps/mobile/tests/api.integration.bun.test.ts"],
+    "focused_planner_reviewer_tests": 27,
+    "focused_tests_passed": true,
+    "focused_test_environment": "Existing fake planner model; test-process stub for the absent langchain provider-factory import only",
+    "ruff_format_lint_python_syntax_bun_bundle_diff_check_passed": true,
+    "pr_mergeability_after_push": "MERGEABLE/CLEAN",
+    "pr_checks": 0,
+    "full_ci_on_this_commit": "not run",
+    "live_storage_database_on_this_commit": "not run",
+    "generated_contract_regeneration_on_this_commit": "not run",
+    "release_accepted": false,
+    "normalized_sha256": {
+      "apps/mobile/openapi.json": "52a27c667bc7dce10ba34191c2ff74177407fcdca9ea5dbba1e2970227eef9fa",
+      "apps/mobile/src/api/generated/schema.ts": "03118293d82500401f9b493bfd1c4afbadf6a2072a5350be7e159a361b6e57d4",
+      "apps/backend/uv.lock": "ddf39e529f302817d4942c76166c35053393ad11be3acac9654265549ac723c3",
+      "apps/mobile/bun.lock": "d8e95aa36114ede312cc6499df2cfb4dd907bc923d8be0453a070e7f91a4c850",
+      "scripts/run-ci.sh": "0b551facd7e5916de94ed06ffbdbf16d92d0472825e921249295f4efda012df8",
+      "apps/backend/src/agentic/workflows/planning/nodes/draft_itinerary.py": "72b12d7a89d54261667c8749a6e858f7e24451889bcac8ddd1123f05237ecf87",
+      "apps/backend/src/agentic/workflows/planning/graph.py": "b205845dd48a51f860ba718a3ec9edcc168c7c07163752bccbc9cdd6ec902f8e",
+      "apps/backend/src/agentic/workflows/planning/review_adapter.py": "d6edecb20bc8c9887fd28126e7532b001a5245e966f21321bead831df4dc62f9",
+      "apps/backend/tests/integration/test_minio_storage.py": "d175ff32b39bd0ffee159666c48f7c441393273edc484c6ca65dfebe7b77c66a"
+    }
+  },
+  "accepted_commit": null,
+  "execution_base_commit": "ef7d1958b7a05afb6cbfeb7ed479ef36bc4c18a4",
+  "working_tree_verification": true,
+  "source_file_count": 904,
+  "source_tree_sha256": "7a4808bb504558c9e3c655f6eb9ba285b063452eb849443c6d81917bacb35a2b",
+  "normalization": "CRLF to LF before SHA-256, matching Git text artifacts",
+  "api_version": "0.1.0",
+  "build_version": "0.1.0",
+  "python": "3.12.16",
+  "bun": "1.3.14",
+  "model_configuration": {
+    "configured": true,
+    "known_router_model": false,
+    "configuration_sha256": "3e4ea5c7a85feaae5e4197f13ff1d33ba5a6264c3010832bd99d4ccc2cc5349c",
+    "values_redacted": true
+  },
+  "live_planner_response": {
+    "status": 200,
+    "validation_status": "warning",
+    "planner_rounds": 1,
+    "errors": []
+  },
+  "data": {
+    "da-lat": {
+      "data_version": "2026.11.20",
+      "manifest_sha256": "25b6c5fd8757951dabf018b186137fdab822e57b35a384841ff3d23546b8257a"
+    },
+    "nha-trang": {
+      "data_version": "2026.11.20",
+      "manifest_sha256": "8af18874a530b0400a9cd5793994de29630a9a3d2b1b523b0181518e7c9b7778"
+    }
+  },
+  "sha256": {
+    "apps/mobile/openapi.json": "3722a79d4bf576b18f06ae19573b5b5ff3ded9f2e98b813df76d19bbf6c37701",
+    "apps/mobile/src/api/generated/schema.ts": "2414131520d055307b38a8981f67295e93b4df3bd72f69d280980582215dad17",
+    "apps/backend/uv.lock": "ddf39e529f302817d4942c76166c35053393ad11be3acac9654265549ac723c3",
+    "apps/mobile/bun.lock": "d8e95aa36114ede312cc6499df2cfb4dd907bc923d8be0453a070e7f91a4c850",
+    "scripts/run-ci.sh": "f0a9988e975ad59a666cfad4ab7c6b1f6008462a0b7c3862921cc08880980a12",
+    "apps/backend/src/agentic/workflows/planning/nodes/draft_itinerary.py": "fddc7621c8dcd7852e7db2b006aa6082e7244ef7ff3a4c4357389752c11c418d"
+  },
+  "migration_sha256": {
+    "0001_init.down.sql": "6838369eeb51c3d7e863536c760a8ed4010759d6dd2771593e52376cc8f7d44e",
+    "0001_init.sql": "4341d4357d6e75c55813e87544b5a42cb9cf3bee5780b5ccd983af090d9fa7b6",
+    "0002_supabase_rls_cron.down.sql": "802b7edd5a9e567bc813451a67b19fc48bccb9f30f27484ed0a443333f43bc0b",
+    "0002_supabase_rls_cron.sql": "3140e0b903a0f8ec68c47726789f88a0526f8557e905ca45e97b2b46a45d72ed",
+    "0003_supabase_test_isolation.down.sql": "6119f76c265148cb4f65ef414251255172f079f0bd566a2f50ec465d9183d0e2",
+    "0003_supabase_test_isolation.sql": "c5c2dc5326859471eed8ddf191db31539161d21f7b57a15800b91a3bb22e508e",
+    "0004_empty_migration.down.sql": "f487de833e2f4b299a1e7eb67362c06c39bdb3f263c0bbe1a425f3bc4987b526",
+    "0004_empty_migration.sql": "5f5aae032ead7f50fdc5f0b65901b94cf240c2fd19c99672345bdd8c106cfaea",
+    "0005_application_schema.down.sql": "2b349937408db03e50205b46691009edc874f8cac57e567cf8e2813ac653b002",
+    "0005_application_schema.sql": "a6871324daee32c59dda82b5ce9ab53db4de1e986e7694b25253b6adb2ad535d",
+    "0006_auth_conversation_hardening.down.sql": "a71dffa7dcbdf257de077a5d1c77189c2f96e45485a3171ccf6e9bb6773c140d",
+    "0006_auth_conversation_hardening.sql": "829c4182ced0967762efcd699f12ad94fe20bcc2e7af873289d1b89ded9bf2f2",
+    "0007_trip_state_checkpoint.down.sql": "1f4587828ed318a80aaedf4026321104b5ff774fdd65f0b136ea2791a4a533f7",
+    "0007_trip_state_checkpoint.sql": "25b04aea93f30e2b740f9bfc1061b3c389d90c13cd897c43c976f901c63ffe07",
+    "0008_poi_images.down.sql": "e435307d23468ad323dca97a204a3e23efed9d119f4e58fbb4c5a36002ae65b4",
+    "0008_poi_images.sql": "d7b2f81f2623eac86d1a914e05f175170cba8ae38ee2c9e8392a3c98d57a5284",
+    "0009_trip_scoped_agent_sessions.down.sql": "7f21c30caddd8c0f0154e3a493ee671a6abc2c1e63b8c7614f3c8a4e4a0c8948",
+    "0009_trip_scoped_agent_sessions.sql": "c56f8ee3814e54d3f2d9c377f6c3a69b8826d5ff3e39859bcc191c31884ee958",
+    "0010_agent_session_kind.down.sql": "f429be3b42c72749456a743fae64c46cba487cd657d8f208ec93a941c6c50514",
+    "0010_agent_session_kind.sql": "913c8f8ba94e93c391446eb080682a11aa21182915901ef5e6d4824b33b1a871",
+    "0011_password_reset.down.sql": "9ec79e2f434330bbae73d5151ed0d6d892c855d2c19142d94e7316dd093e8839",
+    "0011_password_reset.sql": "455b860e2229954c50414e55d6e8c0ed38cf848f0ebdf2cc390bddb90ca04c3f"
+  },
+  "checks": [
+    {
+      "name": "backend_format_lint_mypy",
+      "status": "pass",
+      "formatted_files": 400,
+      "typechecked_source_files": 263
+    },
+    {
+      "name": "mobile_types_lint_generated_contract",
+      "status": "pass"
+    },
+    {
+      "name": "unchanged_run_ci_all",
+      "status": "pass",
+      "command": "./scripts/run-ci.sh --all",
+      "bun": "1.3.14",
+      "live_planner_enabled": true,
+      "log": "tasks/issue70-ci-accepted-candidate-2026-12-01.log"
+    },
+    {
+      "name": "backend_offline",
+      "status": "pass",
+      "tests": 1039,
+      "seconds": 309.554
+    },
+    {
+      "name": "backend_integration",
+      "status": "pass",
+      "tests": 132,
+      "seconds": 931.01,
+      "skipped": 0,
+      "includes": [
+        "live planner",
+        "live MinIO (8 cases)",
+        "disposable migration lifecycle",
+        "role/owner/destination/audit",
+        "companion/Guide/suggestions/replan/cancel/refresh-hold"
+      ]
+    },
+    {
+      "name": "mobile_jest",
+      "status": "pass",
+      "tests": 511,
+      "suites": 63
+    },
+    {
+      "name": "mobile_client_integration",
+      "status": "pass",
+      "tests": 7
+    },
+    {
+      "name": "controlled_playwright",
+      "status": "pass",
+      "tests": 38,
+      "viewports": [
+        "390x844",
+        "768x1024"
+      ],
+      "skipped": 0
+    },
+    {
+      "name": "live_narration_playwright",
+      "status": "pass",
+      "tests": 2,
+      "skipped": 0,
+      "log": "tasks/issue70-live-narration-final.log"
+    },
+    {
+      "name": "api_runtime",
+      "status": "pass",
+      "operations": 97,
+      "paths": 80,
+      "backend_integration_operations": 93,
+      "evidence": "PS3.2.3-api-runtime-2026-12-01.json"
+    },
+    {
+      "name": "shared_0011_schema_permissions_retention",
+      "status": "pass",
+      "tables": 20,
+      "read_only": true
+    }
+  ],
+  "fault_permission_audit_ledger": "PS3.2.3-fault-permission-audit-2026-12-01.md",
+  "live_narration_trace_evidence": "PS3.2.3-live-narration-traces-2026-12-01.json",
+  "prior_attempts": [
+    {
+      "status": "pass_on_superseded_source",
+      "log": "tasks/issue70-ci-pass-before-suggestions-2026-12-01.log",
+      "backend_offline": 1038,
+      "backend_integration": 131,
+      "controlled_playwright": 38,
+      "limit": "Predates suggestions evidence and slot-reference repair context."
+    },
+    {
+      "status": "interrupted_after_live_failure",
+      "log": "tasks/issue70-ci-interrupted-live-regression-2026-12-01.log",
+      "limit": "The suite did not finish; no pass is inferred. The failing response body was not retained."
+    },
+    {
+      "status": "expected_red_regression",
+      "log": "tasks/issue70-slot-reference-red.log",
+      "defect": "Dropped stop shifts slot IDs, while the raw planner draft has no IDs or mapping."
+    },
+    {
+      "status": "pass",
+      "log": "tasks/issue70-slot-reference-green.log",
+      "tests": 85,
+      "seconds": 22.56
+    },
+    {
+      "status": "pass",
+      "log": "tasks/issue70-live-slot-reference-first.log",
+      "tests": 1,
+      "seconds": 46.823,
+      "invalid_validator_rounds": 0
+    }
+  ],
+  "log_artifacts": [
+    {
+      "path": "tasks/issue70-ci-accepted-candidate-2026-12-01.log",
+      "sha256": "8439f17e0e34a581e8aed60181d919f2f05c306e1a4d69ec00201a7e19edd0cd",
+      "redacted": true
+    },
+    {
+      "path": "tasks/issue70-live-narration-final.log",
+      "sha256": "896f1a9cf6547405521bec8ec833e2e8cdfb0cf02da16fe9ab3a2ec0c0a23e2e",
+      "redacted": true
+    }
+  ],
+  "limits": [
+    "Controlled dependency failures do not measure live provider quality.",
+    "The live planner smoke covers explicit no-lodging planning; no aggregate >=85% claim is made.",
+    "No native device/build certification is included.",
+    "No shared migration or media TTL change was performed.",
+    "Logs redact HTTP URLs; private model/provider values are represented only by a configuration fingerprint."
+  ],
+  "commit_deferred_by_user": true,
+  "commit_disposition": {
+    "user_request": "retain working tree without committing",
+    "branch_changed": false,
+    "index_changed": false,
+    "commits_created": 0
+  }
+}

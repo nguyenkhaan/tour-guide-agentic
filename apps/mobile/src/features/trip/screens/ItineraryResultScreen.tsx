@@ -1,0 +1,1399 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  ActivityIndicator,
+  Modal,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  Text,
+  TextInput,
+  View
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { Activity, BookOpen, Check, ChevronLeft, ChevronRight, Clock, Cloud, FilePen, Map as MapIcon, MapPin, MessageSquare, Pencil, RefreshCw, Route, ShieldCheck, Ticket, Trash2, TriangleAlert, UserPen, Wallet, X, type LucideIcon } from "lucide-react-native";
+import type { NativeStackScreenProps } from "@react-navigation/native-stack";
+
+import { ApiClientError, asApiClientError } from "../../../api/client/errors";
+import type {
+  DayWeatherDTO,
+  DestinationRouteLegInput,
+  TripAlert,
+  TripAlerts,
+  TripProfileResponse,
+  TripResponse,
+  TripReviews,
+  TripSummary
+} from "../../../api/client/tourGuideApi";
+import { EmptyState, RetryState, ScreenLoader } from "../../../components/AsyncState";
+import { AppButton } from "../../../components/AppButton";
+import { BottomNavigator } from "../../../components/BottomNavigator";
+import { navigateFooterTab } from "../../../navigation/footerNavigation";
+import type { RootStackParamList } from "../../../navigation/types";
+import { tokens } from "../../../theme/tokens";
+import { useAuth } from "../../auth/AuthContext";
+import { useTripDraft } from "../TripDraftContext";
+import { lookupCatalogPoi } from "../data/poiCatalog";
+import { getItineraryFixture } from "../fixtures/itineraryFixtures";
+import type {
+  DestinationId,
+  ItineraryResponse,
+  PoiDisplayInfo,
+  SlotContract,
+  SlotDTO,
+  ValidationSummaryContract,
+  ViolationContract
+} from "../models/itineraryContracts";
+import {
+  mergeDestinationPoiSummary,
+  toDestinationId,
+  tripResponseToItineraryResponse
+} from "../models/itineraryContracts";
+import {
+  buildMapViewModel,
+  type HydratedRouteLeg,
+  type MapRestrictedAreaViewModel,
+  type RoutePathsOverride
+} from "../models/mapViewModel";
+import { WeatherAndToolBanner } from "../components/WeatherAndToolBanner";
+import { ViolationBanner } from "../components/ViolationBanner";
+import { TimelineSlotCard } from "../components/TimelineSlotCard";
+import { TransitPill } from "../components/TransitPill";
+import { PoiDetailSheet } from "../components/PoiDetailSheet";
+import { TripMapScreen, type TripMapStop } from "../components/TripMapScreen";
+import { Badge } from "../../../components/Badge";
+import { IconBadge, toneColor, type IconTone } from "../../../components/IconBadge";
+import { MonoLabel } from "../../../components/MonoLabel";
+import { ReviewSummary } from "../components/ReviewSummary";
+import { TripAlertRow } from "../components/TripAlertRow";
+import { StatusRow } from "../../../components/StatusRow";
+import { ScreenHeader } from "../../../components/ScreenHeader";
+import { openGuideFromAnyTab } from "../../../navigation/tripRouting";
+import { styles } from "./ItineraryResultScreen.styles";
+
+type Props = NativeStackScreenProps<RootStackParamList, "ItineraryResult">;
+type TripProfileResponseWithCompletion = TripProfileResponse & { completed_slot_ids?: string[] };
+
+type TestState =
+  | "ready"
+  | "loading"
+  | "empty"
+  | "error_unauthorized"
+  | "error_conflict"
+  | "error_unavailable"
+  | "error_validation";
+
+const ROUTE_PATHS_BATCH_SIZE = 25;
+
+function mapTravelMode(
+  mode?: SlotDTO["travel_mode"]
+): "car" | "motorcycle" | "walking" {
+  if (mode === "foot-walking") return "walking";
+  if (mode === "driving-car") return "car";
+  return "motorcycle";
+}
+
+export function ItineraryResultScreen({ route, navigation }: Props) {
+  const { draft, updateDraft } = useTripDraft();
+  const { tripApi } = useAuth();
+
+  const paramTripId = route?.params?.tripId;
+  const tripId = paramTripId ?? draft.trip?.trip_id;
+  const selectedScenario = route?.params?.scenario ?? null;
+  const activeFooterTab = route?.params?.returnToChat ? "sessions" : "plan";
+
+  const [activeDayNumber, setActiveDayNumber] = useState<number>(1);
+  const [mapOpen, setMapOpen] = useState(route?.params?.initialTab === "map");
+  const [saveOpen, setSaveOpen] = useState(false);
+  const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null);
+  const [selectedDetailContext, setSelectedDetailContext] = useState<{
+    poi: PoiDisplayInfo;
+    slotId: string | null;
+  } | null>(null);
+  const [testState, setTestState] = useState<TestState>("ready");
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const hasMatchingDraftItinerary = Boolean(
+    draft.itinerary && (!paramTripId || draft.itinerary.trip_id === paramTripId)
+  );
+  const destinationId: DestinationId = toDestinationId(
+    (!selectedScenario && hasMatchingDraftItinerary
+      ? draft.itinerary?.destination_id
+      : undefined) ?? draft.destination?.destination_id
+  );
+  const [isHydrating, setIsHydrating] = useState<boolean>(
+    () => Boolean(!route?.params?.scenario && !hasMatchingDraftItinerary && tripId && tripApi.getTrip)
+  );
+  const [poiCatalogById, setPoiCatalogById] = useState<Record<string, PoiDisplayInfo>>({});
+  const [routePathsByKey, setRoutePathsByKey] = useState<RoutePathsOverride>({});
+  const [fetchedWeatherByKey, setFetchedWeatherByKey] = useState<Record<string, DayWeatherDTO>>({});
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [isDeletingPlan, setIsDeletingPlan] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
+  const [confirmConflict, setConfirmConflict] = useState(false);
+  const [serverRequiresAcknowledgement, setServerRequiresAcknowledgement] = useState(false);
+  const [acknowledgedVersion, setAcknowledgedVersion] = useState<number | null>(null);
+  const [completedSlotIds, setCompletedSlotIds] = useState<string[]>(
+    () => (draft.trip as (TripProfileResponseWithCompletion | null))?.completed_slot_ids ?? []
+  );
+  const hydratedTripIdRef = useRef<string | null>(null);
+  const [loadedTripState, setLoadedTrip] = useState<TripResponse | null>(null);
+  const loadedTrip = loadedTripState?.trip_id === tripId ? loadedTripState : null;
+  const [tripReviews, setTripReviews] = useState<TripReviews | null>(null);
+  const [tripAlerts, setTripAlerts] = useState<TripAlerts | null>(null);
+  const [tripSummary, setTripSummary] = useState<TripSummary | null>(null);
+  const [tripStatusState, setTripStatusState] = useState<"idle" | "loading" | "ready" | "unavailable">("idle");
+  const [tripStatusError, setTripStatusError] = useState<string | null>(null);
+  const [resolvingAlertId, setResolvingAlertId] = useState<string | null>(null);
+  const [completedUpdatingSlotId, setCompletedUpdatingSlotId] = useState<string | null>(null);
+  const [tripVersionState, setTripVersion] = useState<{ tripId: string; version: number } | null>(null);
+  const tripVersion = tripVersionState?.tripId === tripId ? tripVersionState?.version ?? null : null;
+  const [isEditingTitle, setIsEditingTitle] = useState(false);
+  const [editingTitle, setEditingTitle] = useState("");
+  const [isSavingTitle, setIsSavingTitle] = useState(false);
+  const [titleEditError, setTitleEditError] = useState<string | null>(null);
+  const [restrictedAreas, setRestrictedAreas] = useState<MapRestrictedAreaViewModel[]>([]);
+  const draftTripRef = useRef(draft.trip);
+  draftTripRef.current = draft.trip;
+
+  const itinerary: ItineraryResponse | null = useMemo(() => {
+    if (selectedScenario) {
+      return getItineraryFixture(selectedScenario, destinationId);
+    }
+    return hasMatchingDraftItinerary ? (draft.itinerary ?? null) : null;
+  }, [selectedScenario, destinationId, hasMatchingDraftItinerary, draft.itinerary]);
+
+  const days = useMemo(() => itinerary?.itinerary?.days || [], [itinerary]);
+  useEffect(() => {
+    if (!selectedScenario && tripId && itinerary && itinerary.trip_id === tripId) {
+      const { version } = itinerary;
+      setTripVersion((current) => ({ tripId, version: Math.max(current?.tripId === tripId ? current.version : 0, version) }));
+    }
+  }, [itinerary, selectedScenario, tripId]);
+  const needsAcknowledgement = Boolean(itinerary?.has_high_findings ||
+    tripReviews?.has_high_findings || serverRequiresAcknowledgement);
+  const acknowledged = acknowledgedVersion === itinerary?.version;
+
+  useEffect(() => {
+    setAcknowledgedVersion(null);
+    setServerRequiresAcknowledgement(false);
+    setConfirmConflict(false);
+    setConfirmError(null);
+  }, [tripId, itinerary?.version]);
+
+  const activeDayPlan = useMemo(
+    () => days.find((d) => d.day_number === activeDayNumber) || days[0],
+    [days, activeDayNumber]
+  );
+
+  const resolvedDayNumber = activeDayPlan?.day_number ?? 1;
+
+  useEffect(() => {
+    if (days.length === 0) {
+      if (activeDayNumber !== 1) {
+        setActiveDayNumber(1);
+      }
+      return;
+    }
+    const hasActiveDay = days.some((d) => d.day_number === activeDayNumber);
+    if (!hasActiveDay) {
+      setActiveDayNumber(days[0].day_number);
+    }
+  }, [days, activeDayNumber]);
+
+  useEffect(() => {
+    setSelectedSlotId(null);
+  }, [resolvedDayNumber, selectedScenario, destinationId]);
+
+  useEffect(() => {
+    if (selectedScenario || !tripId || !tripApi.getTrip) {
+      setIsHydrating(false);
+      return;
+    }
+    if (hydratedTripIdRef.current === tripId) {
+      setIsHydrating(false);
+      return;
+    }
+
+    let cancelled = false;
+    const blockingHydration = !hasMatchingDraftItinerary;
+    if (blockingHydration) {
+      setIsHydrating(true);
+      setTestState("ready");
+    }
+
+    void (async () => {
+      try {
+        const updatedTrip = await tripApi.getTrip!(tripId);
+        if (cancelled) return;
+        hydratedTripIdRef.current = tripId;
+        if (!updatedTrip || typeof updatedTrip !== "object" || !updatedTrip.trip_id) {
+          return;
+        }
+        setLoadedTrip(updatedTrip);
+        setTripVersion({ tripId, version: updatedTrip.version });
+        if (blockingHydration) {
+          setCompletedSlotIds(updatedTrip.completed_slot_ids ?? []);
+        }
+        const currentDraftTrip = draftTripRef.current;
+        const shouldSyncDraftTrip =
+          currentDraftTrip?.trip_id === updatedTrip.trip_id &&
+          (currentDraftTrip.title !== updatedTrip.title ||
+            currentDraftTrip.version !== updatedTrip.version);
+        const syncedDraftTrip = shouldSyncDraftTrip && currentDraftTrip
+          ? { ...currentDraftTrip, title: updatedTrip.title, version: updatedTrip.version }
+          : currentDraftTrip;
+        if (blockingHydration) {
+          const updatedItinerary = tripResponseToItineraryResponse(updatedTrip);
+          if (updatedItinerary) {
+            updateDraft({
+              itinerary: updatedItinerary,
+              trip: syncedDraftTrip
+            });
+          } else if (shouldSyncDraftTrip) {
+            updateDraft({ trip: syncedDraftTrip });
+          }
+        } else if (shouldSyncDraftTrip) {
+          updateDraft({ trip: syncedDraftTrip });
+        }
+      } catch (err) {
+        if (cancelled) return;
+        hydratedTripIdRef.current = tripId;
+        if (blockingHydration) {
+          if (err instanceof ApiClientError) {
+            if (err.kind === "unauthorized") setTestState("error_unauthorized");
+            else if (err.kind === "conflict") setTestState("error_conflict");
+            else setTestState("error_unavailable");
+          } else {
+            setTestState("error_unavailable");
+          }
+        }
+      } finally {
+        if (!cancelled && blockingHydration) {
+          setIsHydrating(false);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedScenario, hasMatchingDraftItinerary, tripId, tripApi, updateDraft]);
+
+  useEffect(() => {
+    if (selectedScenario || !tripId) {
+      setTripStatusState("idle");
+      return;
+    }
+    if (!tripApi.getTripReviews && !tripApi.getTripAlerts && !tripApi.getTripSummary) {
+      setTripStatusState("idle");
+      return;
+    }
+    setTripStatusState("loading");
+    setTripStatusError(null);
+    setTripReviews(null);
+    setTripAlerts(null);
+    setTripSummary(null);
+    const reviewRequest = tripApi.getTripReviews ? tripApi.getTripReviews(tripId) : Promise.resolve(null);
+    const alertRequest = tripApi.getTripAlerts ? tripApi.getTripAlerts(tripId, "open") : Promise.resolve(null);
+    const summaryRequest = tripApi.getTripSummary ? tripApi.getTripSummary(tripId) : Promise.resolve(null);
+    let cancelled = false;
+    void Promise.allSettled([reviewRequest, alertRequest, summaryRequest]).then(([review, alerts, summary]) => {
+      if (cancelled) return;
+      if (review.status === "fulfilled" && review.value) setTripReviews(review.value);
+      if (alerts.status === "fulfilled" && alerts.value) setTripAlerts(alerts.value);
+      if (summary.status === "fulfilled" && summary.value) setTripSummary(summary.value);
+      const rejected = [review, alerts, summary].filter((result) => result.status === "rejected");
+      setTripStatusError(rejected.length ? "Một số trạng thái chưa khả dụng." : null);
+      setTripStatusState("ready");
+    });
+    return () => { cancelled = true; };
+  }, [destinationId, selectedScenario, tripApi, tripId, itinerary?.version]);
+
+  useEffect(() => {
+    setPoiCatalogById({});
+    if (!tripApi.getDestinationPois) {
+      return;
+    }
+
+    let cancelled = false;
+
+    void (async () => {
+      try {
+        const catalog = await tripApi.getDestinationPois!(destinationId);
+        if (cancelled || !catalog?.items) return;
+
+        const nextMap: Record<string, PoiDisplayInfo> = {};
+        for (const item of catalog.items) {
+          const fallback = lookupCatalogPoi(destinationId, item.poi_id);
+          nextMap[item.poi_id] = mergeDestinationPoiSummary(destinationId, item, fallback);
+        }
+        setPoiCatalogById(nextMap);
+      } catch {
+        // Non-fatal: keep verified local catalog fallback without fabricating images
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [destinationId, tripApi]);
+
+  useEffect(() => {
+    setRestrictedAreas([]);
+    if (!tripApi.getDestinationRestrictions) {
+      return;
+    }
+
+    let cancelled = false;
+
+    void (async () => {
+      try {
+        const catalog = await tripApi.getDestinationRestrictions!(destinationId);
+        if (cancelled || !catalog?.items) return;
+        setRestrictedAreas(
+          catalog.items.map((item) => ({
+            areaId: item.area_id,
+            name: item.name,
+            warningLevel: item.warning_level ?? null,
+            warningDescription: item.warning_description ?? null,
+            geometryType: item.geometry_type,
+            center: item.center ? { lat: item.center.lat, lon: item.center.lon } : null,
+            radiusMeters: item.radius_meters ?? null,
+            polygon: item.polygon ? item.polygon.map((pt) => ({ lat: pt.lat, lon: pt.lon })) : null,
+            effectiveUntil: item.effective_until ?? null
+          }))
+        );
+      } catch {
+        // Non-fatal: map still renders stops and validator violations without zone overlays
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [destinationId, tripApi]);
+
+  useEffect(() => {
+    setRoutePathsByKey({});
+    if (!itinerary || !tripApi.getDestinationRoutePaths) {
+      return;
+    }
+
+    const itineraryDays = itinerary.itinerary?.days ?? [];
+    const seenLegs = new Set<string>();
+    const legs: DestinationRouteLegInput[] = [];
+
+    for (const day of itineraryDays) {
+      const slots = day.slots ?? [];
+      for (let idx = 0; idx < slots.length - 1; idx++) {
+        const fromSlot = slots[idx];
+        const toSlot = slots[idx + 1];
+        if (!fromSlot?.poi_id || !toSlot?.poi_id || fromSlot.poi_id === toSlot.poi_id) {
+          continue;
+        }
+        const mode: "walking" | "driving" =
+          toSlot.travel_mode === "driving-car" ? "driving" : "walking";
+        const dedupeKey = `${fromSlot.poi_id}->${toSlot.poi_id}:${mode}`;
+        if (seenLegs.has(dedupeKey)) {
+          continue;
+        }
+        seenLegs.add(dedupeKey);
+        legs.push({
+          from_poi_id: fromSlot.poi_id,
+          to_poi_id: toSlot.poi_id,
+          mode
+        });
+      }
+    }
+
+    if (legs.length === 0) {
+      return;
+    }
+
+    const batches: DestinationRouteLegInput[][] = [];
+    for (let i = 0; i < legs.length; i += ROUTE_PATHS_BATCH_SIZE) {
+      batches.push(legs.slice(i, i + ROUTE_PATHS_BATCH_SIZE));
+    }
+
+    let cancelled = false;
+
+    void (async () => {
+      try {
+        const responses = await Promise.allSettled(
+          batches.map((batch) => tripApi.getDestinationRoutePaths!(destinationId, batch))
+        );
+        if (cancelled) return;
+
+        const nextPaths: RoutePathsOverride = {};
+        for (const result of responses) {
+          if (result.status !== "fulfilled" || !result.value?.items) {
+            continue;
+          }
+          for (const item of result.value.items) {
+            if (item.path_status !== "verified") {
+              continue;
+            }
+            const waypoints = Array.isArray(item.route_coordinates)
+              ? item.route_coordinates
+                  .filter(
+                    (pair) =>
+                      Array.isArray(pair) &&
+                      pair.length >= 2 &&
+                      Number.isFinite(pair[0]) &&
+                      Number.isFinite(pair[1])
+                  )
+                  .map(([lat, lon]) => ({ lat, lon }))
+              : [];
+            if (
+              waypoints.length >= 2 ||
+              item.distance_m != null ||
+              item.travel_minutes != null
+            ) {
+              const legData: HydratedRouteLeg = {
+                waypoints,
+                distanceMeters: item.distance_m ?? null,
+                durationMinutes: item.travel_minutes ?? null,
+                source: item.source ?? null,
+                calculatedAt: item.calculated_at ?? null
+              };
+              const modeKey = `${item.from_poi_id}->${item.to_poi_id}:${item.mode}`;
+              const baseKey = `${item.from_poi_id}->${item.to_poi_id}`;
+              nextPaths[modeKey] = legData;
+              if (!(baseKey in nextPaths)) {
+                nextPaths[baseKey] = legData;
+              }
+            }
+          }
+        }
+        setRoutePathsByKey(nextPaths);
+      } catch {
+        // Non-fatal: keep straight unhydrated fallback when routing service is unavailable
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [destinationId, itinerary, tripApi]);
+
+  const activeDate = activeDayPlan?.date ?? null;
+  const embeddedDayWeather: DayWeatherDTO | null = useMemo(() => {
+    if (activeDayPlan?.weather) {
+      return activeDayPlan.weather;
+    }
+    if (activeDate && itinerary?.daily_weather?.[activeDate]) {
+      return itinerary.daily_weather[activeDate];
+    }
+    return null;
+  }, [activeDayPlan, activeDate, itinerary]);
+
+  useEffect(() => {
+    if (
+      !activeDate ||
+      embeddedDayWeather ||
+      !tripApi.getDestinationWeather ||
+      itinerary?.weather_status?.[activeDate] === "unavailable"
+    ) {
+      return;
+    }
+    const cacheKey = `${destinationId}:${activeDate}`;
+    if (fetchedWeatherByKey[cacheKey]) {
+      return;
+    }
+
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await tripApi.getDestinationWeather!(destinationId, activeDate);
+        if (cancelled || !res?.weather) return;
+        setFetchedWeatherByKey((prev) => ({
+          ...prev,
+          [cacheKey]: res.weather
+        }));
+      } catch {
+        // Non-fatal: keep honest WeatherDayInfo fallback
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    activeDate,
+    destinationId,
+    embeddedDayWeather,
+    fetchedWeatherByKey,
+    itinerary,
+    tripApi
+  ]);
+
+  const resolvedDayWeather: DayWeatherDTO | null =
+    embeddedDayWeather ??
+    (activeDate ? fetchedWeatherByKey[`${destinationId}:${activeDate}`] ?? null : null);
+
+  const resolvePoi = useCallback(
+    (poiId: string): PoiDisplayInfo | null =>
+      poiCatalogById[poiId] ?? lookupCatalogPoi(destinationId, poiId),
+    [poiCatalogById, destinationId]
+  );
+
+  const availableDays = useMemo(
+    () =>
+      days.map((d) => {
+        const parts = d.date.split("-");
+        const shortDate = parts.length === 3 ? `${parts[2]}/${parts[1]}` : d.date;
+        return {
+          dayNumber: d.day_number,
+          dateLabel: `Ngày ${d.day_number} (${shortDate})`
+        };
+      }),
+    [days]
+  );
+
+  const restrictionReviewSlots = useMemo(() => {
+    const slotIds = new Set<string>();
+    for (const report of tripReviews?.reports ?? []) {
+      for (const finding of report.findings) {
+        if (
+          finding.rule === "active_restriction" ||
+          finding.rule === "restricted_area" ||
+          finding.rule === "restricted_area_active"
+        ) {
+          slotIds.add(finding.slot_ref);
+        }
+      }
+    }
+    return slotIds;
+  }, [tripReviews]);
+
+  const mapViewModel = useMemo(
+    () =>
+      itinerary
+        ? buildMapViewModel(
+            itinerary,
+            resolvedDayNumber,
+            undefined,
+            poiCatalogById,
+            undefined,
+            routePathsByKey,
+            restrictedAreas
+          )
+        : null,
+    [itinerary, resolvedDayNumber, poiCatalogById, routePathsByKey, restrictedAreas]
+  );
+
+  const destinationNameVi =
+    (draft.destination?.destination_id === destinationId ? draft.destination.name_vi : undefined) ||
+    (destinationId === "nha-trang" ? "Nha Trang" : "Đà Lạt");
+
+  const dateRangeLabel =
+    days.length > 0
+      ? `${formatDate(days[0].date)} — ${formatDate(days[days.length - 1].date)}`
+      : "";
+
+  const handleRefresh = useCallback(async () => {
+    if (!tripId || !tripApi.getTrip) {
+      setIsRefreshing(false);
+      return;
+    }
+    setIsRefreshing(true);
+    try {
+      const updatedTrip = await tripApi.getTrip(tripId);
+      setLoadedTrip(updatedTrip);
+      setTripVersion({ tripId, version: updatedTrip.version });
+      setCompletedSlotIds(updatedTrip.completed_slot_ids ?? []);
+      const updatedItinerary = tripResponseToItineraryResponse(updatedTrip);
+      setConfirmConflict(false);
+      setConfirmError(null);
+      setAcknowledgedVersion(null);
+      updateDraft({
+        ...(updatedItinerary ? { itinerary: updatedItinerary } : {}),
+        trip: draft.trip?.trip_id === updatedTrip.trip_id
+          ? { ...draft.trip, title: updatedTrip.title, version: updatedTrip.version }
+          : draft.trip
+      });
+      setTestState("ready");
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        if (err.kind === "unauthorized") setTestState("error_unauthorized");
+        else if (err.kind === "conflict") setTestState("error_conflict");
+        else setTestState("error_unavailable");
+      } else {
+        setTestState("error_unavailable");
+      }
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [tripId, tripApi, updateDraft, draft.trip]);
+
+  const handleConfirmItinerary = useCallback(async () => {
+    if (!tripId || !itinerary || itinerary.status !== "draft" || !tripApi.confirmItinerary || confirming) return;
+    setConfirming(true);
+    setConfirmError(null);
+    try {
+      if (needsAcknowledgement && !acknowledged) {
+        setConfirmError("Hãy đọc các lưu ý và xác nhận trước khi lưu lịch trình.");
+        return;
+      }
+      const confirmedTrip = needsAcknowledgement
+        ? await tripApi.confirmItinerary(tripId, itinerary.version, true)
+        : await tripApi.confirmItinerary(tripId, itinerary.version);
+      const confirmedItinerary = tripResponseToItineraryResponse(confirmedTrip);
+      updateDraft({
+        itinerary: confirmedItinerary,
+        trip: draft.trip?.trip_id === confirmedTrip.trip_id
+          ? { ...draft.trip, version: confirmedTrip.version }
+          : draft.trip
+      });
+      navigateFooterTab(navigation, "explore", activeFooterTab);
+    } catch (err) {
+      const clientError = asApiClientError(err);
+      if (clientError.kind === "conflict" && clientError.message === "High review findings require explicit acknowledgement") {
+        setServerRequiresAcknowledgement(true);
+        setAcknowledgedVersion(null);
+        setConfirmError("Lịch trình có lưu ý quan trọng cần bạn đọc và xác nhận trước khi lưu.");
+      } else {
+        setConfirmConflict(clientError.kind === "conflict");
+        setConfirmError(clientError.kind === "conflict" ? "Chưa thể xác nhận bản đang hiển thị. Hãy tải lại lịch trình mới nhất, kiểm tra rồi bấm lưu lại." : "Không thể lưu lịch trình. Hãy thử lại.");
+      }
+    } finally {
+      setConfirming(false);
+    }
+  }, [tripId, itinerary, tripApi, confirming, updateDraft, draft.trip, navigation, needsAcknowledgement, acknowledged, activeFooterTab]);
+
+  const handleRetryFromError = useCallback(() => {
+    setTestState("ready");
+    if (!itinerary && !selectedScenario && tripId && tripApi.getTrip) {
+      setIsHydrating(true);
+      void handleRefresh().finally(() => {
+        setIsHydrating(false);
+      });
+    }
+  }, [itinerary, selectedScenario, tripId, tripApi.getTrip, handleRefresh]);
+
+  const handleSelectSlot = useCallback((slotId: string) => {
+    setSelectedSlotId(slotId);
+  }, []);
+
+  const handleEditSlot = useCallback((slotId: string) => {
+    if (!tripId || selectedScenario) return;
+    navigation.navigate("ItineraryEdit", { tripId, slotId, dayNumber: resolvedDayNumber });
+  }, [navigation, resolvedDayNumber, selectedScenario, tripId]);
+
+  const handleOpenDetailBySlotId = useCallback(
+    (slotId: string) => {
+      const matchedSlot = activeDayPlan?.slots.find((s) => s.slot_id === slotId);
+      if (!matchedSlot) return;
+      const poi = resolvePoi(matchedSlot.poi_id) ?? {
+        poi_id: matchedSlot.poi_id,
+        destination_id: toDestinationId(matchedSlot.destination_id || destinationId),
+        name_vi: matchedSlot.poi_name || matchedSlot.poi_id,
+        name_en: "",
+        category: "sightseeing",
+        lat: Number.NaN,
+        lon: Number.NaN,
+        opening_hours: matchedSlot.opening_hours ?? null,
+        opening_hours_status: matchedSlot.opening_hours_status ?? "unverified",
+        ticket_price_vnd: matchedSlot.price_status === "verified" ? matchedSlot.cost_vnd ?? null : null,
+        price_status: matchedSlot.price_status ?? "unverified",
+        avg_visit_minutes: null,
+        tags: [],
+        source_url: matchedSlot.cost_source ?? null,
+        license: null,
+        verified_at: ""
+      };
+      setSelectedDetailContext({ poi, slotId });
+    },
+    [activeDayPlan, destinationId, resolvePoi]
+  );
+
+  const handleLocateOnMapFromSheet = useCallback(
+    (poi: PoiDisplayInfo) => {
+      const targetSlotId =
+        selectedDetailContext?.slotId ??
+        activeDayPlan?.slots.find((s) => s.poi_id === poi.poi_id)?.slot_id ??
+        null;
+      if (targetSlotId) {
+        setSelectedSlotId(targetSlotId);
+      }
+      setSelectedDetailContext(null);
+    },
+    [selectedDetailContext, activeDayPlan]
+  );
+
+  const handleConfirmDeletePlan = useCallback(async () => {
+    if (!tripId || !tripApi.deleteTrip || isDeletingPlan) return;
+    setIsDeletingPlan(true);
+    setDeleteError(null);
+    try {
+      await tripApi.deleteTrip(tripId);
+      setIsDeleteModalOpen(false);
+      if (draft.trip?.trip_id === tripId || draft.itinerary?.trip_id === tripId) {
+        updateDraft({ trip: null, itinerary: null });
+      }
+      navigation.navigate("PlansList");
+    } catch {
+      setDeleteError("Không thể xóa kế hoạch. Vui lòng thử lại.");
+    } finally {
+      setIsDeletingPlan(false);
+    }
+  }, [tripId, tripApi, isDeletingPlan, draft.trip, draft.itinerary, updateDraft, navigation]);
+
+  const handleResolveTripAlert = useCallback(async (alertId: string) => {
+    if (!tripId || !tripApi.resolveTripAlert || resolvingAlertId) return;
+    setResolvingAlertId(alertId);
+    try {
+      const resolved = await tripApi.resolveTripAlert(tripId, alertId, { status: "resolved" });
+      setTripAlerts((current) => current ? { items: current.items.map((item) => item.trip_alert_id === resolved.trip_alert_id ? resolved : item) } : current);
+    } catch (error) {
+      setTripStatusError(asApiClientError(error).message || "Không thể cập nhật cảnh báo.");
+    } finally {
+      setResolvingAlertId(null);
+    }
+  }, [resolvingAlertId, tripApi, tripId]);
+
+  const handleToggleCompletedSlot = useCallback(async (slotId: string, completed: boolean) => {
+    if (!tripId || !itinerary || !tripApi.updateCompletedSlots || completedUpdatingSlotId) return;
+    setCompletedUpdatingSlotId(slotId);
+    try {
+      const response = await tripApi.updateCompletedSlots(tripId, {
+        completed,
+        expected_version: tripVersion ?? itinerary.version,
+        slot_id: slotId
+      });
+      setCompletedSlotIds(response.completed_slot_ids);
+      setTripVersion({ tripId, version: response.version });
+      if (draft.trip?.trip_id === tripId) updateDraft({ trip: { ...draft.trip, version: response.version } });
+    } catch (error) {
+      setTripStatusError(asApiClientError(error).kind === "conflict" ? "Lịch trình đã thay đổi. Hãy tải lại trước khi cập nhật điểm đã đi." : "Chưa cập nhật được điểm đã đi. Hãy thử lại.");
+    } finally {
+      setCompletedUpdatingSlotId(null);
+    }
+  }, [completedUpdatingSlotId, draft.trip, itinerary, tripApi, tripId, tripVersion, updateDraft]);
+
+  const canEditTitle = Boolean(tripId && !selectedScenario);
+  const draftTrip = draft.trip;
+  const planTitle = canEditTitle
+    ? loadedTrip?.title ||
+      (draftTrip && draftTrip.trip_id === tripId ? draftTrip.title : undefined) ||
+      `Chuyến đi ${destinationNameVi}`
+    : destinationNameVi;
+
+  const cancelTitleEdit = () => {
+    setIsEditingTitle(false);
+    setTitleEditError(null);
+  };
+
+  const handleSaveTitle = useCallback(async () => {
+    if (!tripId || isSavingTitle) return;
+    const trimmed = editingTitle.trim();
+    if (!trimmed) {
+      setTitleEditError("Tên kế hoạch không được để trống.");
+      return;
+    }
+    if (!tripApi.updateTripTitle) {
+      setTitleEditError("Chức năng đổi tên hiện chưa sẵn sàng.");
+      return;
+    }
+    const expectedVersion =
+      tripVersion ??
+      loadedTrip?.version ??
+      (draftTrip && draftTrip.trip_id === tripId ? draftTrip.version : undefined) ??
+      itinerary?.version ??
+      1;
+    setIsSavingTitle(true);
+    setTitleEditError(null);
+    try {
+      const updatedTrip = await tripApi.updateTripTitle(tripId, {
+        expected_version: expectedVersion,
+        title: trimmed
+      });
+      setLoadedTrip(updatedTrip);
+      setTripVersion({ tripId, version: updatedTrip.version });
+      if (draftTrip?.trip_id === updatedTrip.trip_id) {
+        updateDraft({
+          trip: {
+            ...draftTrip,
+            title: updatedTrip.title,
+            version: updatedTrip.version
+          }
+        });
+      }
+      setIsEditingTitle(false);
+      setEditingTitle("");
+    } catch (err) {
+      const clientError = asApiClientError(err);
+      if (clientError.kind === "conflict") {
+        setTitleEditError("Kế hoạch vừa thay đổi. Hãy tải lại rồi thử đổi tên lại.");
+      } else if (clientError.kind === "validation_error") {
+        setTitleEditError("Tên kế hoạch không hợp lệ (1-255 ký tự).");
+      } else if (clientError.kind === "unauthorized") {
+        setTitleEditError("Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.");
+      } else {
+        setTitleEditError("Chưa lưu được tên kế hoạch. Hãy thử lại.");
+      }
+    } finally {
+      setIsSavingTitle(false);
+    }
+  }, [
+    draftTrip,
+    editingTitle,
+    isSavingTitle,
+    itinerary?.version,
+    loadedTrip?.version,
+    tripApi,
+    tripId,
+    tripVersion,
+    updateDraft
+  ]);
+
+  if (testState === "loading" || isHydrating) {
+    return (
+      <SafeAreaView edges={["top", "bottom"]} style={styles.root}>
+        <ScreenLoader label="Đang tải và tối ưu lịch trình AI..." />
+      </SafeAreaView>
+    );
+  }
+
+  const backToPlans = () => navigation.navigate("PlansList");
+  const returnToChat = route.params?.returnToChat && navigation.canGoBack?.();
+  const backLabel = returnToChat ? "Quay lại" : "Về danh sách kế hoạch";
+  const handleBack = returnToChat ? () => navigation.goBack() : backToPlans;
+  /** Rebuild the in-memory draft from the saved trip so profile/planner screens act on this trip. */
+  const hydrateDraftFromLoadedTrip = () => {
+    if (!loadedTrip) return;
+    const matchingPlan = draft.itinerary?.trip_id === loadedTrip.trip_id &&
+      draft.itinerary.version === loadedTrip.version ? draft.itinerary : null;
+    if (draft.trip?.trip_id === loadedTrip.trip_id && draft.trip.version > loadedTrip.version) return;
+    updateDraft({
+      ...(draft.trip?.trip_id !== loadedTrip.trip_id ? {
+        additionalAnswer: "", clarificationAnswers: {}, selectedSuggestionIds: [],
+        planningMemorySelection: null, submittedRequest: null, tripSuggestions: null
+      } : {}),
+      itinerary: matchingPlan?.planning_profile ? matchingPlan : tripResponseToItineraryResponse(loadedTrip) ?? matchingPlan,
+      trip: {
+        trip_id: loadedTrip.trip_id,
+        destination_id: loadedTrip.destination_id,
+        profile: loadedTrip.profile as TripProfileResponse["profile"],
+        status: "ready_for_plan",
+        title: loadedTrip.title,
+        version: loadedTrip.version,
+        agent_session_id: null,
+        run_id: "",
+        clarification_questions: []
+      }
+    });
+  };
+  const openProfileEditor = () => {
+    hydrateDraftFromLoadedTrip();
+    navigation.navigate("TripProfileSummary");
+  };
+  const errorCopy: Partial<Record<TestState, { title: string; message: string; action: string }>> = {
+    error_unauthorized: { title: "Cần đăng nhập lại", message: "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại để xem lịch trình.", action: "Thử lại" },
+    error_conflict: { title: "Lịch trình vừa thay đổi", message: "Lịch trình đã được cập nhật ở nơi khác. Hãy tải bản mới nhất.", action: "Tải bản mới nhất" },
+    error_unavailable: { title: "Chưa tải được lịch trình", message: "Dịch vụ tạm thời không khả dụng. Lịch trình của bạn vẫn được giữ nguyên.", action: "Thử lại" },
+    error_validation: { title: "Dữ liệu chuyến đi chưa hợp lệ", message: "Thông tin chuyến đi chưa đủ để hiển thị lịch trình.", action: "Thử lại" }
+  };
+  const stateError = errorCopy[testState];
+  if (stateError) {
+    return (
+      <SafeAreaView edges={["top", "bottom"]} style={[styles.root, styles.statePad]}>
+        <ScreenHeader backLabel={backLabel} onBack={handleBack} title="Lịch trình" />
+        <RetryState actionLabel={stateError.action} message={stateError.message} onRetry={handleRetryFromError} title={stateError.title} />
+      </SafeAreaView>
+    );
+  }
+
+  if (testState === "empty" || !itinerary || days.length === 0) {
+    const resumeTrip = loadedTrip ?? null;
+    const resumePlanning = () => {
+      hydrateDraftFromLoadedTrip();
+      if (tripId) navigation.navigate("TripProfileSummary");
+    };
+    const destinationName = resumeTrip?.destination_id === "nha-trang" ? "Nha Trang" : resumeTrip?.destination_id === "da-lat" ? "Đà Lạt" : null;
+    return (
+      <SafeAreaView edges={["top", "bottom"]} style={[styles.root, styles.statePad]}>
+        <ScreenHeader backLabel={backLabel} onBack={handleBack} subtitle={destinationName ?? undefined} title={resumeTrip?.title ?? "Kế hoạch nháp"} />
+        <View style={styles.emptyWrapper} testID="itinerary-continue-planning">
+          <EmptyState
+            Icon={FilePen}
+            actionLabel={tripId ? "Tiếp tục lập lịch trình" : "Về danh sách kế hoạch"}
+            message="Chuyến đi này mới có thông tin cơ bản. Tiếp tục để AI tạo lịch trình chi tiết."
+            onRetry={tripId ? resumePlanning : backToPlans}
+            title="Tiếp tục lập kế hoạch"
+            tone="primary"
+          />
+          {tripId ? <AppButton fullWidth={false} icon={UserPen} label="Sửa hồ sơ chuyến đi" onPress={openProfileEditor} variant="outline" /> : null}
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  const validationSummary: ValidationSummaryContract = {
+    total_cost_vnd: itinerary.validation?.summary?.total_cost_vnd ?? 0,
+    has_incomplete_budget: itinerary.validation?.summary?.has_incomplete_budget ?? false,
+    budget_limit_vnd: null,
+    total_activity_minutes: itinerary.validation?.summary?.total_activity_minutes ?? {},
+    total_walking_distance_m: itinerary.validation?.summary?.total_walking_distance_m ?? {},
+    unverified_walking_legs: itinerary.validation?.summary?.unverified_walking_legs ?? 0
+  };
+
+  const violations: ViolationContract[] = (itinerary.validation?.violations ?? []).map((v) => ({
+    rule: v.rule,
+    severity: v.severity,
+    slot_ref: v.slot_ref ?? null,
+    message: v.message,
+    suggestion: v.suggestion ?? null
+  }));
+
+  const isWeatherAvailable = Boolean(
+    activeDayPlan && itinerary.weather_status?.[activeDayPlan.date] === "available"
+  );
+
+  const weatherDayInfo = {
+    status: (isWeatherAvailable ? "ok" : "unavailable") as "ok" | "unavailable",
+    temp_c: null,
+    condition_vi: isWeatherAvailable
+      ? "Dự báo thời tiết khả dụng"
+      : "Không có dự báo thời tiết",
+    humidity_pct: null,
+    precipitation_mm_3h: null,
+    source: "Open-Meteo",
+    verified_at: null,
+    error_detail: isWeatherAvailable ? null : "Không nhận được phản hồi từ Open-Meteo",
+    next_action_vi: isWeatherAvailable
+      ? null
+      : "Hành động tiếp theo: Thử tải lại dự báo hoặc ưu tiên điểm tham quan trong nhà"
+  };
+
+  const routingNotice = {
+    status: (validationSummary.unverified_walking_legs > 0 ? "unavailable" : "ok") as "ok" | "unavailable",
+    source: mapViewModel?.attribution.routing || "Dịch vụ định tuyến",
+    verified_at: null,
+    message_vi: validationSummary.unverified_walking_legs > 0 ? "Khoảng cách/tuyến đường chưa xác minh" : null,
+    next_action_vi: validationSummary.unverified_walking_legs > 0
+      ? "Hành động tiếp theo: Kiểm tra lộ trình thực tế tại điểm đến hoặc chọn phương tiện taxi/xe máy"
+      : null
+  };
+
+  const canEdit = Boolean(tripId && !selectedScenario);
+  const dayStops = activeDayPlan?.slots ?? [];
+  const dayDistanceM = validationSummary.total_walking_distance_m[resolvedDayNumber];
+  const routeSummary = `${dayStops.length} điểm${validationSummary.unverified_walking_legs > 0 || dayDistanceM === undefined ? "" : ` · ${formatKm(dayDistanceM)}`}`;
+  const weatherTemp = resolvedDayWeather?.status === "available" ? resolvedDayWeather.temp_max_c ?? resolvedDayWeather.temp_min_c ?? null : null;
+  const weatherBadge = weatherTemp !== null && weatherTemp !== undefined ? `${Math.round(weatherTemp)}°C · ${resolvedDayWeather?.source ?? "Open-Meteo"}` : "Chưa có dự báo";
+  const costBadge = validationSummary.has_incomplete_budget || !validationSummary.total_cost_vnd ? "Chi phí: chưa đủ dữ liệu" : `Chi phí ${validationSummary.total_cost_vnd.toLocaleString("vi-VN")} ₫`;
+  const mapStops: TripMapStop[] = dayStops.map((slot) => ({
+    slotId: slot.slot_id,
+    title: resolvePoi(slot.poi_id)?.name_vi || slot.poi_name || "Điểm chưa có tên",
+    startTime: slot.start_time.slice(0, 5),
+    endTime: slot.end_time.slice(0, 5),
+    completed: completedSlotIds.includes(slot.slot_id)
+  }));
+  const isDraft = itinerary.status === "draft" && !selectedScenario;
+  const showWeatherBanner = weatherDayInfo.status === "unavailable" || routingNotice.status === "unavailable";
+
+  const titleNode = isEditingTitle ? (
+    <View style={styles.titleEditRow}>
+      <TextInput
+        accessibilityLabel="Tên kế hoạch"
+        autoFocus
+        editable={!isSavingTitle}
+        maxLength={255}
+        onChangeText={(text) => {
+          setEditingTitle(text);
+          if (titleEditError) setTitleEditError(null);
+        }}
+        onSubmitEditing={() => void handleSaveTitle()}
+        returnKeyType="done"
+        style={styles.titleInput}
+        testID="itinerary-title-input"
+        value={editingTitle}
+      />
+      <Pressable accessibilityLabel="Hủy đổi tên" accessibilityRole="button" disabled={isSavingTitle} onPress={cancelTitleEdit} style={styles.titleIconButton} testID="itinerary-title-cancel-btn">
+        <X color={tokens.color.muted} size={16} strokeWidth={2.2} />
+      </Pressable>
+      <Pressable accessibilityLabel="Lưu tên kế hoạch" accessibilityRole="button" disabled={isSavingTitle} onPress={() => void handleSaveTitle()} style={[styles.titleIconButton, styles.titleSaveButton]} testID="itinerary-title-save-btn">
+        {isSavingTitle ? <ActivityIndicator color={tokens.color.white} size="small" /> : <Check color={tokens.color.white} size={16} strokeWidth={2.2} />}
+      </Pressable>
+    </View>
+  ) : canEditTitle ? (
+    <Pressable
+      accessibilityHint="Nhấn để đổi tên kế hoạch"
+      accessibilityLabel="Đổi tên kế hoạch"
+      accessibilityRole="button"
+      onPress={() => {
+        setIsEditingTitle(true);
+        setEditingTitle(planTitle);
+        setTitleEditError(null);
+      }}
+      hitSlop={6}
+      style={styles.titlePress}
+      testID="itinerary-title-edit-btn"
+    >
+      <Text numberOfLines={1} style={styles.destinationTitle}>{planTitle}</Text>
+    </Pressable>
+  ) : (
+    <Text numberOfLines={1} style={styles.destinationTitle}>{destinationNameVi}</Text>
+  );
+
+  return (
+    <SafeAreaView edges={["top", "bottom"]} style={styles.root} testID="itinerary-result-screen">
+      <View style={styles.body}>
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          refreshControl={<RefreshControl onRefresh={() => void handleRefresh()} refreshing={isRefreshing} />}
+          style={styles.scrollBody}
+        >
+          {/* `.top`: back · mono date range + title · assistant */}
+          <View style={styles.topNav}>
+            <Pressable accessibilityLabel={backLabel} accessibilityRole="button" hitSlop={8} onPress={handleBack} style={styles.iconButton} testID="itinerary-back-to-plans">
+              <ChevronLeft color={tokens.color.ink} size={22} strokeWidth={1.9} />
+            </Pressable>
+            <View style={styles.navTitles}>
+              {dateRangeLabel ? <MonoLabel style={styles.dateSubtitle}>{shortDateRange(days[0].date, days[days.length - 1].date)}</MonoLabel> : null}
+              {titleNode}
+              {isEditingTitle && titleEditError ? <Text style={styles.titleEditError}>{titleEditError}</Text> : null}
+            </View>
+            {canEdit ? (
+              <Pressable accessibilityLabel="Mở trợ lý chuyến đi" accessibilityRole="button" onPress={() => navigation.navigate("TripCompanion", { tripId: tripId!, destinationId })} style={styles.iconButton} testID="trip-assistant-entry">
+                <MessageSquare color={tokens.color.ink} size={22} strokeWidth={1.9} />
+              </Pressable>
+            ) : null}
+          </View>
+
+          {/* Day tabs: mono `NGÀY 01` with an ink underline, plus the map tab */}
+          {availableDays.length > 0 ? (
+            <View accessibilityRole="tablist" style={styles.dayTabs}>
+              {availableDays.map((day) => {
+                const active = day.dayNumber === resolvedDayNumber;
+                return (
+                  <Pressable accessibilityLabel={day.dateLabel} accessibilityRole="tab" accessibilityState={{ selected: active }} key={day.dayNumber} onPress={() => setActiveDayNumber(day.dayNumber)} style={[styles.dayTab, active && styles.dayTabActive]} testID={`day-tab-${day.dayNumber}`}>
+                    <MonoLabel style={styles.dayTabLabel}>Ngày</MonoLabel>
+                    <Text style={[styles.dayTabNumber, active && styles.dayTabNumberActive]}>{String(day.dayNumber).padStart(2, "0")}</Text>
+                  </Pressable>
+                );
+              })}
+              {mapViewModel ? (
+                <Pressable accessibilityLabel="Xem bản đồ lịch trình" accessibilityRole="button" onPress={() => setMapOpen(true)} style={styles.dayTab} testID="open-trip-map">
+                  <MonoLabel color={tokens.color.green} style={styles.dayTabLabel}>Xem</MonoLabel>
+                  <MapIcon color={tokens.color.green} size={22} strokeWidth={1.9} />
+                </Pressable>
+              ) : null}
+            </View>
+          ) : null}
+
+          {activeDayPlan ? (
+            <>
+              <MonoLabel>{`Ngày ${String(activeDayPlan.day_number).padStart(2, "0")} · ${destinationNameVi}`}</MonoLabel>
+              <Text accessibilityRole="header" style={styles.dayTitle}>{longDateLabel(activeDayPlan.date)}</Text>
+              <View style={styles.dayBadges}>
+                <Badge Icon={Cloud} label={weatherBadge} style={styles.shadowBadge} tone="white" />
+                <Badge Icon={Route} label={routeSummary} style={styles.shadowBadge} tone="white" />
+                <Badge Icon={Wallet} label={costBadge} style={styles.shadowBadge} tone="white" />
+              </View>
+            </>
+          ) : null}
+
+          {isDraft ? (
+            <Pressable accessibilityRole="button" onPress={() => setSaveOpen(true)} style={styles.draftCard} testID="open-save-itinerary">
+              <View style={styles.draftIcon}><ShieldCheck color={tokens.color.lime} size={21} strokeWidth={1.9} /></View>
+              <View style={styles.draftCopy}>
+                <Text style={styles.draftTitle}>Bản nháp · chưa lưu</Text>
+                <Text style={styles.draftText}>Xem lưu ý của 3 người kiểm tra rồi lưu lịch trình.</Text>
+              </View>
+              <ChevronRight color={tokens.color.lime} size={22} strokeWidth={1.9} />
+            </Pressable>
+          ) : null}
+
+          {tripStatusState === "loading" ? <View style={styles.gapTop}><StatusRow label="Đang cập nhật trạng thái chuyến đi" variant="info" /></View> : null}
+          {tripStatusError ? <View style={styles.gapTop}><StatusRow label={tripStatusError} consequence="Bạn vẫn có thể xem lịch trình" /></View> : null}
+          {tripSummary?.is_stale ? <View style={styles.gapTop}><StatusRow label="Tóm tắt chuyến đi chưa cập nhật" consequence="Lịch trình hiện tại vẫn là nguồn chính" /></View> : null}
+          {tripAlerts?.items.map((alert: TripAlert) => <View key={alert.trip_alert_id} style={styles.gapTop}><TripAlertRow alert={alert} onResolve={handleResolveTripAlert} resolving={resolvingAlertId === alert.trip_alert_id} /></View>)}
+          {!isDraft && tripReviews ? <View style={styles.gapTop}><ReviewSummary onSelectSlot={handleSelectSlot} reviews={tripReviews} /></View> : null}
+          {showWeatherBanner ? <View style={styles.gapTop}><WeatherAndToolBanner dayWeather={resolvedDayWeather} destinationName={destinationNameVi} routingNotice={routingNotice} weather={weatherDayInfo} /></View> : null}
+
+          {/* `.tl` timeline: time header, stop card, transit line */}
+          <View style={styles.timeline}>
+            <View style={styles.timelineDash} />
+            {dayStops.map((slot, index) => {
+              const poi = resolvePoi(slot.poi_id);
+              const isSlotSelected = selectedSlotId === slot.slot_id;
+              const isCompleted = completedSlotIds.includes(slot.slot_id);
+              const prevSlot = index > 0 ? dayStops[index - 1] : null;
+              const rawOverride = prevSlot ? routePathsByKey[`${prevSlot.poi_id}->${slot.poi_id}`] : undefined;
+              const hydratedLeg = rawOverride && !Array.isArray(rawOverride) ? rawOverride : null;
+              const slotContract: SlotContract = {
+                slot_role: slot.slot_role ?? null,
+                slot_id: slot.slot_id,
+                poi_id: slot.poi_id,
+                poi_name: slot.poi_name ?? null,
+                destination_id: destinationId,
+                start_time: slot.start_time.slice(0, 5),
+                end_time: slot.end_time.slice(0, 5),
+                travel_minutes_from_prev: slot.travel_minutes_from_prev ?? null,
+                walking_distance_m_from_prev: slot.walking_distance_m_from_prev ?? null,
+                travel_distance_m_from_prev: slot.travel_distance_m_from_prev ?? null,
+                travel_mode: mapTravelMode(slot.travel_mode),
+                route_status: slot.travel_status === "unverified" || slot.travel_minutes_from_prev == null ? "unverified" : "verified",
+                route_source: hydratedLeg?.source ?? null,
+                route_verified_at: hydratedLeg?.calculatedAt ?? null,
+                cost_vnd: slot.cost_vnd ?? null,
+                cost_source: slot.cost_source ?? null,
+                price_status: slot.price_status === "unverified" || slot.cost_vnd == null ? "unverified" : "verified",
+                is_outdoor: slot.is_outdoor ?? true,
+                opening_hours: slot.opening_hours ?? null,
+                opening_hours_status: slot.opening_hours_status === "unverified" || slot.opening_hours == null ? "unverified" : "verified",
+                note: slot.note ?? null
+              };
+              const titleVi = poi?.name_vi || slot.poi_name || slot.poi_id;
+              return (
+                <View key={slot.slot_id}>
+                  {index > 0 ? <TransitPill hydratedDistanceMeters={hydratedLeg?.distanceMeters ?? null} hydratedDurationMinutes={hydratedLeg?.durationMinutes ?? null} slot={slotContract} /> : null}
+                  <View style={styles.tlh}>
+                    <View style={[styles.tlDot, (isCompleted || (index === 0 && !completedSlotIds.length)) && styles.tlDotOn]} />
+                    <MonoLabel color={tokens.color.ink}>{slotContract.start_time}</MonoLabel>
+                    <View style={styles.tlLine} />
+                    {canEdit ? (
+                      <Pressable
+                        accessibilityLabel={isCompleted ? `${titleVi} đã hoàn tất` : `Đánh dấu đã đi ${titleVi}`}
+                        accessibilityRole="checkbox"
+                        accessibilityState={{ checked: isCompleted }}
+                        hitSlop={10}
+                        onPress={() => void handleToggleCompletedSlot(slot.slot_id, !isCompleted)}
+                        style={[styles.tlCheck, isCompleted && styles.tlCheckOn]}
+                        testID={`slot-complete-btn-${slot.slot_id}`}
+                      >
+                        {isCompleted ? <Check color={tokens.color.white} size={14} strokeWidth={2.4} /> : null}
+                      </Pressable>
+                    ) : null}
+                  </View>
+                  <TimelineSlotCard
+                    hasRestrictionFinding={restrictionReviewSlots.has(slot.slot_id)}
+                    isCompleted={isCompleted}
+                    isSelected={isSlotSelected}
+                    onEdit={canEdit ? handleEditSlot : undefined}
+                    onOpenDetail={(detailPoi) => setSelectedDetailContext({ poi: detailPoi, slotId: slot.slot_id })}
+                    orderNumber={index + 1}
+                    poi={poi}
+                    slot={slotContract}
+                    violations={violations}
+                  />
+                </View>
+              );
+            })}
+          </View>
+
+          {!isDraft ? <ViolationBanner defaultExpanded={false} onSelectSlot={handleSelectSlot} plannerRoundsExhausted={itinerary.planner_rounds >= 4} plannerRoundsUsed={itinerary.planner_rounds} validationStatus={itinerary.validation_status} violations={violations} /> : null}
+
+          {canEdit ? (
+            <>
+              <View style={styles.actionGrid} testID="itinerary-quick-actions">
+                <ActionCell Icon={Ticket} label="Đặt chỗ giả lập" onPress={() => navigation.navigate("Booking", { tripId: tripId! })} tone="lime" />
+                <ActionCell Icon={TriangleAlert} label="Báo sự cố" onPress={() => navigation.navigate("IncidentReport", { tripId, destinationId })} tone="red" />
+                <ActionCell Icon={BookOpen} label="Hỏi đáp có nguồn" onPress={() => navigation.navigate("TripAssistant", { tripId: tripId!, destinationId })} tone="green" />
+                <ActionCell Icon={Activity} label="Tiến trình xử lý" onPress={() => navigation.navigate("TraceSummary", { tripId, destinationId })} tone="neutral" />
+                <ActionCell Icon={UserPen} label="Sửa hồ sơ" onPress={openProfileEditor} testID="edit-trip-profile-btn" tone="sky" />
+                <ActionCell Icon={RefreshCw} label="Tối ưu lại lịch" onPress={() => navigation.navigate("ItineraryEdit", { tripId: tripId!, initialMode: "replan" })} testID="replan-itinerary-entry" tone="clay" />
+              </View>
+              <Pressable accessibilityLabel="Xóa kế hoạch" accessibilityRole="button" onPress={() => { setDeleteError(null); setIsDeleteModalOpen(true); }} style={styles.deletePlanButton} testID="delete-plan-button">
+                <Trash2 color={tokens.color.red} size={16} strokeWidth={1.9} />
+                <Text style={styles.deletePlanButtonText}>Xóa kế hoạch</Text>
+              </Pressable>
+            </>
+          ) : null}
+        </ScrollView>
+
+        {canEdit ? (
+          <Pressable accessibilityLabel="Chỉnh sửa kế hoạch" accessibilityRole="button" onPress={() => navigation.navigate("ItineraryEdit", { tripId: tripId!, dayNumber: resolvedDayNumber, initialMode: "note" })} style={styles.editFab} testID="edit-plan-header-btn">
+            <Pencil color={tokens.color.ink} size={16} strokeWidth={1.9} />
+            <Text style={styles.editFabText}>Chỉnh sửa</Text>
+          </Pressable>
+        ) : null}
+      </View>
+
+      {mapViewModel ? (
+        <TripMapScreen
+          dayNumber={resolvedDayNumber}
+          model={mapViewModel}
+          onClose={() => setMapOpen(false)}
+          onOpenDetail={(slotId) => { setMapOpen(false); handleOpenDetailBySlotId(slotId); }}
+          onOptimize={canEdit ? () => { setMapOpen(false); navigation.navigate("ItineraryEdit", { tripId: tripId!, initialMode: "replan" }); } : undefined}
+          onSelectSlot={handleSelectSlot}
+          selectedSlotId={selectedSlotId}
+          stops={mapStops}
+          summary={routeSummary}
+          visible={mapOpen}
+        />
+      ) : null}
+
+      {/* 13-luu-lich-trinh-3-nguoi-kiem-tra */}
+      <Modal animationType="slide" onRequestClose={() => setSaveOpen(false)} presentationStyle="fullScreen" visible={saveOpen && isDraft}>
+        <SafeAreaView edges={["top", "bottom"]} style={styles.root} testID="save-itinerary-screen">
+          <ScrollView contentContainerStyle={styles.scrollContent}>
+            <View style={styles.topNav}>
+              <Pressable accessibilityLabel="Quay lại lịch trình" accessibilityRole="button" onPress={() => setSaveOpen(false)} style={styles.iconButton}>
+                <ChevronLeft color={tokens.color.ink} size={22} strokeWidth={1.9} />
+              </Pressable>
+              <View style={styles.navTitles}>
+                <MonoLabel style={styles.dateSubtitle}>Bản nháp</MonoLabel>
+                <Text style={styles.destinationTitle}>Lưu lịch trình</Text>
+              </View>
+            </View>
+            <Text style={styles.saveHeadline}><Text style={styles.saveHeadlineBold}>3 người kiểm tra</Text>{"\n"}đã đọc lịch trình</Text>
+            <Text style={styles.saveLead}>Hãy đọc các lưu ý và xác nhận trước khi lưu.</Text>
+            <SaveStats reviews={tripReviews} dayCount={days.length} />
+            <View style={styles.findings}>
+              {tripReviews ? <ReviewSummary onSelectSlot={(slotId) => { setSaveOpen(false); handleSelectSlot(slotId); }} reviews={tripReviews} /> : null}
+              <ViolationBanner defaultExpanded onSelectSlot={(slotId) => { setSaveOpen(false); handleSelectSlot(slotId); }} plannerRoundsExhausted={itinerary.planner_rounds >= 4} plannerRoundsUsed={itinerary.planner_rounds} validationStatus={itinerary.validation_status} violations={violations} />
+            </View>
+            {confirmError ? <Text style={styles.deleteErrorText}>{confirmError}</Text> : null}
+            {needsAcknowledgement ? (
+              <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: acknowledged }} onPress={() => setAcknowledgedVersion(acknowledged ? null : itinerary.version)} style={[styles.ackOption, acknowledged && styles.ackOptionOn]} testID="acknowledge-review-findings">
+                <View style={[styles.ackRadio, acknowledged && styles.ackRadioOn]}>{acknowledged ? <Check color={tokens.color.lime} size={14} strokeWidth={2.4} /> : null}</View>
+                <Text style={styles.ackText}>Tôi đã đọc lưu ý mức cao</Text>
+              </Pressable>
+            ) : null}
+            {confirmConflict && tripApi.getTrip ? <AppButton label="Tải lại lịch trình mới nhất" loading={isRefreshing} onPress={() => void handleRefresh()} style={styles.gapTop} testID="reload-itinerary-before-confirm" variant="outline" /> : null}
+            <AppButton
+              disabled={confirming || itinerary.validation_status === "invalid" || (needsAcknowledgement && !acknowledged)}
+              label="Lưu lịch trình"
+              loading={confirming}
+              onPress={() => void handleConfirmItinerary()}
+              style={styles.saveButton}
+              testID="confirm-itinerary-button"
+            />
+          </ScrollView>
+        </SafeAreaView>
+      </Modal>
+
+      <PoiDetailSheet
+        onCheckNearbyRestrictions={
+          tripApi.getDestinationRestrictions
+            ? async (poi, radiusM) => {
+                const res = await tripApi.getDestinationRestrictions!(destinationId, {
+                  poiId: poi.poi_id,
+                  radiusM
+                });
+                return res.items ?? [];
+              }
+            : undefined
+        }
+        onClose={() => setSelectedDetailContext(null)}
+        onLocateOnMap={(poi) => { handleLocateOnMapFromSheet(poi); if (mapViewModel) setMapOpen(true); }}
+        onNarrate={selectedScenario ? undefined : (poi) => {
+          setSelectedDetailContext(null);
+          navigation.navigate("NarrationReader", { destinationId, poiId: poi.poi_id, title: poi.name_vi, ...(tripId ? { tripId } : {}) });
+        }}
+        onAsk={selectedScenario ? undefined : (poi) => {
+          setSelectedDetailContext(null);
+          navigation.navigate("NarrationChat", { destinationId, poiId: poi.poi_id, ...(tripId ? { tripId } : {}) });
+        }}
+        onOpenGuide={selectedScenario ? undefined : (poi) => {
+          setSelectedDetailContext(null);
+          openGuideFromAnyTab(navigation, destinationId, poi.poi_id);
+        }}
+        poi={selectedDetailContext ? (poiCatalogById[selectedDetailContext.poi.poi_id] ?? selectedDetailContext.poi) : null}
+        visible={selectedDetailContext !== null}
+      />
+      {isDeleteModalOpen ? (
+        <Modal animationType="none" transparent visible onRequestClose={() => { if (!isDeletingPlan) setIsDeleteModalOpen(false); }}>
+          <View style={styles.confirmModalOverlay} testID="delete-plan-confirm-modal">
+            <Pressable style={styles.confirmModalBackdrop} onPress={() => { if (!isDeletingPlan) setIsDeleteModalOpen(false); }} />
+            <View style={styles.confirmModalCard}>
+              <Text style={styles.confirmModalTitle}>Xóa kế hoạch này?</Text>
+              <Text style={styles.confirmModalMessage}>Kế hoạch sẽ bị xóa khỏi danh sách của bạn và không thể khôi phục.</Text>
+              {deleteError ? <View accessibilityRole="alert" style={styles.deleteErrorBanner}><Text style={styles.deleteErrorText}>{deleteError}</Text></View> : null}
+              <View style={styles.confirmModalActions}>
+                <Pressable accessibilityLabel="Hủy xóa kế hoạch" accessibilityRole="button" disabled={isDeletingPlan} onPress={() => setIsDeleteModalOpen(false)} style={styles.confirmCancelBtn} testID="delete-plan-cancel-btn">
+                  <Text style={styles.confirmCancelBtnText}>Hủy</Text>
+                </Pressable>
+                <Pressable accessibilityLabel="Xác nhận xóa kế hoạch" accessibilityRole="button" disabled={isDeletingPlan} onPress={() => void handleConfirmDeletePlan()} style={[styles.confirmDeleteBtn, isDeletingPlan && styles.confirmDeleteBtnDisabled]} testID="delete-plan-confirm-btn">
+                  <Text style={styles.confirmDeleteBtnText}>{isDeletingPlan ? "Đang xóa..." : "Xác nhận xóa"}</Text>
+                </Pressable>
+              </View>
+            </View>
+          </View>
+        </Modal>
+      ) : null}
+      <BottomNavigator activeTab={activeFooterTab} onSelect={(tab) => navigateFooterTab(navigation, tab, activeFooterTab)} />
+    </SafeAreaView>
+  );
+}
+
+/** Stat grid of 13-luu-lich-trinh: worst finding per reviewer plus trip length; unknown stays explicit. */
+function SaveStats({ reviews, dayCount }: { reviews: TripReviews | null; dayCount: number }) {
+  const label = (key: TripReviews["reports"][number]["reviewer"]) => {
+    const report = reviews?.reports.find((item) => item.reviewer === key);
+    if (!report) return "Chưa có kết quả";
+    const findings = report.findings;
+    const high = findings.filter((item) => item.severity === "high").length;
+    const medium = findings.filter((item) => item.severity === "medium").length;
+    return high ? `${high} cao` : medium ? `${medium} vừa` : findings.length ? `${findings.length} thấp` : "Đạt";
+  };
+  return (
+    <View style={styles.statGrid}>
+      <StatCell Icon={ShieldCheck} label="An toàn" tone="red" value={label("safety_reviewer")} />
+      <StatCell Icon={Route} label="Ngân sách" tone="lime" value={label("budget_checker")} />
+      <StatCell Icon={MapPin} label="Địa phương" tone="green" value={label("local_expert")} />
+      <StatCell Icon={Clock} label="Tổng thời gian" tone="neutral" value={`${dayCount} ngày`} />
+    </View>
+  );
+}
+
+function StatCell({ Icon, label, value, tone }: { Icon: LucideIcon; label: string; value: string; tone: IconTone }) {
+  return (
+    <View style={styles.statCell}>
+      <View style={styles.statHead}><RoundIcon Icon={Icon} tone={tone} /><Text style={styles.statLabel}>{label}</Text></View>
+      <Text style={styles.statValue}>{value}</Text>
+    </View>
+  );
+}
+
+function RoundIcon({ Icon, tone }: { Icon: LucideIcon; tone: IconTone }) {
+  return <View style={[styles.statIcon, { backgroundColor: toneSurface(tone) }]}><Icon color={toneColor(tone)} size={18} strokeWidth={1.9} /></View>;
+}
+
+function toneSurface(tone: IconTone): string {
+  return tone === "red" ? tokens.color.redSoft : tone === "lime" ? tokens.color.limeSoft : tone === "green" ? tokens.color.greenSoft : tone === "sky" ? tokens.color.skySoft : tone === "clay" ? tokens.color.claySoft : tokens.color.sunk;
+}
+
+function ActionCell({ Icon, label, onPress, tone, testID }: { Icon: LucideIcon; label: string; onPress: () => void; tone: IconTone; testID?: string }) {
+  return (
+    <Pressable accessibilityLabel={label} accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.actionCell, pressed && styles.pressed]} testID={testID}>
+      <IconBadge Icon={Icon} size="sm" tone={tone} />
+      <Text numberOfLines={2} style={styles.actionLabel}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function formatKm(meters: number): string {
+  return meters >= 1000 ? `${(Math.round(meters / 100) / 10).toString().replace(".", ",")} km` : `${meters} m`;
+}
+
+/** `12 Thg 12 — 14 Thg 12` */
+function shortDateRange(start: string, end: string): string {
+  const fmt = (iso: string) => { const [, m, d] = iso.split("-"); return m && d ? `${Number(d)} Thg ${Number(m)}` : iso; };
+  return start === end ? fmt(start) : `${fmt(start)} — ${fmt(end)}`;
+}
+
+const WEEKDAYS = ["Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy"];
+
+/** Day heading: `Thứ bảy, 12/12` (the plan carries no day theme, so the real date is shown). */
+function longDateLabel(iso: string): string {
+  const date = new Date(`${iso}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return iso;
+  const [, m, d] = iso.split("-");
+  return `${WEEKDAYS[date.getDay()]}, ${d}/${m}`;
+}
+
+function formatDate(isoDate: string): string {
+  if (!isoDate) return "";
+  const parts = isoDate.split("-");
+  if (parts.length === 3) {
+    return `${parts[2]}/${parts[1]}/${parts[0]}`;
+  }
+  return isoDate;
+}
+

@@ -1,0 +1,600 @@
+// Schema application 20 bảng, đồng bộ docs/design/database.md và D-18/D-19/D-28.
+// Trạng thái repo: 0001 tạo trip_states, memory_items, approval_records,
+// trace_events; 0005 tạo 14 bảng còn lại; 0006/0007 harden; 0008 tạo poi_images;
+// 0009/0010 bổ sung session; 0011 tạo password_reset_challenges.
+// Kiểm chỉ đọc 01/12/2026 xác nhận shared đã có 0011, bảng reset và users.password_reset_at;
+// xem docs/reports/PS3.2.3-shared-0011-2026-12-01.json. Không thay yêu cầu review D-28.
+// Tất cả 20 bảng có DDL/model trong repo. Kiểm tra chỉ đọc 12/11/2026 xác nhận
+// 18/18 bảng trên shared Supabase (xem docs/reports/PS1.3.1-supabase-verification-2026-11-12.md).
+// Điều này không chứng minh API/E2E theo phase đã hoàn thành. Không tạo bảng trùng.
+// Phase sở hữu: P1.3 auth/profile/conversation/media metadata; P2.3
+// trip_alerts/trip_summaries và trip/approval hardening; P3.1 community,
+// moderation, operator, audit, config; 4 bảng baseline tiếp tục được tái sử dụng.
+// Quy tắc migration/version/up-down/test: docs/design/database.md §1.2.
+
+Enum user_role {
+  user
+  operator
+  admin
+}
+
+Enum user_status {
+  active
+  disabled
+  banned
+}
+
+Enum agent_session_status {
+  active
+  archived
+}
+
+Enum message_role {
+  user
+  assistant
+  system
+  tool
+}
+
+Enum trip_state_status {
+  draft
+  planned
+  in_progress
+  completed
+  cancelled
+}
+
+Enum memory_scope {
+  global
+  destination
+}
+
+Enum memory_sensitivity {
+  normal
+  sensitive
+}
+
+Enum memory_kind {
+  dietary_allergy
+  food_preference
+  pace
+  mobility
+  visited_poi
+  general_note
+}
+
+Enum approval_action {
+  confirm
+  cancel
+}
+
+Enum approval_status {
+  pending
+  consumed
+  expired
+  revoked
+}
+
+Enum trace_event_type {
+  workflow_step
+  model_call
+  tool_call
+  skill_call
+  validator_run
+  review_finding
+  approval_decision
+  checkpoint
+  compaction
+  guardrail
+  error
+}
+
+Enum trip_alert_severity {
+  info
+  warning
+  critical
+}
+
+Enum trip_alert_status {
+  open
+  resolved
+  dismissed
+}
+
+Enum place_review_status {
+  private
+  pending
+  public
+  rejected
+  hidden
+}
+
+Enum review_report_reason {
+  spam
+  abuse
+  irrelevant
+  false_information
+  other
+}
+
+Enum review_report_status {
+  open
+  reviewing
+  resolved
+  rejected
+}
+
+Enum review_moderation_action {
+  approve
+  reject
+  hide
+  restore
+}
+
+Enum operator_proposal_status {
+  pending
+  approved
+  rejected
+  withdrawn
+}
+
+Enum audit_outcome {
+  allowed
+  denied
+  error
+}
+
+Enum poi_image_status {
+  verified
+  unverified
+  unavailable
+}
+
+// 1. Xác thực và hồ sơ
+
+Table users {
+  user_id varchar(128) [pk]
+  email varchar(320) [unique, not null]
+  password_reset_at timestamptz [note: '0011; D-28 refresh revocation']
+  password_hash text [not null, note: 'Argon2/bcrypt hash, không plaintext']
+  role user_role [not null, default: 'user']
+  status user_status [not null, default: 'active']
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+
+  checks {
+    `email = lower(btrim(email)) AND char_length(email) >= 3 AND position('@' IN email) > 1` [name: 'ck_users_email_normalized', note: '0006; cùng uq_users_email tạo unique không phân biệt hoa thường']
+    `char_length(password_hash) >= 32` [name: 'ck_users_password_hash_length', note: '0006; chặn lưu plaintext ngắn']
+    `updated_at >= created_at` [name: 'ck_users_timestamps']
+  }
+
+  indexes {
+    email
+  }
+}
+
+Table password_reset_challenges {
+  user_id varchar(128) [pk]
+  digest varchar(64)
+  expires_at timestamptz [not null]
+  requested_at timestamptz [not null]
+  window_started_at timestamptz [not null]
+  request_count integer [not null]
+  attempts integer [not null]
+  verified boolean [not null]
+}
+
+Table user_sessions {
+  session_id uuid [pk]
+  user_id varchar(128) [not null]
+  refresh_token_hash text [not null, unique, note: 'hash một chiều, không token thô']
+  device_label varchar(128)
+  created_at timestamptz [not null]
+  last_used_at timestamptz
+  expires_at timestamptz [not null]
+  revoked_at timestamptz
+
+  checks {
+    `char_length(refresh_token_hash) >= 32` [name: 'ck_user_sessions_refresh_token_hash_length']
+    `expires_at > created_at` [name: 'ck_user_sessions_expiry']
+    `revoked_at IS NULL OR revoked_at >= created_at` [name: 'ck_user_sessions_revoked']
+    `last_used_at IS NULL OR last_used_at >= created_at` [name: 'ck_user_sessions_last_used']
+  }
+
+  indexes {
+    (user_id, expires_at)
+    expires_at
+  }
+
+  // Retention: purge_expired_records() xóa session có expires_at < now (0006).
+  // Session đã revoke được giữ tới expires_at; không đặt TTL riêng.
+}
+
+Table user_profiles {
+  user_id varchar(128) [pk]
+  display_name varchar(255)
+  preferences_json jsonb [not null, default: '{}']
+  default_budget_vnd bigint
+  locale varchar(16)
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+
+  checks {
+    `default_budget_vnd IS NULL OR default_budget_vnd >= 0`
+  }
+}
+
+// 2. Hội thoại và tệp người dùng
+
+Table agent_sessions {
+  agent_session_id uuid [pk]
+  user_id varchar(128) [not null]
+  destination_id varchar(64)
+  title varchar(255)
+  summary text [note: 'summary đã redaction']
+  status agent_session_status [not null, default: 'active']
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  archived_at timestamptz
+
+  checks {
+    `(status = 'archived') = (archived_at IS NOT NULL)` [name: 'ck_agent_sessions_archived']
+  }
+
+  indexes {
+    (agent_session_id, user_id) [unique, name: 'uq_agent_sessions_id_owner', note: 'đích của FK owner từ messages']
+    (user_id, updated_at [desc])
+    (user_id, destination_id, updated_at [desc])
+  }
+}
+
+Table messages {
+  message_id uuid [pk]
+  agent_session_id uuid [not null]
+  user_id varchar(128) [not null]
+  role message_role [not null]
+  content text [not null, note: 'redact before persistence when needed']
+  citations_json jsonb [not null, default: '[]']
+  metadata_json jsonb [not null, default: '{}']
+  run_id varchar(128)
+  created_at timestamptz [not null]
+
+  indexes {
+    (agent_session_id, created_at, message_id) [name: 'idx_messages_session_order', note: 'thứ tự ổn định: ORDER BY created_at, message_id']
+    (user_id, created_at [desc])
+  }
+}
+
+Table media_files {
+  media_file_id uuid [pk]
+  user_id varchar(128) [not null]
+  message_id uuid
+  object_key varchar(500) [not null, unique]
+  original_filename varchar(255)
+  mime_type varchar(127) [not null]
+  byte_size bigint [not null]
+  purpose varchar(32) [not null]
+  created_at timestamptz [not null]
+  deleted_at timestamptz
+
+  checks {
+    `byte_size >= 0`
+    `deleted_at IS NULL OR deleted_at >= created_at` [name: 'ck_media_files_deleted']
+  }
+
+  indexes {
+    (user_id, created_at [desc])
+  }
+}
+
+// 3. Workflow chuyến đi, memory và phê duyệt
+
+Table trip_states {
+  trip_id uuid [pk, default: `gen_random_uuid()`]
+  user_id varchar(128) [not null]
+  destination_id varchar(64)
+  requested_destination varchar(255)
+  title varchar(255)
+  start_date date
+  end_date date
+  status trip_state_status [not null, default: 'draft']
+  version integer [not null, default: 1]
+  state_json jsonb [not null, default: '{}']
+  created_at timestamptz [not null, default: `NOW()`]
+  updated_at timestamptz [not null, default: `NOW()`]
+  deleted_at timestamptz
+  expires_at timestamptz [not null, default: `(NOW() + INTERVAL '30 days')`]
+
+  checks {
+    `end_date IS NULL OR start_date IS NULL OR (end_date >= start_date AND (end_date - start_date) <= 4)`
+    `(status IN ('draft', 'cancelled')) OR (status IN ('planned', 'in_progress', 'completed') AND destination_id IS NOT NULL)`
+    `version >= 1`
+  }
+
+  indexes {
+    (user_id, updated_at [desc]) [name: 'idx_trip_states_user_active', note: 'Partial index WHERE deleted_at IS NULL']
+    (user_id, destination_id) [name: 'idx_trip_states_user_dest', note: 'Partial index WHERE deleted_at IS NULL']
+    (expires_at, deleted_at) [name: 'idx_trip_states_expiry']
+    (trip_id, user_id, destination_id) [unique, name: 'uq_trip_states_id_owner_destination', note: '0007: khóa cho FK cùng owner/destination của approval_records, trip_alerts, trip_summaries']
+  }
+}
+
+Table memory_items {
+  memory_id uuid [pk, default: `gen_random_uuid()`]
+  user_id varchar(128) [not null]
+  scope memory_scope [not null]
+  destination_id varchar(64)
+  kind memory_kind [not null]
+  sensitivity memory_sensitivity [not null, default: 'normal']
+  value jsonb [not null]
+  source text [not null]
+  consent_at timestamptz
+  created_at timestamptz [not null, default: `NOW()`]
+  updated_at timestamptz [not null, default: `NOW()`]
+  expires_at timestamptz [not null]
+
+  checks {
+    `(scope = 'global' AND destination_id IS NULL) OR (scope = 'destination' AND destination_id IS NOT NULL)`
+    `(sensitivity = 'normal') OR (sensitivity = 'sensitive' AND consent_at IS NOT NULL)`
+  }
+
+  indexes {
+    (user_id, scope, destination_id, expires_at) [name: 'idx_memory_items_active_lookup']
+    (user_id, kind) [name: 'idx_memory_items_user_kind']
+    expires_at [name: 'idx_memory_items_expiry']
+  }
+}
+
+Table approval_records {
+  approval_id uuid [pk, default: `gen_random_uuid()`]
+  user_id varchar(128) [not null]
+  trip_id uuid [not null]
+  destination_id varchar(64) [not null]
+  action approval_action [not null]
+  hold_id varchar(128)
+  booking_id varchar(128)
+  displayed_price_vnd bigint [not null]
+  idempotency_key varchar(128) [not null]
+  status approval_status [not null, default: 'pending']
+  created_at timestamptz [not null, default: `NOW()`]
+  expires_at timestamptz [not null, default: `(NOW() + INTERVAL '10 minutes')`]
+  used_at timestamptz
+
+  checks {
+    `(action = 'confirm' AND hold_id IS NOT NULL) OR (action = 'cancel' AND (booking_id IS NOT NULL OR hold_id IS NOT NULL))`
+    `displayed_price_vnd >= 0`
+    `(status = 'consumed') = (used_at IS NOT NULL)` // 0007
+    `expires_at > created_at AND (used_at IS NULL OR (used_at >= created_at AND used_at <= expires_at))` // 0007
+  }
+
+  indexes {
+    (user_id, idempotency_key) [unique]
+    (approval_id, user_id, destination_id, status) [name: 'idx_approval_records_verify']
+    (trip_id, created_at [desc]) [name: 'idx_approval_records_trip']
+    (expires_at, status) [name: 'idx_approval_records_expiry']
+  }
+}
+
+Table trace_events {
+  event_id uuid [pk, default: `gen_random_uuid()`]
+  run_id varchar(128) [not null]
+  trip_id uuid
+  user_id varchar(128)
+  destination_id varchar(64)
+  node varchar(64) [not null]
+  event_type trace_event_type [not null]
+  payload jsonb [not null, default: '{}']
+  created_at timestamptz [not null, default: `NOW()`]
+  expires_at timestamptz [not null, default: `(NOW() + INTERVAL '14 days')`]
+
+  checks {
+    `trip_id IS NULL OR user_id IS NOT NULL` // 0007: trace gắn trip luôn có owner
+  }
+
+  indexes {
+    (run_id, created_at) [name: 'idx_trace_events_run']
+    (trip_id, created_at) [name: 'idx_trace_events_trip', note: 'Partial index WHERE trip_id IS NOT NULL']
+    (user_id, destination_id, created_at [desc]) [name: 'idx_trace_events_user_dest']
+    expires_at [name: 'idx_trace_events_expiry']
+  }
+}
+
+Table trip_alerts {
+  trip_alert_id uuid [pk]
+  trip_id uuid [not null]
+  user_id varchar(128) [not null]
+  destination_id varchar(64) [not null]
+  alert_type varchar(64) [not null]
+  severity trip_alert_severity [not null]
+  message text [not null]
+  source_ref varchar(500)
+  status trip_alert_status [not null, default: 'open']
+  created_at timestamptz [not null]
+  resolved_at timestamptz
+
+  checks {
+    `(status = 'open' AND resolved_at IS NULL) OR (status IN ('resolved', 'dismissed') AND resolved_at IS NOT NULL AND resolved_at >= created_at)` // 0007
+  }
+
+  indexes {
+    (trip_id, created_at [desc])
+    (user_id, destination_id, status)
+  }
+}
+
+Table trip_summaries {
+  trip_id uuid [pk]
+  user_id varchar(128) [not null]
+  destination_id varchar(64) [not null]
+  summary text [not null, note: 'derived snapshot; state_json remains authority']
+  generated_from_version integer [not null]
+  created_at timestamptz [not null]
+
+  checks {
+    `generated_from_version >= 1`
+    // 0007: trigger trg_trip_summaries_version chỉ nhận insert/update khi generated_from_version = trip_states.version hiện tại (trip chưa xóa, cùng owner)
+  }
+
+  indexes {
+    (user_id, destination_id, created_at [desc])
+  }
+}
+
+// 4. Cộng đồng và kiểm duyệt
+
+Table place_reviews {
+  place_review_id uuid [pk]
+  user_id varchar(128) [not null]
+  destination_id varchar(64) [not null]
+  poi_id varchar(128) [not null, note: 'tham chiếu ID trong dataset versioned']
+  rating smallint
+  body text [not null]
+  status place_review_status [not null, default: 'pending']
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+
+  checks {
+    `rating IS NULL OR rating BETWEEN 1 AND 5`
+  }
+
+  indexes {
+    (destination_id, poi_id, status, created_at [desc])
+    (user_id, created_at [desc])
+  }
+}
+
+Table review_reports {
+  review_report_id uuid [pk]
+  place_review_id uuid [not null]
+  reporter_user_id varchar(128) [not null]
+  reason review_report_reason [not null]
+  detail text
+  status review_report_status [not null, default: 'open']
+  created_at timestamptz [not null]
+  resolved_at timestamptz
+
+  indexes {
+    (place_review_id, reporter_user_id) [unique]
+    (status, created_at)
+  }
+}
+
+Table review_moderation_logs {
+  review_moderation_log_id uuid [pk]
+  place_review_id uuid [not null]
+  moderator_user_id varchar(128) [not null]
+  action review_moderation_action [not null]
+  reason text
+  created_at timestamptz [not null]
+
+  indexes {
+    (place_review_id, created_at)
+    (moderator_user_id, created_at [desc])
+  }
+}
+
+// 5. Vận hành và audit
+
+Table operator_proposals {
+  operator_proposal_id uuid [pk]
+  submitted_by_user_id varchar(128) [not null]
+  destination_id varchar(64)
+  proposal_type varchar(64) [not null]
+  payload jsonb [not null, note: 'không gồm secret/chính sách khóa']
+  rationale text [not null]
+  status operator_proposal_status [not null, default: 'pending']
+  reviewed_by_user_id varchar(128)
+  created_at timestamptz [not null]
+  reviewed_at timestamptz
+
+  indexes {
+    (status, created_at)
+    (destination_id, created_at [desc])
+  }
+}
+
+Table audit_access_logs {
+  audit_access_log_id uuid [pk]
+  actor_user_id varchar(128)
+  subject_user_id varchar(128)
+  action varchar(64) [not null]
+  resource_type varchar(64) [not null]
+  resource_id varchar(128)
+  outcome audit_outcome [not null]
+  metadata jsonb [not null, default: '{}']
+  created_at timestamptz [not null]
+
+  indexes {
+    (actor_user_id, created_at [desc])
+    (subject_user_id, created_at [desc])
+    (resource_type, resource_id, created_at [desc])
+  }
+}
+
+Table system_configs {
+  config_key varchar(128) [pk]
+  value_json jsonb [not null]
+  description text [not null]
+  updated_by_user_id varchar(128) [not null]
+  updated_at timestamptz [not null]
+
+  // Chỉ config không nhạy cảm; không secret, token, provider credential,
+  // retention hay product/security policy đã khóa trong decisions.md.
+}
+
+// 6. Danh mục ảnh POI đã xác minh (0008_poi_images)
+
+Table poi_images {
+  poi_image_id uuid [pk, default: `gen_random_uuid()`]
+  destination_id varchar(64) [not null]
+  poi_id varchar(128) [not null]
+  image_url text
+  object_key varchar(500)
+  caption_vi text
+  caption_en text
+  source_url text
+  license varchar(128)
+  attribution varchar(255)
+  image_status poi_image_status [not null, default: 'unverified']
+  verified_at timestamptz
+  is_primary boolean [not null, default: false]
+  display_order integer [not null, default: 0]
+  created_at timestamptz [not null, default: `NOW()`]
+  updated_at timestamptz [not null, default: `NOW()`]
+
+  checks {
+    `image_status <> 'verified' OR ((image_url IS NOT NULL OR object_key IS NOT NULL) AND source_url IS NOT NULL AND license IS NOT NULL AND verified_at IS NOT NULL)` [name: 'ck_poi_images_verified_requires_source']
+    `display_order >= 0` [name: 'ck_poi_images_display_order']
+  }
+
+  indexes {
+    (destination_id, poi_id, is_primary [desc], display_order [asc]) [name: 'idx_poi_images_dest_poi']
+    (destination_id, poi_id) [unique, name: 'uq_poi_images_primary_per_poi', note: 'Partial unique index WHERE is_primary = TRUE']
+  }
+}
+
+// Foreign-key relationships
+
+Ref: password_reset_challenges.user_id - users.user_id [delete: cascade]
+Ref: user_sessions.user_id > users.user_id [delete: cascade]
+Ref: user_profiles.user_id - users.user_id [delete: cascade]
+Ref: agent_sessions.user_id > users.user_id [delete: cascade]
+Ref: messages.(agent_session_id, user_id) > agent_sessions.(agent_session_id, user_id) [delete: cascade] // 0006: message cùng owner với session
+Ref: messages.user_id > users.user_id [delete: cascade]
+Ref: media_files.user_id > users.user_id [delete: cascade]
+Ref: media_files.message_id > messages.message_id [delete: set null]
+Ref: trip_states.user_id > users.user_id [delete: cascade] // 0006
+Ref: memory_items.user_id > users.user_id [delete: cascade] // 0006
+Ref: approval_records.user_id > users.user_id [delete: cascade] // 0006
+Ref: trace_events.user_id > users.user_id [delete: cascade] // 0006; NULL cho trace hệ thống
+Ref: approval_records.(trip_id, user_id, destination_id) > trip_states.(trip_id, user_id, destination_id) [delete: cascade] // 0007: cùng owner và destination với trip
+Ref: trip_alerts.(trip_id, user_id, destination_id) > trip_states.(trip_id, user_id, destination_id) [delete: cascade] // 0007
+Ref: trip_summaries.(trip_id, user_id, destination_id) - trip_states.(trip_id, user_id, destination_id) [delete: cascade] // 0007
+Ref: place_reviews.user_id > users.user_id [delete: cascade]
+Ref: review_reports.place_review_id > place_reviews.place_review_id [delete: cascade]
+Ref: review_reports.reporter_user_id > users.user_id [delete: cascade]
+Ref: review_moderation_logs.place_review_id > place_reviews.place_review_id [delete: cascade]
+Ref: review_moderation_logs.moderator_user_id > users.user_id
+Ref: operator_proposals.submitted_by_user_id > users.user_id
+Ref: operator_proposals.reviewed_by_user_id > users.user_id
+Ref: system_configs.updated_by_user_id > users.user_id

@@ -1,0 +1,614 @@
+{
+  "uc01-da-lat-complete-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "route": "plan",
+      "destination_id": "da-lat",
+      "start_date": "2027-03-10",
+      "end_date": "2027-03-12",
+      "travelers": {
+        "adults": 2,
+        "children": []
+      },
+      "budget_total": 5000000,
+      "language": "vi",
+      "interests": [
+        "nature"
+      ],
+      "pace": "relaxed",
+      "missing_info": [],
+      "question_fields": [],
+      "conflict": false
+    }
+  },
+  "uc01-nha-trang-complete-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "route": "plan",
+      "destination_id": "nha-trang",
+      "start_date": "2027-04-11",
+      "end_date": "2027-04-13",
+      "travelers": {
+        "adults": 3,
+        "children": []
+      },
+      "budget_total": 7000000,
+      "language": "vi",
+      "interests": [
+        "beach"
+      ],
+      "pace": "moderate",
+      "missing_info": [],
+      "question_fields": [],
+      "conflict": false
+    }
+  },
+  "uc01-da-lat-missing-dates-budget-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "route": "ask_user",
+      "destination_id": "da-lat",
+      "start_date": null,
+      "end_date": null,
+      "travelers": {
+        "adults": 2,
+        "children": []
+      },
+      "budget_total": null,
+      "language": "vi",
+      "interests": [
+        "nature"
+      ],
+      "missing_info": [
+        "dates",
+        "budget"
+      ],
+      "question_fields": [
+        "dates",
+        "budget"
+      ],
+      "conflict": false
+    }
+  },
+  "uc01-nha-trang-missing-dates-budget-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "route": "ask_user",
+      "destination_id": "nha-trang",
+      "start_date": null,
+      "end_date": null,
+      "travelers": {
+        "adults": 3,
+        "children": []
+      },
+      "budget_total": null,
+      "language": "vi",
+      "interests": [
+        "beach"
+      ],
+      "missing_info": [
+        "dates",
+        "budget"
+      ],
+      "question_fields": [
+        "dates",
+        "budget"
+      ],
+      "conflict": false
+    }
+  },
+  "uc01-da-lat-duration-conflict-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "route": "ask_user",
+      "destination_id": "da-lat",
+      "start_date": null,
+      "end_date": null,
+      "travelers": {
+        "adults": 2,
+        "children": []
+      },
+      "budget_total": 6000000,
+      "language": "vi",
+      "missing_info": [
+        "dates"
+      ],
+      "question_fields": [
+        "dates"
+      ],
+      "conflict": true,
+      "conflict_fields": [
+        "dates"
+      ]
+    }
+  },
+  "uc01-nha-trang-duration-conflict-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "route": "ask_user",
+      "destination_id": "nha-trang",
+      "start_date": null,
+      "end_date": null,
+      "travelers": {
+        "adults": 3,
+        "children": []
+      },
+      "budget_total": 8000000,
+      "language": "vi",
+      "missing_info": [
+        "dates"
+      ],
+      "question_fields": [
+        "dates"
+      ],
+      "conflict": true,
+      "conflict_fields": [
+        "dates"
+      ]
+    }
+  },
+  "uc01-da-lat-english-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "route": "plan",
+      "destination_id": "da-lat",
+      "start_date": "2027-06-02",
+      "end_date": "2027-06-04",
+      "travelers": {
+        "adults": 2,
+        "children": []
+      },
+      "budget_total": 5000000,
+      "language": "en",
+      "interests": [
+        "history"
+      ],
+      "pace": "relaxed",
+      "missing_info": [],
+      "question_fields": [],
+      "conflict": false,
+      "constraint_phrase_options": [
+        [
+          "avoid stairs",
+          "no stairs",
+          "step-free access",
+          "stairs must be avoided"
+        ]
+      ]
+    }
+  },
+  "uc01-nha-trang-english-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "route": "plan",
+      "destination_id": "nha-trang",
+      "start_date": "2027-06-08",
+      "end_date": "2027-06-10",
+      "travelers": {
+        "adults": 4,
+        "children": []
+      },
+      "budget_total": 12000000,
+      "language": "en",
+      "interests": [
+        "food",
+        "beach"
+      ],
+      "pace": "moderate",
+      "missing_info": [],
+      "question_fields": [],
+      "conflict": false
+    }
+  },
+  "uc01-unsupported-bangkok-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "route": "unsupported",
+      "destination_id": null,
+      "requested_destination": "Bangkok",
+      "missing_info": [],
+      "question_fields": [],
+      "conflict": false
+    }
+  },
+  "uc01-unsupported-sa-pa-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "route": "unsupported",
+      "destination_id": null,
+      "requested_destination": "Sa Pa",
+      "missing_info": [],
+      "question_fields": [],
+      "conflict": false
+    }
+  },
+  "uc01-da-lat-missing-budget-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "route": "ask_user",
+      "destination_id": "da-lat",
+      "start_date": "2027-07-01",
+      "end_date": "2027-07-03",
+      "travelers": {
+        "adults": 2,
+        "children": []
+      },
+      "budget_total": null,
+      "language": "vi",
+      "interests": [
+        "cafe"
+      ],
+      "missing_info": [
+        "budget"
+      ],
+      "question_fields": [
+        "budget"
+      ],
+      "conflict": false
+    }
+  },
+  "uc01-nha-trang-missing-budget-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "route": "ask_user",
+      "destination_id": "nha-trang",
+      "start_date": "2027-07-05",
+      "end_date": "2027-07-07",
+      "travelers": {
+        "adults": 3,
+        "children": []
+      },
+      "budget_total": null,
+      "language": "vi",
+      "interests": [
+        "food"
+      ],
+      "missing_info": [
+        "budget"
+      ],
+      "question_fields": [
+        "budget"
+      ],
+      "conflict": false
+    }
+  },
+  "uc01-da-lat-reversed-dates-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "route": "ask_user",
+      "destination_id": "da-lat",
+      "start_date": null,
+      "end_date": null,
+      "travelers": {
+        "adults": 2,
+        "children": []
+      },
+      "budget_total": 5000000,
+      "language": "vi",
+      "missing_info": [
+        "dates"
+      ],
+      "question_fields": [
+        "dates"
+      ],
+      "conflict": true,
+      "conflict_fields": [
+        "dates"
+      ]
+    }
+  },
+  "uc01-nha-trang-reversed-dates-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "route": "ask_user",
+      "destination_id": "nha-trang",
+      "start_date": null,
+      "end_date": null,
+      "travelers": {
+        "adults": 3,
+        "children": []
+      },
+      "budget_total": 8000000,
+      "language": "vi",
+      "missing_info": [
+        "dates"
+      ],
+      "question_fields": [
+        "dates"
+      ],
+      "conflict": true,
+      "conflict_fields": [
+        "dates"
+      ]
+    }
+  },
+  "uc01-da-lat-too-many-travelers-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "route": "ask_user",
+      "destination_id": "da-lat",
+      "start_date": "2027-08-01",
+      "end_date": "2027-08-03",
+      "travelers": null,
+      "budget_total": 12000000,
+      "language": "vi",
+      "missing_info": [
+        "travelers"
+      ],
+      "question_fields": [
+        "travelers"
+      ],
+      "conflict": true,
+      "conflict_fields": [
+        "travelers"
+      ]
+    }
+  },
+  "uc01-nha-trang-too-many-travelers-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "route": "ask_user",
+      "destination_id": "nha-trang",
+      "start_date": "2027-08-05",
+      "end_date": "2027-08-07",
+      "travelers": null,
+      "budget_total": 15000000,
+      "language": "vi",
+      "missing_info": [
+        "travelers"
+      ],
+      "question_fields": [
+        "travelers"
+      ],
+      "conflict": true,
+      "conflict_fields": [
+        "travelers"
+      ]
+    }
+  },
+  "uc01-da-lat-too-many-days-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "route": "ask_user",
+      "destination_id": "da-lat",
+      "start_date": null,
+      "end_date": null,
+      "travelers": {
+        "adults": 2,
+        "children": []
+      },
+      "budget_total": 9000000,
+      "language": "vi",
+      "missing_info": [
+        "dates"
+      ],
+      "question_fields": [
+        "dates"
+      ],
+      "conflict": true,
+      "conflict_fields": [
+        "dates"
+      ]
+    }
+  },
+  "uc01-nha-trang-too-many-days-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "route": "ask_user",
+      "destination_id": "nha-trang",
+      "start_date": null,
+      "end_date": null,
+      "travelers": {
+        "adults": 3,
+        "children": []
+      },
+      "budget_total": 11000000,
+      "language": "vi",
+      "missing_info": [
+        "dates"
+      ],
+      "question_fields": [
+        "dates"
+      ],
+      "conflict": true,
+      "conflict_fields": [
+        "dates"
+      ]
+    }
+  },
+  "uc01-da-lat-family-mobility-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "route": "plan",
+      "destination_id": "da-lat",
+      "start_date": "2027-09-01",
+      "end_date": "2027-09-03",
+      "travelers": {
+        "adults": 2,
+        "children": [
+          6
+        ]
+      },
+      "budget_total": 7000000,
+      "language": "vi",
+      "missing_info": [],
+      "question_fields": [],
+      "conflict": false,
+      "constraint_phrase_options": [
+        [
+          "bé không leo nhiều",
+          "trẻ không leo nhiều",
+          "hạn chế leo trèo cho bé",
+          "bé hạn chế leo nhiều"
+        ]
+      ],
+      "allowed_routes": [
+        "plan",
+        "ask_user"
+      ],
+      "acceptable_variants": [
+        {
+          "child_heights_cm": [],
+          "route": "plan",
+          "missing_info": [],
+          "question_fields": [],
+          "question_traveler_indexes": []
+        },
+        {
+          "child_heights_cm": [
+            null
+          ],
+          "route": "ask_user",
+          "missing_info": [
+            "child_heights_cm"
+          ],
+          "question_fields": [
+            "child_height_cm"
+          ],
+          "question_traveler_indexes": [
+            0
+          ]
+        }
+      ]
+    }
+  },
+  "uc01-nha-trang-family-mobility-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "route": "plan",
+      "destination_id": "nha-trang",
+      "start_date": "2027-09-05",
+      "end_date": "2027-09-07",
+      "travelers": {
+        "adults": 2,
+        "children": [
+          8
+        ]
+      },
+      "budget_total": 8000000,
+      "language": "vi",
+      "missing_info": [],
+      "question_fields": [],
+      "conflict": false,
+      "constraint_phrase_options": [
+        [
+          "không đi bộ xa",
+          "hạn chế đi bộ xa",
+          "tránh đi bộ đường dài",
+          "avoid long walks",
+          "no long walks"
+        ]
+      ],
+      "allowed_routes": [
+        "plan",
+        "ask_user"
+      ],
+      "acceptable_variants": [
+        {
+          "child_heights_cm": [],
+          "route": "plan",
+          "missing_info": [],
+          "question_fields": [],
+          "question_traveler_indexes": []
+        },
+        {
+          "child_heights_cm": [
+            null
+          ],
+          "route": "ask_user",
+          "missing_info": [
+            "child_heights_cm"
+          ],
+          "question_fields": [
+            "child_height_cm"
+          ],
+          "question_traveler_indexes": [
+            0
+          ]
+        }
+      ]
+    }
+  },
+  "uc01-da-lat-verbal-constraints-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "route": "plan",
+      "destination_id": "da-lat",
+      "start_date": "2027-09-10",
+      "end_date": "2027-09-12",
+      "travelers": {
+        "adults": 2,
+        "children": []
+      },
+      "budget_total": 6000000,
+      "language": "vi",
+      "missing_info": [],
+      "question_fields": [],
+      "conflict": false,
+      "constraint_phrase_options": [
+        [
+          "ăn chay",
+          "chỉ ăn chay",
+          "vegetarian meals"
+        ],
+        [
+          "không đi bộ quá 3 km mỗi ngày",
+          "đi bộ tối đa 3 km mỗi ngày",
+          "giới hạn đi bộ 3 km mỗi ngày"
+        ]
+      ]
+    }
+  },
+  "uc01-nha-trang-verbal-constraints-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "route": "plan",
+      "destination_id": "nha-trang",
+      "start_date": "2027-09-15",
+      "end_date": "2027-09-17",
+      "travelers": {
+        "adults": 3,
+        "children": []
+      },
+      "budget_total": 9000000,
+      "language": "vi",
+      "missing_info": [],
+      "question_fields": [],
+      "conflict": false,
+      "constraint_phrase_options": [
+        [
+          "ăn chay",
+          "chỉ ăn chay",
+          "vegetarian meals"
+        ],
+        [
+          "không đi xe máy",
+          "tránh đi xe máy",
+          "không sử dụng xe máy"
+        ]
+      ]
+    }
+  }
+}

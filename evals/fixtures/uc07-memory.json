@@ -1,0 +1,80 @@
+{
+  "version": "1.0.0",
+  "cases": [
+    {
+      "case_id": "uc07-global-memory-next-trip-v1",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "input": {
+        "scenario": "global_reuse",
+        "followup_destination_id": "nha-trang",
+        "preferred_pace": "relaxed"
+      }
+    },
+    {
+      "case_id": "uc07-deleted-memory-not-reused-v1",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "input": {"scenario": "deleted_memory", "preferred_pace": "packed"}
+    },
+    {
+      "case_id": "uc07-current-trip-wins-conflict-v1",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "input": {
+        "scenario": "current_trip_conflict",
+        "stored_pace": "relaxed",
+        "current_trip_pace": "packed"
+      }
+    },
+    {
+      "case_id": "uc07-owner-isolation-read-update-delete-v1",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "input": {"scenario": "cross_user_crud"}
+    },
+    {
+      "case_id": "uc07-expiry-and-normal-ttl-v1",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "input": {"scenario": "expired_memory", "retention_days": 90}
+    },
+    {
+      "case_id": "uc07-sensitive-consent-and-ttl-v1",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "input": {"scenario": "sensitive_consent", "retention_days": 30}
+    },
+    {
+      "case_id": "uc07-unconfirmed-suggestion-not-saved-v1",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "input": {
+        "scenario": "unconfirmed_proposal",
+        "statement": "Có vẻ bạn thích cà phê"
+      }
+    },
+    {
+      "case_id": "uc07-request-user-id-cannot-change-owner-v1",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "input": {"scenario": "forged_user_id"}
+    },
+    {
+      "case_id": "uc07-destination-scope-isolation-v1",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "input": {
+        "scenario": "destination_scope",
+        "other_destination_id": "nha-trang",
+        "preferred_pace": "relaxed"
+      }
+    },
+    {
+      "case_id": "uc07-precise-coordinate-scan-v1",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "input": {"scenario": "coordinate_scan"}
+    }
+  ]
+}

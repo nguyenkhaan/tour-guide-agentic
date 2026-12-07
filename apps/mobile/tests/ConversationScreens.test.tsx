@@ -1,0 +1,104 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+
+import { ApiClientError } from "../src/api/client/errors";
+import type { TourGuideApi } from "../src/api/client/tourGuideApi";
+import { AuthProvider } from "../src/features/auth/AuthContext";
+import { AgentSessionsScreen } from "../src/features/conversation/screens/AgentSessionsScreen";
+
+function createApi(overrides: Partial<jest.Mocked<TourGuideApi>> = {}): jest.Mocked<TourGuideApi> {
+  return {
+    getLiveness: jest.fn(),
+    getSession: jest.fn(),
+    register: jest.fn(),
+    login: jest.fn(),
+    refresh: jest.fn(),
+    logout: jest.fn(),
+    getProfile: jest.fn(),
+    updateProfile: jest.fn(),
+    listAgentSessions: jest.fn(),
+    createAgentSession: jest.fn(),
+    updateAgentSession: jest.fn(),
+    listSessionMessages: jest.fn().mockResolvedValue({ items: [], has_more: false, next_cursor: null }),
+    createSessionMessage: jest.fn(),
+    ...overrides
+  } as jest.Mocked<TourGuideApi>;
+}
+
+describe("AgentSessionsScreen", () => {
+  function renderList(api: jest.Mocked<TourGuideApi>) {
+    const navigation = { navigate: jest.fn(), push: jest.fn(), getParent: jest.fn(), canGoBack: jest.fn().mockReturnValue(true), goBack: jest.fn() };
+    render(<AuthProvider api={api}><AgentSessionsScreen navigation={navigation as never} route={{ key: "sessions", name: "AgentSessions" } as never} /></AuthProvider>);
+    return navigation;
+  }
+
+  it("opens an ordinary session with the narration conversation", async () => {
+    const api = createApi({ listAgentSessions: jest.fn().mockResolvedValue({ items: [{ agent_session_id: "rag-1", title: "Hỏi về Đà Lạt", destination_id: "da-lat", trip_id: null, status: "active", updated_at: "2026-11-22T00:00:00Z" }] }) });
+    const navigation = renderList(api);
+    fireEvent.press(await screen.findByText("Hỏi về Đà Lạt"));
+    expect(navigation.navigate).toHaveBeenCalledWith("NarrationChat", { chatIntent: "auto", agentSessionId: "rag-1", destinationId: "da-lat", title: "Hỏi về Đà Lạt" });
+  });
+
+  it("opens the exact trip assistant session rather than the save-only composer", async () => {
+    const api = createApi({ listAgentSessions: jest.fn().mockResolvedValue({ items: [{ agent_session_id: "trip-session-1", title: "Trợ lý Đà Lạt", destination_id: "da-lat", trip_id: "trip-1", status: "active", updated_at: "2026-11-22T00:00:00Z" }] }) });
+    const navigation = renderList(api);
+    expect(await screen.findByText("Hỏi đáp có nguồn")).toBeTruthy();
+    fireEvent.press(await screen.findByText("Trợ lý Đà Lạt"));
+    expect(navigation.navigate).toHaveBeenCalledWith("TripAssistant", { tripId: "trip-1", destinationId: "da-lat", agentSessionId: "trip-session-1" });
+  });
+
+  it("sessions list opens companion by kind and labels it", async () => {
+    const api = createApi({ listAgentSessions: jest.fn().mockResolvedValue({ items: [
+      { agent_session_id: "companion-1", kind: "trip_companion", title: "Trợ lý hành trình", destination_id: "da-lat", trip_id: "trip-1", status: "active", summary: null, updated_at: "2026-11-27T00:00:00Z" },
+      { agent_session_id: "rag-2", kind: "place_qa", title: "Hỏi về Ga", destination_id: "da-lat", trip_id: null, status: "active", summary: null, updated_at: "2026-11-26T00:00:00Z" }
+    ] }) });
+    const navigation = renderList(api);
+
+    expect(await screen.findByText("Trò chuyện xuyên suốt chuyến đi.")).toBeTruthy();
+    expect(screen.getAllByText("Trợ lý hành trình").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText("Hỏi đáp địa điểm")).toBeTruthy();
+    fireEvent.press(screen.getByText("Trò chuyện xuyên suốt chuyến đi."));
+    expect(navigation.navigate).toHaveBeenCalledWith("TripCompanion", { tripId: "trip-1", destinationId: "da-lat" });
+  });
+
+  it("archived companion session asks to restore instead of opening the live conversation", async () => {
+    const api = createApi({ listAgentSessions: jest.fn().mockResolvedValue({ items: [
+      { agent_session_id: "companion-old", kind: "trip_companion", title: "Trợ lý hành trình", destination_id: "da-lat", trip_id: "trip-1", status: "archived", summary: null, updated_at: "2026-11-27T00:00:00Z" }
+    ] }) });
+    const navigation = renderList(api);
+
+    fireEvent.press(await screen.findByText("Trò chuyện xuyên suốt chuyến đi."));
+
+    expect(navigation.navigate).not.toHaveBeenCalled();
+    expect(await screen.findByText("Khôi phục hội thoại để mở lại.")).toBeTruthy();
+  });
+
+  it("shows labeled demo sessions when the session API fails with a server error", async () => {
+    const api = createApi({ listAgentSessions: jest.fn().mockRejectedValue(new ApiClientError("server", "column agent_sessions.trip_id does not exist", 500)) });
+    renderList(api);
+
+    await waitFor(() => expect(screen.getByTestId("demo-banner")).toBeTruthy());
+    expect(screen.queryByText(/trip_id/)).toBeNull();
+  });
+
+  it("opens a fresh assistant without creating an empty session", async () => {
+    const api = createApi({ listAgentSessions: jest.fn().mockResolvedValue({ items: [], next_cursor: null, has_more: false }) });
+    const navigation = renderList(api);
+    fireEvent.press(await screen.findByLabelText("Cuộc trò chuyện mới"));
+    expect(navigation.push).toHaveBeenCalledWith("NarrationChat", { chatIntent: "auto" });
+    expect(api.createAgentSession).not.toHaveBeenCalled();
+  });
+
+  it("returns from history to the assistant already in the stack", async () => {
+    const navigation = renderList(createApi({ listAgentSessions: jest.fn().mockResolvedValue({ items: [] }) }));
+    fireEvent.press(await screen.findByLabelText("Quay lại"));
+    expect(navigation.goBack).toHaveBeenCalledTimes(1);
+  });
+
+  it("loads all conversation pages", async () => {
+    const session = { title: "Hội thoại trang sau", agent_session_id: "second", status: "active", updated_at: "2026-11-22T00:00:00Z" };
+    const listAgentSessions = jest.fn().mockResolvedValueOnce({ items: [], has_more: true, next_cursor: "page-2" }).mockResolvedValueOnce({ items: [session], has_more: false });
+    renderList(createApi({ listAgentSessions }));
+    expect(await screen.findByText(session.title)).toBeTruthy();
+    expect(listAgentSessions).toHaveBeenLastCalledWith({ status: "active", cursor: "page-2" });
+  });
+});

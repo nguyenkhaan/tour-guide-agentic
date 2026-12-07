@@ -1,0 +1,7 @@
+*.html linguist-vendored
+*.js linguist-vendored
+*.jsx linguist-vendored
+*.sh text eol=lf
+apps/mobile/openapi.json text eol=lf
+apps/mobile/src/api/generated/schema.ts text eol=lf
+apps/mobile/scripts/check-generated.ts text eol=lf

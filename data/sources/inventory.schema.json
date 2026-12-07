@@ -1,0 +1,82 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "SourceInventorySchema",
+  "description": "Schema kiểm duyệt nguồn dữ liệu theo quy định của môn học SE373 Tour Guide Agent",
+  "type": "object",
+  "required": ["version", "sources"],
+  "properties": {
+    "version": { "type": "string" },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "source_id",
+          "destination_id",
+          "url",
+          "publisher",
+          "data_type",
+          "license",
+          "retrieved_at",
+          "collector",
+          "status",
+          "extracted_fields"
+        ],
+        "properties": {
+          "source_id": {
+            "type": "string",
+            "pattern": "^src:[a-z0-9-]+:[a-z0-9-]+:[a-z0-9_-]+$",
+            "description": "ID định danh có namespace, ví dụ: src:da-lat:wiki:ga-da-lat"
+          },
+          "destination_id": {
+            "type": "string",
+            "enum": ["da-lat", "nha-trang", "general"]
+          },
+          "url": {
+            "type": "string",
+            "description": "URL gốc chính xác của nguồn"
+          },
+          "publisher": {
+            "type": "string",
+            "description": "Đơn vị xuất bản (Wikipedia, Ban Quản Lý, Báo Lâm Đồng...)"
+          },
+          "data_type": {
+            "type": "string",
+            "enum": ["poi_info", "opening_hours", "ticket_price", "culture_history", "emergency_hotline", "hazard_restriction"]
+          },
+          "license": {
+            "type": "string",
+            "description": "Giấy phép sử dụng: CC BY-SA 4.0, ODbL, Public Domain, Official Government Portal..."
+          },
+          "retrieved_at": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Ngày truy cập định dạng YYYY-MM-DD"
+          },
+          "collector": {
+            "type": "string",
+            "description": "GitHub username của người thu thập (ví dụ: nhanhoaitran)"
+          },
+          "reviewer": {
+            "type": "string",
+            "description": "GitHub username của người kiểm duyệt chéo. Bắt buộc có nếu status=approved/rejected"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["candidate", "needs_review", "approved", "rejected"]
+          },
+          "rejection_reason": {
+            "type": "string",
+            "description": "Lý do từ chối nếu status là rejected"
+          },
+          "extracted_fields": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Danh sách các trường cụ thể được trích xuất từ URL này"
+          },
+          "notes": { "type": "string" }
+        }
+      }
+    }
+  }
+}

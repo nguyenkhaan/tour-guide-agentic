@@ -1,0 +1,38 @@
+version: "1.0.0"
+destinations:
+  da-lat:
+    pois:
+      "da-lat:poi:002": "src:da-lat:poi:002:tourism-portal"
+      "da-lat:poi:004": "src:da-lat:poi:004:tourism-portal"
+      "da-lat:poi:008": "src:da-lat:poi:008:market-hours"
+      "da-lat:poi:009": "src:da-lat:poi:009:tourism-portal"
+      "da-lat:poi:015": "src:da-lat:poi:015:tourism-portal"
+    reviewed_source_ids:
+      - "src:da-lat:wiki:thac-datanla"
+      - "src:da-lat:wiki:ga-da-lat"
+      - "src:da-lat:wiki:dinh-iii"
+      - "src:da-lat:wiki:ho-tuyen-lam"
+      - "src:da-lat:wiki:ho-than-tho"
+      - "src:da-lat:wiki:chua-linh-phuoc"
+      - "src:da-lat:wiki:crazy-house"
+      - "src:da-lat:wiki:cho-da-lat"
+      - "src:da-lat:wiki:ho-xuan-huong"
+      - "src:da-lat:wiki:chua-linh-son"
+  nha-trang:
+    pois:
+      "nha-trang:poi:001": "src:nha-trang:poi:001:tourism-portal"
+      "nha-trang:poi:004": "src:nha-trang:poi:004:operator-hours-prices"
+      "nha-trang:poi:005": "src:nha-trang:poi:005:tourism-portal"
+      "nha-trang:poi:008": "src:nha-trang:poi:008:fee-suspension-notice"
+      "nha-trang:poi:012": "src:nha-trang:poi:012:visiting-hours"
+    reviewed_source_ids:
+      - "src:nha-trang:wiki:po-nagar"
+      - "src:nha-trang:wiki:vien-hai-duong-hoc"
+      - "src:nha-trang:wiki:hon-tam"
+      - "src:nha-trang:wiki:hon-chong"
+      - "src:nha-trang:wiki:hon-mieu"
+      - "src:nha-trang:wiki:hon-mun"
+      - "src:nha-trang:wiki:chua-long-son"
+      - "src:nha-trang:wiki:thap-tram-huong"
+      - "src:nha-trang:wiki:nha-tho-nui"
+      - "src:nha-trang:wiki:ga-nha-trang"

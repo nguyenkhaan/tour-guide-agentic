@@ -1,0 +1,101 @@
+{
+  "version": "1.0.0",
+  "cases": [
+    {
+      "case_id": "uc06-compare-da-lat-standard-v1",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "version": "1.0.0",
+      "input": {
+        "days": 3,
+        "budget_vnd": 5000000,
+        "pace": "moderate",
+        "interests": [
+          "history"
+        ],
+        "scenario": "clear",
+        "start_date": "2026-12-15"
+      }
+    },
+    {
+      "case_id": "uc06-compare-nha-trang-standard-v1",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "version": "1.0.0",
+      "input": {
+        "days": 3,
+        "budget_vnd": 5000000,
+        "pace": "moderate",
+        "interests": [
+          "history"
+        ],
+        "scenario": "clear",
+        "start_date": "2026-12-15"
+      }
+    },
+    {
+      "case_id": "uc06-compare-da-lat-low-budget-v1",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "version": "1.0.0",
+      "input": {
+        "days": 3,
+        "budget_vnd": 1500000,
+        "pace": "relaxed",
+        "interests": [
+          "nature"
+        ],
+        "scenario": "clear",
+        "start_date": "2026-12-15"
+      }
+    },
+    {
+      "case_id": "uc06-compare-nha-trang-low-budget-v1",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "version": "1.0.0",
+      "input": {
+        "days": 3,
+        "budget_vnd": 1500000,
+        "pace": "relaxed",
+        "interests": [
+          "beach"
+        ],
+        "scenario": "clear",
+        "start_date": "2026-12-15"
+      }
+    },
+    {
+      "case_id": "uc06-compare-da-lat-heavy-rain-v1",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "version": "1.0.0",
+      "input": {
+        "days": 3,
+        "budget_vnd": 5000000,
+        "pace": "moderate",
+        "interests": [
+          "nature"
+        ],
+        "scenario": "heavy_rain",
+        "start_date": "2026-12-15"
+      }
+    },
+    {
+      "case_id": "uc06-compare-nha-trang-heavy-rain-v1",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "version": "1.0.0",
+      "input": {
+        "days": 3,
+        "budget_vnd": 5000000,
+        "pace": "moderate",
+        "interests": [
+          "beach"
+        ],
+        "scenario": "heavy_rain",
+        "start_date": "2026-12-15"
+      }
+    }
+  ]
+}

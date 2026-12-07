@@ -1,0 +1,316 @@
+{
+  "uc04-da-lat-incident-heavy-rain-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "http_status": null,
+      "min_options": 1,
+      "changed_days": [
+        1
+      ],
+      "choose_statuses": [
+        200
+      ],
+      "version_after": 4,
+      "model_option_expected": true
+    }
+  },
+  "uc04-da-lat-incident-poi-closed-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "http_status": null,
+      "min_options": 1,
+      "changed_days": [
+        1
+      ],
+      "choose_statuses": [
+        200
+      ],
+      "version_after": 4,
+      "model_option_expected": true
+    }
+  },
+  "uc04-da-lat-incident-delay-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "http_status": null,
+      "min_options": 1,
+      "changed_days": [
+        1
+      ],
+      "choose_statuses": [
+        200
+      ],
+      "version_after": 4,
+      "model_option_expected": true
+    }
+  },
+  "uc04-da-lat-incident-fatigue-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "http_status": null,
+      "min_options": 1,
+      "changed_days": [
+        1
+      ],
+      "choose_statuses": [
+        200
+      ],
+      "version_after": 4,
+      "model_option_expected": true
+    }
+  },
+  "uc04-nha-trang-incident-heavy-rain-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "http_status": null,
+      "min_options": 1,
+      "changed_days": [
+        1
+      ],
+      "choose_statuses": [
+        200
+      ],
+      "version_after": 4,
+      "model_option_expected": true
+    }
+  },
+  "uc04-nha-trang-incident-poi-closed-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "http_status": null,
+      "min_options": 1,
+      "changed_days": [
+        1
+      ],
+      "choose_statuses": [
+        200
+      ],
+      "version_after": 4,
+      "model_option_expected": true
+    }
+  },
+  "uc04-nha-trang-incident-delay-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "http_status": null,
+      "min_options": 1,
+      "changed_days": [
+        1
+      ],
+      "choose_statuses": [
+        200
+      ],
+      "version_after": 4,
+      "model_option_expected": true
+    }
+  },
+  "uc04-nha-trang-incident-fatigue-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "http_status": null,
+      "min_options": 1,
+      "changed_days": [
+        1
+      ],
+      "choose_statuses": [
+        200
+      ],
+      "version_after": 4,
+      "model_option_expected": true
+    }
+  },
+  "uc04-nha-trang-incident-multi-day-closure-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "http_status": null,
+      "min_options": 1,
+      "changed_days": [
+        1,
+        2
+      ],
+      "choose_statuses": [
+        200
+      ],
+      "version_after": 4,
+      "model_option_expected": true
+    }
+  },
+  "uc04-da-lat-incident-model-timeout-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "http_status": null,
+      "min_options": 1,
+      "changed_days": [
+        1
+      ],
+      "choose_statuses": [
+        200
+      ],
+      "version_after": 4,
+      "model_option_expected": false
+    }
+  },
+  "uc04-da-lat-incident-weather-unavailable-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "http_status": null,
+      "min_options": 1,
+      "changed_days": [
+        1
+      ],
+      "choose_statuses": [
+        200
+      ],
+      "version_after": 4,
+      "model_option_expected": true,
+      "weather_unavailable": true
+    }
+  },
+  "uc04-da-lat-guard-booked-slot-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "http_status": 409,
+      "version_after": 1,
+      "pending_after": false,
+      "planner_called": false
+    }
+  },
+  "uc04-nha-trang-guard-all-fail-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "http_status": 503,
+      "version_after": 2,
+      "pending_after": false
+    }
+  },
+  "uc04-nha-trang-guard-legacy-no-lodging-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "http_status": 409,
+      "version_after": 1,
+      "pending_after": false,
+      "planner_called": false
+    }
+  },
+  "uc04-da-lat-resume-once-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "http_status": null,
+      "min_options": 1,
+      "changed_days": [
+        1
+      ],
+      "choose_statuses": [
+        200
+      ],
+      "version_after": 4,
+      "resume_identical": true
+    }
+  },
+  "uc04-nha-trang-resume-twice-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "http_status": null,
+      "min_options": 1,
+      "changed_days": [
+        1
+      ],
+      "choose_statuses": [
+        200
+      ],
+      "version_after": 4,
+      "resume_identical": true
+    }
+  },
+  "uc04-da-lat-resume-double-choose-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "http_status": null,
+      "min_options": 1,
+      "changed_days": [
+        1
+      ],
+      "choose_statuses": [
+        200,
+        409
+      ],
+      "version_after": 4,
+      "replay_status": 409
+    }
+  },
+  "uc04-nha-trang-resume-stale-version-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "http_status": 409,
+      "version_after": 2,
+      "pending_after": false,
+      "planner_called": false
+    }
+  },
+  "uc04-da-lat-compaction-long-session-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "http_status": null,
+      "min_options": 1,
+      "changed_days": [
+        1
+      ],
+      "choose_statuses": [
+        200
+      ],
+      "version_after": 4,
+      "compaction": true,
+      "completed_slot_refs": [
+        "d1-s1"
+      ],
+      "booked_slot_refs": [
+        "d2-s1"
+      ]
+    }
+  },
+  "uc04-nha-trang-compaction-followup-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "http_status": null,
+      "min_options": 1,
+      "changed_days": [
+        1
+      ],
+      "choose_statuses": [
+        200
+      ],
+      "compaction": true,
+      "completed_slot_refs": [
+        "d1-s1"
+      ],
+      "booked_slot_refs": [
+        "d2-s1"
+      ],
+      "followup": {
+        "changed_days": [
+          3
+        ]
+      }
+    }
+  }
+}

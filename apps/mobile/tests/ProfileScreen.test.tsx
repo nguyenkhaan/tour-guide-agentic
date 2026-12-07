@@ -1,0 +1,90 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+
+import type { TourGuideApi, UserProfile } from "../src/api/client/tourGuideApi";
+import { AuthProvider } from "../src/features/auth/AuthContext";
+import { ProfileScreen } from "../src/features/profile/screens/ProfileScreen";
+
+const profile: UserProfile = {
+  display_name: "Khách",
+  preferences_json: { food: true },
+  default_budget_vnd: 2_000_000,
+  locale: "vi",
+  created_at: "2026-11-12T00:00:00Z",
+  updated_at: "2026-11-12T00:00:00Z"
+};
+
+function createApi(overrides: Partial<jest.Mocked<TourGuideApi>> = {}): jest.Mocked<TourGuideApi> {
+  return {
+    getLiveness: jest.fn(),
+    getSession: jest.fn(),
+    register: jest.fn(),
+    login: jest.fn(),
+    refresh: jest.fn(),
+    logout: jest.fn(),
+    getProfile: jest.fn().mockResolvedValue(profile),
+    updateProfile: jest.fn().mockResolvedValue(profile),
+    listAgentSessions: jest.fn(),
+    createAgentSession: jest.fn(),
+    updateAgentSession: jest.fn(),
+    listSessionMessages: jest.fn(),
+    createSessionMessage: jest.fn(),
+    ...overrides
+  } as jest.Mocked<TourGuideApi>;
+}
+
+function renderProfile(api: jest.Mocked<TourGuideApi>) {
+  return render(
+    <AuthProvider api={api}>
+      <ProfileScreen navigation={{ navigate: jest.fn() } as never} route={{ key: "profile", name: "Profile" } as never} />
+    </AuthProvider>
+  );
+}
+
+describe("ProfileScreen", () => {
+  it("loads profile fields into the personal-information editor and submits their generated DTO", async () => {
+    const updatedProfile = { ...profile, display_name: "Linh", preferences_json: { food: [true, "phở"] }, default_budget_vnd: 3_000_000 };
+    const api = createApi({ updateProfile: jest.fn().mockResolvedValue(updatedProfile) });
+    renderProfile(api);
+
+    await waitFor(() => expect(screen.getByText("Khách")).toBeTruthy());
+    fireEvent.press(screen.getByRole("button", { name: "Thông tin cá nhân" }));
+
+    expect(screen.getByLabelText("Ngân sách mặc định (VND)").props.value).toBe("2000000");
+    expect(screen.getByLabelText("Ngôn ngữ")).toBeTruthy();
+    expect(screen.queryByLabelText("Địa chỉ")).toBeNull();
+    fireEvent.changeText(screen.getByLabelText("Tên hiển thị"), "Linh");
+    fireEvent.changeText(screen.getByLabelText("Ngân sách mặc định (VND)"), "3000000");
+    fireEvent.press(screen.getByRole("button", { name: "Thêm giá trị cho Ẩm thực" }));
+    fireEvent.changeText(screen.getByLabelText("Thêm giá trị cho Ẩm thực"), "phở");
+    fireEvent(screen.getByLabelText("Thêm giá trị cho Ẩm thực"), "endEditing", { nativeEvent: { text: "phở" } });
+    fireEvent.press(screen.getByText("Lưu thay đổi"));
+
+    await waitFor(() => expect(api.updateProfile).toHaveBeenCalledWith({ display_name: "Linh", preferences_json: { food: [true, "phở"] }, default_budget_vnd: 3_000_000, locale: "vi" }));
+  });
+
+  it("omits a group without values when saving", async () => {
+    const api = createApi();
+    renderProfile(api);
+
+    await waitFor(() => expect(screen.getByText("Khách")).toBeTruthy());
+    fireEvent.press(screen.getByRole("button", { name: "Thông tin cá nhân" }));
+    fireEvent.press(screen.getByLabelText("Thêm nhóm sở thích"));
+    fireEvent.changeText(screen.getByLabelText("Tên nhóm sở thích"), "empty");
+    fireEvent(screen.getByLabelText("Tên nhóm sở thích"), "endEditing", { nativeEvent: { text: "empty" } });
+    fireEvent.press(screen.getByText("Lưu thay đổi"));
+
+    await waitFor(() => expect(api.updateProfile).toHaveBeenCalledWith(expect.objectContaining({ preferences_json: { food: true } })));
+  });
+
+  it("makes the supported and demo capability map discoverable without exposing booking", async () => {
+    const api = createApi();
+    renderProfile(api);
+
+    await waitFor(() => expect(screen.getByText("Tính năng trong bản demo")).toBeTruthy());
+    fireEvent.press(screen.getByRole("button", { name: "Tính năng trong bản demo" }));
+
+    expect(screen.getByText("Chatbot đồng hành chuyến đi")).toBeTruthy();
+    expect(screen.getAllByLabelText("Dữ liệu minh hoạ, chưa kết nối máy chủ").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Đặt chỗ giả lập")).toBeNull();
+  });
+});
