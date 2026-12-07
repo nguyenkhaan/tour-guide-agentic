@@ -9,7 +9,8 @@ export const variantStyles = StyleSheet.create({
   outline: { backgroundColor: tokens.color.card, borderColor: tokens.color.line, borderWidth: 1.5 },
   soft: { backgroundColor: tokens.color.sunk, borderColor: tokens.color.sunk },
   ghost: { backgroundColor: tokens.color.sunk, borderColor: tokens.color.sunk },
-  danger: { backgroundColor: tokens.color.redSoft, borderColor: tokens.color.redSoft }
+  danger: { backgroundColor: tokens.color.redSoft, borderColor: tokens.color.redSoft },
+  text: { backgroundColor: "transparent", borderColor: "transparent" }
 });
 
 export const labelStyles = StyleSheet.create({
@@ -19,17 +20,22 @@ export const labelStyles = StyleSheet.create({
   outline: { color: tokens.color.ink },
   soft: { color: tokens.color.ink },
   ghost: { color: tokens.color.ink },
-  danger: { color: tokens.color.red }
+  danger: { color: tokens.color.red },
+  text: { color: tokens.color.muted }
 });
 
 export const sizeStyles = StyleSheet.create({
   md: { minHeight: 54, paddingHorizontal: tokens.spacing.lg },
-  sm: { minHeight: 42, paddingHorizontal: 18 }
+  sm: { minHeight: 42, paddingHorizontal: 18 },
+  compact: { height: 36, paddingHorizontal: 14 },
+  chip: { height: 30, paddingHorizontal: 10 }
 });
 
 export const sizeLabelStyles = StyleSheet.create({
   md: { fontSize: tokens.type.body },
-  sm: { fontSize: 13.5 }
+  sm: { fontSize: 13.5 },
+  compact: { fontSize: 13 },
+  chip: { fontSize: 12.5 }
 });
 
 export const styles = StyleSheet.create({
@@ -39,6 +45,16 @@ export const styles = StyleSheet.create({
     borderWidth: 1,
     justifyContent: "center"
   },
+  compactTarget: {
+    alignItems: "center",
+    flexShrink: 1,
+    justifyContent: "center",
+    minHeight: 44,
+    minWidth: 44
+  },
+  compactOutline: { borderWidth: 1 },
+  compactBorderless: { borderWidth: 0 },
+  compactPressed: { opacity: 0.75 },
   content: {
     alignItems: "center",
     flexDirection: "row",

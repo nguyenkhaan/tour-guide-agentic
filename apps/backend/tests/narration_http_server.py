@@ -54,6 +54,7 @@ from src.models.trace_events import TraceEventModel
 from src.models.users import UserModel
 from src.modules.auth.auth_dependency import get_auth_service
 from src.modules.auth.auth_dto import AuthTokenResponse
+from src.modules.narration.chat_plan_job_manager import CHAT_PLAN_JOBS
 from src.modules.narration.narration_service import NARRATION_RUNS
 from src.services.destination_registry import DestinationRegistry
 from src.services.rag_corpus import load_corpus, split_document
@@ -331,6 +332,8 @@ def create_test_app(*, live=False):
                     task.cancel()
                 await asyncio.gather(*tasks, return_exceptions=True)
                 NARRATION_RUNS.clear()
+                await CHAT_PLAN_JOBS.shutdown()
+                CHAT_PLAN_JOBS.clear()
                 application.dependency_overrides.clear()
 
     app.router.lifespan_context = lifespan

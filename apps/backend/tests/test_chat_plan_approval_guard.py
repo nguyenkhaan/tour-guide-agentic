@@ -76,9 +76,10 @@ class ChatPlanApprovalGuardTests(unittest.IsolatedAsyncioTestCase):
             patch.object(self.service, "_session", return_value=self.session)
         )
         self.enterContext(patch.object(self.service, "_knowledge_only_session", return_value=False))
-        self.create_plans = self.enterContext(
-            patch.object(self.service, "_create_chat_plans", return_value=((), 0))
-        )
+        self.enterContext(patch.object(narration_service, "get_sessionmaker"))
+        self.jobs = narration_service.CHAT_PLAN_JOBS
+        self.addCleanup(self.jobs.clear)
+        self.create_plans = self.enterContext(patch.object(self.jobs, "start"))
         self.plan_chat = self.enterContext(
             patch.object(
                 narration_service,
@@ -179,7 +180,7 @@ class ChatPlanApprovalGuardTests(unittest.IsolatedAsyncioTestCase):
 
         self.plan_chat.side_effect = classify_after_rollback
         self.assert_resolved(await self.turn(VI_APPROVE, language="vi"), "approved")
-        self.create_plans.assert_awaited_once()
+        self.create_plans.assert_called_once()
         self.db.rollback.assert_awaited_once()
         self.plan_chat.assert_awaited_once_with(
             ANY,
@@ -195,7 +196,7 @@ class ChatPlanApprovalGuardTests(unittest.IsolatedAsyncioTestCase):
         self.classify("cancel")
         self.db.scalar.side_effect = [self.proposal_row] * 4
         self.assert_resolved(await self.turn(VI_CANCEL, language="vi"), "cancelled")
-        self.create_plans.assert_not_awaited()
+        self.create_plans.assert_not_called()
 
     async def test_post_llm_lock_recheck_prevents_double_execution(self) -> None:
         consumed_state = self.state.model_copy(
@@ -213,7 +214,7 @@ class ChatPlanApprovalGuardTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(result.answer, "Đề xuất này không còn hiệu lực.")
         self.assertEqual(result.created_plans, ())
-        self.create_plans.assert_not_awaited()
+        self.create_plans.assert_not_called()
         self.assertEqual(self.db.rollback.await_count, 2)
 
     async def test_knowledge_turn_during_classification_interrupts_approval(self) -> None:
@@ -229,7 +230,7 @@ class ChatPlanApprovalGuardTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(result.status, "needs_clarification")
         self.assertIsNone(result.plan_proposal)
-        self.create_plans.assert_not_awaited()
+        self.create_plans.assert_not_called()
 
     async def test_proposal_can_expire_during_classification(self) -> None:
         expired = self.state.model_copy(update={"expires_at": self.now - timedelta(seconds=1)})
@@ -250,7 +251,7 @@ class ChatPlanApprovalGuardTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(result.answer, "This proposal is no longer active.")
         self.assertIsNone(result.plan_proposal)
-        self.create_plans.assert_not_awaited()
+        self.create_plans.assert_not_called()
 
     async def test_non_adjacent_text_saves_reminder_without_reactivating_proposal(self) -> None:
         for question, language, context in (
@@ -283,7 +284,7 @@ class ChatPlanApprovalGuardTests(unittest.IsolatedAsyncioTestCase):
                     )
                     self.assertEqual(self.session.destination_id, "nha-trang")
         self.db.commit.assert_awaited()
-        self.create_plans.assert_not_awaited()
+        self.create_plans.assert_not_called()
 
     async def test_knowledge_clarification_interrupts_without_saving_history(self) -> None:
         recent_rows = Mock()
@@ -313,7 +314,7 @@ class ChatPlanApprovalGuardTests(unittest.IsolatedAsyncioTestCase):
         self.db.scalar.side_effect = [self.proposal_row, self.proposal_row]
         self.classify("approve")
         self.assertEqual((await self.turn("ok")).status, "needs_clarification")
-        self.create_plans.assert_not_awaited()
+        self.create_plans.assert_not_called()
 
     async def test_latest_memory_only_user_row_interrupts_approval(self) -> None:
         memory = await self.service.narrate(self.request(MEMORY_ONLY_QUESTION), self.subject)
@@ -326,7 +327,7 @@ class ChatPlanApprovalGuardTests(unittest.IsolatedAsyncioTestCase):
         self.classify("approve")
         self.db.scalar.side_effect = [self.proposal_row, user_message]
         self.assertEqual((await self.turn("ok")).status, "needs_clarification")
-        self.create_plans.assert_not_awaited()
+        self.create_plans.assert_not_called()
 
     async def test_action_is_ignored_when_no_pending_proposal_exists(self) -> None:
         approved = self.proposal.model_copy(update={"status": "approved"})
@@ -341,7 +342,7 @@ class ChatPlanApprovalGuardTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(response)
         self.db.rollback.assert_awaited_once()
         self.db.add_all.assert_not_called()
-        self.create_plans.assert_not_awaited()
+        self.create_plans.assert_not_called()
 
     async def test_unrelated_acknowledgments_fall_through_to_narration(self) -> None:
         intake_row = self.assistant_message(
@@ -362,20 +363,20 @@ class ChatPlanApprovalGuardTests(unittest.IsolatedAsyncioTestCase):
                 )
                 self.assertIsNone(response)
         self.db.add_all.assert_not_called()
-        self.create_plans.assert_not_awaited()
+        self.create_plans.assert_not_called()
 
     async def test_explicit_approval_does_not_need_adjacent_assistant_lookup(self) -> None:
         self.db.scalar.side_effect = [self.proposal_row]
         self.assert_resolved(
             await self.turn("Approve this plan", action="approve_plan"), "approved"
         )
-        self.create_plans.assert_awaited_once()
+        self.create_plans.assert_called_once()
         self.plan_chat.assert_not_awaited()
 
     async def test_explicit_cancel_does_not_need_adjacent_assistant_lookup(self) -> None:
         self.db.scalar.side_effect = [self.proposal_row]
         self.assert_resolved(await self.turn("Cancel this plan", action="cancel_plan"), "cancelled")
-        self.create_plans.assert_not_awaited()
+        self.create_plans.assert_not_called()
 
     def test_message_timestamps_advance_with_a_frozen_clock(self) -> None:
         timestamps = []

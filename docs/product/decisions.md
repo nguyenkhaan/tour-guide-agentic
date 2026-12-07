@@ -278,6 +278,18 @@ Trợ lý đọc sở thích đã lưu theo đúng người dùng, để yêu c�
 Thẻ kế hoạch trong hội thoại dùng chung bố cục và dải điểm dừng với danh sách Kế hoạch, nhưng không có điều khiển chọn hoặc đổi tên.
 Các lối vào từ Guide/POI dùng `intent="knowledge"`; `NarrationGraph`, nguồn trích dẫn và `TripCompanionGraph` không thay đổi.
 
+Ngày 05/12/2026, xác nhận bằng nút hoặc qua `PlanChatGraph` chỉ chốt đề xuất và trả lời xác nhận kèm `plan_job`; người dùng có thể tiếp tục nhắn trong lúc lập kế hoạch nền.
+`POST /api/narration` và luồng `POST /api/narration/runs` dùng cùng bước chốt đề xuất một lần dưới khóa phiên.
+Các điểm đến khác nhau chạy song song với phiên DB riêng cho từng bản nháp; các biến thể cùng điểm đến chạy tuần tự và loại trừ POI đã dùng, không tính điểm lưu trú.
+Giới hạn một job mỗi phiên, hai mỗi người dùng và 16 toàn process; lỗi `409` không làm mất hiệu lực đề xuất.
+Ứng dụng dùng `GET /api/narration/sessions/{agent_session_id}/plan-jobs` để khôi phục tiến độ, `GET /api/narration/plan-jobs/{job_id}` để lấy trạng thái từng bản nháp và `POST /api/narration/plan-jobs/{job_id}/cancel` để huỷ phần chưa hoàn thành.
+Khi mọi mục kế hoạch đã có kết quả, ứng dụng ngừng cho phép huỷ và tiếp tục lấy tiến độ cho đến khi lưu xong thông báo tổng kết.
+Yêu cầu huỷ đến muộn trả `200` kèm trạng thái hiện tại mà không làm gián đoạn việc lưu.
+Nếu xác nhận bị gián đoạn và không thể bắt đầu lập kế hoạch, job chuyển sang `cancelled` kèm thông báo có thể đóng khi mở lại phiên, không tự gửi lại xác nhận.
+Job có thời hạn chạy 600 giây và giữ kết quả trong process 1.200 giây; lỗi `404` sau khi restart không tự gửi lại xác nhận.
+Người dùng mở được từng bản nháp khi đã lưu; thông báo tổng kết lưu cùng hội thoại mà không cập nhật trạng thái đề xuất mới hơn.
+Chi tiết tại [ADR 2026-12-05](../adr/20261205-bg-multi-agent-chat-planning.md).
+
 ## D-27 — Trợ lý hành trình tách khỏi hỏi đáp địa điểm
 
 Ngày 27/11/2026, theo yêu cầu người dùng (chờ nhóm xác nhận khi review PR): Nút **Hỏi AI** trên lịch trình mở màn **Trợ lý hành trình** riêng, không dùng chung `NarrationConversation` (sửa phần tương ứng trong D-26). `agent_sessions` thêm `kind ∈ {place_qa, trip_companion}` (migration 0010); mỗi trip tối đa một session `trip_companion` active. Agent LangGraph đọc-only: ngữ cảnh chuyến đi được server nạp sẵn qua `get_trip_context`; model chỉ được gọi các tool trong allowlist (thời tiết, đường đi, POI; không có `retrieve_knowledge`) bằng structured output, tối đa 4 vòng tool mỗi lượt. Không ghi itinerary/booking/memory (giữ D-25 mục 3). Giao tiếp bằng run + polling + cancel, job trong process như D-26. Compaction theo D-13, lưu ở `agent_sessions.summary`. `TripAssistantGraph` và endpoint gửi tin nhắn đồng bộ cũ được giữ cho UC-07 nhưng không còn là lối vào từ nút Hỏi AI. Tin nhắn companion đi qua cùng bước redact và `memory_suggestion` như endpoint cũ. Thiết kế chi tiết: [`docs/superpowers/specs/2026-11-27-trip-companion-design.md`](../superpowers/specs/2026-11-27-trip-companion-design.md).

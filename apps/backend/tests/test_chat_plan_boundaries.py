@@ -1,8 +1,8 @@
 import asyncio
 import os
 import unittest
-from collections.abc import Sequence
-from contextlib import asynccontextmanager
+from collections.abc import Iterator, Sequence
+from contextlib import asynccontextmanager, contextmanager
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 from unittest.mock import AsyncMock, Mock, patch
@@ -25,18 +25,18 @@ from src.agentic.trace.event_recorder import TraceSink
 from src.agentic.workflows.plan_chat.contract import ChatPlanState, PlanChatExtraction
 from src.agentic.workflows.planning.contract import PlannerDraft
 from src.agentic.workflows.planning.graph import get_planner_resources
+from src.app import app as production_app
 from src.models.agent_sessions import AgentSessionModel
 from src.models.messages import MessageModel
 from src.models.trip_states import TripStateModel
 from src.modules.conversation.conversation_service import ConversationService
 from src.modules.conversation.message_dto import MessageResponse
-from src.modules.narration import narration_service
+from src.modules.narration import chat_plan_job_manager, narration_service
 from src.modules.narration.narration_dto import (
     NarrationRequest,
     NarrationResponse,
     NarrationRunResponse,
     PlanBoardCardDTO,
-    PlanProgressDTO,
     PlanProposalDTO,
     PlanProposalSpecDTO,
 )
@@ -177,18 +177,15 @@ class ChatPlanTimingTests(unittest.IsolatedAsyncioTestCase):
                 async def session():
                     yield database
 
-                async def narrate(service, _body, owner, *, on_progress, on_plan_progress):
+                async def narrate(service, _body, owner, *, on_progress):
                     await on_progress("resolving")
                     self.assertEqual((record.touched, record.ttl), (10.0, 900))
                     if planning:
                         clock.return_value = 15.0
-                        await on_plan_progress(PlanProgressDTO(plan_index=1, plan_count=2))
+                        await on_progress("planning_itinerary")
                         self.assertEqual(record.touched, 15.0)
-                        clock.return_value = 20.0
-                        await service._create_chat_plans(
-                            owner, proposal, "en", on_progress, on_plan_progress
-                        )
-                    self.assertEqual(record.ttl, 1200 if planning else 900)
+                        self.assertIsNotNone(timeouts[0][1].when())
+                    self.assertEqual(record.ttl, 900)
                     clock.return_value = record.touched + record.ttl
                     self.assertEqual(
                         (await service.get_run(run_id, owner, "da-lat")).status, "running"
@@ -209,16 +206,6 @@ class ChatPlanTimingTests(unittest.IsolatedAsyncioTestCase):
                         progress=(),
                     )
 
-                async def fail_at_planner(_owner, _profile, **kwargs):
-                    self.assertEqual((record.touched, record.ttl), (20.0, 1200))
-                    self.assertEqual(record.response.plan_progress.plan_index, 1)
-                    self.assertIsNone(timeouts[0][1].when())
-                    self.assertIsNotNone(timeouts[1][1].when())
-                    clock.return_value = 30.0
-                    await kwargs["on_review"]()
-                    self.assertEqual(record.touched, 30.0)
-                    raise ToolError("unavailable", "model", retryable=True)
-
                 with (
                     patch.dict(narration_service.NARRATION_RUNS, {run_id: record}),
                     patch.object(narration_service, "monotonic", new=clock),
@@ -228,18 +215,46 @@ class ChatPlanTimingTests(unittest.IsolatedAsyncioTestCase):
                         narration_service.NarrationService, "_session", new_callable=AsyncMock
                     ),
                     patch.object(narration_service.NarrationService, "narrate", new=narrate),
-                    patch.object(
-                        narration_service.TripPlanningService,
-                        "create_draft_plan_for_chat",
-                        side_effect=fail_at_planner,
-                    ),
                 ):
                     await narration_service.NarrationService._execute_run(record, body)
 
                 self.assertEqual(record.response.status, "completed")
-                self.assertEqual(
-                    [delay for delay, _scope in timeouts], [180, 600] if planning else [180]
-                )
+                self.assertEqual([delay for delay, _scope in timeouts], [180])
+
+    async def test_job_timeout_and_terminal_retention_are_independent(self) -> None:
+        entered = asyncio.Event()
+
+        async def execute(*_arguments):
+            entered.set()
+            await asyncio.Event().wait()
+
+        @asynccontextmanager
+        async def session():
+            yield AsyncMock()
+
+        manager = chat_plan_job_manager.ChatPlanJobManager(plan_executor=execute)
+        proposal = _proposal()
+        reserved = manager.reserve("owner", uuid4(), proposal, "en")
+        with (
+            patch.object(chat_plan_job_manager, "_EXECUTION_TIMEOUT_SECONDS", 0.01),
+            patch.object(manager, "_persist_delivery", return_value=uuid4()),
+        ):
+            manager.start(reserved.job_id, proposal, uuid4(), session)
+            async with asyncio.timeout(5):
+                await entered.wait()
+                while (job := manager.get("owner", reserved.job_id)).status == "running":
+                    await asyncio.sleep(0)
+        self.assertEqual(job.status, "failed")
+        self.assertEqual(job.failed_count, proposal.plan_count)
+        self.assertIn("timed out", job.summary_answer or "")
+        with patch.object(
+            chat_plan_job_manager,
+            "monotonic",
+            return_value=chat_plan_job_manager.monotonic() + 1201,
+        ):
+            with self.assertRaises(HTTPException) as expired:
+                manager.get("owner", reserved.job_id)
+        self.assertEqual(expired.exception.status_code, 404)
 
 
 class _ObservedPlanningModel(ControlledPlanningModel):
@@ -258,6 +273,570 @@ class _ObservedPlanningModel(ControlledPlanningModel):
             return await delegate.ainvoke(messages)
 
         return RunnableLambda(invoke)
+
+
+class ChatPlanDeliveryBoundaryTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self) -> None:
+        app = create_test_app(live=False)
+        await self.enterAsyncContext(app.router.lifespan_context(app))
+        self.client = await self.enterAsyncContext(
+            httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test")
+        )
+        login = await self.client.post(
+            "/api/auth/login",
+            json={"email": "traveler@example.test", "password": "synthetic-password-123"},
+        )
+        self.assertEqual(login.status_code, 200)
+        self.client.headers["Authorization"] = "Bearer " + login.json()["access_token"]
+        self.factory = app.state.integration_state["factory"]
+        self.owner = app.state.integration_state["owner_ids"][0]
+        self.planning_session = None
+        self.model = _ObservedPlanningModel("da-lat")
+
+        def planning_runtime(*, context, session, trace_sink, purpose):
+            self.planning_session = session
+            return self.model.runtime(context=context, session=session, trace_sink=trace_sink)
+
+        get_planner_resources.cache_clear()
+        self.addCleanup(get_planner_resources.cache_clear)
+        self.enterContext(
+            patch("src.modules.trip.trip_planning_service.create_agent_runtime", planning_runtime)
+        )
+        self.enterContext(patch.object(ProviderHttpClient, "request", unavailable_provider))
+        self.enterContext(patch.dict(os.environ, {"GEMINI_API_KEY": ""}))
+
+    async def seed(self):
+        session = await self.client.post("/api/agent-sessions", json={"destination_id": "da-lat"})
+        self.assertEqual(session.status_code, 201)
+        session_id = UUID(session.json()["agent_session_id"])
+        proposal = _proposal()
+        proposal = proposal.model_copy(update={"plan_count": 1, "plans": proposal.plans[:1]})
+        now = datetime.now(UTC)
+        state = ChatPlanState(
+            proposal=proposal,
+            intake=PlanChatExtraction(intent="planning", plan_count=1),
+            expires_at=now + timedelta(minutes=15),
+        )
+        async with self.factory() as db:
+            db.add(
+                MessageModel(
+                    message_id=proposal.proposal_id,
+                    agent_session_id=session_id,
+                    user_id=self.owner,
+                    role="assistant",
+                    content="Synthetic proposal",
+                    created_at=now,
+                    metadata_json={"plan_chat_state": state.model_dump(mode="json")},
+                )
+            )
+            await db.commit()
+        return session_id, proposal
+
+    async def approval_response(self, session_id, proposal, *, endpoint="/api/narration"):
+        return await self.client.post(
+            endpoint,
+            json={
+                "destination_id": "da-lat",
+                "agent_session_id": str(session_id),
+                "question": "Approve the plan",
+                "language": "en",
+                "intent": "auto",
+                "action": "approve_plan",
+                "proposal_id": str(proposal.proposal_id),
+            },
+        )
+
+    async def approve(self, session_id, proposal):
+        response = await self.approval_response(session_id, proposal)
+        self.assertEqual(response.status_code, 200)
+        return response.json()["plan_job"]["job_id"]
+
+    async def terminal(self, job_id):
+        async with asyncio.timeout(15):
+            while True:
+                result = await self.client.get(f"/api/narration/plan-jobs/{job_id}")
+                self.assertEqual(result.status_code, 200)
+                if result.json()["status"] != "running":
+                    return result.json()
+                await asyncio.sleep(0.05)
+
+    async def deliveries(self, session_id, job_id):
+        result = await self.client.get(f"/api/agent-sessions/{session_id}/messages")
+        self.assertEqual(result.status_code, 200)
+        return [
+            message
+            for message in result.json()["items"]
+            if message["metadata_json"].get("background_plan_delivery") is True
+            and message["metadata_json"].get("plan_job_id") == job_id
+        ]
+
+    async def test_global_capacity_does_not_consume_approval(self) -> None:
+        session_id, proposal = await self.seed()
+        manager = chat_plan_job_manager.CHAT_PLAN_JOBS
+        occupied = []
+        try:
+            for _ in range(16):
+                reservation = manager.reserve(str(uuid4()), uuid4(), _proposal(), "en")
+                occupied.append(reservation.job_id)
+
+            rejected = await self.approval_response(session_id, proposal)
+            self.assertEqual(rejected.status_code, 409, rejected.text)
+            self.assertEqual(set(rejected.json()), {"path", "timestamp", "detail"})
+            async with self.factory() as db:
+                row = await db.get(MessageModel, proposal.proposal_id)
+                self.assertEqual(
+                    row.metadata_json["plan_chat_state"]["proposal"]["status"], "awaiting_approval"
+                )
+        finally:
+            for job_id in occupied:
+                manager.release(job_id)
+
+        accepted_job_id = await self.approve(session_id, proposal)
+        self.assertEqual((await self.terminal(accepted_job_id))["status"], "completed")
+
+    async def test_explicit_cancellation_without_drafts_has_no_interruption_summary(self) -> None:
+        session_id, proposal = await self.seed()
+        planner_started = asyncio.Event()
+        blocked: asyncio.Future[BaseModel] = asyncio.get_running_loop().create_future()
+        structured = self.model.structured
+
+        def block_planner(schema: type[Output]) -> StructuredRunnable:
+            if schema is not PlannerDraft:
+                return structured(schema)
+
+            async def invoke(_messages: Sequence[BaseMessage]) -> BaseModel:
+                planner_started.set()
+                return await blocked
+
+            return RunnableLambda(invoke)
+
+        with patch.object(self.model, "structured", side_effect=block_planner):
+            async with asyncio.timeout(15):
+                job_id = await self.approve(session_id, proposal)
+                await planner_started.wait()
+                result = await self.client.post(f"/api/narration/plan-jobs/{job_id}/cancel")
+                self.assertEqual(result.status_code, 200, result.text)
+
+        job = await self.terminal(job_id)
+        self.assertEqual(job["status"], "cancelled")
+        self.assertEqual(job["completed_count"], 0)
+        self.assertEqual(job["created_plans"], [])
+        self.assertEqual(await self.deliveries(session_id, job_id), [])
+        self.assertIsNone(job["summary_answer"])
+
+    async def test_all_unavailable_plans_report_a_failed_job(self) -> None:
+        session_id, proposal = await self.seed()
+        self.model.fail_planning = True
+
+        job = await self.terminal(await self.approve(session_id, proposal))
+
+        self.assertEqual(job["status"], "failed")
+        self.assertEqual(job["completed_count"], 0)
+        self.assertEqual(job["failed_count"], 1)
+        self.assertEqual(job["created_plans"], [])
+        self.assertEqual(job["items"][0]["status"], "failed")
+        self.assertTrue(job["items"][0]["error_message"].strip())
+        self.assertTrue(job["summary_answer"].strip())
+
+    async def test_cancel_waits_for_card_when_draft_commit_acknowledgement_is_delayed(self):
+        session_id, proposal = await self.seed()
+        committed = asyncio.Event()
+        acknowledge = asyncio.Event()
+        cancelled = asyncio.Event()
+        commit = AsyncSession.commit
+        cancel = chat_plan_job_manager.CHAT_PLAN_JOBS._cancel
+
+        async def delayed_commit(db):
+            await commit(db)
+            if db is self.planning_session and not committed.is_set():
+                committed.set()
+                await acknowledge.wait()
+
+        def observed_cancel(job):
+            cancel(job)
+            cancelled.set()
+
+        with (
+            patch.object(AsyncSession, "commit", delayed_commit),
+            patch.object(chat_plan_job_manager.CHAT_PLAN_JOBS, "_cancel", observed_cancel),
+        ):
+            async with asyncio.timeout(15), asyncio.TaskGroup() as tasks:
+                try:
+                    job_id = await self.approve(session_id, proposal)
+                    await committed.wait()
+                    progress = await self.client.get(f"/api/narration/plan-jobs/{job_id}")
+                    self.assertEqual(progress.json()["created_plans"], [])
+                    request = tasks.create_task(
+                        self.client.post(f"/api/narration/plan-jobs/{job_id}/cancel")
+                    )
+                    await cancelled.wait()
+                    self.assertFalse(request.done())
+                finally:
+                    acknowledge.set()
+            self.assertEqual(request.result().status_code, 200)
+        delivery = request.result().json()
+        self.assertEqual(delivery["status"], "cancelled")
+        self.assertEqual(len(delivery["created_plans"]), 1)
+        self.assertEqual(
+            [row["created_plans"] for row in await self.deliveries(session_id, job_id)],
+            [delivery["created_plans"]],
+        )
+
+    async def test_retries_terminal_delivery_without_duplicating_an_ambiguous_commit(self):
+        for after_commit in (False, True):
+            with self.subTest(after_commit=after_commit):
+                session_id, proposal = await self.seed()
+                commit = AsyncSession.commit
+                failed = False
+
+                async def interrupted_commit(db):
+                    nonlocal failed
+                    delivery = any(
+                        isinstance(row, MessageModel)
+                        and row.metadata_json.get("background_plan_delivery") is True
+                        for row in db.new
+                    )
+                    if delivery and not failed:
+                        failed = True
+                        if after_commit:
+                            await commit(db)
+                        raise ConnectionError("Synthetic terminal delivery failure")
+                    await commit(db)
+
+                with patch.object(AsyncSession, "commit", interrupted_commit):
+                    job_id = await self.approve(session_id, proposal)
+                    job = await self.terminal(job_id)
+                self.assertTrue(failed)
+                self.assertEqual(job["status"], "completed")
+                deliveries = await self.deliveries(session_id, job_id)
+                self.assertEqual(
+                    [entry["message_id"] for entry in deliveries], [job["result_message_id"]]
+                )
+                self.assertEqual(len(job["created_plans"]), 1)
+                self.assertEqual(deliveries[0]["created_plans"], job["created_plans"])
+
+    async def test_cancellation_cutoff_is_reached_before_terminal_delivery(self):
+        session_id, proposal = await self.seed()
+        delivering, finish_delivery = asyncio.Event(), asyncio.Event()
+        persist = chat_plan_job_manager.ChatPlanJobManager._persist_delivery
+
+        async def gate_delivery(*args):
+            delivering.set()
+            await finish_delivery.wait()
+            return await persist(*args)
+
+        with (
+            patch.object(
+                chat_plan_job_manager.ChatPlanJobManager,
+                "_persist_delivery",
+                staticmethod(gate_delivery),
+            ),
+            self.assertNoLogs(chat_plan_job_manager.__name__, level="WARNING"),
+        ):
+            job_id = await self.approve(session_id, proposal)
+            try:
+                async with asyncio.timeout(5):
+                    await delivering.wait()
+                    snapshot = await self.client.get(f"/api/narration/plan-jobs/{job_id}")
+                    self.assertEqual(snapshot.status_code, 200)
+                    self.assertEqual(snapshot.json()["status"], "running")
+                    self.assertEqual(
+                        [item["status"] for item in snapshot.json()["items"]], ["completed"]
+                    )
+                    cancel = await self.client.post(f"/api/narration/plan-jobs/{job_id}/cancel")
+                    self.assertEqual(cancel.status_code, 200)
+                    self.assertEqual(cancel.json(), snapshot.json())
+            finally:
+                finish_delivery.set()
+            terminal = await self.terminal(job_id)
+        self.assertEqual(terminal["status"], "completed")
+        deliveries = await self.deliveries(session_id, job_id)
+        self.assertEqual(
+            [entry["message_id"] for entry in deliveries], [terminal["result_message_id"]]
+        )
+
+    async def test_shutdown_rejects_detached_approval_while_another_job_drains(self):
+        first_session, first = await self.seed()
+        second_session, second = await self.seed()
+        running, draining, finish_drain = asyncio.Event(), asyncio.Event(), asyncio.Event()
+        classifying, finish_classifying = asyncio.Event(), asyncio.Event()
+
+        async def execute(*_arguments):
+            running.set()
+            try:
+                await asyncio.Event().wait()
+            except asyncio.CancelledError:
+                draining.set()
+                await finish_drain.wait()
+                raise
+
+        async def classify(*_arguments, **_options):
+            classifying.set()
+            await finish_classifying.wait()
+            return PlanChatExtraction(intent="planning", proposal_action="approve"), ()
+
+        manager = chat_plan_job_manager.CHAT_PLAN_JOBS
+        lifespan = production_app.router.lifespan_context(production_app)
+        with (
+            patch.object(manager, "_execute", execute),
+            patch.object(narration_service, "run_plan_chat", classify),
+        ):
+            await lifespan.__aenter__()
+            shutdown = None
+            try:
+                async with asyncio.timeout(15):
+                    existing = await self.approve(first_session, first)
+                    await running.wait()
+                    start = await self.client.post(
+                        "/api/narration/runs",
+                        json={
+                            "destination_id": "da-lat",
+                            "agent_session_id": str(second_session),
+                            "question": "Yes, please",
+                            "language": "en",
+                            "intent": "auto",
+                        },
+                    )
+                    self.assertEqual(start.status_code, 202)
+                    run_id = start.json()["run_id"]
+                    await classifying.wait()
+                    shutdown = asyncio.create_task(lifespan.__aexit__(None, None, None))
+                    await draining.wait()
+                    finish_classifying.set()
+                    while True:
+                        polled = await self.client.get(
+                            f"/api/narration/runs/{run_id}?destination_id=da-lat"
+                        )
+                        if polled.status_code == 409:
+                            break
+                        self.assertEqual(polled.status_code, 200)
+                        self.assertEqual(polled.json()["status"], "running")
+                        await asyncio.sleep(0.02)
+                    self.assertEqual(
+                        polled.json()["detail"],
+                        "Background planning capacity is temporarily unavailable",
+                    )
+                    self.assertFalse(shutdown.done())
+                    async with self.factory() as db:
+                        row = await db.get(MessageModel, second.proposal_id)
+                        self.assertEqual(
+                            row.metadata_json["plan_chat_state"]["proposal"]["status"],
+                            "awaiting_approval",
+                        )
+            finally:
+                finish_classifying.set()
+                finish_drain.set()
+                if shutdown is None:
+                    await lifespan.__aexit__(None, None, None)
+                else:
+                    await shutdown
+        self.assertEqual((await self.terminal(existing))["status"], "cancelled")
+
+    async def assert_shutdown_settles_approval(self, outcome):
+        session_id, proposal = await self.seed()
+        committing, acknowledge = asyncio.Event(), asyncio.Event()
+        commit = AsyncSession.commit
+
+        async def gate_approval(db):
+            if any(
+                isinstance(row, MessageModel) and row.metadata_json.get("plan_job_id")
+                for row in db.new
+            ):
+                if outcome != "normal":
+                    await commit(db)
+                committing.set()
+                if outcome == "timeout":
+                    await asyncio.Event().wait()
+                else:
+                    await acknowledge.wait()
+                if outcome == "lost_acknowledgement":
+                    raise ConnectionError("Synthetic lost approval acknowledgement")
+            await commit(db)
+
+        manager = chat_plan_job_manager.CHAT_PLAN_JOBS
+        with (
+            patch.object(AsyncSession, "commit", gate_approval),
+            patch.object(
+                chat_plan_job_manager,
+                "_APPROVAL_STEP_TIMEOUT_SECONDS",
+                0.5 if outcome == "timeout" else 10,
+            ),
+        ):
+            async with asyncio.timeout(15), asyncio.TaskGroup() as tasks:
+                approval = tasks.create_task(self.approve(session_id, proposal))
+                try:
+                    await committing.wait()
+                    shutdown = tasks.create_task(manager.shutdown())
+                    await asyncio.sleep(0)
+                    self.assertFalse(shutdown.done())
+                finally:
+                    acknowledge.set()
+        job_id = approval.result()
+        job = await self.terminal(job_id)
+        self.assertEqual(job["status"], "cancelled")
+        self.assertEqual(self.model.calls, [])
+        async with self.factory() as database:
+            acknowledgements = (
+                await database.scalars(
+                    select(MessageModel).where(
+                        MessageModel.user_id == self.owner,
+                        MessageModel.agent_session_id == session_id,
+                        MessageModel.metadata_json.contains({"plan_job_id": job_id}),
+                    )
+                )
+            ).all()
+        self.assertEqual(len(acknowledgements), 1)
+        self.assertEqual(acknowledgements[0].metadata_json["plan_proposal"]["status"], "approved")
+
+    async def test_shutdown_settles_reserved_approval_without_starting_planning(self):
+        await self.assert_shutdown_settles_approval("normal")
+
+    async def test_shutdown_reconciles_committed_approval_after_lost_acknowledgement(self):
+        await self.assert_shutdown_settles_approval("lost_acknowledgement")
+
+    async def test_shutdown_reconciles_committed_approval_after_commit_deadline(self):
+        await self.assert_shutdown_settles_approval("timeout")
+
+    async def test_approval_commit_deadline_releases_confirmed_rollback(self):
+        session_id, proposal = await self.seed()
+        commit = AsyncSession.commit
+        reserved_id = None
+
+        async def lost_commit(db):
+            nonlocal reserved_id
+            for row in db.new:
+                if isinstance(row, MessageModel) and row.metadata_json.get("plan_job_id"):
+                    reserved_id = row.metadata_json["plan_job_id"]
+                    await db.flush()
+                    await asyncio.Event().wait()
+            await commit(db)
+
+        with (
+            patch.object(AsyncSession, "commit", lost_commit),
+            patch.object(chat_plan_job_manager, "_APPROVAL_STEP_TIMEOUT_SECONDS", 0.5),
+        ):
+            response = await self.approval_response(session_id, proposal)
+
+        self.assertEqual(response.status_code, 503)
+        self.assertIsNotNone(reserved_id)
+        unreadable = await self.client.get(f"/api/narration/plan-jobs/{reserved_id}")
+        self.assertEqual(unreadable.status_code, 404)
+        job_id = await self.approve(session_id, proposal)
+        self.assertNotEqual(job_id, reserved_id)
+        self.assertEqual((await self.terminal(job_id))["status"], "completed")
+
+    @staticmethod
+    @contextmanager
+    def gate_lost_approval() -> Iterator[tuple[asyncio.Future[str], asyncio.Event, asyncio.Event]]:
+        reserved_id: asyncio.Future[str] = asyncio.get_running_loop().create_future()
+        reconciling, resume = asyncio.Event(), asyncio.Event()
+        commit = AsyncSession.commit
+        rollback = AsyncSession.rollback
+        approval_db: AsyncSession | None = None
+
+        async def lose_acknowledgement(db: AsyncSession) -> None:
+            nonlocal approval_db
+            for row in db.new:
+                if isinstance(row, MessageModel) and (
+                    job_id := row.metadata_json.get("plan_job_id")
+                ):
+                    await commit(db)
+                    approval_db = db
+                    reserved_id.set_result(job_id)
+                    raise TimeoutError("Synthetic lost approval commit response")
+            await commit(db)
+
+        async def gate_rollback(db: AsyncSession) -> None:
+            if db is approval_db:
+                reconciling.set()
+                await resume.wait()
+            await rollback(db)
+
+        with (
+            patch.object(AsyncSession, "commit", lose_acknowledgement),
+            patch.object(AsyncSession, "rollback", gate_rollback),
+        ):
+            yield reserved_id, reconciling, resume
+
+    async def assert_interrupted_approval(self, session_id: UUID, job_id: str) -> None:
+        job = await self.terminal(job_id)
+        self.assertEqual(job["status"], "cancelled")
+        self.assertEqual(
+            job["summary_answer"], "Plan approval was interrupted. Planning did not start."
+        )
+        self.assertEqual(job["completed_count"], 0)
+        self.assertEqual(job["created_plans"], [])
+        self.assertIsNone(job["result_message_id"])
+        self.assertTrue(all(item["status"] == "cancelled" for item in job["items"]))
+        listing = await self.client.get(f"/api/narration/sessions/{session_id}/plan-jobs")
+        self.assertEqual(listing.status_code, 200)
+        self.assertEqual(listing.json()["items"], [job])
+        history = await self.client.get(f"/api/agent-sessions/{session_id}/messages")
+        self.assertEqual(history.status_code, 200)
+        acknowledgements = [
+            message
+            for message in history.json()["items"]
+            if message["metadata_json"].get("plan_job_id") == job_id
+        ]
+        self.assertEqual(len(acknowledgements), 1)
+        self.assertEqual(acknowledgements[0]["plan_proposal"]["status"], "approved")
+        self.assertIsNone(self.planning_session)
+        self.assertEqual(self.model.calls, [])
+
+    async def test_foreground_deadline_during_reconciliation_keeps_cancelled_job(self) -> None:
+        session_id, proposal = await self.seed()
+        actual_timeout = asyncio.timeout
+        deadline = actual_timeout(None)
+
+        def timeout(delay: float | None) -> asyncio.Timeout:
+            return deadline if delay == 180 else actual_timeout(delay)
+
+        with (
+            self.gate_lost_approval() as (job_id, reconciling, _resume),
+            patch.object(narration_service.asyncio, "timeout", side_effect=timeout),
+        ):
+            async with asyncio.timeout(10), asyncio.TaskGroup() as tasks:
+                approval = tasks.create_task(
+                    self.approval_response(session_id, proposal, endpoint="/api/narration/runs")
+                )
+                await reconciling.wait()
+                deadline.reschedule(asyncio.get_running_loop().time())
+
+        response = approval.result()
+        self.assertEqual(response.status_code, 202)
+        self.assertEqual(response.json()["status"], "failed")
+        await self.assert_interrupted_approval(session_id, job_id.result())
+        manager = chat_plan_job_manager.CHAT_PLAN_JOBS
+        fresh = manager.reserve(self.owner, session_id, proposal, "en")
+        manager.release(fresh.job_id)
+
+    async def test_shutdown_deadline_settles_approval_and_fences_late_start(self) -> None:
+        session_id, proposal = await self.seed()
+        with self.gate_lost_approval() as (job_id, reconciling, resume):
+            async with asyncio.timeout(10), asyncio.TaskGroup() as tasks:
+                lifespan = production_app.router.lifespan_context(production_app)
+                await lifespan.__aenter__()
+                try:
+                    approval = tasks.create_task(self.approval_response(session_id, proposal))
+                    await reconciling.wait()
+                finally:
+                    with patch.object(chat_plan_job_manager, "_APPROVAL_STEP_TIMEOUT_SECONDS", 0):
+                        await lifespan.__aexit__(None, None, None)
+
+                self.assertFalse(approval.done())
+                await self.assert_interrupted_approval(session_id, job_id.result())
+
+                async with production_app.router.lifespan_context(production_app):
+                    manager = chat_plan_job_manager.CHAT_PLAN_JOBS
+                    fresh = manager.reserve(self.owner, session_id, proposal, "en")
+                    manager.release(fresh.job_id)
+                    resume.set()
+                    response = await approval
+                    self.assertEqual(response.status_code, 200)
+                    self.assertEqual(response.json()["plan_job"]["status"], "cancelled")
+                    manager.release(UUID(job_id.result()))
+
+        await self.assert_interrupted_approval(session_id, job_id.result())
 
 
 class ChatPlanPartialFailureTests(unittest.IsolatedAsyncioTestCase):
@@ -376,21 +955,31 @@ class ChatPlanPartialFailureTests(unittest.IsolatedAsyncioTestCase):
             started = await client.post("/api/narration/runs", json=request, headers=headers)
             self.assertEqual(started.status_code, 202)
             run_id = UUID(started.json()["run_id"])
-            await narration_service.NARRATION_RUNS[run_id].task
             response = await client.get(
                 f"/api/narration/runs/{run_id}?destination_id=da-lat", headers=headers
             )
             self.assertEqual(response.status_code, 200)
             self.assertEqual(response.json()["status"], "completed")
             result = response.json()["result"]
+            self.assertEqual(result["created_plans"], [])
+            async with asyncio.timeout(30):
+                while True:
+                    polled = await client.get(
+                        f"/api/narration/plan-jobs/{result['plan_job']['job_id']}", headers=headers
+                    )
+                    self.assertEqual(polled.status_code, 200)
+                    delivery = polled.json()
+                    if delivery["status"] != "running":
+                        break
+                    await asyncio.sleep(0.05)
             self.assertEqual(
-                result["answer"],
+                delivery["summary_answer"],
                 "Created 1/2 fully reviewed draft plans. Could not create 1/2 draft plans.",
             )
             self.assertEqual(result["plan_proposal"]["status"], "approved")
             self.assertEqual(result["plan_proposal"]["proposal_id"], str(proposal.proposal_id))
-            self.assertEqual(len(result["created_plans"]), 1)
-            card = result["created_plans"][0]
+            self.assertEqual(len(delivery["created_plans"]), 1)
+            card = delivery["created_plans"][0]
             self.assertEqual(card["title"], first_plan_title)
             self.assertEqual(card["status"], "draft")
             self.assertEqual(card["itinerary_confirmation"], "draft")
@@ -412,7 +1001,7 @@ class ChatPlanPartialFailureTests(unittest.IsolatedAsyncioTestCase):
             assistant_turns = [
                 message
                 for message in messages.json()["items"]
-                if message["role"] == "assistant" and message["run_id"] == result["run_id"]
+                if message["message_id"] == delivery["result_message_id"]
             ]
             self.assertEqual(len(assistant_turns), 1)
             self.assertEqual(assistant_turns[0]["created_plans"], [card])

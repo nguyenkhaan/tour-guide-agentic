@@ -54,6 +54,7 @@ if [ "$RUN_INTEGRATION" = true ]; then
     echo "-> Backend Database Integration Tests..."
     uv run --locked python -m scripts.run_required_tests discover -s tests/integration -t . -p "test_*.py" -v
     uv run --locked python -m unittest tests.test_chat_plan_boundaries.ChatPlanPartialFailureTests -v
+    uv run --locked python -m unittest tests.test_chat_plan_background_jobs -v
 fi
 
 echo "=== [3/3] Kiểm tra Mobile ==="

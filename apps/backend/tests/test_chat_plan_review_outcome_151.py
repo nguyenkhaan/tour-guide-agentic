@@ -17,7 +17,9 @@ from src.agentic.workflows.planning_review.graph import PlanningDraft, PlanningR
 from src.agentic.workflows.review.graph import ReviewWorkflowResult
 from src.db import get_db
 from src.middlewares.auth_middleware import AuthenticatedUser, auth_middleware
+from src.modules.narration.chat_plan_job_manager import CHAT_PLAN_JOBS
 from src.modules.narration.narration_dto import (
+    ChatPlanJobDTO,
     NarrationRequest,
     NarrationResponse,
     NarrationRunResponse,
@@ -238,7 +240,7 @@ class ChatPlanOutcomeTests(unittest.IsolatedAsyncioTestCase):
         language: Literal["en", "vi"],
         *outcomes: ItineraryResponse | Exception,
         entrypoint: NarrationEntrypoint | None = None,
-    ) -> tuple[NarrationResponse, list[int]]:
+    ) -> tuple[ChatPlanJobDTO, list[int]]:
         database = AsyncMock(spec=AsyncSession)
         now = datetime.now(UTC)
         start = now.date() + timedelta(days=14)
@@ -273,27 +275,15 @@ class ChatPlanOutcomeTests(unittest.IsolatedAsyncioTestCase):
             intake=PlanChatExtraction(intent="planning", plan_count=len(outcomes)),
             expires_at=now + timedelta(minutes=15),
         )
-        progress = AsyncMock()
-        pending_outcomes = iter(outcomes)
-        actual_timeout = asyncio.timeout
-        plan_deadline: asyncio.Timeout | None = None
+        attempted: list[int] = []
+        database.__aenter__.return_value = database
 
-        def capture_plan_deadline(delay: float | None) -> asyncio.Timeout:
-            nonlocal plan_deadline
-            deadline = actual_timeout(delay)
-            if delay == 600:
-                plan_deadline = deadline
-            return deadline
-
-        async def draft_outcome(*args: object, **kwargs: object) -> ItineraryResponse:
-            outcome = next(pending_outcomes)
-            if isinstance(outcome, TimeoutError):
-                assert plan_deadline is not None
-                loop = asyncio.get_running_loop()
-                plan_deadline.reschedule(loop.time())
-                return await loop.create_future()
+        async def draft_outcome(*args, publish_draft, **kwargs) -> ItineraryResponse:
+            attempted.append(len(attempted) + 1)
+            outcome = outcomes[attempted[-1] - 1]
             if isinstance(outcome, Exception):
                 raise outcome
+            await publish_draft(outcome)
             return outcome
 
         with (
@@ -304,7 +294,11 @@ class ChatPlanOutcomeTests(unittest.IsolatedAsyncioTestCase):
                 return_value=(SimpleNamespace(message_id=uuid4(), metadata_json={}), state),
             ),
             patch.object(NarrationService, "_save_messages") as save_messages,
-            patch.object(asyncio, "timeout", new=capture_plan_deadline),
+            patch(
+                "src.modules.narration.narration_service.get_sessionmaker",
+                return_value=lambda: database,
+            ),
+            patch.object(CHAT_PLAN_JOBS, "_persist_delivery", return_value=uuid4()),
             patch.object(
                 TripPlanningService, "create_draft_plan_for_chat", side_effect=draft_outcome
             ) as create_draft,
@@ -317,23 +311,27 @@ class ChatPlanOutcomeTests(unittest.IsolatedAsyncioTestCase):
             ) as read_draft,
         ):
             if entrypoint is None:
-                response = await NarrationService(database).narrate(
-                    body, "user-a", on_plan_progress=progress
-                )
-                self.assertEqual(database.rollback.await_count, progress.await_count)
+                response = await NarrationService(database).narrate(body, "user-a")
             else:
                 response = await self._approve_over_http(body, database, entrypoint)
-        if any(isinstance(outcome, TimeoutError) for outcome in outcomes):
-            assert plan_deadline is not None
-            self.assertTrue(plan_deadline.expired())
+            self.assertEqual(response.status, "completed")
+            self.assertEqual(response.created_plans, ())
+            assert response.plan_job is not None
+            self.assertEqual(response.plan_job.status, "running")
+            async with asyncio.timeout(5):
+                while (
+                    job := CHAT_PLAN_JOBS.get("user-a", response.plan_job.job_id)
+                ).status == "running":
+                    await asyncio.sleep(0)
+            CHAT_PLAN_JOBS.clear()
         create_draft.assert_awaited()
         save_messages.assert_called_once()
         self.assertEqual(save_messages.call_args.args[3], response)
         self.assertEqual(
             [call.args for call in read_draft.await_args_list],
-            [("user-a", card.trip_id) for card in response.created_plans],
+            [("user-a", card.trip_id) for card in job.created_plans],
         )
-        return response, [call.args[0].plan_index for call in progress.await_args_list]
+        return job, attempted
 
     async def _approve_over_http(
         self, body: NarrationRequest, database: AsyncMock, entrypoint: NarrationEntrypoint
@@ -363,16 +361,14 @@ class ChatPlanOutcomeTests(unittest.IsolatedAsyncioTestCase):
 
                 self.assertEqual(posted.status_code, 202)
                 started = NarrationRunResponse.model_validate(posted.json())
-                task = NARRATION_RUNS[started.run_id].task
-                assert task is not None
-                await task
+                self.assertEqual(started.status, "completed")
                 polled = await client.get(
                     f"/api/narration/runs/{started.run_id}",
                     params={"destination_id": body.destination_id},
                 )
                 self.assertEqual(polled.status_code, 200)
                 run = NarrationRunResponse.model_validate(polled.json())
-                self.assertEqual(run.status, "failed")
+                self.assertEqual(run.status, "completed")
                 self.assertEqual(run.created_plans, ())
                 assert run.result is not None
                 return run.result
@@ -386,7 +382,7 @@ class ChatPlanOutcomeTests(unittest.IsolatedAsyncioTestCase):
                 response, attempted = await self._approve(language, self._itinerary(status=status))
                 self.assertEqual(attempted, [1])
                 self.assertEqual(response.status, "completed")
-                self.assertEqual(response.answer, answer)
+                self.assertEqual(response.summary_answer or "", answer)
                 (card,) = response.created_plans
                 self.assertEqual((card.status, card.itinerary_confirmation), ("draft", "draft"))
                 self.assertEqual(card.validation_status, status)
@@ -404,14 +400,14 @@ class ChatPlanOutcomeTests(unittest.IsolatedAsyncioTestCase):
                     self.assertIs(card.review_complete, flags.get("complete", True))
                     self.assertIs(card.requires_user_attention, True)
                     message = card.error_message or ""
-                    self.assertIn("0/1", response.answer)
+                    self.assertIn("0/1", response.summary_answer or "")
                     if language == "en":
-                        self.assertIn("1 draft needs your attention", response.answer)
+                        self.assertIn("1 draft needs your attention", response.summary_answer or "")
                         self.assertIn(
                             "incomplete" if not card.review_complete else "findings", message
                         )
                     else:
-                        self.assertIn("1 k\u1ebf ho\u1ea1ch", response.answer)
+                        self.assertIn("1 k\u1ebf ho\u1ea1ch", response.summary_answer or "")
                         self.assertIn(
                             "ch\u01b0a ho\u00e0n t\u1ea5t"
                             if not card.review_complete
@@ -432,9 +428,9 @@ class ChatPlanOutcomeTests(unittest.IsolatedAsyncioTestCase):
                 with self.subTest(language=language, invalid_type=type(invalid).__name__):
                     response, attempted = await self._approve(language, invalid)
                     self.assertEqual(attempted, [1])
-                    self.assertEqual(response.status, "generation_failed")
+                    self.assertEqual(response.status, "failed")
                     self.assertEqual(response.created_plans, ())
-                    self.assertEqual(response.answer, answer)
+                    self.assertEqual(response.summary_answer or "", answer)
 
     async def test_validation_failure_does_not_discard_or_skip_another_draft(self) -> None:
         valid = self._itinerary()
@@ -445,8 +441,10 @@ class ChatPlanOutcomeTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(response.status, "completed")
                 self.assertEqual([card.trip_id for card in response.created_plans], [valid.trip_id])
                 self.assertIs(response.created_plans[0].requires_user_attention, False)
-                self.assertIn("Created 1/2 fully reviewed draft plans", response.answer)
-                self.assertIn("Could not create 1/2 draft plans", response.answer)
+                self.assertIn(
+                    "Created 1/2 fully reviewed draft plans", response.summary_answer or ""
+                )
+                self.assertIn("Could not create 1/2 draft plans", response.summary_answer or "")
 
     async def test_mixed_review_outcomes_keep_both_cards(self) -> None:
         reviewed = self._itinerary()
@@ -463,20 +461,24 @@ class ChatPlanOutcomeTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(incomplete_card.review_complete)
         self.assertTrue(incomplete_card.requires_user_attention)
         self.assertIn("incomplete", incomplete_card.error_message or "")
-        self.assertIn("Created 1/2 fully reviewed draft plans", response.answer)
-        self.assertIn("1 draft needs your attention", response.answer)
-        self.assertNotIn("Could not create", response.answer)
+        self.assertIn("Created 1/2 fully reviewed draft plans", response.summary_answer or "")
+        self.assertIn("1 draft needs your attention", response.summary_answer or "")
+        self.assertNotIn("Could not create", response.summary_answer or "")
 
-    async def test_outages_preserve_prior_cards_and_stop_later_attempts(self) -> None:
+    async def test_outages_do_not_stop_later_plans(self) -> None:
         valid = self._itinerary()
         for outage in (HTTPException(503), ToolError("unavailable", "model"), TimeoutError()):
             with self.subTest(outage=type(outage)):
-                response, attempted = await self._approve("en", valid, outage, self._itinerary())
-                self.assertEqual(attempted, [1, 2])
+                later = self._itinerary()
+                response, attempted = await self._approve("en", valid, outage, later)
+                self.assertEqual(attempted, [1, 2, 3])
                 self.assertEqual(response.status, "completed")
-                self.assertEqual([card.trip_id for card in response.created_plans], [valid.trip_id])
-                self.assertIn("Could not create 2/3 draft plans", response.answer)
-                self.assertNotIn("validation", response.answer)
+                self.assertEqual(
+                    [card.trip_id for card in response.created_plans],
+                    [valid.trip_id, later.trip_id],
+                )
+                self.assertIn("Could not create 1/3 draft plans", response.summary_answer or "")
+                self.assertNotIn("validation", response.summary_answer or "")
 
     async def _assert_zero_card_failure(
         self,
@@ -491,13 +493,12 @@ class ChatPlanOutcomeTests(unittest.IsolatedAsyncioTestCase):
         ):
             with self.subTest(language=language, entrypoint=entrypoint, error=type(error).__name__):
                 response, attempted = await self._approve(language, error, entrypoint=entrypoint)
-                self.assertEqual(response.status, "generation_failed")
+                self.assertEqual(response.status, "failed")
                 self.assertEqual(response.created_plans, ())
-                self.assertEqual(response.language, language)
                 if entrypoint is None:
                     self.assertEqual(attempted, [1])
                 self.assertEqual(
-                    response.answer,
+                    response.summary_answer or "",
                     "Could not create 1/1 draft plans. Please try again later."
                     if language == "en"
                     else "Không thể tạo 1/1 kế hoạch nháp. Vui lòng thử lại sau.",
@@ -532,7 +533,7 @@ class ChatPlanOutcomeTests(unittest.IsolatedAsyncioTestCase):
                             if isinstance(error, HTTPException) and error.status_code == 422
                             else 1
                         )
-                        self.assertEqual(response.status, "generation_failed")
+                        self.assertEqual(response.status, "failed")
                         self.assertEqual(response.created_plans, ())
                         if language == "en":
                             draft_label = "draft" if count == 1 else "drafts"
@@ -545,7 +546,7 @@ class ChatPlanOutcomeTests(unittest.IsolatedAsyncioTestCase):
                                 "Không thể tạo 2/2 kế hoạch nháp. "
                                 f"{count} kế hoạch nháp không vượt qua bước kiểm tra tính hợp lệ."
                             )
-                        self.assertEqual(response.answer, answer)
+                        self.assertEqual(response.summary_answer or "", answer)
 
     def test_card_defaults_accept_old_history_and_new_fields_round_trip(self) -> None:
         legacy = PlanBoardCardDTO.model_validate(

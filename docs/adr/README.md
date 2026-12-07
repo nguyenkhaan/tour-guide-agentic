@@ -2,6 +2,7 @@
 
 | Date/ID | Title | Status | Summary |
 | --- | --- | --- | --- |
+| 2026-12-05 | [Non-Blocking Multi-Agent Background Planning in General Chat](20261205-bg-multi-agent-chat-planning.md) | Accepted | Approval releases the composer; background jobs run by destination lane and deliver results to the same conversation. |
 | 2026-11-20 | [Structured Lodging Lifecycle](20261120-planner-lodging-lifecycle.md) | Accepted | Catalog-backed lodging preferences and slot roles, deterministic lifecycle validation, accommodation locking and clarification before async planning. |
 | 2026-11-13 | [Planning Map, Routing, Weather & Real-Time AI Progress Architecture](20261113-planning-map-weather-progress.md) | Accepted (amended) | Keyless Leaflet + OSM, optional Google Maps JS; server routing with ORS/matrix fallback; Open-Meteo `DayWeatherDTO` and async itinerary run polling. |
 | 2026-11-15 | [AI Planner Refactor with User Memory, Rich 2026.11.14 Dataset, and Agentic Plan Adjustment Contracts](20261115-planner-agent-refactor.md) | Accepted | Read-only memory/trip/candidate-validation tools, declarative `itinerary-adjustment` skill, `add_slot`/`remove_slot`, `completed-slots` locking, and scoped replanning. |

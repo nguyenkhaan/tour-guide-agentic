@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 
+import type { ChatPlanJob } from "../src/api/client/tourGuideApi";
 import { AuthProvider } from "../src/features/auth/AuthContext";
 import { NarrationConversation } from "../src/features/guide/screens/NarrationChatScreen";
 
@@ -43,7 +44,8 @@ function mount(chatIntent: "auto" | "knowledge") {
     getAgentSession: jest.fn().mockResolvedValue(session),
     listSessionMessages: jest.fn().mockResolvedValue({ items: [], has_more: false, next_cursor: null }),
     startNarrationRun: jest.fn().mockResolvedValue(result(summary, { plan_proposal: proposal })),
-    getNarrationRun: jest.fn()
+    getNarrationRun: jest.fn(),
+    getChatPlanJob: jest.fn().mockImplementation(() => new Promise(() => undefined))
   };
   const messages: Array<Record<string, unknown>> = [];
   api.listSessionMessages.mockImplementation(async () => ({ items: messages.slice(), has_more: false, next_cursor: null }));
@@ -59,7 +61,7 @@ function mount(chatIntent: "auto" | "knowledge") {
   }
   const options = { destinationId: "da-lat" as const, chatIntent };
   render(<AuthProvider api={api as never}><NarrationConversation options={options} onBack={jest.fn()} onNew={jest.fn()} /></AuthProvider>);
-  return { api, respond };
+  return { api, respond, messages };
 }
 
 async function send() {
@@ -70,12 +72,93 @@ async function send() {
 }
 
 it.each([
+  ["synthetic-delivery", false], [null, false], ["synthetic-delivery", true],
+] as const)("retries terminal history without duplicate cards (%s, manual: %s)", async (resultMessageId, manual) => {
+  const { api, respond, messages } = mount("auto");
+  const secondTripId = "9a1dd6cb-0371-452b-a99f-3fc88be2ddcb";
+  const plans = [
+    { plan_index: 1, destination_id: "da-lat", destination_name: "Da Lat", title: "Draft one" },
+    { plan_index: 2, destination_id: "nha-trang", destination_name: "Nha Trang", title: "Draft two" }
+  ];
+  const running: ChatPlanJob = {
+    job_id: "synthetic-job", agent_session_id: sessionId, proposal_id: proposalId, status: "running",
+    plan_count: 2, completed_count: 0, failed_count: 0, created_at: stamp, updated_at: stamp,
+    items: plans.map((plan) => ({ ...plan, status: "planning_itinerary" }))
+  };
+  const cards = [tripId, secondTripId].map((id, index) => ({
+    ...plans[index], trip_id: id, status: "draft" as const, itinerary_confirmation: "draft" as const, created_at: stamp,
+    budget_total_vnd: 5_000_000, is_deleted: false, preview_stops: []
+  }));
+  const completed: ChatPlanJob = {
+    ...running, status: "completed", completed_count: 2, result_message_id: resultMessageId,
+    created_plans: cards, summary_answer: "Created two drafts.",
+    items: plans.map((plan, index) => ({ ...plan, status: "completed", card: cards[index] }))
+  };
+  respond(summary, { plan_proposal: proposal });
+  respond("Background planning started", { plan_proposal: { ...proposal, status: "approved" }, plan_job: running });
+  await send();
+  await act(async () => { fireEvent.press(await screen.findByRole("button", { name: "Đồng ý tạo kế hoạch" })); });
+  expect(await screen.findByText("Background planning started")).toBeVisible();
+  expect(await screen.findByTestId("chat-plan-bg-progress")).toBeVisible();
+  expect(screen.getByTestId("chat-plan-bg-cancel")).toBeVisible();
+
+  api.getChatPlanJob.mockResolvedValue({ ...completed, status: "running", result_message_id: null });
+  expect(await screen.findByText("Đang lưu kết quả")).toBeVisible();
+  expect(screen.queryByTestId("chat-plan-bg-cancel")).toBeNull();
+
+  const historyCalls = api.listSessionMessages.mock.calls.length;
+  api.listSessionMessages.mockRejectedValueOnce(new Error("Synthetic history failure"));
+  if (manual) {
+    api.listSessionMessages.mockRejectedValueOnce(new Error("Synthetic history failure"))
+      .mockRejectedValueOnce(new Error("Synthetic history failure"));
+  }
+  api.getChatPlanJob.mockResolvedValue(completed);
+  const clarifyQuestion = "Ga mở cửa lúc mấy giờ?";
+  const clarifyAnswer = "Bạn đang hỏi ga nào?";
+  const clarifyOption = "Ga Đà Lạt";
+  if (manual) {
+    await screen.findByRole("button", { name: "Tải lại lịch sử" }, { timeout: 5000 });
+    expect(api.listSessionMessages).toHaveBeenCalledTimes(historyCalls + 3);
+    api.startNarrationRun.mockResolvedValueOnce(result(clarifyAnswer, {
+      status: "needs_clarification", persisted: false,
+      clarification_options: [{ poi_id: "da-lat:poi:002", title: clarifyOption }],
+    }));
+    fireEvent.changeText(screen.getByLabelText(/Câu hỏi|Tin nhắn/i), clarifyQuestion);
+    await act(async () => { fireEvent.press(screen.getByTestId("narration-send")); });
+    expect(await screen.findByText(clarifyAnswer)).toBeVisible();
+  }
+  messages.push({
+    message_id: "synthetic-delivery", agent_session_id: sessionId, role: "assistant", content: "Created two drafts.",
+    created_at: stamp, citations_json: [], created_plans: cards,
+    metadata_json: { background_plan_delivery: true, plan_job_id: running.job_id }
+  });
+  if (manual) {
+    const retry = screen.getByRole("button", { name: "Tải lại lịch sử" });
+    expect(retry).toBeEnabled();
+    await act(async () => { fireEvent.press(retry); });
+    expect(screen.getByText(clarifyQuestion)).toBeVisible();
+    expect(screen.getByText(clarifyAnswer)).toBeVisible();
+    expect(screen.getByText(clarifyOption)).toBeVisible();
+  }
+
+  await screen.findByTestId(`chat-plan-card-${tripId}`, {}, { timeout: 5000 });
+  expect(api.listSessionMessages).toHaveBeenCalledTimes(historyCalls + (manual ? 4 : 2));
+  expect(screen.getAllByTestId(`chat-plan-card-${tripId}`)).toHaveLength(1);
+  expect(screen.getAllByTestId(`chat-plan-card-${secondTripId}`)).toHaveLength(1);
+  expect(screen.queryByTestId("chat-plan-bg-progress")).toBeNull();
+  expect(api.startNarrationRun).toHaveBeenCalledTimes(manual ? 3 : 2);
+}, 10_000);
+
+it.each([
   ["Đồng ý tạo kế hoạch", "approve", "approve_plan", "approved"],
   ["Huỷ", "cancel", "cancel_plan", "cancelled"]
 ])("sends the bound proposal action when pressing %s and prevents duplicates", async (label, control, action, status) => {
   const { api, respond } = mount("auto");
   respond(summary, { plan_proposal: proposal });
-  respond("Đã xử lý kế hoạch", { plan_proposal: { ...proposal, status } });
+  const planJob = { job_id: "synthetic-job", agent_session_id: sessionId, proposal_id: proposalId,
+    status: "running", plan_count: 1, completed_count: 0, failed_count: 0, created_at: stamp, updated_at: stamp,
+    items: [{ plan_index: 1, destination_id: "da-lat", destination_name: "Đà Lạt", title: "Kế hoạch", status: "queued" }] };
+  respond("Đã xử lý kế hoạch", { plan_proposal: { ...proposal, status }, ...(action === "approve_plan" ? { plan_job: planJob } : {}) });
   await send();
   expect(api.startNarrationRun).toHaveBeenNthCalledWith(1, expect.objectContaining({ intent: "auto" }));
   expect(await screen.findByText(summary)).toBeVisible();
@@ -83,6 +166,7 @@ it.each([
   expect(button).toHaveProp("testID", `chat-plan-${control}-${proposalId}`);
   await act(async () => { fireEvent.press(button); });
   await screen.findByText("Đã xử lý kế hoạch");
+  if (action === "approve_plan") expect(await screen.findByTestId("chat-plan-bg-progress")).toBeVisible();
   expect(api.startNarrationRun).toHaveBeenNthCalledWith(2, expect.objectContaining({ action, proposal_id: proposalId, intent: "auto" }));
   for (const prefix of ["approve", "cancel"]) {
     const resolved = screen.queryByTestId(`chat-plan-${prefix}-${proposalId}`);

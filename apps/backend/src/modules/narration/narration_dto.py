@@ -134,6 +134,42 @@ class PlanProgressDTO(BaseModel):
     plan_count: int = Field(ge=1, le=3)
 
 
+ChatPlanJobStatus = Literal["running", "completed", "failed", "cancelled"]
+ChatPlanJobItemStatus = Literal[
+    "queued", "planning_itinerary", "reviewing_itinerary", "completed", "failed", "cancelled"
+]
+
+
+class ChatPlanJobItemDTO(BaseModel):
+    plan_index: int = Field(ge=1, le=3)
+    destination_id: DestinationId
+    destination_name: str
+    title: str
+    status: ChatPlanJobItemStatus
+    card: PlanBoardCardDTO | None = None
+    error_message: str | None = None
+
+
+class ChatPlanJobDTO(BaseModel):
+    job_id: UUID
+    agent_session_id: UUID
+    proposal_id: UUID
+    status: ChatPlanJobStatus
+    plan_count: int = Field(ge=1, le=3)
+    completed_count: int = Field(ge=0, le=3)
+    failed_count: int = Field(ge=0, le=3)
+    items: tuple[ChatPlanJobItemDTO, ...]
+    created_plans: tuple[PlanBoardCardDTO, ...] = Field(default_factory=tuple)
+    result_message_id: UUID | None = None
+    summary_answer: str | None = None
+    created_at: datetime
+    updated_at: datetime
+
+
+class ChatPlanJobListResponse(BaseModel):
+    items: tuple[ChatPlanJobDTO, ...] = Field(default_factory=tuple)
+
+
 class NarrationRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -197,6 +233,7 @@ class NarrationResponse(BaseModel):
     suggested_destination_id: DestinationId | None = None
     plan_proposal: PlanProposalDTO | None = None
     created_plans: tuple[PlanBoardCardDTO, ...] = Field(default_factory=tuple)
+    plan_job: ChatPlanJobDTO | None = None
 
 
 class NarrationRunResponse(BaseModel):
@@ -210,3 +247,4 @@ class NarrationRunResponse(BaseModel):
     plan_proposal: PlanProposalDTO | None = None
     created_plans: tuple[PlanBoardCardDTO, ...] = Field(default_factory=tuple)
     plan_progress: PlanProgressDTO | None = None
+    plan_job: ChatPlanJobDTO | None = None
