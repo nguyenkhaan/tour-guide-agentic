@@ -65,6 +65,8 @@ Scaffold FastAPI và Expo đã có manifest/lockfile cùng các lệnh đã đư
 | Mục đích | Lệnh đã kiểm chứng |
 | --- | --- |
 | Cài backend | `cd apps/backend && uv sync --locked` |
+| Cài reranker GPU UC-03 tùy chọn | `cd apps/backend && uv sync --locked --extra rerank-gpu` |
+| Chuẩn bị weights và xác minh GPU UC-03 | `cd apps/backend && uv run --locked --extra rerank-gpu python -m scripts.prepare_reranker --download` |
 | Format backend | `cd apps/backend && uv run --locked ruff format --check .` (sửa: `uv run --locked ruff format .`) |
 | Lint backend | `cd apps/backend && uv run --locked ruff check .` (sửa: `uv run --locked ruff check --fix .`) |
 | Type check backend | `cd apps/backend && uv run --locked mypy --explicit-package-bases src` |
@@ -151,4 +153,4 @@ Test tối thiểu gồm unit cho schema/validator/permission, integration cho w
 Xem [danh sách quyết định](decisions.md). D-12 chỉ ghi các lệnh đã chạy thành công; dev/lint/eval/build vẫn chưa xác định cho đến khi phần triển khai tương ứng sẵn sàng.
 
 <!-- UC-03 retrieval experiment approved 07/12/2026 -->
-UC-03 hỗ trợ hai cấu hình retrieval: `RAG_RETRIEVAL_MODE=dense` mặc định giữ baseline và `hybrid_bm25_rrf` kết hợp dense/BM25 bằng RRF, trả cùng top 5 và giữ nguyên generation/citation checker. Chỉ chọn cấu hình trong tiến trình muốn chạy; không đổi corpus, provider, API hoặc ngưỡng benchmark. Chi tiết và giới hạn tại [thiết kế RAG](../design/rag.md#hai-cấu-hình-retrieval-uc-03).
+UC-03 hỗ trợ ba cấu hình retrieval: `RAG_RETRIEVAL_MODE=dense` mặc định giữ baseline; `hybrid_bm25_rrf` kết hợp dense/BM25 bằng RRF; `hybrid_bm25_rrf_rerank` thêm cross-encoder BGE đa ngôn ngữ local CUDA/FP16 trên RRF top 20. Cả ba trả top 5 mỗi POI, giữ nguyên generation/citation checker. Cấu hình 3 cần extra `rerank-gpu`, model revision cố định trong cache ngoài repo và GPU NVIDIA tương thích; không fallback CPU hoặc cấu hình khác. Chỉ chọn cấu hình trong tiến trình muốn chạy; không đổi corpus, generation provider, API hoặc ngưỡng benchmark. Chi tiết và giới hạn tại [thiết kế RAG](../design/rag.md#ba-cấu-hình-retrieval-uc-03).

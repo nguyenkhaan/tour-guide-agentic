@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from datetime import UTC, date, datetime
 from time import perf_counter
 from typing import Any, Literal
@@ -8,15 +9,19 @@ from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.agentic.runtime.context import AuthenticatedRunContext
-from src.agentic.runtime.dependencies import create_agent_runtime
+from src.agentic.runtime.dependencies import (
+    PromptBudget,
+    create_agent_runtime,
+    create_planning_prompt_budget,
+)
 from src.agentic.tools.shared.contract import ToolError
 from src.agentic.tools.shared.poi_catalog import read_restrictions
 from src.agentic.trace.event_recorder import TraceRecorder
 from src.agentic.trace.events import TraceEvent
-from src.agentic.workflows.planning.contract import PlanningResult
+from src.agentic.workflows.planning.contract import PlannerCompaction, PlanningResult
 from src.agentic.workflows.planning.graph import create_planner_agent
 from src.agentic.workflows.trip.contract import TripWorkflowDeps
-from src.agentic.workflows.trip.incident import run_incident_workflow
+from src.agentic.workflows.trip.incident import IncidentProposal, run_incident_workflow
 from src.agentic.workflows.trip.nodes.checkpoint import save_checkpoint
 from src.modules.trip.incident_dto import (
     ChooseIncidentRequest,
@@ -356,9 +361,15 @@ async def _check_option(
 
 
 class IncidentService:
-    def __init__(self, db: AsyncSession, planning: TripPlanningService) -> None:
+    def __init__(
+        self,
+        db: AsyncSession,
+        planning: TripPlanningService,
+        prompt_budget: Callable[[], PromptBudget] = create_planning_prompt_budget,
+    ) -> None:
         self.db = db
         self.planning = planning
+        self.prompt_budget = prompt_budget
         self.trips = TripService(db)
 
     async def _read(self, user_id: str, trip_id: UUID) -> tuple[str, TripState, int]:
@@ -478,13 +489,33 @@ class IncidentService:
             # affected days, so no option could pass validation (e.g. legacy plans saved
             # before the lodging rules existed).
             raise HTTPException(409, "Saved itinerary must be re-optimized before reporting")
+        try:
+            # D-13 needs the context window; fail before any checkpoint, never guess it.
+            budget = self.prompt_budget()
+        except ValueError:
+            raise HTTPException(503, "Agent context window is not configured") from None
+        open_issue = (
+            f"Resolve {body.incident_type} incident for slots "
+            f"{', '.join(body.affected_slot_ids)}; next: propose options and await user choice"
+        )
         events: list[TraceEvent] = []
         deps = self._deps(user_id, trip_id, destination, events)
 
-        async def generate(pending_version: int) -> PendingDecision:
+        async def generate(pending_version: int) -> IncidentProposal:
             options: list[dict[str, Any]] = []
             signatures: set[tuple[Any, ...]] = set()
             failure: ToolError | None = None
+            summary: dict[str, Any] | None = None
+            compaction = PlannerCompaction(
+                # Unlocked state: booked slots are references, not "completed" slots.
+                trip_state=state,
+                # The incident_before_replan checkpoint this replan is built from.
+                state_version=pending_version - 1,
+                budget=budget.budget,
+                counter=budget.counter,
+                model_config=budget.model_config,
+                open_issue=open_issue,
+            )
 
             def add(option: dict[str, Any]) -> None:
                 itinerary = ItineraryDTO.model_validate(option["itinerary"])
@@ -499,7 +530,7 @@ class IncidentService:
 
             attempt_events: list[TraceEvent] = []
             try:
-                option = await self._generate_option(
+                option, summary = await self._generate_option(
                     deps,
                     attempt_events,
                     old,
@@ -508,6 +539,7 @@ class IncidentService:
                     days,
                     replan,
                     "Replace or reschedule the affected activity when feasible.",
+                    compaction=compaction,
                 )
             except ToolError as error:
                 failure = error
@@ -522,7 +554,7 @@ class IncidentService:
                 add(fallback)
             if not options:
                 raise failure or ToolError("invalid_data", "incident_validator")
-            return PendingDecision(
+            pending = PendingDecision(
                 decision_id=str(uuid4()),
                 incident_type=body.incident_type,
                 scope="affected_days",
@@ -531,6 +563,7 @@ class IncidentService:
                 created_at=datetime.now(UTC),
                 state_version=pending_version,
             )
+            return IncidentProposal(pending, summary)
 
         try:
             result = await run_incident_workflow(deps, state, version, generate)
@@ -556,7 +589,11 @@ class IncidentService:
         days: set[int],
         replan: _PreparedReplanContext,
         strategy: str,
-    ) -> dict[str, Any]:
+        *,
+        compaction: PlannerCompaction | None = None,
+    ) -> tuple[dict[str, Any], dict[str, Any] | None]:
+        """The validated model option and the compaction summary its planner sent, if any."""
+
         async def buffer(event: TraceEvent) -> None:
             events.append(event)
 
@@ -591,6 +628,7 @@ class IncidentService:
             must_exclude_poi_ids=replan.must_exclude_poi_ids,
             preserved_days=replan.sanitized_preserved_days or None,
             locked_slots=replan.sanitized_locked_slots or None,
+            compaction=compaction,
         )
         # A POI lookup the model got wrong (e.g. not_found) is recovered inside the planner;
         # only a provider outage means the facts behind the option cannot be trusted.
@@ -650,7 +688,7 @@ class IncidentService:
                 if day.day_number in days
                 for slot in day.slots
             ],
-        }
+        }, planning.compaction_summary
 
     async def _fallback_option(
         self,

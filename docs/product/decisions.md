@@ -278,6 +278,26 @@ Trợ lý đọc sở thích đã lưu theo đúng người dùng, để yêu c�
 Thẻ kế hoạch trong hội thoại dùng chung bố cục và dải điểm dừng với danh sách Kế hoạch, nhưng không có điều khiển chọn hoặc đổi tên.
 Các lối vào từ Guide/POI dùng `intent="knowledge"`; `NarrationGraph`, nguồn trích dẫn và `TripCompanionGraph` không thay đổi.
 
+Ngày 05/12/2026, xác nhận bằng nút hoặc qua `PlanChatGraph` chỉ chốt đề xuất và trả lời xác nhận kèm `plan_job`; người dùng có thể tiếp tục nhắn trong lúc lập kế hoạch nền.
+`POST /api/narration` và luồng `POST /api/narration/runs` dùng cùng bước chốt đề xuất một lần dưới khóa phiên.
+Các điểm đến khác nhau chạy song song với phiên DB riêng cho từng bản nháp; các biến thể cùng điểm đến chạy tuần tự và loại trừ POI đã dùng, không tính điểm lưu trú.
+Giới hạn một job mỗi phiên, hai mỗi người dùng và 16 toàn process; lỗi `409` không làm mất hiệu lực đề xuất.
+Ứng dụng dùng `GET /api/narration/sessions/{agent_session_id}/plan-jobs` để khôi phục tiến độ, `GET /api/narration/plan-jobs/{job_id}` để lấy trạng thái từng bản nháp và `POST /api/narration/plan-jobs/{job_id}/cancel` để huỷ phần chưa hoàn thành.
+Khi mọi mục kế hoạch đã có kết quả, ứng dụng ngừng cho phép huỷ và tiếp tục lấy tiến độ cho đến khi lưu xong thông báo tổng kết.
+Yêu cầu huỷ đến muộn trả `200` kèm trạng thái hiện tại mà không làm gián đoạn việc lưu.
+Nếu xác nhận bị gián đoạn và không thể bắt đầu lập kế hoạch, job chuyển sang `cancelled` kèm thông báo có thể đóng khi mở lại phiên, không tự gửi lại xác nhận.
+Job có thời hạn chạy 600 giây và giữ kết quả trong process 1.200 giây; lỗi `404` sau khi restart không tự gửi lại xác nhận.
+Người dùng mở được từng bản nháp khi đã lưu; thông báo tổng kết lưu cùng hội thoại mà không cập nhật trạng thái đề xuất mới hơn.
+Chi tiết tại [ADR 2026-12-05](../adr/20261205-bg-multi-agent-chat-planning.md).
+
+Ngày 07/12/2026, theo yêu cầu người dùng (**chờ nhóm xác nhận** khi review PR), hỏi đáp tạo lịch trình trong **Cuộc trò chuyện mới** được làm lại theo [thiết kế 2026-12-07](../superpowers/specs/2026-12-07-chat-plan-intake-redesign-design.md):
+- Mỗi đề xuất chỉ có **một** kế hoạch (`plan_count=1`); bỏ phần tạo và sửa 1–3 kế hoạch song song. Job nền, thẻ kế hoạch và cách chốt đề xuất giữ nguyên.
+- Phiên lưu một bản nháp và trường đang chờ trong `plan_chat_state` (phiên bản 2, không đổi schema). Mỗi lượt gọi model **một lần** để xếp loại câu (`plan`, `answer`, `knowledge`, `saved_trip`, `approve`, `cancel`) và đọc các trường; model được xem 6 tin gần nhất của đúng phiên/owner. Code gộp, kiểm tra bằng `build_trip_profile` và hỏi **đúng một câu mẫu** cho trường thiếu tiếp theo theo thứ tự: điểm đến → ngày → số người → chiều cao trẻ (nếu cần) → ngân sách → chỗ ở (nếu qua đêm) → sở thích (tùy chọn, hỏi một lần). Trường đã có trong hồ sơ không hỏi lại.
+- Khi đang có bản nháp, câu chứa câu trả lời cho trường đang chờ luôn được hiểu là câu trả lời. Câu hỏi kiến thức đi luồng RAG và được nối dòng "Quay lại kế hoạch: …" khi RAG trả lời được; bản nháp giữ nguyên. Câu hỏi về chuyến đã lưu nhận câu hướng dẫn mở chuyến và bấm **Hỏi AI**.
+- Bản nháp sống 24 giờ kể từ lượt lập kế hoạch cuối; đề xuất vẫn chỉ xác nhận được trong 30 phút. Dữ liệu dạng cũ được coi là hết hạn.
+- Gợi ý lưu sở thích thông thường trong luồng lập kế hoạch được tạo mới ở lượt đề xuất và hiện thành một dòng **Lưu / Không** dưới đề xuất; nội dung sức khỏe/nhạy cảm vẫn hỏi ngay ở lượt đó (UC-07).
+- Bộ nhận diện "tiết lộ cá nhân" của UC-07 coi các câu xin chuyến đi/kế hoạch/lịch trình ("tôi muốn một chuyến đi…") là yêu cầu chuyến đi, không cắt bỏ; từ khóa sức khỏe vẫn được kiểm tra trước.
+
 ## D-27 — Trợ lý hành trình tách khỏi hỏi đáp địa điểm
 
 Ngày 27/11/2026, theo yêu cầu người dùng (chờ nhóm xác nhận khi review PR): Nút **Hỏi AI** trên lịch trình mở màn **Trợ lý hành trình** riêng, không dùng chung `NarrationConversation` (sửa phần tương ứng trong D-26). `agent_sessions` thêm `kind ∈ {place_qa, trip_companion}` (migration 0010); mỗi trip tối đa một session `trip_companion` active. Agent LangGraph đọc-only: ngữ cảnh chuyến đi được server nạp sẵn qua `get_trip_context`; model chỉ được gọi các tool trong allowlist (thời tiết, đường đi, POI; không có `retrieve_knowledge`) bằng structured output, tối đa 4 vòng tool mỗi lượt. Không ghi itinerary/booking/memory (giữ D-25 mục 3). Giao tiếp bằng run + polling + cancel, job trong process như D-26. Compaction theo D-13, lưu ở `agent_sessions.summary`. `TripAssistantGraph` và endpoint gửi tin nhắn đồng bộ cũ được giữ cho UC-07 nhưng không còn là lối vào từ nút Hỏi AI. Tin nhắn companion đi qua cùng bước redact và `memory_suggestion` như endpoint cũ. Thiết kế chi tiết: [`docs/superpowers/specs/2026-11-27-trip-companion-design.md`](../superpowers/specs/2026-11-27-trip-companion-design.md).
@@ -349,3 +369,11 @@ khóa độ dài schema theo từng case và sửa hiển thị UTF-8 CLI Window
 ### UC-03 — Cấu hình 2: BM25 + RRF (07/12/2026)
 
 Theo yêu cầu người dùng, bổ sung hybrid retrieval có thể chọn bằng `RAG_RETRIEVAL_MODE=hybrid_bm25_rrf`; mặc định `dense` giữ cấu hình 1. Cấu hình 2 lấy tối đa 20 dense candidates và 20 BM25 candidates rồi gộp theo chunk_id bằng tổng 1/(60 + rank), trả tối đa 5 hit. BM25 dùng k1=1.5, b=0.75, token Unicode bỏ dấu và chữ thường trên title + text. BM25 đọc đúng payload trong collection Qdrant đang dùng, có cùng filter destination/POI và validation như dense; không dùng gold hoặc nguồn local thay thế, không ghi Qdrant hay embedding lại corpus. Không thêm dependency, provider, tool permission, API DTO hoặc migration. Generation, prompt, guardrail, checker, fixture/gold và ngưỡng eval giữ nguyên. Báo cáo ghi cấu hình retrieval và so với baseline đã chạy; không cam kết chất lượng tăng hoặc chỉnh scorer để đạt điểm.
+
+### UC-03 — Cấu hình 3: cross-encoder trên GPU (07/12/2026)
+
+Người dùng duyệt `hybrid_bm25_rrf_rerank`: giữ dense top 20, BM25 top 20 và RRF k=60 của cấu hình 2; giữ RRF top 20 để `BAAI/bge-reranker-v2-m3` chấm cặp query + title/text và chọn top 5 mỗi POI. Reranker chạy local trong backend bằng CUDA/FP16, dependency tùy chọn `rerank-gpu` (PyTorch CUDA và Transformers), model/revision cố định; không thay model sinh văn bản hoặc embedding managed của D-03/D-05. Nạp model một lần mỗi process, serialize inference bằng lock, batch 4; không fallback CPU/dense/hybrid khi GPU/model lỗi. Chỉ reranking được thêm vào retrieval; corpus, collection, loader, chunking, embedding, bộ lọc, injection guard, generation/prompt/checker, fixture/gold, scorer và ngưỡng giữ nguyên. Dense mặc định và cấu hình 2 không tải dependency/model GPU. Eval ghi model/revision/device, cấu hình, đo latency theo protocol hiện có và lưu JSON có UC/cấu hình/ngày; không bảo đảm reranking tăng điểm.
+
+### D-12 — Lệnh bổ sung cho reranker GPU UC-03 (07/12/2026)
+
+Đã chạy thành công từ `apps/backend`: `uv sync --locked --extra rerank-gpu` và `uv run --locked --extra rerank-gpu python -m scripts.prepare_reranker --download`. Lệnh chuẩn bị chỉ tải revision safetensors cố định vào cache Hugging Face ngoài repo và nạp lên GPU để kiểm tra, không gọi embedding/Qdrant/LLM. Bỏ `--download` để chỉ kiểm tra cache/CUDA sẵn có. Khi dùng cấu hình 3, các lệnh `uv run` cần thêm `--extra rerank-gpu` để giữ dependency GPU; chế độ mặc định `uv sync`/`uv run` không cài extra này. Chọn `RAG_RETRIEVAL_MODE` trong tiến trình chạy, không tự sửa `.env`.

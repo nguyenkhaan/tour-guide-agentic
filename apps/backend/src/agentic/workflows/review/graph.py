@@ -52,9 +52,21 @@ class _State(TypedDict):
 
 
 _ROLE_INSTRUCTIONS: dict[ReviewerName, str] = {
-    "local_expert": "Check local plausibility and travel facts only when source-backed facts support them.",
-    "budget_checker": "Check total cost and missing prices. A null price is unverified, never zero.",
-    "safety_reviewer": "Check restrictions, age or mobility constraints and weather. Never call a route safe without facts.",
+    "local_expert": (
+        "Check local plausibility, verified opening hours (use rule outside_opening_hours "
+        "when a slot falls outside verified opening hours), and travel facts only when "
+        "source-backed facts support them."
+    ),
+    "budget_checker": (
+        "Check total cost and missing prices. A null price is unverified, never zero. "
+        "For budget_exceeded, state the exact overage_vnd amount in VND in the finding message."
+    ),
+    "safety_reviewer": (
+        "Check restrictions, age or mobility constraints (use child_safety for young children "
+        "at adventure venues, elderly_safety for elderly travelers at rocky/strenuous venues, "
+        "mobility_unverified when mobility confirmation is required) and weather. "
+        "Never call a route safe without facts."
+    ),
 }
 
 
@@ -194,6 +206,8 @@ class LangChainReviewerGenerator:
                     "required_fact_findings requires request_changes and a finding with the exact rule "
                     "and slot_ref for every entry; high=true requires severity high. Missing prices "
                     "and unverified mobility are uncertainty, not invented measurements or diagnoses. "
+                    "Report only findings directly supported by the supplied facts; do not add "
+                    "duplicate or speculative findings for issues not present in the facts. "
                     f"Your role is {reviewer}. {_ROLE_INSTRUCTIONS[reviewer]}"
                 )
             ),

@@ -87,6 +87,8 @@ _TRAVEL_PREFERENCE = re.compile(
 _TRIP_REQUEST = re.compile(
     r"^(?:co\s+\d+\s+(?:ngay|nguoi)|di\b|o\s+\S|den\b|se\s+(?:di|o|den)\b|"
     r"(?:muon|can)\s+(?:tim|hoi|biet|lap|xem|doi|dat)\b|(?:want|need)\s+to\s+(?:visit|stay|travel|plan|book)\b|"
+    r"(?:muon|can)\s+(?:(?:mot|1)\s+)?(?:chuyen(?:\s+di)?|ke hoach|lich trinh|tour)\b|"
+    r"(?:want|need)\s+(?:a\s+)?(?:trip|plan|itinerary|tour)\b|"
     r"(?:thich|khong thich|uu tien|like|dislike|prefer)\b|(?:am|are)\s+(?:visiting|traveling|travelling|planning)\b|"
     r"(?:bi\s+(?:lac|tre)|mac\s+(?:gi|ao|quan)|am vegetarian|eat vegetarian|have\s+\d+\s+days)\b)"
 )

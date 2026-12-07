@@ -129,6 +129,8 @@ type NarrationDefaults = "intent" | "poi_ids" | "preferred_language" | "language
 export type NarrationRequest = Omit<components["schemas"]["NarrationRequest"], NarrationDefaults> & Partial<Pick<components["schemas"]["NarrationRequest"], NarrationDefaults>>;
 export type NarrationResponse = components["schemas"]["NarrationResponse"];
 export type NarrationRunResponse = components["schemas"]["NarrationRunResponse"];
+export type ChatPlanJob = components["schemas"]["ChatPlanJobDTO"];
+export type ChatPlanJobs = components["schemas"]["ChatPlanJobListResponse"];
 export type ListAgentSessionsQuery = NonNullable<paths["/api/agent-sessions"]["get"]["parameters"]["query"]>;
 export type ListMessagesQuery = NonNullable<paths["/api/agent-sessions/{agent_session_id}/messages"]["get"]["parameters"]["query"]>;
 export type ListTripAssistantMessagesQuery = NonNullable<paths["/api/trips/{trip_id}/assistant/sessions/{agent_session_id}/messages"]["get"]["parameters"]["query"]>;
@@ -191,6 +193,9 @@ export type TourGuideApi = {
   narrate(body: NarrationRequest): Promise<NarrationResponse>;
   startNarrationRun(body: NarrationRequest): Promise<NarrationRunResponse>;
   getNarrationRun(runId: string, destinationId: string): Promise<NarrationRunResponse>;
+  listSessionChatPlanJobs?(agentSessionId: string): Promise<ChatPlanJobs>;
+  getChatPlanJob?(jobId: string): Promise<ChatPlanJob>;
+  cancelChatPlanJob?(jobId: string): Promise<ChatPlanJob>;
   getProfile(): Promise<UserProfile>;
   updateProfile(body: UpdateUserProfileRequest): Promise<UserProfile>;
   listAgentSessions(query?: ListAgentSessionsQuery): Promise<AgentSessionPage>;
@@ -576,6 +581,27 @@ export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideAp
       const response = await client.GET("/api/narration/runs/{run_id}", { params: { path: { run_id: runId }, query: { destination_id: destinationId } } });
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
       return response.data as NarrationRunResponse;
+    },
+    async listSessionChatPlanJobs(agentSessionId) {
+      const response = await client.GET("/api/narration/sessions/{agent_session_id}/plan-jobs", {
+        params: { path: { agent_session_id: agentSessionId } }
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as ChatPlanJobs;
+    },
+    async getChatPlanJob(jobId) {
+      const response = await client.GET("/api/narration/plan-jobs/{job_id}", {
+        params: { path: { job_id: jobId } }
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as ChatPlanJob;
+    },
+    async cancelChatPlanJob(jobId) {
+      const response = await client.POST("/api/narration/plan-jobs/{job_id}/cancel", {
+        params: { path: { job_id: jobId } }
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as ChatPlanJob;
     },
     async getProfile(): Promise<UserProfile> {
       const response = await client.GET("/api/profile");

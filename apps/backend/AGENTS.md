@@ -84,6 +84,8 @@ Run from `apps/backend/`.
 | Purpose | Command |
 | --- | --- |
 | Install | `uv sync --locked` |
+| Optional UC-03 CUDA reranker | `uv sync --locked --extra rerank-gpu` |
+| Prepare pinned reranker cache and validate CUDA | `uv run --locked --extra rerank-gpu python -m scripts.prepare_reranker --download` |
 | Format (check / fix) | `uv run --locked ruff format --check .` · `uv run --locked ruff format .` |
 | Lint (check / fix) | `uv run --locked ruff check .` · `uv run --locked ruff check --fix .` |
 | Type check | `uv run --locked mypy --explicit-package-bases src` |

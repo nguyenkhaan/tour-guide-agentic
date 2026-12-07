@@ -23,6 +23,7 @@ from src.agentic.tools.retrieve_knowledge.hybrid import (
     bm25_rank,
     reciprocal_rank_fusion,
 )
+from src.agentic.tools.retrieve_knowledge.reranker import RERANK_MODE, get_reranker
 from src.agentic.tools.shared.contract import ToolError
 from src.agentic.tools.shared.privacy import redact_common_identifiers
 from src.services.destination_registry import DestinationRegistry
@@ -92,7 +93,7 @@ class RetrieveKnowledgeTool:
         self._client = client
         self._collection_name = collection_name
         self._collection_version = collection_version
-        if retrieval_mode not in {"dense", HYBRID_MODE}:
+        if retrieval_mode not in {"dense", HYBRID_MODE, RERANK_MODE}:
             raise ValueError("Unsupported retrieval mode")
         self._retrieval_mode = retrieval_mode
 
@@ -148,17 +149,25 @@ class RetrieveKnowledgeTool:
                 collection_name=self._collection_name,
                 query=vector,
                 query_filter=models.Filter(must=conditions),
-                limit=CANDIDATE_LIMIT if self._retrieval_mode == HYBRID_MODE else TOP_K,
+                limit=CANDIDATE_LIMIT
+                if self._retrieval_mode in {HYBRID_MODE, RERANK_MODE}
+                else TOP_K,
                 with_payload=[field for field in KnowledgeHit.model_fields if field != "score"],
                 with_vectors=False,
             )
             dense = tuple(self._validate_hit(point, filters) for point in response.points)
-            if self._retrieval_mode == HYBRID_MODE:
+            if self._retrieval_mode in {HYBRID_MODE, RERANK_MODE}:
                 corpus = self._lexical_corpus(conditions, filters)
                 try:
-                    hits = reciprocal_rank_fusion(dense, bm25_rank(query, corpus), limit=TOP_K)
+                    hits = reciprocal_rank_fusion(
+                        dense,
+                        bm25_rank(query, corpus),
+                        limit=CANDIDATE_LIMIT if self._retrieval_mode == RERANK_MODE else TOP_K,
+                    )
                 except ValueError:
                     raise ToolError("invalid_data", TOOL_NAME) from None
+                if self._retrieval_mode == RERANK_MODE and hits:
+                    hits = get_reranker().rerank(query, hits, limit=TOP_K)
             else:
                 hits = dense
         except UnexpectedResponse as error:

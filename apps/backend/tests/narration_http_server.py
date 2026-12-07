@@ -38,7 +38,7 @@ from src.agentic.workflows.narration.graph import (
     NarrationDraft,
     NarrationGraph,
 )
-from src.agentic.workflows.plan_chat.contract import PlanChatDecision
+from src.agentic.workflows.plan_chat.contract import PlanTurn
 from src.app import (
     auth_router,
     conversation_router,
@@ -54,6 +54,7 @@ from src.models.trace_events import TraceEventModel
 from src.models.users import UserModel
 from src.modules.auth.auth_dependency import get_auth_service
 from src.modules.auth.auth_dto import AuthTokenResponse
+from src.modules.narration.chat_plan_job_manager import CHAT_PLAN_JOBS
 from src.modules.narration.narration_service import NARRATION_RUNS
 from src.services.destination_registry import DestinationRegistry
 from src.services.rag_corpus import load_corpus, split_document
@@ -222,8 +223,8 @@ def create_test_app(*, live=False):
                                         request=httpx.Request("POST", "https://example.test/model"),
                                         response=httpx.Response(429),
                                     )
-                                if schema is PlanChatDecision:
-                                    output = PlanChatDecision(intent="knowledge")
+                                if schema is PlanTurn:
+                                    output = PlanTurn(kind="knowledge")
                                 elif schema is CitationVerdict:
                                     if case == "checker_failure":
                                         raise httpx.ReadTimeout("synthetic checker failure")
@@ -331,6 +332,8 @@ def create_test_app(*, live=False):
                     task.cancel()
                 await asyncio.gather(*tasks, return_exceptions=True)
                 NARRATION_RUNS.clear()
+                await CHAT_PLAN_JOBS.shutdown()
+                CHAT_PLAN_JOBS.clear()
                 application.dependency_overrides.clear()
 
     app.router.lifespan_context = lifespan

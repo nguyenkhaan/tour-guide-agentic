@@ -8,6 +8,7 @@ from collections import Counter, defaultdict
 from collections.abc import Sequence
 
 from src.agentic.tools.retrieve_knowledge.contract import KnowledgeHit
+from src.agentic.tools.retrieve_knowledge.reranker import RERANK_MODE, reranker_configuration
 
 HYBRID_MODE = "hybrid_bm25_rrf"
 CANDIDATE_LIMIT = 20
@@ -18,8 +19,8 @@ RRF_K = 60
 
 def get_retrieval_mode() -> str:
     mode = os.getenv("RAG_RETRIEVAL_MODE", "dense").strip() or "dense"
-    if mode not in {"dense", HYBRID_MODE}:
-        raise ValueError("RAG_RETRIEVAL_MODE must be dense or hybrid_bm25_rrf")
+    if mode not in {"dense", HYBRID_MODE, RERANK_MODE}:
+        raise ValueError("Unsupported RAG_RETRIEVAL_MODE")
     return mode
 
 
@@ -27,7 +28,7 @@ def retrieval_configuration(mode: str) -> dict[str, object]:
     return {
         "mode": mode,
         "top_k": 5,
-        "dense_candidates": CANDIDATE_LIMIT if mode == HYBRID_MODE else 5,
+        "dense_candidates": CANDIDATE_LIMIT if mode in {HYBRID_MODE, RERANK_MODE} else 5,
         **(
             {
                 "bm25_candidates": CANDIDATE_LIMIT,
@@ -38,7 +39,12 @@ def retrieval_configuration(mode: str) -> dict[str, object]:
                 "bm25_fields": ["title", "text"],
                 "lexical_corpus": "scoped_qdrant_payloads",
             }
-            if mode == HYBRID_MODE
+            if mode in {HYBRID_MODE, RERANK_MODE}
+            else {}
+        ),
+        **(
+            {"rrf_candidates": CANDIDATE_LIMIT, "reranker": reranker_configuration()}
+            if mode == RERANK_MODE
             else {}
         ),
     }

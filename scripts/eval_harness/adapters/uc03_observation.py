@@ -3,6 +3,7 @@
 from typing import Any, cast
 
 from pydantic import ValidationError
+
 from src.agentic.tools.retrieve_knowledge.contract import KnowledgeHit, RetrieveKnowledgeOutput
 from src.agentic.tools.shared.contract import ToolError
 from src.agentic.workflows.narration.graph import NarrationGraph, NarrationState
@@ -23,7 +24,8 @@ class ObservedRetriever:
                 status="error",
                 code=error.code,
                 source=error.source
-                if error.source in {"gemini_embedding", "qdrant", "retrieve_knowledge"}
+                if error.source
+                in {"gemini_embedding", "qdrant", "retrieve_knowledge", "knowledge_reranker"}
                 else "tool",
                 retryable=error.retryable,
             )

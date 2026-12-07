@@ -145,6 +145,8 @@ Mọi lệnh dưới đây đã được kiểm chứng thực thi thành công 
 | --- | --- | --- |
 | **Bảo mật** | Quét rò rỉ secret / credential | `./scripts/check-secrets.sh` |
 | **Backend** | Cài đặt dependencies | `cd apps/backend && uv sync --locked` |
+| | Cài thêm reranker GPU UC-03 (tùy chọn) | `cd apps/backend && uv sync --locked --extra rerank-gpu` |
+| | Chuẩn bị model GPU UC-03 (cache ngoài repo, cần NVIDIA/CUDA) | `cd apps/backend && uv run --locked --extra rerank-gpu python -m scripts.prepare_reranker --download` |
 | | Kiểm tra định dạng (format check) | `cd apps/backend && uv run --locked ruff format --check .` |
 | | Tự động sửa định dạng (format fix) | `cd apps/backend && uv run --locked ruff format .` |
 | | Kiểm tra linter | `cd apps/backend && uv run --locked ruff check .` |

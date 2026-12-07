@@ -4,8 +4,8 @@ import { Archive, History, LocateFixed, MapPin, MoreHorizontal, RefreshCw, Searc
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { asApiClientError } from "../../../api/client/errors";
-import type { AgentSession, DestinationCatalog, DestinationPoiSummary, Message, NarrationRequest, NarrationResponse, NarrationRunResponse } from "../../../api/client/tourGuideApi";
-import { AGENT_REQUEST_TIMEOUT_MS } from "../../../config/environment";
+import type { MemoryProposal } from "../../../api/client/memoryApi";
+import type { AgentSession, ChatPlanJob, DestinationCatalog, DestinationPoiSummary, Message, NarrationRequest, NarrationResponse, NarrationRunResponse } from "../../../api/client/tourGuideApi";
 import { AppButton } from "../../../components/AppButton";
 import { Badge } from "../../../components/Badge";
 import { ChoiceChip } from "../../../components/FormControls";
@@ -26,7 +26,10 @@ import { useMemorySuggestion } from "../../profile/components/MemorySuggestionDi
 import { TypingBubble } from "../../conversation/components/ChatParts";
 import { styles as bubbles } from "../../conversation/components/ChatParts.styles";
 import { PlanBoardCard } from "../../trip/components/PlanBoardCard";
+import { ChatPlanInterruption, ChatPlanProgressBanner } from "../components/ChatPlanProgressBanner";
+import { PlanMemoryRow } from "../components/PlanMemoryRow";
 import { NarrationSourceButton, narrationCitations } from "../components/NarrationSources";
+import { useChatPlanJobs } from "../hooks/useChatPlanJobs";
 import { nearbyPoiIds } from "../narrationLocation";
 import { styles } from "./NarrationChatScreen.styles";
 
@@ -57,6 +60,13 @@ function hasPersistedTurn(items: Message[], response: NarrationResponse, priorMe
   ));
 }
 
+function hasJobDelivery(items: Message[], job: ChatPlanJob) {
+  return items.some((message) => message.role === "assistant" && (
+    message.message_id === job.result_message_id ||
+    (message.metadata_json?.background_plan_delivery === true && message.metadata_json?.plan_job_id === job.job_id)
+  ));
+}
+
 function awaitingProposalIds(items: Message[]) {
   return new Set(items.flatMap(({ plan_proposal: proposal }) =>
     proposal?.status === "awaiting_approval" ? [proposal.proposal_id] : []));
@@ -64,7 +74,14 @@ function awaitingProposalIds(items: Message[]) {
 
 export function NarrationChatScreen({ route, navigation }: Props) {
   const root = !navigation.canGoBack?.();
+  const [focused, setFocused] = useState(() => navigation.isFocused?.() ?? true);
+  useEffect(() => {
+    const focus = navigation.addListener?.("focus", () => setFocused(true));
+    const blur = navigation.addListener?.("blur", () => setFocused(false));
+    return () => { focus?.(); blur?.(); };
+  }, [navigation]);
   return <NarrationConversation key={route.key} options={route.params ?? {}}
+    focused={focused}
     onBack={root ? undefined : () => navigation.goBack()}
     onHistory={() => navigation.navigate("AgentSessions")}
     onNew={(destinationId, initialQuestion) => navigation.push("NarrationChat", { destinationId, initialQuestion, chatIntent: route.params?.chatIntent })}
@@ -78,14 +95,15 @@ export function TripNarrationScreen({ route, navigation }: NativeStackScreenProp
     onNew={(destinationId, initialQuestion) => navigation.push("NarrationChat", { destinationId, initialQuestion })} />;
 }
 
-export function NarrationConversation({ options, onBack, onHistory, onNew, onOpenPlan, footer }: {
+export function NarrationConversation({ options, onBack, onHistory, onNew, onOpenPlan, footer, focused = true }: {
   options: NarrationOptions; onBack?: () => void; onHistory?: () => void;
-  onNew?: (destinationId?: string, initialQuestion?: string) => void; onOpenPlan?: (tripId: string) => void; footer?: ReactNode;
+  onNew?: (destinationId?: string, initialQuestion?: string) => void; onOpenPlan?: (tripId: string) => void; footer?: ReactNode; focused?: boolean;
 }) {
   const [historyKnowledgeOnly, setHistoryKnowledgeOnly] = useState(false);
   const chatIntent = options.poiId || options.tripId || historyKnowledgeOnly ? "knowledge" : (options.chatIntent ?? "knowledge");
-  const { api } = useAuth();
+  const { api, memoryApi } = useAuth();
   const { offer, dialog } = useMemorySuggestion();
+  const [planMemory, setPlanMemory] = useState<Readonly<Record<string, MemoryProposal[]>>>({});
   const { messages: decisions, record } = useMemoryDecisionMessages();
   const [destinations, setDestinations] = useState<DestinationCatalog["items"]>([]);
   const [destination, setDestination] = useState(options.destinationId ?? "");
@@ -109,6 +127,7 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
   const [planProgress, setPlanProgress] = useState<NarrationRunResponse["plan_progress"]>(null);
   const [resolvedProposalIds, setResolvedProposalIds] = useState<ReadonlySet<string>>(() => new Set());
   const [staleProposalIds, setStaleProposalIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [dismissedApprovalJobs, setDismissedApprovalJobs] = useState<ReadonlySet<string>>(() => new Set());
   const [lastTurn, setLastTurn] = useState<{ question: string; result: NarrationResponse } | null>(null);
   const [pendingQuestion, setPendingQuestion] = useState("");
   const [sheet, setSheet] = useState<"scope" | "settings" | null>(null);
@@ -134,6 +153,13 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
   const transcript = useRef<ComponentRef<typeof ScrollView>>(null);
   const followBottom = useRef(true);
   const preferredLanguage = useRef<"vi" | "en">(options.language ?? "vi");
+  const jobSessionId = chatIntent === "auto" && !tripId ? session?.agent_session_id : undefined;
+  const background = useChatPlanJobs(api, jobSessionId, focused);
+  const pendingDelivery = background.jobs.find((job) => job.agent_session_id === jobSessionId && job.status !== "running" &&
+    (job.status !== "cancelled" || job.completed_count > 0) && !hasJobDelivery(messages, job));
+  const interruptedApproval = background.jobs.find((job) => job.agent_session_id === jobSessionId &&
+    job.status === "cancelled" && job.completed_count === 0 && Boolean(job.summary_answer) && !dismissedApprovalJobs.has(job.job_id));
+  const displayedJob = background.active ?? pendingDelivery ?? interruptedApproval;
   useEffect(() => { alive.current = true; return () => { alive.current = false; historyEpoch.current++; locationEpoch.current++; }; }, []);
 
   const beginHistoryScope = useCallback(() => {
@@ -167,6 +193,30 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
     setHistoryError(stale);
     return items;
   }, [api, isCurrentHistory]);
+
+  useEffect(() => {
+    if (!focused || loading || busy || historyRetrying || !pendingDelivery || !jobSessionId) return;
+    const epoch = historyEpoch.current;
+    let current = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    async function refresh(id: string, job: ChatPlanJob, attempt: number) {
+      if (!current || !isCurrentHistory(epoch)) return;
+      try {
+        const items = await history(id, epoch);
+        if (!items || hasJobDelivery(items, job)) return;
+      } catch {
+        if (!current || !isCurrentHistory(epoch)) return;
+      }
+      if (!current || !isCurrentHistory(epoch)) return;
+      if (attempt < 2) {
+        timer = setTimeout(() => void refresh(id, job, attempt + 1), 500 * 2 ** attempt);
+      } else if (job.result_message_id) {
+        setHistoryError(true);
+      }
+    }
+    void refresh(jobSessionId, pendingDelivery, 0);
+    return () => { current = false; clearTimeout(timer); };
+  }, [busy, focused, history, historyRetrying, isCurrentHistory, jobSessionId, loading, pendingDelivery]);
 
   useEffect(() => {
     let active = true;
@@ -217,6 +267,11 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
   const finish = async (response: NarrationResponse, text: string, current: AgentSession, epoch: number) => {
     preferredLanguage.current = response.language;
     activeRun.current = null; pendingRequest.current = null; setPendingQuestion("");
+    if (response.plan_job) {
+      background.track(response.plan_job);
+      setBusy(false);
+      sending.current = false;
+    }
     if (response.status === "generation_failed" && !response.plan_proposal && !response.created_plans?.length) { setError("Chưa tạo được câu trả lời hợp lệ. Đây là lỗi xử lý, không phải kết luận kho thiếu thông tin. Bạn có thể thử lại."); return; }
     if (response.status === "provider_unavailable" && !response.created_plans?.length) { setError("Dịch vụ trả lời tạm thời gián đoạn hoặc đang giới hạn lượt gọi. Bạn có thể thử lại."); return; }
     const transientClarification = response.status === "needs_clarification" && response.persisted === false;
@@ -268,18 +323,22 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
       let run = activeRun.current ? await api.getNarrationRun(activeRun.current.id, activeRun.current.destination) : await api.startNarrationRun(submitted);
       if (!isCurrentHistory(epoch)) return;
       activeRun.current = { id: run.run_id, destination: submitted.destination_id };
-      const startedAt = Date.now();
-      let deadline = startedAt + (submitted.action === "approve_plan" ? AGENT_REQUEST_TIMEOUT_MS : 195_000);
+      const deadline = Date.now() + 195_000;
       while (isCurrentHistory(epoch)) {
-        if (run.memory_suggestion && offeredRun.current !== run.run_id) {
+        if (run.memory_suggestion && offeredRun.current !== run.run_id && (chatIntent !== "auto" || run.status !== "running")) {
           offeredRun.current = run.run_id;
-          offer(run.memory_suggestion, undefined, record(current.agent_session_id));
+          const suggestion = run.memory_suggestion;
+          const proposalId = run.result?.plan_proposal?.status === "awaiting_approval" ? run.result.plan_proposal.proposal_id : null;
+          // Planning chat: ordinary preferences wait for the proposal and appear inline under it.
+          if (chatIntent === "auto" && proposalId && suggestion.status === "proposed") {
+            const current = suggestion.proposals.filter((item) => Date.parse(item.confirmation_expires_at) > Date.now());
+            if (current.length) setPlanMemory((previous) => ({ ...previous, [proposalId]: current }));
+          } else {
+            offer(suggestion, undefined, record(current.agent_session_id));
+          }
         }
         setStage(run.current_stage ?? null);
         setPlanProgress(run.plan_progress ?? null);
-        if (submitted.intent === "auto" && (run.current_stage === "planning_itinerary" || run.current_stage === "reviewing_itinerary")) {
-          deadline = startedAt + AGENT_REQUEST_TIMEOUT_MS;
-        }
         if (run.status !== "running") break;
         if (Date.now() > deadline) throw new Error("Polling deadline exceeded");
         await new Promise((resolve) => setTimeout(resolve, 650));
@@ -290,13 +349,13 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
       if (!run.result) { activeRun.current = null; pendingRequest.current = null; throw new Error("Run failed or expired"); }
       const resolvedId = submitted.proposal_id ?? (run.result.plan_proposal?.status !== "awaiting_approval" ? run.result.plan_proposal?.proposal_id : undefined);
       if (resolvedId) setResolvedProposalIds((previous) => new Set([...previous, resolvedId]));
-      await finish(run.result, submitted.question, current, epoch);
+      await finish(run.plan_job && !run.result.plan_job ? { ...run.result, plan_job: run.plan_job } : run.result, submitted.question, current, epoch);
     } catch (caught) {
       if (isCurrentHistory(epoch)) {
-        if (asApiClientError(caught).status === 404) { activeRun.current = null; pendingRequest.current = null; }
+        if ([404, 409].includes(asApiClientError(caught).status ?? 0)) { activeRun.current = null; pendingRequest.current = null; setPendingQuestion(""); }
         setError(errorCopy(caught));
       }
-    } finally { sending.current = false; if (alive.current) setBusy(false); }
+    } finally { if (isCurrentHistory(epoch)) { sending.current = false; setBusy(false); } }
   };
 
   const retryHistory = async () => {
@@ -305,8 +364,12 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
     historyRetryEpoch.current = epoch;
     setHistoryRetrying(true);
     try {
-      await history(session.agent_session_id, epoch);
-      if (isCurrentHistory(epoch) && !pendingPlanningClarification.current) setLastTurn(null);
+      const items = await history(session.agent_session_id, epoch);
+      if (items && isCurrentHistory(epoch)) {
+        setLastTurn((turn) => turn && turn.result.persisted !== false && items.some((item) =>
+          item.role === "assistant" && item.run_id === turn.result.run_id &&
+          item.metadata_json?.background_plan_delivery !== true) ? null : turn);
+      }
     } catch {
       if (isCurrentHistory(epoch)) setHistoryError(true);
     } finally {
@@ -346,12 +409,29 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
   const renderProposal = (proposal: PlanningFields["plan_proposal"]) => {
     if (chatIntent !== "auto" || proposal?.status !== "awaiting_approval") return null;
     const disabled = locked || archived || resolvedProposalIds.has(proposal.proposal_id) || staleProposalIds.has(proposal.proposal_id);
-    return <View style={styles.row}>
-        <AppButton label="Đồng ý tạo kế hoạch" fullWidth={false} disabled={disabled} testID={`chat-plan-approve-${proposal.proposal_id}`}
-          onPress={() => void send("Đồng ý tạo kế hoạch", [], mode, { action: "approve_plan", proposal_id: proposal.proposal_id })} />
-        <AppButton label="Huỷ" variant="outline" fullWidth={false} disabled={disabled} testID={`chat-plan-cancel-${proposal.proposal_id}`}
-          onPress={() => void send("Huỷ", [], mode, { action: "cancel_plan", proposal_id: proposal.proposal_id })} />
-      </View>;
+    return (
+      <View style={styles.proposalActions}>
+        <AppButton
+          label="Đồng ý tạo kế hoạch"
+          accessibilityLabel="Đồng ý tạo kế hoạch"
+          size="compact"
+          fullWidth={false}
+          disabled={disabled}
+          testID={`chat-plan-approve-${proposal.proposal_id}`}
+          onPress={() => void send("Đồng ý tạo kế hoạch", [], mode, { action: "approve_plan", proposal_id: proposal.proposal_id })}
+        />
+        <AppButton
+          label="Huỷ"
+          accessibilityLabel="Huỷ"
+          size="compact"
+          variant="outline"
+          fullWidth={false}
+          disabled={disabled}
+          testID={`chat-plan-cancel-${proposal.proposal_id}`}
+          onPress={() => void send("Huỷ", [], mode, { action: "cancel_plan", proposal_id: proposal.proposal_id })}
+        />
+      </View>
+    );
   };
   const renderCreatedPlans = (cards: PlanningFields["created_plans"]) => chatIntent === "auto"
     ? cards?.map((card) => <PlanBoardCard key={card.trip_id} trip={card}
@@ -360,12 +440,22 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
           ? { image: currentCover.primary_image, category: currentCover.category ?? null }
           : covers[card.destination_id]}
         onOpen={() => onOpenPlan?.(card.trip_id)} />) : null;
+  const renderPlanMemory = (proposal: PlanningFields["plan_proposal"]) => {
+    const proposals = chatIntent === "auto" && proposal ? planMemory[proposal.proposal_id] : undefined;
+    if (!proposals?.length || !session) return null;
+    const sessionId = session.agent_session_id;
+    return <PlanMemoryRow proposals={proposals} disabled={archived}
+      onSave={async (item) => { await memoryApi.confirmMemoryProposal(item.proposal_id); }}
+      onDiscard={async (item) => { await memoryApi.declineMemoryProposal(item.proposal_id); }}
+      onNeedsDialog={(item) => offer({ status: "proposed", message: "Đề xuất sở thích", proposals: [item] }, undefined, record(sessionId))} />;
+  };
   const renderAssistantTurn = (content: string, citations: ReturnType<typeof narrationCitations>, planning: PlanningFields, key?: string) => (
     <View key={key} style={styles.assistantTurn}>
       <View style={[bubbles.bubble, bubbles.assistantBubble]}>
         <Text selectable style={bubbles.assistantText}>{content}</Text>
         <NarrationSourceButton citations={citations} />
         {renderProposal(planning.plan_proposal)}
+        {renderPlanMemory(planning.plan_proposal)}
       </View>
       {renderCreatedPlans(planning.created_plans)}
     </View>
@@ -402,6 +492,12 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
       {error ? <View accessibilityRole="alert" style={styles.panel}><Text style={styles.error}>{error}</Text><AppButton label={initializationFailed ? "Thử kết nối lại" : activeRun.current ? "Kiểm tra lượt đang xử lý" : "Thử lại câu hỏi"} disabled={busy} variant="outline" onPress={() => initializationFailed ? setAttempt((value) => value + 1) : void send()} /></View> : null}
     </ScrollView>
     {archived ? <AppButton icon={RefreshCw} label="Khôi phục hội thoại" loading={restoring} onPress={() => void restore()} style={styles.restore} /> : <View style={styles.composerWrap}>
+      {background.interrupted && <ChatPlanInterruption onDismiss={background.dismissInterruption} />}
+      {displayedJob && <ChatPlanProgressBanner
+        job={displayedJob} cancelling={background.cancelling} cancelFailed={background.cancelFailed}
+        onCancel={() => void background.cancel()} onOpen={onOpenPlan}
+        onDismiss={displayedJob === interruptedApproval ? () => setDismissedApprovalJobs((previous) => new Set([...previous, displayedJob.job_id])) : undefined}
+      />}
       {voice.active ? <Text accessibilityLiveRegion="polite" style={styles.caption}>Đang nghe… Bấm micro để dừng rồi kiểm tra nội dung trước khi gửi.</Text> : null}
       {voice.error ? <Text accessibilityRole="alert" style={styles.error}>{voice.error}</Text> : null}
       {question.length > 400 ? <Text style={styles.caption}>{question.length}/500</Text> : null}

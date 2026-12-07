@@ -36,6 +36,8 @@
 
 Khi một mã dùng riêng cho chuyến hết hạn hoặc access JWT thay đổi, thêm lưu ý tạm mới vẫn giữ yêu cầu xác nhận cho chuyến đó. Khi người dùng xác nhận bỏ phần hết hiệu lực, các mã còn dùng được vẫn áp dụng. Sở thích gắn với điểm đến ngoài danh mục cần được làm rõ. API tạo đề xuất trả `422`, còn hội thoại và lập hồ sơ trả `needs_clarification` với thông báo và không áp dụng sở thích đó.
 
+Cập nhật 07/12/2026 (D-26, chờ nhóm xác nhận): trong luồng tạo lịch trình của **Cuộc trò chuyện mới**, sở thích thông thường được dùng ngay cho bản nháp nhưng gợi ý lưu được hoãn. Server chỉ ghi `message_id` của các tin có sở thích và tạo proposal mới (với JWT hiện tại) ở lượt đưa ra đề xuất; ứng dụng hiện một dòng **Lưu / Không** dưới đề xuất, mục nhạy cảm hoặc có xung đột mở hộp thoại xác nhận hiện có. Nội dung sức khỏe/nhạy cảm, `needs_clarification` và các lượt hỏi đáp RAG vẫn trả `memory_suggestion` ngay ở lượt đó.
+
 ## 2. Điều kiện chấp nhận (Acceptance Criteria)
 
 - Ở **Tổng quan hồ sơ**, mục **Sở thích sẽ dùng cho chuyến này** ngay trên nút tạo lịch cho phép bỏ chọn từng mục cho lần lập lịch. Khi mở lại hồ sơ từ lịch trình, **Sở thích đã dùng** hiển thị kết quả thực tế và giải thích nếu nhịp độ của chuyến được ưu tiên hơn sở thích đã lưu.

@@ -7,6 +7,7 @@ export const styles = StyleSheet.create({
   chatLayout: { flex: 1, minHeight: 0, paddingHorizontal: 20, paddingTop: 10, width: "100%", maxWidth: 1000, alignSelf: "center" },
   transcript: { gap: 12, paddingBottom: 16, paddingTop: 16 },
   assistantTurn: { gap: 12 },
+  proposalActions: { flexDirection: "row", alignItems: "center", gap: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: tokens.color.line, marginTop: 6, paddingTop: 4 },
   headerActions: { flexDirection: "row", gap: 6 },
   headerAction: { width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: 22, backgroundColor: tokens.color.card, ...tokens.shadow.card },
   // `.li` context picker with a 46px photo

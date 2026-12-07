@@ -978,3 +978,64 @@ class ConversationRollbackTests(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ConversationPlanStateHistoryTests(unittest.TestCase):
+    @staticmethod
+    def _proposal() -> dict[str, Any]:
+        return {
+            "proposal_id": str(uuid4()),
+            "status": "awaiting_approval",
+            "plan_count": 1,
+            "plans": [
+                {
+                    "plan_index": 1,
+                    "destination_id": "da-lat",
+                    "destination_name": "Đà Lạt",
+                    "start_date": "2099-12-20",
+                    "end_date": "2099-12-21",
+                    "adults": 2,
+                    "budget_total_vnd": 5000000,
+                }
+            ],
+        }
+
+    def _row(self, state: dict[str, Any]) -> MessageModel:
+        proposal = self._proposal()
+        return MessageModel(
+            message_id=uuid4(),
+            agent_session_id=uuid4(),
+            user_id="history-owner",
+            role="assistant",
+            content="summary",
+            citations_json=[],
+            metadata_json={"plan_proposal": proposal, "plan_chat_state": state},
+            created_at=datetime.now(UTC),
+        )
+
+    def test_history_marks_expired_v2_proposal(self) -> None:
+        now = datetime.now(UTC)
+        base = {
+            "version": 2,
+            "draft": {},
+            "draft_expires_at": (now + timedelta(hours=1)).isoformat(),
+        }
+        expired = ConversationService._to_message_response(
+            self._row({**base, "proposal_expires_at": (now - timedelta(seconds=1)).isoformat()})
+        )
+        live = ConversationService._to_message_response(
+            self._row({**base, "proposal_expires_at": (now + timedelta(minutes=5)).isoformat()})
+        )
+        assert expired.plan_proposal is not None and live.plan_proposal is not None
+        self.assertEqual(expired.plan_proposal.status, "expired")
+        self.assertEqual(live.plan_proposal.status, "awaiting_approval")
+
+    def test_history_keeps_legacy_proposal_card_as_expired(self) -> None:
+        legacy = {
+            "intake": {"intent": "planning", "plan_count": 2, "plans": [{}, {}]},
+            "expires_at": (datetime.now(UTC) - timedelta(minutes=1)).isoformat(),
+        }
+        response = ConversationService._to_message_response(self._row(legacy))
+        assert response.plan_proposal is not None
+        self.assertEqual(response.plan_proposal.status, "expired")
+        self.assertNotIn("plan_chat_state", response.metadata_json)
