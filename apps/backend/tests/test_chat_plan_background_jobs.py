@@ -13,11 +13,7 @@ from langchain_core.runnables import RunnableLambda
 from sqlalchemy import select
 
 from src.agentic.tools.shared.http_client import ProviderHttpClient
-from src.agentic.workflows.plan_chat.contract import (
-    ChatPlanState,
-    PlanChatDecision,
-    PlanChatExtraction,
-)
+from src.agentic.workflows.plan_chat.contract import PlanDraft, PlanIntakeState, PlanTurn
 from src.agentic.workflows.planning.contract import PlannerDraft
 from src.app import app as production_app
 from src.models.messages import MessageModel
@@ -83,14 +79,13 @@ class BackgroundJobApiTests(unittest.IsolatedAsyncioTestCase):
 
             class Classifier:
                 def structured(self, schema):
-                    if schema is not PlanChatDecision:
+                    if schema is not PlanTurn:
                         return runtime.model.structured(schema)
 
                     def classify(messages):
                         question = json.loads(messages[1].content)["message"]
-                        decision = PlanChatDecision(
-                            intent="planning" if question == CONFIRMATION else "knowledge",
-                            proposal_action="approve" if question == CONFIRMATION else "other",
+                        decision = PlanTurn(
+                            kind="approve" if question == CONFIRMATION else "knowledge"
                         )
                         return {
                             "raw": AIMessage(content=""),
@@ -199,10 +194,11 @@ class BackgroundJobApiTests(unittest.IsolatedAsyncioTestCase):
             ),
         )
         now = datetime.now(UTC)
-        state = ChatPlanState(
+        state = PlanIntakeState(
             proposal=proposal,
-            intake=PlanChatExtraction(intent="planning", plan_count=len(destinations)),
-            expires_at=now + timedelta(seconds=expires_in),
+            draft=PlanDraft(),
+            draft_expires_at=now + timedelta(seconds=expires_in),
+            proposal_expires_at=now + timedelta(seconds=expires_in),
         )
         async with self.factory() as db:
             db.add(

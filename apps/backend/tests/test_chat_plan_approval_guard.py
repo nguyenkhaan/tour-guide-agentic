@@ -7,9 +7,10 @@ from uuid import uuid4
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.agentic.workflows.plan_chat.contract import (
-    ChatPlanState,
-    PlanChatExtraction,
-    ProposalAction,
+    PlanChatOutcome,
+    PlanDraft,
+    PlanIntakeState,
+    TurnKind,
 )
 from src.models.agent_sessions import AgentSessionModel
 from src.models.messages import MessageModel
@@ -28,11 +29,12 @@ VI_CANCEL = "hu\u1ef7"
 MEMORY_ONLY_QUESTION = "T\u00f4i b\u1ecb d\u1ecb \u1ee9ng v\u1edbi \u0111\u1eadu ph\u1ed9ng"
 
 
-def pending_plan_state(now: datetime) -> ChatPlanState:
+def pending_plan_state(now: datetime) -> PlanIntakeState:
     start = now.date() + timedelta(days=14)
-    return ChatPlanState(
-        intake=PlanChatExtraction(intent="planning"),
-        expires_at=now + timedelta(minutes=15),
+    return PlanIntakeState(
+        draft=PlanDraft(),
+        draft_expires_at=now + timedelta(minutes=15),
+        proposal_expires_at=now + timedelta(minutes=15),
         proposal=PlanProposalDTO(
             proposal_id=uuid4(),
             status="awaiting_approval",
@@ -83,19 +85,24 @@ class ChatPlanApprovalGuardTests(unittest.IsolatedAsyncioTestCase):
         self.plan_chat = self.enterContext(
             patch.object(
                 narration_service,
-                "run_plan_chat",
-                new=AsyncMock(return_value=(PlanChatExtraction(intent="knowledge"), ())),
+                "run_plan_intake",
+                new=AsyncMock(return_value=PlanChatOutcome(kind="knowledge")),
             )
         )
+        recent_rows = Mock()
+        recent_rows.scalars.return_value.all.return_value = []
+        self.db.execute.return_value = recent_rows
 
     def classify(
         self,
-        action: ProposalAction | None,
+        action: Literal["approve", "cancel", "other"] | None,
         *,
         intent: Literal["planning", "knowledge"] = "planning",
     ) -> None:
-        extraction = PlanChatExtraction(intent=intent, proposal_action=action)
-        self.plan_chat.return_value = (extraction, ())
+        kind: TurnKind = (
+            "knowledge" if intent == "knowledge" or action in (None, "other") else action
+        )
+        self.plan_chat.return_value = PlanChatOutcome(kind=kind, state=self.state)
 
     def assistant_message(self, metadata: dict) -> MessageModel:
         return MessageModel(message_id=uuid4(), role="assistant", metadata_json=metadata)
@@ -133,7 +140,7 @@ class ChatPlanApprovalGuardTests(unittest.IsolatedAsyncioTestCase):
             None,
             None,
         )
-        assert response is not None
+        assert isinstance(response, NarrationResponse)
         if action is not None:
             self.session_lookup.assert_awaited_with(
                 self.session.agent_session_id,
@@ -176,20 +183,14 @@ class ChatPlanApprovalGuardTests(unittest.IsolatedAsyncioTestCase):
                 [call.kwargs["for_update"] for call in self.session_lookup.await_args_list],
                 [False],
             )
-            return PlanChatExtraction(intent="planning", proposal_action="approve"), ()
+            return PlanChatOutcome(kind="approve", state=self.state)
 
         self.plan_chat.side_effect = classify_after_rollback
         self.assert_resolved(await self.turn(VI_APPROVE, language="vi"), "approved")
         self.create_plans.assert_called_once()
         self.db.rollback.assert_awaited_once()
         self.plan_chat.assert_awaited_once_with(
-            ANY,
-            ANY,
-            VI_APPROVE,
-            self.state.intake,
-            "vi",
-            ANY,
-            pending_proposal_status="awaiting_approval_adjacent",
+            ANY, ANY, VI_APPROVE, self.state, ANY, "vi", ANY, ANY
         )
 
     async def test_adjacent_text_cancel(self) -> None:
@@ -233,7 +234,9 @@ class ChatPlanApprovalGuardTests(unittest.IsolatedAsyncioTestCase):
         self.create_plans.assert_not_called()
 
     async def test_proposal_can_expire_during_classification(self) -> None:
-        expired = self.state.model_copy(update={"expires_at": self.now - timedelta(seconds=1)})
+        expired = self.state.model_copy(
+            update={"proposal_expires_at": self.now - timedelta(seconds=1)}
+        )
         expired_row = MessageModel(
             message_id=self.proposal_row.message_id,
             role="assistant",
@@ -339,7 +342,7 @@ class ChatPlanApprovalGuardTests(unittest.IsolatedAsyncioTestCase):
             self.request("ok"), self.subject, "ok", DestinationRegistry(), None, None
         )
 
-        self.assertIsNone(response)
+        self.assertIsInstance(response, narration_service.RouteToKnowledge)
         self.db.rollback.assert_awaited_once()
         self.db.add_all.assert_not_called()
         self.create_plans.assert_not_called()
@@ -361,7 +364,7 @@ class ChatPlanApprovalGuardTests(unittest.IsolatedAsyncioTestCase):
                 response = await self.service._plan_turn(
                     self.request("ok"), self.subject, "ok", DestinationRegistry(), None, None
                 )
-                self.assertIsNone(response)
+                self.assertIsInstance(response, narration_service.RouteToKnowledge)
         self.db.add_all.assert_not_called()
         self.create_plans.assert_not_called()
 

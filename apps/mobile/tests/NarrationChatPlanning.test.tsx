@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-
 import type { ChatPlanJob } from "../src/api/client/tourGuideApi";
 import { AuthProvider } from "../src/features/auth/AuthContext";
 import { NarrationConversation } from "../src/features/guide/screens/NarrationChatScreen";
+import { memoryProposal, memorySuggestion } from "./fixtures/memorySuggestion";
 
 const sessionId = "87db5652-dfb6-4be5-8a30-45663ac0ebab";
 const proposalId = "e5541224-93e8-4e36-b4ec-f7bd01353f25";
@@ -32,7 +33,7 @@ function result(answer: string, details: Record<string, unknown> = {}) {
   };
 }
 
-function mount(chatIntent: "auto" | "knowledge") {
+function mount(chatIntent: "auto" | "knowledge", memoryApi?: Record<string, jest.Mock>) {
   const session = {
     agent_session_id: sessionId, destination_id: "da-lat", trip_id: null, kind: "place_qa",
     title: "Hỏi đáp", status: "active", created_at: stamp, updated_at: stamp
@@ -60,7 +61,7 @@ function mount(chatIntent: "auto" | "knowledge") {
     });
   }
   const options = { destinationId: "da-lat" as const, chatIntent };
-  render(<AuthProvider api={api as never}><NarrationConversation options={options} onBack={jest.fn()} onNew={jest.fn()} /></AuthProvider>);
+  render(<AuthProvider api={api as never} memoryApi={memoryApi as never}><NarrationConversation options={options} onBack={jest.fn()} onNew={jest.fn()} /></AuthProvider>);
   return { api, respond, messages };
 }
 
@@ -221,4 +222,42 @@ it("keeps the completed board visible alongside a partial planning failure", asy
   expect(await screen.findByText(failure)).toBeVisible();
   expect(await screen.findByTestId(`chat-plan-card-${tripId}`)).toBeEnabled();
   expect(screen.getAllByTestId(/^chat-plan-card-/)).toHaveLength(1);
+});
+
+const pacePreference = memoryProposal({
+  proposal_id: "00000000-0000-4000-8000-000000000041", kind: "pace",
+  value: { preferred_pace: "relaxed" }, source: "mình thích đi chậm"
+});
+
+it("shows the preference row inline on the proposal turn instead of the dialog", async () => {
+  const memoryApi = { confirmMemoryProposal: jest.fn().mockResolvedValue({}), declineMemoryProposal: jest.fn() };
+  const { api, messages } = mount("auto", memoryApi);
+  const running = { ...result(summary), status: "running", current_stage: "proposing_plan", result: null, memory_suggestion: memorySuggestion(pacePreference) };
+  api.startNarrationRun.mockResolvedValueOnce(running);
+  api.getNarrationRun.mockImplementationOnce(async () => {
+    messages.push({
+      message_id: "message-proposal", agent_session_id: sessionId, role: "assistant", content: summary,
+      created_at: stamp, citations_json: [], metadata_json: {}, plan_proposal: proposal
+    });
+    return { ...result(summary, { plan_proposal: proposal }), memory_suggestion: memorySuggestion(pacePreference) };
+  });
+  await send();
+  const row = await screen.findByTestId("plan-memory-row", {}, { timeout: 3000 });
+  expect(row).toBeVisible();
+  expect(screen.queryByTestId("memory-suggestion-dialog")).toBeNull();
+  expect(screen.getByRole("button", { name: "Đồng ý tạo kế hoạch" })).toBeEnabled();
+  await act(async () => { fireEvent.press(screen.getByRole("button", { name: "Lưu" })); });
+  expect(memoryApi.confirmMemoryProposal).toHaveBeenCalledWith(pacePreference.proposal_id);
+  expect(await screen.findByText("Đã lưu sở thích.")).toBeVisible();
+});
+
+it("keeps the dialog for suggestions on non-proposal turns", async () => {
+  const { api } = mount("auto", { confirmMemoryProposal: jest.fn(), declineMemoryProposal: jest.fn() });
+  api.startNarrationRun.mockResolvedValueOnce({
+    ...result("Bạn muốn đi đâu?", { status: "needs_clarification", persisted: true, progress: [{ stage: "clarifying" }] }),
+    memory_suggestion: memorySuggestion(memoryProposal({ sensitivity: "sensitive", requires_sensitive_consent: true }))
+  });
+  await send();
+  expect(await screen.findByTestId("memory-suggestion-dialog")).toBeTruthy();
+  expect(screen.queryByTestId("plan-memory-row")).toBeNull();
 });

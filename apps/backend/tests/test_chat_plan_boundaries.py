@@ -22,7 +22,7 @@ from src.agentic.runtime.dependencies import AgentRuntime
 from src.agentic.tools.shared.contract import ToolError
 from src.agentic.tools.shared.http_client import ProviderHttpClient
 from src.agentic.trace.event_recorder import TraceSink
-from src.agentic.workflows.plan_chat.contract import ChatPlanState, PlanChatExtraction
+from src.agentic.workflows.plan_chat.contract import PlanChatOutcome, PlanDraft, PlanIntakeState
 from src.agentic.workflows.planning.contract import PlannerDraft
 from src.agentic.workflows.planning.graph import get_planner_resources
 from src.app import app as production_app
@@ -312,10 +312,11 @@ class ChatPlanDeliveryBoundaryTests(unittest.IsolatedAsyncioTestCase):
         proposal = _proposal()
         proposal = proposal.model_copy(update={"plan_count": 1, "plans": proposal.plans[:1]})
         now = datetime.now(UTC)
-        state = ChatPlanState(
+        state = PlanIntakeState(
             proposal=proposal,
-            intake=PlanChatExtraction(intent="planning", plan_count=1),
-            expires_at=now + timedelta(minutes=15),
+            draft=PlanDraft(),
+            draft_expires_at=now + timedelta(minutes=15),
+            proposal_expires_at=now + timedelta(minutes=15),
         )
         async with self.factory() as db:
             db.add(
@@ -573,13 +574,13 @@ class ChatPlanDeliveryBoundaryTests(unittest.IsolatedAsyncioTestCase):
         async def classify(*_arguments, **_options):
             classifying.set()
             await finish_classifying.wait()
-            return PlanChatExtraction(intent="planning", proposal_action="approve"), ()
+            return PlanChatOutcome(kind="approve")
 
         manager = chat_plan_job_manager.CHAT_PLAN_JOBS
         lifespan = production_app.router.lifespan_context(production_app)
         with (
             patch.object(manager, "_execute", execute),
-            patch.object(narration_service, "run_plan_chat", classify),
+            patch.object(narration_service, "run_plan_intake", classify),
         ):
             await lifespan.__aenter__()
             shutdown = None
@@ -877,10 +878,11 @@ class ChatPlanPartialFailureTests(unittest.IsolatedAsyncioTestCase):
             }
         )
         now = datetime.now(UTC)
-        plan_state = ChatPlanState(
+        plan_state = PlanIntakeState(
             proposal=proposal,
-            intake=PlanChatExtraction(intent="planning", plan_count=2),
-            expires_at=now + timedelta(minutes=15),
+            draft=PlanDraft(),
+            draft_expires_at=now + timedelta(minutes=15),
+            proposal_expires_at=now + timedelta(minutes=15),
         )
         message_id = uuid4()
         async with factory() as database:

@@ -11,7 +11,7 @@ from fastapi import FastAPI, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.agentic.tools.shared.contract import ToolError
-from src.agentic.workflows.plan_chat.contract import ChatPlanState, PlanChatExtraction
+from src.agentic.workflows.plan_chat.contract import PlanDraft, PlanIntakeState
 from src.agentic.workflows.planning.contract import PlanningResult
 from src.agentic.workflows.planning_review.graph import PlanningDraft, PlanningReviewResult
 from src.agentic.workflows.review.graph import ReviewWorkflowResult
@@ -270,10 +270,11 @@ class ChatPlanOutcomeTests(unittest.IsolatedAsyncioTestCase):
             action="approve_plan",
             proposal_id=proposal.proposal_id,
         )
-        state = ChatPlanState(
+        state = PlanIntakeState(
             proposal=proposal,
-            intake=PlanChatExtraction(intent="planning", plan_count=len(outcomes)),
-            expires_at=now + timedelta(minutes=15),
+            draft=PlanDraft(),
+            draft_expires_at=now + timedelta(minutes=15),
+            proposal_expires_at=now + timedelta(minutes=15),
         )
         attempted: list[int] = []
         database.__aenter__.return_value = database

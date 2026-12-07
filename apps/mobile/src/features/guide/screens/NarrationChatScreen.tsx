@@ -4,6 +4,7 @@ import { Archive, History, LocateFixed, MapPin, MoreHorizontal, RefreshCw, Searc
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { asApiClientError } from "../../../api/client/errors";
+import type { MemoryProposal } from "../../../api/client/memoryApi";
 import type { AgentSession, ChatPlanJob, DestinationCatalog, DestinationPoiSummary, Message, NarrationRequest, NarrationResponse, NarrationRunResponse } from "../../../api/client/tourGuideApi";
 import { AppButton } from "../../../components/AppButton";
 import { Badge } from "../../../components/Badge";
@@ -26,6 +27,7 @@ import { TypingBubble } from "../../conversation/components/ChatParts";
 import { styles as bubbles } from "../../conversation/components/ChatParts.styles";
 import { PlanBoardCard } from "../../trip/components/PlanBoardCard";
 import { ChatPlanInterruption, ChatPlanProgressBanner } from "../components/ChatPlanProgressBanner";
+import { PlanMemoryRow } from "../components/PlanMemoryRow";
 import { NarrationSourceButton, narrationCitations } from "../components/NarrationSources";
 import { useChatPlanJobs } from "../hooks/useChatPlanJobs";
 import { nearbyPoiIds } from "../narrationLocation";
@@ -99,8 +101,9 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
 }) {
   const [historyKnowledgeOnly, setHistoryKnowledgeOnly] = useState(false);
   const chatIntent = options.poiId || options.tripId || historyKnowledgeOnly ? "knowledge" : (options.chatIntent ?? "knowledge");
-  const { api } = useAuth();
+  const { api, memoryApi } = useAuth();
   const { offer, dialog } = useMemorySuggestion();
+  const [planMemory, setPlanMemory] = useState<Readonly<Record<string, MemoryProposal[]>>>({});
   const { messages: decisions, record } = useMemoryDecisionMessages();
   const [destinations, setDestinations] = useState<DestinationCatalog["items"]>([]);
   const [destination, setDestination] = useState(options.destinationId ?? "");
@@ -322,9 +325,17 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
       activeRun.current = { id: run.run_id, destination: submitted.destination_id };
       const deadline = Date.now() + 195_000;
       while (isCurrentHistory(epoch)) {
-        if (run.memory_suggestion && offeredRun.current !== run.run_id) {
+        if (run.memory_suggestion && offeredRun.current !== run.run_id && (chatIntent !== "auto" || run.status !== "running")) {
           offeredRun.current = run.run_id;
-          offer(run.memory_suggestion, undefined, record(current.agent_session_id));
+          const suggestion = run.memory_suggestion;
+          const proposalId = run.result?.plan_proposal?.status === "awaiting_approval" ? run.result.plan_proposal.proposal_id : null;
+          // Planning chat: ordinary preferences wait for the proposal and appear inline under it.
+          if (chatIntent === "auto" && proposalId && suggestion.status === "proposed") {
+            const current = suggestion.proposals.filter((item) => Date.parse(item.confirmation_expires_at) > Date.now());
+            if (current.length) setPlanMemory((previous) => ({ ...previous, [proposalId]: current }));
+          } else {
+            offer(suggestion, undefined, record(current.agent_session_id));
+          }
         }
         setStage(run.current_stage ?? null);
         setPlanProgress(run.plan_progress ?? null);
@@ -429,12 +440,22 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
           ? { image: currentCover.primary_image, category: currentCover.category ?? null }
           : covers[card.destination_id]}
         onOpen={() => onOpenPlan?.(card.trip_id)} />) : null;
+  const renderPlanMemory = (proposal: PlanningFields["plan_proposal"]) => {
+    const proposals = chatIntent === "auto" && proposal ? planMemory[proposal.proposal_id] : undefined;
+    if (!proposals?.length || !session) return null;
+    const sessionId = session.agent_session_id;
+    return <PlanMemoryRow proposals={proposals} disabled={archived}
+      onSave={async (item) => { await memoryApi.confirmMemoryProposal(item.proposal_id); }}
+      onDiscard={async (item) => { await memoryApi.declineMemoryProposal(item.proposal_id); }}
+      onNeedsDialog={(item) => offer({ status: "proposed", message: "Đề xuất sở thích", proposals: [item] }, undefined, record(sessionId))} />;
+  };
   const renderAssistantTurn = (content: string, citations: ReturnType<typeof narrationCitations>, planning: PlanningFields, key?: string) => (
     <View key={key} style={styles.assistantTurn}>
       <View style={[bubbles.bubble, bubbles.assistantBubble]}>
         <Text selectable style={bubbles.assistantText}>{content}</Text>
         <NarrationSourceButton citations={citations} />
         {renderProposal(planning.plan_proposal)}
+        {renderPlanMemory(planning.plan_proposal)}
       </View>
       {renderCreatedPlans(planning.created_plans)}
     </View>
