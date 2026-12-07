@@ -101,6 +101,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
   const paramTripId = route?.params?.tripId;
   const tripId = paramTripId ?? draft.trip?.trip_id;
   const selectedScenario = route?.params?.scenario ?? null;
+  const activeFooterTab = route?.params?.returnToChat ? "sessions" : "plan";
 
   const [activeDayNumber, setActiveDayNumber] = useState<number>(1);
   const [mapOpen, setMapOpen] = useState(route?.params?.initialTab === "map");
@@ -729,7 +730,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
           ? { ...draft.trip, version: confirmedTrip.version }
           : draft.trip
       });
-      navigateFooterTab(navigation, "explore", "plan");
+      navigateFooterTab(navigation, "explore", activeFooterTab);
     } catch (err) {
       const clientError = asApiClientError(err);
       if (clientError.kind === "conflict" && clientError.message === "High review findings require explicit acknowledgement") {
@@ -743,8 +744,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     } finally {
       setConfirming(false);
     }
-  }, [tripId, itinerary, tripApi, saveBlocked, updateDraft,
-    draft.trip, navigation, acknowledged, retryReviews]);
+  }, [tripId, itinerary, tripApi, saveBlocked, confirming, updateDraft, draft.trip, navigation, needsAcknowledgement, acknowledged, activeFooterTab, retryReviews]);
 
   const handleRetryFromError = useCallback(() => {
     setTestState("ready");
@@ -970,6 +970,9 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
   }
 
   const backToPlans = () => navigation.navigate("PlansList");
+  const returnToChat = route.params?.returnToChat && navigation.canGoBack?.();
+  const backLabel = returnToChat ? "Quay lại" : "Về danh sách kế hoạch";
+  const handleBack = returnToChat ? () => navigation.goBack() : backToPlans;
   /** Rebuild the in-memory draft from the saved trip so profile/planner screens act on this trip. */
   const hydrateDraftFromLoadedTrip = () => {
     if (!loadedTrip) return;
@@ -1009,7 +1012,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
   if (stateError) {
     return (
       <SafeAreaView edges={["top", "bottom"]} style={[styles.root, styles.statePad]}>
-        <ScreenHeader backLabel="Về danh sách kế hoạch" onBack={backToPlans} title="Lịch trình" />
+        <ScreenHeader backLabel={backLabel} onBack={handleBack} title="Lịch trình" />
         <RetryState actionLabel={stateError.action} message={stateError.message} onRetry={handleRetryFromError} title={stateError.title} />
       </SafeAreaView>
     );
@@ -1024,7 +1027,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     const destinationName = resumeTrip?.destination_id === "nha-trang" ? "Nha Trang" : resumeTrip?.destination_id === "da-lat" ? "Đà Lạt" : null;
     return (
       <SafeAreaView edges={["top", "bottom"]} style={[styles.root, styles.statePad]}>
-        <ScreenHeader backLabel="Về danh sách kế hoạch" onBack={backToPlans} subtitle={destinationName ?? undefined} title={resumeTrip?.title ?? "Kế hoạch nháp"} />
+        <ScreenHeader backLabel={backLabel} onBack={handleBack} subtitle={destinationName ?? undefined} title={resumeTrip?.title ?? "Kế hoạch nháp"} />
         <View style={styles.emptyWrapper} testID="itinerary-continue-planning">
           <EmptyState
             Icon={FilePen}
@@ -1170,7 +1173,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
         >
           {/* `.top`: back · mono date range + title · assistant */}
           <View style={styles.topNav}>
-            <Pressable accessibilityLabel="Về danh sách kế hoạch" accessibilityRole="button" hitSlop={8} onPress={backToPlans} style={styles.iconButton} testID="itinerary-back-to-plans">
+            <Pressable accessibilityLabel={backLabel} accessibilityRole="button" hitSlop={8} onPress={handleBack} style={styles.iconButton} testID="itinerary-back-to-plans">
               <ChevronLeft color={tokens.color.ink} size={22} strokeWidth={1.9} />
             </Pressable>
             <View style={styles.navTitles}>
@@ -1493,7 +1496,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
           </View>
         </Modal>
       ) : null}
-      <BottomNavigator activeTab="plan" onSelect={(tab) => navigateFooterTab(navigation, tab, "plan")} />
+      <BottomNavigator activeTab={activeFooterTab} onSelect={(tab) => navigateFooterTab(navigation, tab, activeFooterTab)} />
     </SafeAreaView>
   );
 }

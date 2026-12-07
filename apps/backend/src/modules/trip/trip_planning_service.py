@@ -3,6 +3,7 @@ import asyncio
 import inspect
 import logging
 import uuid
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from functools import wraps
@@ -44,6 +45,7 @@ from src.agentic.workflows.planning_review.graph import (
 from src.agentic.workflows.trip.contract import TripWorkflowDeps
 from src.agentic.workflows.trip.graph import create_trip_workflow
 from src.db import get_sessionmaker
+from src.models.trip_states import TripStateModel
 from src.modules.booking.booking_service import BookingService
 from src.modules.memory_proposal.memory_proposal_service import (
     PENDING_MEMORY_PROPOSALS,
@@ -73,6 +75,7 @@ from src.shared.memory_dto import (
     PlanningMemoryReference,
     TripPlanningMemoriesResponse,
 )
+from src.shared.review_dto import REVIEWER_NAMES
 from src.shared.trip_profile_dto import LodgingPreference, TripProfile
 from src.shared.trip_state_dto import TripState
 
@@ -306,6 +309,7 @@ def _build_itinerary_response(
     profile: TripProfile | None,
     review: PlanningReviewResult | None = None,
 ) -> ItineraryResponse:
+    latest_review = review.review_results[-1] if review and review.review_results else None
     return ItineraryResponse(
         trip_id=trip_id,
         run_id=run_id,
@@ -320,7 +324,9 @@ def _build_itinerary_response(
         validation=planning.validation,
         review_round=review.review_rounds_completed if review else 0,
         review_complete=bool(
-            review and review.review_results and not review.review_results[-1].missing_reviewers
+            latest_review
+            and not latest_review.missing_reviewers
+            and set(REVIEWER_NAMES).issubset(report.reviewer for report in latest_review.reports)
         ),
         requires_user_attention=(review.requires_user_attention if review else True)
         or bool(
@@ -787,7 +793,69 @@ class TripPlanningService:
             body.expected_version,
             allow_completed_slots=allow_completed,
         )
+        return await self._create_itinerary(
+            user_id, trip_id, body, destination_id, trip_state, version
+        )
 
+    async def create_draft_plan_for_chat(
+        self,
+        user_id: str,
+        profile: TripProfile,
+        *,
+        title: str | None,
+        feedback: list[str],
+        must_exclude_poi_ids: tuple[str, ...],
+        on_review: Callable[[], Awaitable[None]],
+    ) -> ItineraryResponse:
+        profile, _ = profile_from_client(profile)
+        destination_id = profile.destination_id
+        if profile.route != "plan" or destination_id is None:
+            raise HTTPException(422, "Trip profile is not ready for planning")
+        state = TripState(profile=profile)
+        draft = TripStateModel(
+            trip_id=uuid.uuid4(),
+            user_id=user_id,
+            destination_id=destination_id,
+            title=title,
+            start_date=profile.start_date,
+            end_date=profile.end_date,
+            status="draft",
+            version=1,
+            state_json=state.model_dump(mode="json"),
+        )
+        return await self._create_itinerary(
+            user_id,
+            draft.trip_id,
+            CreateItineraryRequest(expected_version=1),
+            destination_id,
+            state,
+            1,
+            new_draft=draft,
+            variation_feedback=[
+                *feedback,
+                "Prefer a compact route with fewer feasible nearby stops over filling the day. "
+                "Leave generous gaps between stops for the requested transport, finish each "
+                "visit within verified opening hours, and finish checkout by its verified deadline. "
+                "When repairing a schedule, move or remove optional stops that cannot fit.",
+            ],
+            variation_exclusions=must_exclude_poi_ids,
+            on_review=on_review,
+        )
+
+    async def _create_itinerary(
+        self,
+        user_id: str,
+        trip_id: uuid.UUID,
+        body: CreateItineraryRequest | ReplanItineraryRequest,
+        destination_id: str,
+        trip_state: TripState,
+        version: int,
+        *,
+        new_draft: TripStateModel | None = None,
+        variation_feedback: list[str] | None = None,
+        variation_exclusions: tuple[str, ...] = (),
+        on_review: Callable[[], Awaitable[None]] | None = None,
+    ) -> ItineraryResponse:
         replan_ctx = (
             await self._prepare_replan_context(destination_id, trip_state, body)
             if isinstance(body, ReplanItineraryRequest)
@@ -802,7 +870,9 @@ class TripPlanningService:
         sanitized_locked_slots = replan_ctx.sanitized_locked_slots if replan_ctx else {}
         target_days = replan_ctx.target_days if replan_ctx else ()
         must_include_poi_ids = replan_ctx.must_include_poi_ids if replan_ctx else ()
-        must_exclude_poi_ids = replan_ctx.must_exclude_poi_ids if replan_ctx else ()
+        must_exclude_poi_ids = (
+            replan_ctx.must_exclude_poi_ids if replan_ctx else variation_exclusions
+        )
         context = AuthenticatedRunContext(
             user_id=user_id, trip_id=trip_id, destination_id=destination_id
         )
@@ -828,7 +898,7 @@ class TripPlanningService:
                 http_status.HTTP_503_SERVICE_UNAVAILABLE, "Agent model is not configured"
             ) from None
         trace = TraceRecorder(context, buffer)
-        booking_service = BookingService(self.db, trips=self._trips)
+        booking_service = BookingService(self.db, trips=self._trips) if new_draft is None else None
         planner_agent = create_planner_agent(runtime, booking_service=booking_service)
         workflow = create_trip_workflow(
             TripWorkflowDeps(
@@ -839,10 +909,11 @@ class TripPlanningService:
             )
         )
         try:
-            replan_feedback: list[str] = []
+            replan_feedback = variation_feedback or []
             if isinstance(body, ReplanItineraryRequest):
-                assert trip_state.profile is not None
                 replan_feedback = sanitize_replan_feedback(body.preferences, body.instruction)
+            if isinstance(body, ReplanItineraryRequest) or new_draft is not None:
+                assert trip_state.profile is not None
                 planning = await planner_agent.plan(
                     trip_state.profile,
                     trip_id=trip_id,
@@ -869,6 +940,8 @@ class TripPlanningService:
                     )
                     raise HTTPException(status_code, detail)
                 planning = result.planning
+            if on_review is not None:
+                await on_review()
             review_adapter = PlannerReviewAdapter(
                 planner_agent,
                 trip_state.profile,
@@ -898,6 +971,33 @@ class TripPlanningService:
             await self._persist_trace_after_failure(events, user_id)
             raise
         self._check_session_constraints(user_preferences)
+        if new_draft is not None and (
+            not planning.validation.is_valid or planning.validation.status == "invalid"
+        ):
+            await trace.record(
+                node="persist_itinerary",
+                event_type="workflow_step",
+                started=perf_counter(),
+                status="error",
+                metadata={"operation": "persist_itinerary", "decision": "invalid_not_persisted"},
+            )
+            await trace.record(
+                node="planning_review",
+                event_type="workflow_step",
+                started=perf_counter(),
+                status="error",
+                metadata={
+                    "operation": "planning_review",
+                    "decision": "invalid_after_review"
+                    if review.review_results
+                    else "skipped_invalid",
+                    "round": review.review_rounds_completed,
+                },
+            )
+            await self._persist_trace_after_failure(events, user_id)
+            raise HTTPException(
+                http_status.HTTP_422_UNPROCESSABLE_CONTENT, "Generated itinerary failed validation"
+            )
         latest_reports = review.review_results[-1].reports if review.review_results else ()
         stored = _build_stored_state(trip_state, planning, context.run_id).model_copy(
             update={
@@ -925,8 +1025,12 @@ class TripPlanningService:
         )
         plan_status: Literal["draft", "planned"] = "draft"
         session_only = bool(user_preferences and user_preferences.trip_only_constraints)
-        persistence_options: dict[str, Any] = {"commit": False} if session_only else {}
+        atomic_persistence = session_only or new_draft is not None
+        persistence_options: dict[str, Any] = {"commit": False} if atomic_persistence else {}
         try:
+            if new_draft is not None:
+                self.db.add(new_draft)
+                await self.db.flush()
             updated = await self._trips.update_trip_state(
                 user_id,
                 trip_id,
@@ -938,7 +1042,7 @@ class TripPlanningService:
             )
             new_version = updated.version
             self._check_session_constraints(user_preferences)
-            if session_only:
+            if atomic_persistence:
                 await self._write_trace_to_session(
                     self.db,
                     events,
@@ -950,7 +1054,7 @@ class TripPlanningService:
         except Exception:
             await self._persist_trace_after_failure(events, user_id)
             raise
-        if not session_only:
+        if not atomic_persistence:
             await self._persist_trace(events, user_id)
         return _build_itinerary_response(
             trip_id=trip_id,

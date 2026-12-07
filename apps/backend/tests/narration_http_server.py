@@ -38,6 +38,7 @@ from src.agentic.workflows.narration.graph import (
     NarrationDraft,
     NarrationGraph,
 )
+from src.agentic.workflows.plan_chat.contract import PlanChatDecision
 from src.app import (
     auth_router,
     conversation_router,
@@ -143,9 +144,9 @@ def create_test_app(*, live=False):
                     return AuthTokenResponse(
                         email=body.email,
                         display_name="Synthetic traveler",
-                        access_token=make_token(owner),
+                        access_token=make_token(owner, lifetime=timedelta(minutes=15)),
                         refresh_token=make_token(owner, token_type="refresh"),
-                        expires_at=datetime.now(UTC) + timedelta(minutes=5),
+                        expires_at=datetime.now(UTC) + timedelta(minutes=15),
                     )
 
             application.dependency_overrides[get_db] = database
@@ -221,7 +222,9 @@ def create_test_app(*, live=False):
                                         request=httpx.Request("POST", "https://example.test/model"),
                                         response=httpx.Response(429),
                                     )
-                                if schema is CitationVerdict:
+                                if schema is PlanChatDecision:
+                                    output = PlanChatDecision(intent="knowledge")
+                                elif schema is CitationVerdict:
                                     if case == "checker_failure":
                                         raise httpx.ReadTimeout("synthetic checker failure")
                                     output = CitationVerdict(supported=[True] * len(data["claims"]))

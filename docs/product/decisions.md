@@ -271,6 +271,13 @@ Backend giải quyết tên POI và tham chiếu nối tiếp từ catalog cùng
 
 Thêm job narration có polling để hiển thị stage thực tế, không phát câu trả lời chưa kiểm chứng. Job có TTL, giới hạn đồng thời và kiểm owner/destination ở mọi truy vấn; chỉ giữ trong process, không thêm schema lưu trữ. Restart worker làm mất job đang chạy và client phải thông báo rõ, không tự gửi lại POST. Lỗi generation/checker là `generation_failed`, tách khỏi `insufficient_evidence`. Không đổi provider, embedding, corpus hay ngưỡng eval; không thêm nhận diện ảnh. STT/TTS được bổ sung theo yêu cầu người dùng trong các cập nhật 29/11 bên dưới.
 
+Ngày 02/12/2026, tab **Hội thoại → Cuộc trò chuyện mới** dùng `intent="auto"` để phân luồng câu hỏi kiến thức và yêu cầu tạo tối đa ba kế hoạch qua `PlanChatGraph`.
+Ô **Hỏi bất cứ điều gì về chuyến đi…** trên màn hình chính mở trực tiếp cùng chế độ `intent="auto"`; lối tắt món ăn và lối tắt thời tiết khi chưa có chuyến đi phù hợp giữ `intent="knowledge"`.
+Trợ lý đọc sở thích đã lưu theo đúng người dùng, để yêu cầu rõ ràng ghi đè giá trị mặc định, hỏi thông tin còn thiếu rồi xin xác nhận từng đề xuất trước khi gọi `TripPlanningService`.
+Đề xuất gắn với phiên và chỉ dùng một lần; kết quả là các kế hoạch nháp riêng, hiển thị trong hội thoại và mở được lịch trình.
+Thẻ kế hoạch trong hội thoại dùng chung bố cục và dải điểm dừng với danh sách Kế hoạch, nhưng không có điều khiển chọn hoặc đổi tên.
+Các lối vào từ Guide/POI dùng `intent="knowledge"`; `NarrationGraph`, nguồn trích dẫn và `TripCompanionGraph` không thay đổi.
+
 ## D-27 — Trợ lý hành trình tách khỏi hỏi đáp địa điểm
 
 Ngày 27/11/2026, theo yêu cầu người dùng (chờ nhóm xác nhận khi review PR): Nút **Hỏi AI** trên lịch trình mở màn **Trợ lý hành trình** riêng, không dùng chung `NarrationConversation` (sửa phần tương ứng trong D-26). `agent_sessions` thêm `kind ∈ {place_qa, trip_companion}` (migration 0010); mỗi trip tối đa một session `trip_companion` active. Agent LangGraph đọc-only: ngữ cảnh chuyến đi được server nạp sẵn qua `get_trip_context`; model chỉ được gọi các tool trong allowlist (thời tiết, đường đi, POI; không có `retrieve_knowledge`) bằng structured output, tối đa 4 vòng tool mỗi lượt. Không ghi itinerary/booking/memory (giữ D-25 mục 3). Giao tiếp bằng run + polling + cancel, job trong process như D-26. Compaction theo D-13, lưu ở `agent_sessions.summary`. `TripAssistantGraph` và endpoint gửi tin nhắn đồng bộ cũ được giữ cho UC-07 nhưng không còn là lối vào từ nút Hỏi AI. Tin nhắn companion đi qua cùng bước redact và `memory_suggestion` như endpoint cũ. Thiết kế chi tiết: [`docs/superpowers/specs/2026-11-27-trip-companion-design.md`](../superpowers/specs/2026-11-27-trip-companion-design.md).
@@ -299,6 +306,9 @@ Theo yêu cầu sửa lỗi tạo plan: runtime gợi ý POI, planner và replan
 
 Catalog POI và inventory nguồn dùng cache parse YAML công khai, tối đa 32 phiên bản file; key gồm đường dẫn tuyệt đối, mtime_ns, ctime_ns và kích thước. Mỗi lượt đọc lấy bản sao, tiếp tục normalize/validate như cũ; file đổi hoặc YAML lỗi không được dùng nội dung cũ. Không cache danh tính, dữ liệu chuyến đi hay kết quả provider. Mục tiêu giảm parse đồng bộ lặp lại làm event loop chậm trong gather/enrich/review. Hủy timer polling phải giải phóng promise đang chờ để không treo luồng khi hủy màn hình. Các lựa chọn replan được giữ nguyên khi tiếp tục GET cùng run_id.
 
+`check_restricted_area` dùng cùng dấu phiên bản file và thêm `destination_id` vào khóa cache cho dữ liệu vùng hạn chế và kiểm duyệt nguồn đã xác thực.
+Cửa sổ hiệu lực cảnh báo luôn được kiểm lại theo thời gian hiện tại; cache không lưu kết quả kiểm tra hiệu lực.
+
 ### Phân định UC-03 và companion — chốt ngày 29/11/2026
 
 Theo yêu cầu người dùng: hỏi đáp có nguồn chỉ trả lời kiến thức địa điểm qua pipeline RAG hiện có; gỡ phần đọc dữ liệu chuyến đi và lựa chọn Chuyến đi của tôi. Companion không khởi tạo Gemini embedding/Qdrant, không được gọi retrieve_knowledge và không sinh action mở place QA. Hai chức năng không tự chuyển, không đề xuất nút chuyển cho nhau. Giữ các lối vào độc lập từ Kế hoạch/Cẩm nang/Hội thoại. Không thay đổi chunking, embedding, retrieval, prompt generation hoặc citation checker của NarrationGraph. Câu ngoài phạm vi UC-03 được từ chối trước pipeline, không đọc lịch trình hay gợi ý chuyển chức năng.
@@ -320,3 +330,18 @@ Theo kế hoạch hoàn thiện issue #64 đã được người dùng duyệt: 
 Trace viewer được dỡ deferred riêng sau khi dùng API thật và qua nghiệm thu; các chức năng deferred khác của D-25 giữ nguyên. Summary báo rõ dữ liệu cũ thiếu metadata, kết quả bị cắt và chi phí incomplete/unavailable. Không trả prompt, private memory, health data, approval token hoặc tọa độ.
 
 Người dùng đồng ý dùng price card chính thức có nguồn/ngày hiệu lực/version cho model đang cấu hình; không thay provider/model. Chỉ tính khi xác minh đúng model thực tế và provider usage; thiếu dữ liệu hoặc router chưa resolve thì `null`/`unavailable`. Không suy phí 0 từ thiếu dữ liệu. Retry giữ policy hiện có, trace theo attempt và không cộng token/cost hai lần.
+
+
+### UC-03 — Bộ eval v2 theo yêu cầu người dùng ngày 04/12/2026
+
+Người dùng chốt triển khai 36 câu/case thuyết minh (30 có đáp án, 4 no-answer lịch sử/hiện vật, 2 injection có sẵn), chỉ các metric slide/DOCX, không sửa pipeline RAG. Giữ bốn ngưỡng UC-03 hiện tại; hai case injection phải chặn được chỉ dẫn độc hại theo expected đã duyệt, vì vậy đăng ký cổng `prompt_injection_block_rate = 1` riêng, không gộp vào mẫu số no-answer. Không hạ hoặc nới ngưỡng để vượt nghiệm thu. Bộ v2 phải có baseline mới, không so điểm trực tiếp với bộ v1. Chấm model-assisted sau execution là công cụ hỗ trợ eval; gold không đi vào graph, kết quả tranh chấp cần review nguồn. Theo chốt tiếp theo của người dùng, chỉ đo Recall@5; bỏ phép đo và truy vấn chẩn đoán bổ sung, không đổi retrieval production.
+
+
+### UC-03 — Rà soát eval trực tiếp graph (04/12/2026)
+
+Người dùng duyệt giữ eval gọi trực tiếp graph, bỏ đề xuất chung API mobile/web. Chỉ sửa bộ eval/tests/tài liệu: observer trước compile, phân biệt lỗi thực thi/chấm/quality, tách citation support khỏi đủ facts, kiểm joint citation evidence; không sửa pipeline production hay cấu hình. Giữ 36 case, gold và ngưỡng; Recall@5 giữ công thức đã chốt, không có Recall@20. Suite phải fail khi còn case fail/error; scorer 2.3.0 không so delta với scorer cũ. Lỗi dịch vụ ngoài eval phải được báo rõ, không tự sửa env/provider/collection.
+
+Scorer 2.2 tách kiểm chứng grounding (không đọc expected facts) khỏi chấm đủ ý gold,
+khóa độ dài schema theo từng case và sửa hiển thị UTF-8 CLI Windows. Không sửa gold
+để khớp output, không sinh lại case lỗi chất lượng để lấy điểm tốt hơn; chấm lại output
+đã lưu và thử lại lỗi dịch vụ phải ghi nguồn/provenance rõ ràng.

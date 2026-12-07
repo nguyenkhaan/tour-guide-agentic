@@ -1,5 +1,9 @@
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
+from functools import lru_cache
 from math import asin, cos, radians, sin, sqrt
+from pathlib import Path
+from types import MappingProxyType
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, ValidationError
@@ -15,7 +19,7 @@ from src.shared.destination_dto import DestinationId
 
 
 class _Restriction(BaseModel):
-    model_config = ConfigDict(extra="ignore", allow_inf_nan=False)
+    model_config = ConfigDict(extra="ignore", allow_inf_nan=False, frozen=True)
     area_id: str
     destination_id: DestinationId
     name: str | None = None
@@ -39,17 +43,56 @@ class _Restriction(BaseModel):
 
 
 class _Point(BaseModel):
-    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False, frozen=True)
     lat: float = Field(ge=-90, le=90)
     lon: float = Field(ge=-180, le=180)
 
 
 class _SourceReview(BaseModel):
-    model_config = ConfigDict(extra="ignore")
+    model_config = ConfigDict(extra="ignore", frozen=True)
     destination_id: DestinationId
     url: HttpUrl
     status: str
     reviewer: str | None = None
+
+
+def _file_stamp(path: Path) -> tuple[Path, int, int, int]:
+    path = path.resolve()
+    stamp = path.stat()
+    return path, stamp.st_mtime_ns, stamp.st_ctime_ns, stamp.st_size
+
+
+@lru_cache(maxsize=32)
+def _load_restrictions(
+    destination_id: str, path: Path, modified_ns: int, changed_ns: int, size: int
+) -> tuple[_Restriction, ...]:
+    raw = yaml.safe_load(path.read_text(encoding="utf-8"))["restrictions"]
+    if not isinstance(raw, list):
+        raise ValueError("Invalid restrictions")
+    areas = tuple(_Restriction.model_validate(record) for record in raw)
+    ids = [area.area_id for area in areas]
+    if len(ids) != len(set(ids)) or any(
+        area.destination_id != destination_id
+        or not area.area_id.startswith(destination_id + ":hazard:")
+        for area in areas
+    ):
+        raise ValueError("Invalid restriction namespace")
+    return areas
+
+
+@lru_cache(maxsize=32)
+def _load_source_reviews(
+    destination_id: str, path: Path, modified_ns: int, changed_ns: int, size: int
+) -> Mapping[str, _SourceReview]:
+    inventory = yaml.safe_load(path.read_text(encoding="utf-8"))["sources"]
+    if not isinstance(inventory, list):
+        raise ValueError("Invalid source inventory")
+    reviews = {}
+    for record in inventory:
+        review = _SourceReview.model_validate(record)
+        if review.destination_id == destination_id:
+            reviews[str(review.url)] = review
+    return MappingProxyType(reviews)
 
 
 def _haversine_meters(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -117,7 +160,9 @@ def _distance_to_area_meters(area: _Restriction, lat: float, lon: float) -> floa
 
 
 class CheckRestrictedAreaTool:
-    def __init__(self, destinations: DestinationRegistry, clock=None) -> None:
+    def __init__(
+        self, destinations: DestinationRegistry, clock: Callable[[], datetime] | None = None
+    ) -> None:
         self._destinations = destinations
         self._clock = clock or (lambda: datetime.now(UTC))
 
@@ -125,18 +170,7 @@ class CheckRestrictedAreaTool:
         now = self._clock()
         try:
             path = self._destinations.data_path(destination_id, "restrictions_path")
-            document = yaml.safe_load(path.read_text(encoding="utf-8"))
-            raw = document["restrictions"]
-            if not isinstance(raw, list):
-                raise ValueError("Invalid restrictions")
-            areas = tuple(_Restriction.model_validate(record) for record in raw)
-            ids = [area.area_id for area in areas]
-            if len(ids) != len(set(ids)) or any(
-                area.destination_id != destination_id
-                or not area.area_id.startswith(destination_id + ":hazard:")
-                for area in areas
-            ):
-                raise ValueError("Invalid restriction namespace")
+            areas = _load_restrictions(destination_id, *_file_stamp(path))
         except (OSError, KeyError, TypeError, ValueError, yaml.YAMLError, ValidationError):
             raise ToolError("invalid_data", "check_restricted_area") from None
 
@@ -147,17 +181,13 @@ class CheckRestrictedAreaTool:
             and area.area_kind == "active_restriction"
             and area.geometry_scope == "hazard_boundary"
         ]
-        reviews: dict[str, _SourceReview] = {}
-        if active_candidates:
-            try:
-                path = self._destinations.data_path(destination_id, "sources_path")
-                inventory = yaml.safe_load(path.read_text(encoding="utf-8"))["sources"]
-                for record in inventory:
-                    review = _SourceReview.model_validate(record)
-                    if review.destination_id == destination_id:
-                        reviews[str(review.url)] = review
-            except (OSError, KeyError, TypeError, ValueError, yaml.YAMLError, ValidationError):
-                raise ToolError("invalid_data", "check_restricted_area") from None
+        if not active_candidates:
+            return ()
+        try:
+            path = self._destinations.data_path(destination_id, "sources_path")
+            reviews = _load_source_reviews(destination_id, *_file_stamp(path))
+        except (OSError, KeyError, TypeError, ValueError, yaml.YAMLError, ValidationError):
+            raise ToolError("invalid_data", "check_restricted_area") from None
 
         effective: list[_Restriction] = []
         for area in active_candidates:

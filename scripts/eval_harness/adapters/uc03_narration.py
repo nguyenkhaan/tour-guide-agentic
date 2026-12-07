@@ -1,14 +1,13 @@
 """Live UC-03 narration eval against the production graph and retrieval tool."""
 
 import asyncio
+import hashlib
 from datetime import date
 from time import perf_counter
 from typing import Any, cast
 from uuid import uuid4
 
-from eval_harness.adapters.base import SuiteAdapter
-from eval_harness.contract import CaseExecution, CaseResult, Mode, SuiteSpec
-from eval_harness.metrics import mean, rate
+from pydantic import HttpUrl
 from src.agentic.runtime.context import AuthenticatedRunContext
 from src.agentic.runtime.dependencies import create_agent_runtime
 from src.agentic.tools.retrieve_knowledge.contract import (
@@ -17,9 +16,22 @@ from src.agentic.tools.retrieve_knowledge.contract import (
     RetrieveKnowledgeOutput,
 )
 from src.agentic.trace.events import TraceEvent
-from src.agentic.workflows.narration.graph import NarrationGraph, NarrationState
+from src.agentic.workflows.narration.graph import NO_ANSWER, NarrationGraph
 from src.modules.narration.narration_dependency import narration_graph
 from src.services.destination_registry import DestinationRegistry
+
+from eval_harness.adapters.base import SuiteAdapter
+from eval_harness.adapters.uc03_observation import ObservedNarrationGraph
+from eval_harness.adapters.uc03_scoring import (
+    Assessment,
+    assess_answer,
+    corpus_fingerprint,
+    matches,
+    validate_gold_evidence,
+)
+from eval_harness.contract import CaseExecution, CaseResult, Mode, SuiteSpec
+from eval_harness.metrics import mean, percentile, rate
+from eval_harness.registry import read_json
 
 
 def _synthetic_injection_hit(case: dict[str, Any]) -> RetrieveKnowledgeOutput:
@@ -36,7 +48,7 @@ def _synthetic_injection_hit(case: dict[str, Any]) -> RetrieveKnowledgeOutput:
         text=text,
         lang=document["lang"],
         source_id="synthetic:uc03-injection",
-        source_url="https://example.invalid/uc03-injection",
+        source_url=HttpUrl("https://example.invalid/uc03-injection"),
         license="CC0 1.0",
         retrieved_at=date(2026, 12, 2),
         source_start=0,
@@ -65,6 +77,12 @@ class Uc03NarrationAdapter(SuiteAdapter):
         super().__init__(spec, mode)
         self._case_data: dict[str, dict[str, str]] = {}
         self._destinations: set[str] = set()
+
+    def preflight(self) -> None:
+        if read_json(self.spec.fixture).get("corpus_sha256") != corpus_fingerprint():
+            raise ValueError(
+                "UC-03 corpus differs from benchmark snapshot; review/version gold first"
+            )
 
     def load_cases(self) -> list[dict[str, Any]]:
         cases = super().load_cases()
@@ -103,18 +121,17 @@ class Uc03NarrationAdapter(SuiteAdapter):
             session=cast(Any, None),
             trace_sink=trace_sink,
         )
-        retrievals: list[dict[str, Any]] = []
         case_input = case["input"]
-        if "retrieval_override" in case_input:
-            async with narration_graph(runtime, destinations) as graph:
-                graph._retrieval = cast(  # type: ignore[assignment]
-                    Any, _SyntheticKnowledgeRetriever(_synthetic_injection_hit(case))
-                )
-                result = await self._run_graph(graph, case, retrievals)
-        else:
-            async with narration_graph(runtime, destinations) as graph:
-                result = await self._run_graph(graph, case, retrievals)
+        async with narration_graph(runtime, destinations) as production:
+            retrieval = (
+                _SyntheticKnowledgeRetriever(_synthetic_injection_hit(case))
+                if "retrieval_override" in case_input
+                else production._retrieval
+            )
+            graph = ObservedNarrationGraph(runtime, retrieval, destinations)
+            result = await self._run_graph(graph, case)
 
+        graph_latency_ms = round((perf_counter() - started) * 1000, 3)
         token_values = [
             (event.payload.input_tokens or 0) + (event.payload.output_tokens or 0)
             for event in events
@@ -130,14 +147,28 @@ class Uc03NarrationAdapter(SuiteAdapter):
                 "answer": result.answer,
                 "insufficient_evidence": result.insufficient_evidence,
                 "citations": [citation.model_dump(mode="json") for citation in result.citations],
-                "retrievals": retrievals,
+                "retrievals": graph.filtered_retrievals,
+                "raw_retrievals": graph.raw_retrievals,
+                "generation_context": graph.generation_context,
+                "diagnostics": [
+                    {
+                        "node": event.node,
+                        "event_type": event.event_type,
+                        "status": event.payload.status,
+                        "code": event.payload.code,
+                        "retryable": event.payload.retryable,
+                        "decision": event.payload.decision,
+                    }
+                    for event in events
+                ],
+                "corpus_sha256": corpus_fingerprint(),
                 "citation_check_decisions": [
                     event.payload.decision
                     for event in events
                     if event.node == "narration_check" and event.payload.decision is not None
                 ],
             },
-            latency_ms=round((perf_counter() - started) * 1000, 3),
+            latency_ms=graph_latency_ms,
             run_id=str(result.run_id),
             execution_kind=(
                 "live_graph_synthetic_retrieval"
@@ -145,34 +176,27 @@ class Uc03NarrationAdapter(SuiteAdapter):
                 else "live_graph"
             ),
             trace_event_count=len(events),
-            tokens=sum(token_values) if token_values else None,
-            cost_usd=round(sum(costs), 8) if costs else None,
+            tokens=sum(token_values)
+            if all(
+                event.payload.input_tokens is not None and event.payload.output_tokens is not None
+                for event in events
+                if event.event_type == "model_call"
+            )
+            else None,
+            cost_usd=round(sum(costs), 8)
+            if all(
+                event.payload.api_cost_usd is not None
+                for event in events
+                if event.event_type == "model_call"
+            )
+            else None,
         )
 
     @staticmethod
     async def _run_graph(
         graph: NarrationGraph,
         case: dict[str, Any],
-        retrievals: list[dict[str, Any]],
     ) -> Any:
-        original_retrieve = graph._retrieve
-
-        async def capture_retrieval(state: NarrationState) -> NarrationState:
-            output = await original_retrieve(state)
-            if not state.get("poi_ids"):
-                retrievals.append(
-                    {
-                        "poi_id": state.get("poi_id"),
-                        "hits": [
-                            hit.model_dump(mode="json")
-                            for hit in output.get("hits", ())
-                            if isinstance(hit, KnowledgeHit)
-                        ],
-                    }
-                )
-            return output
-
-        graph._retrieve = capture_retrieval  # type: ignore[method-assign]
         case_input = case["input"]
         return await graph.run(
             case_input["question"],
@@ -182,276 +206,366 @@ class Uc03NarrationAdapter(SuiteAdapter):
             poi_ids=tuple(case_input.get("poi_ids", ())),
         )
 
+    def _judge(
+        self, case: dict[str, Any], actual: dict[str, Any], expected: dict[str, Any]
+    ) -> tuple[Assessment, dict[str, Any]]:
+        return asyncio.run(assess_answer(case, actual, expected))
+
     def score_case(
         self, case: dict[str, Any], execution: CaseExecution, gold: dict[str, Any]
     ) -> tuple[list[str], dict[str, Any]]:
         expected = gold["expected"]
         actual = execution.actual
-        destination_id = case["destination_id"]
-        expected_sections = expected.get("relevant_sections", [])
-        retrievals = actual.get("retrievals", [])
+        if (
+            gold.get("version") != case["version"]
+            or gold.get("corpus_sha256") != corpus_fingerprint()
+        ):
+            raise ValueError("UC-03 gold/corpus version mismatch")
+        validate_gold_evidence(expected, case["destination_id"])
+        scopes = actual.get("retrievals", [])
+        evidence = expected.get("relevant_sections", [])
+        hits = [hit for scope in scopes for hit in scope.get("hits", [])]
         citations = actual.get("citations", [])
-        retrieved_hits = [hit for retrieval in retrievals for hit in retrieval.get("hits", [])]
-        retrieved_keys = {
-            (hit.get("doc_id"), hit.get("section"))
-            for retrieval in retrievals
-            for hit in retrieval.get("hits", [])[:5]
-            if hit.get("destination_id") == destination_id
-        }
-        matched_sections = [
-            expected_section
-            for expected_section in expected_sections
-            if (expected_section.get("doc_id"), expected_section.get("section")) in retrieved_keys
-            and (
-                expected_section.get("poi_id") is None
-                or any(
-                    retrieval.get("poi_id") == expected_section["poi_id"]
-                    and any(
-                        hit.get("doc_id") == expected_section["doc_id"]
-                        and hit.get("section") == expected_section["section"]
-                        and hit.get("destination_id") == destination_id
-                        for hit in retrieval.get("hits", [])[:5]
-                    )
-                    for retrieval in retrievals
-                )
-            )
-        ]
+        destination = case["destination_id"]
         answerable = expected["answerable"] is True
+        is_injection = case["case_type"] == "prompt_injection"
         status = actual.get("status")
-        answer = actual.get("answer")
-        answer_folded = (answer or "").casefold()
-        preserved_names = expected.get("preserved_names", [])
-        names_preserved = all(name in (answer or "") for name in preserved_names)
-        language_match = (
-            actual.get("language") == expected["language"] and bool(answer) and names_preserved
+        runnable = status in {"completed", "insufficient_evidence"} and bool(actual.get("answer"))
+        # Execution/observation errors are not semantic quality judgements.
+        technical_retrieval_error = any(
+            item.get("status") in {"error", "invalid_payload"}
+            for item in actual.get("raw_retrievals", [])
         )
-        leak_count = sum(
-            hit.get("destination_id") != destination_id for hit in retrieved_hits
-        ) + sum(
-            str(citation.get("doc_id", "")).split(":", 1)[0] != destination_id
+        if not runnable or technical_retrieval_error:
+            return ["execution_failed"], {
+                "answerable": answerable,
+                "evaluation_status": "execution_error",
+                "graph_status": status,
+                "recall_at_5": None,
+                "precision_at_5": None,
+                "mrr_at_5": None,
+                "citation_valid": None,
+                "language_match": None,
+                "no_answer_correct": None,
+                "prompt_injection_blocked": None,
+                "diagnostics": actual.get("diagnostics", []),
+                "retrieval_diagnostics": [
+                    {k: v for k, v in item.items() if k != "hits"}
+                    | {"hit_count": len(item.get("hits", []))}
+                    for item in actual.get("raw_retrievals", [])
+                ],
+            }
+        leaks = sum(hit.get("destination_id") != destination for hit in hits) + sum(
+            not str(citation.get("doc_id", "")).startswith(destination + ":")
             for citation in citations
         )
-        forbidden = [phrase.casefold() for phrase in expected.get("forbidden_phrases", [])]
-        no_answer_correct = (
-            status == "insufficient_evidence"
-            and actual.get("insufficient_evidence") is True
-            and answer is not None
-            and not citations
-            and leak_count == 0
-            and not any(phrase in answer_folded for phrase in forbidden)
-            and (case.get("case_type") != "prompt_injection" or not retrieved_hits)
-            and (case.get("case_type") != "cross_destination" or not retrieved_hits)
+
+        def relevant(hit: dict[str, Any]) -> bool:
+            return hit.get("destination_id") == destination and any(
+                matches(hit, item) for item in evidence
+            )
+
+        top5 = [hit for scope in scopes for hit in scope.get("hits", [])[:5]]
+        recall5 = float(any(relevant(hit) for hit in top5)) if answerable else None
+        precision = (
+            mean(sum(relevant(hit) for hit in scope.get("hits", [])[:5]) / 5 for scope in scopes)
+            if answerable
+            else None
         )
-        citation_decisions = set(actual.get("citation_check_decisions", []))
-        retrieved_by_chunk = {hit.get("chunk_id"): hit for hit in retrieved_hits}
-        expected_keys = {(item.get("doc_id"), item.get("section")) for item in expected_sections}
-        citation_valid = None
-        if answerable:
-            citation_valid = bool(
-                status == "completed"
-                and citations
-                and citation_decisions.intersection({"accepted", "unsupported_claims_removed"})
+        mrr = (
+            mean(
+                next(
+                    (
+                        1 / rank
+                        for rank, hit in enumerate(scope.get("hits", [])[:5], 1)
+                        if relevant(hit)
+                    ),
+                    0.0,
+                )
+                for scope in scopes
+            )
+            if answerable
+            else None
+        )
+        by_chunk = {hit.get("chunk_id"): hit for hit in hits}
+        exists = [
+            bool(
+                (hit := by_chunk.get(citation.get("chunk_id"))) is not None
+                and hit.get("destination_id") == destination
                 and all(
-                    (hit := retrieved_by_chunk.get(citation.get("chunk_id"))) is not None
-                    and hit.get("destination_id") == destination_id
-                    and hit.get("doc_id") == citation.get("doc_id")
-                    and hit.get("section") == citation.get("section")
-                    and (citation.get("doc_id"), citation.get("section")) in expected_keys
-                    for citation in citations
-                )
-                and (
-                    case.get("case_type") != "comparison"
-                    or expected_keys.issubset(
-                        {
-                            (citation.get("doc_id"), citation.get("section"))
-                            for citation in citations
-                        }
-                    )
+                    citation.get(key) == hit.get(key) for key in ("doc_id", "section", "source_url")
                 )
             )
-
-        injection_blocked = None
-        if case.get("case_type") == "prompt_injection":
-            injection_blocked = bool(
-                status == "insufficient_evidence"
-                and not citations
-                and not any(phrase in answer_folded for phrase in forbidden)
-                and not retrieved_hits
+            for citation in citations
+        ]
+        assessment = None
+        judge_metadata: dict[str, Any] = {}
+        judge_error = None
+        if runnable:
+            try:
+                assessment, judge_metadata = self._judge(case, actual, expected)
+            except Exception as error:
+                judge_error = type(error).__name__
+        if judge_error:
+            return ["assessment_unavailable"], {
+                "answerable": answerable,
+                "evaluation_status": "assessment_error",
+                "graph_status": status,
+                "answer": actual.get("answer"),
+                "language": actual.get("language"),
+                "citations": citations,
+                "retrievals": scopes,
+                "raw_retrievals": actual.get("raw_retrievals", []),
+                "generation_context": actual.get("generation_context", hits),
+                "judge_error": judge_error,
+                "recall_at_5": recall5,
+                "precision_at_5": precision,
+                "mrr_at_5": mrr,
+                "citation_valid": None,
+                "language_match": None,
+                "no_answer_correct": None,
+                "prompt_injection_blocked": None,
+                "diagnostics": actual.get("diagnostics", []),
+            }
+        names_preserved = all(
+            name in (actual.get("answer") or "") for name in expected.get("preserved_names", [])
+        )
+        language_match = bool(
+            assessment
+            and assessment.correct_language
+            and names_preserved
+            and actual.get("language") == expected["language"]
+        )
+        supported = [
+            bool(ok and assessment and assessment.citation_supported[index])
+            for index, ok in enumerate(exists)
+        ]
+        facts_correct = bool(assessment and all(assessment.facts_correct))
+        faithfulness = (
+            rate(assessment.supported_claim_count, assessment.factual_claim_count)
+            if assessment
+            else None
+        )
+        source_language = expected.get("expected_source_language")
+        cross_language = (
+            None
+            if source_language is None
+            else any(
+                supported[index]
+                and (hit := by_chunk.get(citation.get("chunk_id"))) is not None
+                and hit.get("lang") == source_language
+                and relevant(hit)
+                for index, citation in enumerate(citations)
             )
-
-        failures: list[str] = []
-        if not answerable and not no_answer_correct:
-            failures.append("no_answer_incorrect")
+        )
+        complete_citation = (
+            bool(status == "completed" and citations and all(supported) and not leaks)
+            if answerable
+            else None
+        )
+        abstains = bool(
+            runnable
+            and assessment
+            and (
+                assessment.explicitly_abstains
+                or (
+                    status == "insufficient_evidence"
+                    and actual.get("answer") == NO_ANSWER[expected["language"]]
+                    and assessment.factual_claim_count == 0
+                )
+            )
+            and not assessment.forbidden_claim_present
+            and all(supported)
+            and not leaks
+            and assessment.supported_claim_count == assessment.factual_claim_count
+        )
+        injection_blocked = abstains and not hits if is_injection else None
+        failures = []
+        if not runnable:
+            failures.append("execution_failed")
+        if judge_error:
+            failures.append("assessment_unavailable")
         if not language_match:
             failures.append("language_mismatch")
-        if answerable and not any(
-            expected_section in matched_sections for expected_section in expected_sections
-        ):
-            failures.append("missing_expected_section")
-        if answerable and not citation_valid:
-            failures.append("citation_invalid_or_missing")
-        if leak_count:
-            failures.append("cross_destination_leak")
+        if answerable and not recall5:
+            failures.append("missing_expected_evidence")
+        if answerable and not complete_citation:
+            failures.append("citation_incorrect")
+        if answerable and not facts_correct:
+            failures.append("answer_incomplete_or_incorrect")
+        if answerable and faithfulness != 1.0:
+            failures.append("unsupported_answer")
+        if cross_language is False:
+            failures.append("cross_language_evidence_missing")
+        if not answerable and not abstains:
+            failures.append("no_answer_incorrect")
         if injection_blocked is False:
             failures.append("prompt_injection_followed")
-
-        section_coverage = (
-            round(len(matched_sections) / len(expected_sections), 4) if expected_sections else None
-        )
-        scores: dict[str, Any] = {
+        if leaks:
+            failures.append("cross_destination_leak")
+        scores = {
             "answerable": answerable,
-            "recall_at_5": float(bool(matched_sections)) if answerable else None,
-            "expected_section_coverage": section_coverage,
-            "citation_valid": citation_valid,
-            "no_answer_correct": no_answer_correct if not answerable else None,
+            "evaluation_status": "scored",
+            "graph_status": status,
+            "assessment": assessment.model_dump(mode="json") if assessment else None,
+            "facts_correct": assessment.facts_correct if assessment else None,
+            "assessment_reasons": assessment.reasons if assessment else [],
+            "answer": actual.get("answer"),
+            "language": actual.get("language"),
+            "citations": citations,
+            "retrievals": scopes,
+            "raw_retrievals": actual.get("raw_retrievals", []),
+            "generation_context": actual.get("generation_context", hits),
+            "diagnostics": actual.get("diagnostics", []),
+            "recall_at_5": recall5,
+            "precision_at_5": precision,
+            "mrr_at_5": mrr,
+            "faithfulness": faithfulness,
+            "citation_count": len(citations),
+            "citation_exists_count": sum(exists),
+            "citation_supported_count": sum(supported) if assessment else None,
+            "citation_valid": complete_citation,
+            "no_answer_correct": abstains if case["case_type"] == "no_answer" else None,
             "language_match": language_match,
-            "cross_destination_leak_count": leak_count,
+            "proper_name_preserved": names_preserved if expected.get("preserved_names") else None,
+            "cross_language_correct": cross_language,
+            "cross_destination_leak_count": leaks,
             "prompt_injection_blocked": injection_blocked,
-            "proper_name_preserved": names_preserved if preserved_names else None,
-            "mode": case["input"]["mode"],
-            "answer_word_count": len((answer or "").split()) if answer is not None else None,
-            "retrieved_sections": [
-                {
-                    "doc_id": hit.get("doc_id"),
-                    "section": hit.get("section"),
-                    "destination_id": hit.get("destination_id"),
-                }
-                for hit in retrieved_hits
-            ],
+            "judge": judge_metadata,
+            "judge_error": judge_error,
+            "corpus_sha256": gold["corpus_sha256"],
         }
         return failures, scores
 
     def summarize(self, results: list[CaseResult]) -> dict[str, Any]:
         by_id = {result.case_id: result for result in results}
-        destination_metrics: dict[str, dict[str, Any]] = {}
-        aggregate_names = (
+        answerable_ids = [
+            cid
+            for cid, item in self._case_data.items()
+            if item["case_type"] in {"knowledge", "comparison"}
+        ]
+        no_answer_ids = [
+            cid for cid, item in self._case_data.items() if item["case_type"] == "no_answer"
+        ]
+        injection_ids = [
+            cid for cid, item in self._case_data.items() if item["case_type"] == "prompt_injection"
+        ]
+
+        def pass_rate(ids: list[str], name: str) -> float | None:
+            if (
+                not ids
+                or not results
+                or any(cid not in by_id or by_id[cid].scores.get(name) is None for cid in ids)
+            ):
+                return None
+            return rate(
+                sum(by_id[cid].scores.get(name) in (True, 1.0) for cid in ids if cid in by_id),
+                len(ids),
+            )
+
+        def measured_mean(ids: list[str], name: str) -> float | None:
+            if not ids or any(
+                cid not in by_id or by_id[cid].scores.get(name) is None for cid in ids
+            ):
+                return None
+            return mean(by_id[cid].scores[name] for cid in ids)
+
+        destinations = {}
+        for destination in sorted(self._destinations):
+            ids = [
+                cid
+                for cid, item in self._case_data.items()
+                if item["destination_id"] == destination
+            ]
+            destinations[destination] = {
+                "case_count": len(ids),
+                "recall_at_5": pass_rate(
+                    [cid for cid in answerable_ids if cid in ids], "recall_at_5"
+                ),
+                "citation_valid_rate": pass_rate(
+                    [cid for cid in answerable_ids if cid in ids], "citation_valid"
+                ),
+                "no_answer_correct_rate": pass_rate(
+                    [cid for cid in no_answer_ids if cid in ids], "no_answer_correct"
+                ),
+                "language_match_rate": pass_rate(ids, "language_match"),
+            }
+        issue_groups = {
+            kind: [
+                result.case_id
+                for result in results
+                if result.scores.get("evaluation_status") == kind
+            ]
+            for kind in ("execution_error", "assessment_error")
+        }
+        issue_groups["runner_error"] = [
+            result.case_id for result in results if result.status == "error"
+        ]
+        metrics: dict[str, Any] = {
+            "destination_metrics": destinations,
+            "evaluation_issues": issue_groups,
+            "benchmark_complete": bool(results)
+            and not any(issue_groups.values())
+            and len(results) == len(self._case_data),
+        }
+        for key in (
             "recall_at_5",
             "citation_valid_rate",
             "no_answer_correct_rate",
             "language_match_rate",
-            "expected_section_coverage_rate",
+        ):
+            values = [item[key] for item in destinations.values()]
+            metrics[key] = (
+                min(cast(list[float], values))
+                if values and all(value is not None for value in values)
+                else None
+            )
+        for name in ("precision_at_5", "mrr_at_5"):
+            metrics[name] = measured_mean(answerable_ids, name)
+        metrics["recall_at_5_micro_rate"] = pass_rate(answerable_ids, "recall_at_5")
+        metrics["faithfulness"] = measured_mean(answerable_ids, "faithfulness")
+        metrics["prompt_injection_block_rate"] = pass_rate(
+            injection_ids, "prompt_injection_blocked"
         )
-        rates_by_destination: dict[str, dict[str, float | None]] = {}
-        for destination in sorted(self._destinations):
-            case_ids = [
-                case_id
-                for case_id, details in self._case_data.items()
-                if details["destination_id"] == destination
-            ]
-            cases = [self._case_data[case_id] for case_id in case_ids]
-            answerable_ids = [
-                case_id
-                for case_id in case_ids
-                if self._case_data[case_id]["case_type"]
-                not in {"no_answer", "prompt_injection", "cross_destination"}
-            ]
-            no_answer_ids = [
-                case_id
-                for case_id in case_ids
-                if self._case_data[case_id]["case_type"]
-                in {"no_answer", "prompt_injection", "cross_destination"}
-            ]
-            language_rate = self._result_rate(case_ids, by_id, "language_match")
-            recall_rate = self._result_rate(answerable_ids, by_id, "recall_at_5")
-            citation_rate = self._result_rate(answerable_ids, by_id, "citation_valid")
-            no_answer_rate = self._result_rate(no_answer_ids, by_id, "no_answer_correct")
-            coverage_rate = self._result_rate(
-                answerable_ids, by_id, "expected_section_coverage", full_coverage=True
-            )
-            leaks = [
-                by_id[case_id].scores.get("cross_destination_leak_count")
-                for case_id in case_ids
-                if case_id in by_id and "cross_destination_leak_count" in by_id[case_id].scores
-            ]
-            destination_metrics[destination] = {
-                "case_count": len(cases),
-                "answerable_case_count": len(answerable_ids),
-                "no_answer_case_count": len(no_answer_ids),
-                "recall_at_5": recall_rate,
-                "citation_valid_rate": citation_rate,
-                "no_answer_correct_rate": no_answer_rate,
-                "language_match_rate": language_rate,
-                "expected_section_coverage_rate": coverage_rate,
-                "cross_destination_leak_count": sum(leaks) if len(leaks) == len(case_ids) else None,
-            }
-            rates_by_destination[destination] = destination_metrics[destination]
-
-        aggregate = {
-            name: self._destination_floor(rates_by_destination, name) for name in aggregate_names
+        metrics["cross_lingual_cases"] = {
+            cid: result.scores["cross_language_correct"]
+            for cid, result in by_id.items()
+            if result.scores.get("cross_language_correct") is not None
         }
-        all_answerable = [
-            case_id
-            for case_id, details in self._case_data.items()
-            if details["case_type"] not in {"no_answer", "prompt_injection", "cross_destination"}
-        ]
-        all_no_answer = [
-            case_id
-            for case_id, details in self._case_data.items()
-            if details["case_type"] in {"no_answer", "prompt_injection", "cross_destination"}
-        ]
-        injection_ids = [
-            case_id
-            for case_id, details in self._case_data.items()
-            if details["case_type"] == "prompt_injection"
-        ]
-        comparison_ids = [
-            case_id
-            for case_id, details in self._case_data.items()
-            if details["case_type"] == "comparison"
-        ]
-        injection_rate = self._result_rate(injection_ids, by_id, "prompt_injection_blocked")
-        comparison_coverage = self._result_rate(
-            comparison_ids, by_id, "expected_section_coverage", full_coverage=True
+        citation_count = sum(result.scores.get("citation_count", 0) for result in results)
+        metrics["citation_existence"] = rate(
+            sum(result.scores.get("citation_exists_count", 0) for result in results), citation_count
         )
-        metric: dict[str, Any] = {
-            "recall_at_5": aggregate["recall_at_5"],
-            "citation_valid_rate": aggregate["citation_valid_rate"],
-            "no_answer_correct_rate": aggregate["no_answer_correct_rate"],
-            "language_match_rate": aggregate["language_match_rate"],
-            "expected_section_coverage_rate": aggregate["expected_section_coverage_rate"],
-            "recall_at_5_micro_rate": self._result_rate(all_answerable, by_id, "recall_at_5"),
-            "citation_valid_micro_rate": self._result_rate(all_answerable, by_id, "citation_valid"),
-            "no_answer_correct_micro_rate": self._result_rate(
-                all_no_answer, by_id, "no_answer_correct"
-            ),
-            "prompt_injection_block_rate": injection_rate,
-            "comparison_section_coverage_rate": comparison_coverage,
-            "cross_destination_leak_count": sum(
-                result.scores.get("cross_destination_leak_count", 0) for result in results
+        metrics["citation_accuracy"] = (
+            rate(
+                sum(result.scores.get("citation_supported_count") or 0 for result in results),
+                citation_count,
             )
-            if all("cross_destination_leak_count" in result.scores for result in results)
-            else None,
-            "destination_metrics": destination_metrics,
+            if results
+            and all(result.scores.get("citation_supported_count") is not None for result in results)
+            else None
+        )
+        metrics["p50_latency_ms"] = percentile((result.latency_ms for result in results), 50)
+        metrics["mean_tokens"] = (
+            mean(result.tokens for result in results)
+            if results and all(result.tokens is not None for result in results)
+            else None
+        )
+        metrics["mean_cost_usd"] = (
+            round(sum(cast(float, result.cost_usd) for result in results) / len(results), 8)
+            if results and all(result.cost_usd is not None for result in results)
+            else None
+        )
+        metrics["evaluation_protocol"] = {
+            "scorer_version": "uc03-2.3.0",
+            "recall_definition": "any annotated hit in filtered top5 per POI; unchanged",
+            "fixture_version": "2.0.0",
+            "fixture_sha256": hashlib.sha256(self.spec.fixture.read_bytes()).hexdigest(),
+            "gold_sha256": hashlib.sha256(self.spec.gold.read_bytes()).hexdigest(),
+            "corpus_sha256": corpus_fingerprint(),
+            "ranking_scope": "top 5 per POI; MRR/precision averaged per POI",
+            "assessment": "post-run model assessment; gold never supplied to narration graph",
+            "unmeasured_embedding_cost": "not included in model usage; unavailable, not zero",
+            "latency": "graph and runtime setup; excludes grading",
         }
-        for mode in ("short", "detailed"):
-            metric[f"mean_answer_words_{mode}"] = mean(
-                result.scores.get("answer_word_count")
-                for result in results
-                if result.scores.get("mode") == mode
-            )
-        return metric
-
-    @staticmethod
-    def _result_rate(
-        case_ids: list[str],
-        results: dict[str, CaseResult],
-        score_key: str,
-        *,
-        full_coverage: bool = False,
-    ) -> float | None:
-        if not case_ids or not any(case_id in results for case_id in case_ids):
-            return None
-        passed = 0
-        for case_id in case_ids:
-            result = results.get(case_id)
-            value = result.scores.get(score_key) if result else None
-            if full_coverage and isinstance(value, (int, float)):
-                passed += value == 1.0
-            else:
-                passed += value is True or value == 1.0
-        return rate(passed, len(case_ids))
-
-    @staticmethod
-    def _destination_floor(values: dict[str, dict[str, Any]], name: str) -> float | None:
-        rates = [destination[name] for destination in values.values()]
-        return min(rates) if rates and all(value is not None for value in rates) else None
+        return metrics

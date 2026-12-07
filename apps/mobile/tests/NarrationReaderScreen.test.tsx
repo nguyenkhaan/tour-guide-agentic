@@ -99,3 +99,36 @@ it("does not read a result whose language differs from the selected language", a
   expect(screen.getByRole("alert")).toBeTruthy();
   expect(Speech.speak).not.toHaveBeenCalled();
 });
+
+it("keeps rate and separate language voices across modes without autoplaying cached content", async () => {
+  const voices = [
+    { identifier: "vi-reader", name: "Giọng Việt kiểm thử", language: "vi-VN", quality: "Default" as Speech.VoiceQuality },
+    { identifier: "en-reader", name: "English test voice", language: "en-US", quality: "Default" as Speech.VoiceQuality }
+  ];
+  jest.mocked(Speech.getAvailableVoicesAsync).mockResolvedValue(voices);
+  const api = fixture();
+  api.startNarrationRun.mockResolvedValueOnce(done()).mockResolvedValueOnce(done({ ...response, language: "en", answer: "Verified English answer." })).mockResolvedValueOnce(done({ ...response, run_id: "detailed", answer: "Bài chi tiết." }));
+  mount(api);
+  fireEvent.press(screen.getByText("Tạo thuyết minh"));
+  await waitFor(() => expect(Speech.speak).toHaveBeenCalledTimes(1));
+  fireEvent.press(screen.getByText("Giọng đọc · Tốc độ"));
+  fireEvent.press(screen.getByText("Giọng Việt kiểm thử"));
+  fireEvent.press(screen.getByLabelText("Tốc độ 1.25x"));
+  fireEvent.press(screen.getByText("Xong"));
+  fireEvent.press(screen.getByText("English"));
+  fireEvent.press(screen.getByText("Tạo thuyết minh"));
+  await waitFor(() => expect(Speech.speak).toHaveBeenCalledTimes(2));
+  expect(jest.mocked(Speech.speak).mock.calls.at(-1)![1]).toEqual(expect.objectContaining({ rate: 1.25, voice: "en-reader" }));
+  fireEvent.press(screen.getByText("Giọng đọc · Tốc độ"));
+  fireEvent.press(screen.getByText("English test voice"));
+  fireEvent.press(screen.getByLabelText("Tốc độ 1.5x"));
+  fireEvent.press(screen.getByText("Xong"));
+  fireEvent.press(screen.getByText("Tiếng Việt"));
+  await act(async () => { await Promise.resolve(); });
+  expect(Speech.speak).toHaveBeenCalledTimes(2);
+  expect(screen.getByText("1.5x · Giọng Việt kiểm thử")).toBeTruthy();
+  fireEvent.press(screen.getByText("Chi tiết"));
+  fireEvent.press(screen.getByText("Tạo thuyết minh"));
+  await waitFor(() => expect(Speech.speak).toHaveBeenCalledTimes(3));
+  expect(jest.mocked(Speech.speak).mock.calls.at(-1)![1]).toEqual(expect.objectContaining({ rate: 1.5, voice: "vi-reader" }));
+});

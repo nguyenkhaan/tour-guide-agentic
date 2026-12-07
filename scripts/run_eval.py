@@ -17,7 +17,6 @@ sys.path.insert(0, str(BACKEND_ROOT))
 
 from fastapi.testclient import TestClient  # noqa: E402
 from langchain_core.runnables import RunnableLambda  # noqa: E402
-
 from src.agentic.runtime.context import AuthenticatedRunContext  # noqa: E402
 from src.agentic.runtime.dependencies import AgentRuntime  # noqa: E402
 from src.agentic.tools.check_restricted_area.tool import CheckRestrictedAreaTool  # noqa: E402
@@ -334,7 +333,6 @@ async def _execute_companion(
 
     from langchain_core.tools import StructuredTool
     from pydantic import ValidationError
-
     from src.agentic.model.token_counter import TokenCount
     from src.agentic.runtime.context_budget import ContextBudget
     from src.agentic.tools.get_trip_context.contract import TripContextOutput
@@ -701,4 +699,8 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    # Windows redirected terminals may default to cp1252, which cannot print Vietnamese.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="backslashreplace")
     raise SystemExit(main())

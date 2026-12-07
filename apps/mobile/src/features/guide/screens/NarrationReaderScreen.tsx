@@ -39,6 +39,7 @@ function Reader({ route, navigation }: Props) {
   const cache = useRef(new Map<string, NarrationResponse>());
   const alive = useRef(true);
   const sending = useRef(false);
+  const speechPreferences = useRef<{ rate: number; voices: Partial<Record<"vi" | "en", string>> }>({ rate: 1, voices: {} });
 
   useEffect(() => {
     alive.current = true;
@@ -110,7 +111,7 @@ function Reader({ route, navigation }: Props) {
   const destinationName = destinationId === "nha-trang" ? "Nha Trang" : destinationId === "da-lat" ? "Đà Lạt" : "Điểm đến";
 
   // 27-thuyet-minh: segmented length, source + language badges, 17px reading text, ink player pinned at the bottom.
-  return <AppScreen footer={showPlayer && result?.answer ? <View style={styles.playerDock}><NarrationPlayer key={`${language}:${mode}:${result.run_id}`} answer={result.answer} autoPlay={autoRead} language={language} modeLabel={mode === "short" ? "Ngắn" : "Chi tiết"} /></View> : undefined}>
+  return <AppScreen footer={showPlayer && result?.answer ? <View style={styles.playerDock}><NarrationPlayer key={`${language}:${mode}:${result.run_id}`} answer={result.answer} autoPlay={autoRead} language={language} modeLabel={mode === "short" ? "Ngắn" : "Chi tiết"} initialRate={speechPreferences.current.rate} initialVoice={speechPreferences.current.voices[language]} onPreferencesChange={(rate, voice) => { speechPreferences.current.rate = rate; speechPreferences.current.voices[language] = voice; }} /></View> : undefined}>
     <ScreenHeader backLabel="Quay lại địa điểm" onBack={() => navigation.goBack()} subtitle={`Thuyết minh · ${destinationName}`} title={title} />
     <View style={styles.content} testID="narration-reader">
       <SegmentedControl disabled={locked} onChange={(next) => select(language, next)} options={[{ id: "short", label: "Ngắn" }, { id: "detailed", label: "Chi tiết" }]} value={mode} />

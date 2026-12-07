@@ -35,7 +35,7 @@ describe("AgentSessionsScreen", () => {
     const api = createApi({ listAgentSessions: jest.fn().mockResolvedValue({ items: [{ agent_session_id: "rag-1", title: "Hỏi về Đà Lạt", destination_id: "da-lat", trip_id: null, status: "active", updated_at: "2026-11-22T00:00:00Z" }] }) });
     const navigation = renderList(api);
     fireEvent.press(await screen.findByText("Hỏi về Đà Lạt"));
-    expect(navigation.navigate).toHaveBeenCalledWith("NarrationChat", { agentSessionId: "rag-1", destinationId: "da-lat", title: "Hỏi về Đà Lạt" });
+    expect(navigation.navigate).toHaveBeenCalledWith("NarrationChat", { chatIntent: "auto", agentSessionId: "rag-1", destinationId: "da-lat", title: "Hỏi về Đà Lạt" });
   });
 
   it("opens the exact trip assistant session rather than the save-only composer", async () => {
@@ -84,7 +84,7 @@ describe("AgentSessionsScreen", () => {
     const api = createApi({ listAgentSessions: jest.fn().mockResolvedValue({ items: [], next_cursor: null, has_more: false }) });
     const navigation = renderList(api);
     fireEvent.press(await screen.findByLabelText("Cuộc trò chuyện mới"));
-    expect(navigation.push).toHaveBeenCalledWith("NarrationChat", {});
+    expect(navigation.push).toHaveBeenCalledWith("NarrationChat", { chatIntent: "auto" });
     expect(api.createAgentSession).not.toHaveBeenCalled();
   });
 

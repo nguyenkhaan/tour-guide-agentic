@@ -170,8 +170,10 @@ export function HomeScreen({ navigation }: Props) {
   const initial = displayName.charAt(0).toLocaleUpperCase("vi");
   const weatherDestination = destinations.find((item) => item.destination_id === priorityTrip?.destination_id) ?? destinations[0] ?? null;
   const weather = useTodayWeather(state === "ready" ? api : null, weatherDestination?.destination_id ?? null);
-  const openAssistant = (initialQuestion?: string) =>
-    navigation.getParent()?.dispatch(TabActions.jumpTo("SessionsTab", { screen: "NarrationChat", params: initialQuestion ? { initialQuestion } : {}, initial: false }));
+  const openAssistant = (initialQuestion?: string, chatIntent: "auto" | "knowledge" = "knowledge") =>
+    navigation.getParent()?.dispatch(TabActions.jumpTo("SessionsTab", {
+      screen: "NarrationChat", params: { ...(initialQuestion ? { initialQuestion } : {}), chatIntent }, initial: false
+    }));
   const askWeather = () => {
     if (priorityTrip?.destination_id) {
       navigation.getParent()?.dispatch(TabActions.jumpTo("PlanTab", { screen: "TripCompanion", params: { tripId: priorityTrip.trip_id, destinationId: priorityTrip.destination_id }, initial: false }));
@@ -210,7 +212,7 @@ export function HomeScreen({ navigation }: Props) {
         </Text>
 
         <View style={styles.hero} testID="home-hero">
-          <Pressable accessibilityLabel="Hỏi bất cứ điều gì về chuyến đi" accessibilityRole="button" onPress={() => openAssistant()} style={styles.heroPromptRow} testID="home-quick-assistant">
+          <Pressable accessibilityLabel="Hỏi bất cứ điều gì về chuyến đi" accessibilityRole="button" onPress={() => openAssistant(undefined, "auto")} style={styles.heroPromptRow} testID="home-quick-assistant">
             <View importantForAccessibility="no" style={styles.heroSpark}>
               <Sparkles color={tokens.color.ink} size={16} strokeWidth={1.9} />
             </View>

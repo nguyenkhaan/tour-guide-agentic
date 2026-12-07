@@ -56,3 +56,20 @@ it("opens a trip through the Plan tab so Back returns to the plans list", async 
   const action = dispatch.mock.calls[0][0]({ routes: [{ name: "ExploreTab", key: "e" }, { name: "PlanTab", key: "p" }], index: 0 });
   expect(action.payload.routes[1].state.routes).toEqual([{ name: "PlansList" }, { name: "ItineraryResult", params: { tripId: "trip-open" } }]);
 });
+
+it("opens general chat from the Home prompt and keeps contextual shortcuts in knowledge mode", async () => {
+  mockApi.getDestinations.mockResolvedValue({ items: [] });
+  mockApi.listTrips.mockResolvedValue({ items: [] });
+  const dispatch = jest.fn();
+  render(<HomeScreen navigation={{ navigate: jest.fn(), getParent: jest.fn(() => ({ dispatch })) } as never} route={{ key: "home", name: "Home" } as never} />);
+
+  fireEvent.press(await screen.findByTestId("home-quick-assistant"));
+  fireEvent.press(screen.getByTestId("home-ask-food"));
+  fireEvent.press(screen.getByTestId("home-ask-weather"));
+
+  expect(dispatch.mock.calls.map(([action]) => action)).toEqual([
+    { type: "JUMP_TO", payload: { name: "SessionsTab", params: { screen: "NarrationChat", params: { chatIntent: "auto" }, initial: false } } },
+    { type: "JUMP_TO", payload: { name: "SessionsTab", params: { screen: "NarrationChat", params: { chatIntent: "knowledge", initialQuestion: "Món nên thử ở điểm đến?" }, initial: false } } },
+    { type: "JUMP_TO", payload: { name: "SessionsTab", params: { screen: "NarrationChat", params: { chatIntent: "knowledge", initialQuestion: "Thời tiết điểm đến hôm nay thế nào?" }, initial: false } } }
+  ]);
+});
