@@ -434,9 +434,11 @@ class NarrationGraph:
                                 "when the claim directly answers part of the question, uses the "
                                 "requested language, and every factual detail is supported by the "
                                 "text of its own cited chunk IDs taken together. Check names, dates, "
-                                "numbers and qualifiers. Reject unrelated, uncertain, contradictory, "
-                                "unsupported claims and personalized medical, legal, immigration "
-                                "or visa advice. Do not use outside knowledge."
+                                "numbers and qualifiers. Accept claims that faithfully report "
+                                "uncertainty, unverified details, or conflicting dates explicitly "
+                                "stated in the cited evidence. Reject unrelated, fabricated, "
+                                "contradictory, or unsupported claims and personalized medical, "
+                                "legal, immigration or visa advice. Do not use outside knowledge."
                             )
                         ),
                         HumanMessage(content=json.dumps(data, ensure_ascii=False)),

@@ -8,7 +8,11 @@ from uuid import uuid4
 import httpx
 from langchain_core.runnables import RunnableLambda
 
+from src.agentic.model.config import AgentModelConfig
+from src.agentic.model.token_counter import TokenCount
+from src.agentic.runtime.compaction import SUMMARY_PREAMBLE
 from src.agentic.runtime.context import AuthenticatedRunContext
+from src.agentic.runtime.context_budget import ContextBudget
 from src.agentic.runtime.dependencies import AgentRuntime
 from src.agentic.skills.registry import SkillRegistry
 from src.agentic.tools.get_travel_time.contract import TravelTimeOutput, TravelTimeRequest
@@ -26,15 +30,21 @@ from src.agentic.trace.event_recorder import TraceRecorder
 from src.agentic.trace.events import TraceEvent
 from src.agentic.workflows.planning.contract import (
     MAX_PLANNER_ROUNDS,
+    PlannerCompaction,
     PlannerDraft,
     PlannerDraftDay,
     PlannerDraftStop,
 )
 from src.agentic.workflows.planning.graph import build_planner_agent
+from src.agentic.workflows.planning.nodes.draft_itinerary import (
+    build_planner_input,
+    build_planner_payload,
+)
 from src.agentic.workflows.planning.review_adapter import PlannerReviewAdapter
 from src.services.destination_registry import DestinationRegistry
 from src.shared.review_dto import ReviewReportResponse
 from src.shared.trip_profile_dto import TripProfile
+from src.shared.trip_state_dto import TripState
 
 START = date(2026, 12, 20)
 
@@ -661,6 +671,123 @@ class PlannerGraphTests(unittest.IsolatedAsyncioTestCase):
         ]
         draft = _draft(eight_stops, _valid_day(), _valid_day())
         self.assertEqual(len(draft.days[0].stops), 8)
+
+
+SYNTHETIC_MODEL_CREDENTIAL = "synthetic-planner-credential"
+
+
+class _CharCounter:
+    """One token per character: makes the compaction threshold deterministic."""
+
+    async def count(self, messages: Any) -> TokenCount:
+        return TokenCount(sum(len(str(message.content)) for message in messages), "estimated")
+
+
+def _compaction(profile: TripProfile, *, budget: int, threshold: int) -> PlannerCompaction:
+    return PlannerCompaction(
+        trip_state=TripState(profile=profile, completed_slot_ids=["d1-s1"]),
+        state_version=2,
+        budget=ContextBudget(
+            context_window_tokens=budget + 2_000,
+            effective_prompt_budget=budget,
+            compaction_threshold=threshold,
+            output_reserve_tokens=2_000,
+        ),
+        counter=_CharCounter(),
+        model_config=AgentModelConfig(
+            provider="openrouter",
+            model="fake-planner",
+            api_key=SYNTHETIC_MODEL_CREDENTIAL,
+            timeout_ms=1000,
+            max_retries=0,
+            temperature=0.0,
+            max_output_tokens=1024,
+            context_window_tokens=budget + 2_000,
+        ),
+        open_issue="Resolve heavy_rain incident for slots d1-s2",
+    )
+
+
+def _long_day() -> list[PlannerDraftStop]:
+    return [
+        _stop("da-lat:poi:003", (8, 0), (9, 0)),
+        _stop("da-lat:poi:007", (9, 30), (10, 30)),
+        _stop("da-lat:poi:002", (11, 0), (12, 0)),
+        _stop("da-lat:poi:006", (13, 30), (14, 30)),
+        _stop("da-lat:poi:008", (15, 0), (16, 0)),
+    ]
+
+
+class PlannerCompactionTests(unittest.IsolatedAsyncioTestCase):
+    async def _plan(self, compaction: PlannerCompaction | None):
+        agent, model, events = _agent([_draft(_valid_day(), _valid_day(), _valid_day())])
+        previous = _draft(_long_day(), _long_day(), _long_day())
+        result = await agent.plan(
+            _profile(),
+            trip_id=uuid4(),
+            feedback=["Heavy rain: replace affected outdoor activities."],
+            previous_draft=previous,
+            compaction=compaction,
+        )
+        return result, model, events
+
+    def test_split_payload_rebuilds_the_single_message_byte_for_byte(self) -> None:
+        state: Any = {
+            "profile": _profile(),
+            "trip_id": uuid4(),
+            "round": 0,
+            "feedback": ["rain"],
+            "draft": _draft(_valid_day()),
+        }
+        new_input, history = build_planner_payload(state)
+        self.assertEqual(set(history), {"previous_draft"})
+        self.assertNotIn("previous_draft", new_input)
+        self.assertEqual(
+            build_planner_input(state), json.dumps({**new_input, **history}, ensure_ascii=False)
+        )
+
+    async def test_prompt_is_unchanged_without_compaction(self) -> None:
+        result, model, events = await self._plan(None)
+        self.assertEqual(len(model.inputs[0]), 2)
+        self.assertIn('"previous_draft"', str(model.inputs[0][1].content))
+        self.assertFalse([event for event in events if event.event_type == "compaction"])
+        self.assertIsNone(result.compaction_summary)
+
+    async def test_compaction_replaces_history_with_summary(self) -> None:
+        compaction = _compaction(_profile(), budget=1_000_000, threshold=0)
+        result, model, events = await self._plan(compaction)
+        messages = model.inputs[0]
+        self.assertEqual(len(messages), 3)
+        self.assertTrue(str(messages[1].content).startswith(SUMMARY_PREAMBLE))
+        self.assertNotIn('"previous_draft"', "".join(str(m.content) for m in messages[1:]))
+        compactions = [event for event in events if event.event_type == "compaction"]
+        self.assertEqual(len(compactions), len(model.inputs))
+        self.assertEqual(compactions[0].payload.status, "success")
+        assert compactions[0].payload.tokens_after is not None
+        assert compactions[0].payload.tokens_before is not None
+        self.assertLess(compactions[0].payload.tokens_after, compactions[0].payload.tokens_before)
+        assert result.compaction_summary is not None
+        self.assertEqual(result.compaction_summary["state_version"], 2)
+        self.assertEqual(
+            result.compaction_summary["open_issues_next_steps"][0],
+            "Resolve heavy_rain incident for slots d1-s2",
+        )
+
+    async def test_under_threshold_with_compaction_sends_history_separately(self) -> None:
+        compaction = _compaction(_profile(), budget=1_000_000, threshold=900_000)
+        result, model, events = await self._plan(compaction)
+        messages = model.inputs[0]
+        self.assertEqual(len(messages), 3)
+        self.assertIn('"previous_draft"', str(messages[1].content))
+        self.assertNotIn('"previous_draft"', str(messages[2].content))
+        self.assertFalse([event for event in events if event.event_type == "compaction"])
+        self.assertIsNone(result.compaction_summary)
+
+    async def test_compaction_over_budget_raises_invalid_data(self) -> None:
+        compaction = _compaction(_profile(), budget=100, threshold=0)
+        with self.assertRaises(ToolError) as caught:
+            await self._plan(compaction)
+        self.assertEqual(caught.exception.code, "invalid_data")
 
 
 if __name__ == "__main__":

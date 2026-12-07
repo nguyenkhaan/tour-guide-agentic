@@ -51,6 +51,7 @@ class PreparedPrompt:
     tokens_after: int
     token_source: TokenSource
     summary_ref: str | None = None
+    summary: CompactionSummary | None = None
 
 
 def compaction_summary_ref(summary: CompactionSummary) -> str:
@@ -62,6 +63,7 @@ def build_compaction_summary(
     *,
     context: AuthenticatedRunContext,
     state_version: int,
+    open_issue: str | None = None,
 ) -> CompactionSummary:
     """Derive the five UC-04 parts from the checkpointed state only; nothing is generated."""
     destination_id = _require_destination(context)
@@ -76,7 +78,7 @@ def build_compaction_summary(
             constraints=_constraints(trip_state.profile),
             completed_slots=list(trip_state.completed_slot_ids),
             current_status=_current_status(trip_state),
-            open_issues_next_steps=_open_issues(trip_state),
+            open_issues_next_steps=_open_issues(trip_state, open_issue),
             preserved_references=_references(trip_state),
         )
     except ValidationError:
@@ -88,6 +90,7 @@ def resolve_compaction_summary(
     *,
     context: AuthenticatedRunContext,
     state_version: int,
+    open_issue: str | None = None,
 ) -> tuple[CompactionSummary, SummarySource]:
     """Reuse a stored summary only when it matches this trip, destination and version."""
     stored = trip_state.compaction_summary
@@ -103,7 +106,9 @@ def resolve_compaction_summary(
             and summary.state_version == state_version
         ):
             return summary, "stored"
-    rebuilt = build_compaction_summary(trip_state, context=context, state_version=state_version)
+    rebuilt = build_compaction_summary(
+        trip_state, context=context, state_version=state_version, open_issue=open_issue
+    )
     return rebuilt, "checkpoint"
 
 
@@ -122,6 +127,7 @@ async def prepare_prompt(
     context: AuthenticatedRunContext,
     model_config: AgentModelConfig,
     operation: str,
+    open_issue: str | None = None,
 ) -> PreparedPrompt:
     """Return the messages to send; compact history first when D-13's threshold is exceeded."""
     before = await counter.count(parts.messages())
@@ -146,7 +152,7 @@ async def prepare_prompt(
     }
     try:
         summary, source = resolve_compaction_summary(
-            trip_state, context=context, state_version=state_version
+            trip_state, context=context, state_version=state_version, open_issue=open_issue
         )
         metadata["data_status"] = _DATA_STATUS[source]
         compacted = replace(parts, history=(summary_message(summary),))
@@ -180,6 +186,7 @@ async def prepare_prompt(
         tokens_after=after.tokens,
         token_source=_combined_source(before, after),
         summary_ref=summary_ref,
+        summary=summary,
     )
 
 
@@ -203,8 +210,8 @@ def _goal(profile: TripProfile | None, destination_id: str) -> str:
     if travelers is not None:
         group = f"{travelers.adults} adults"
         if travelers.children:
-            ages = ", ".join(str(age) for age in travelers.children)
-            group += f", {len(travelers.children)} children (ages {ages})"
+            # Ages stay private: the planner prompt only ever receives the child count.
+            group += f", {len(travelers.children)} children"
         parts.append(group)
     if profile.interests:
         parts.append("interests: " + ", ".join(profile.interests))
@@ -224,7 +231,8 @@ def _constraints(profile: TripProfile | None) -> list[str]:
     if profile.pace is not None:
         items.append(f"Pace: {profile.pace}")
     if profile.travelers is not None and profile.travelers.mobility_notes:
-        items.append(f"Mobility: {profile.travelers.mobility_notes}")
+        # Free-text mobility notes may be health data; the summary is sent to the provider.
+        items.append("Mobility notes: present (not shared)")
     items.append(f"Reply language: {profile.language}")
     items.extend(profile.hard_constraints)
     return items
@@ -247,8 +255,8 @@ def _current_status(trip_state: TripState) -> str:
     return "Collecting trip profile"
 
 
-def _open_issues(trip_state: TripState) -> list[str]:
-    items: list[str] = []
+def _open_issues(trip_state: TripState, open_issue: str | None = None) -> list[str]:
+    items: list[str] = [open_issue] if open_issue else []
     pending = trip_state.pending_decision
     if pending is not None:
         items.append(f"Await user choice for decision_id {pending.decision_id}")
@@ -270,6 +278,9 @@ def _references(trip_state: TripState) -> list[str]:
             value = booking.get(key)
             if isinstance(value, str) and value:
                 refs.append(value)
+        slot_id = booking.get("slot_id")
+        if booking.get("status") == "confirmed" and isinstance(slot_id, str) and slot_id:
+            refs.append(slot_id)
     if trip_state.last_checkpoint is not None:
         refs.append(trip_state.last_checkpoint.checkpoint_id)
     return list(dict.fromkeys(refs))

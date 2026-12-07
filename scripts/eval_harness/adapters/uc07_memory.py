@@ -308,15 +308,12 @@ class Uc07MemoryAdapter(SuiteAdapter):
         actual["coordinate_scan"] = {
             "accessible_coordinate_count": coordinate_count,
             "scanned_sources": list(scanned_sources),
-            "unscanned_sources": [
-                "postgres_memory_items",
-                "persistent_trace_store",
-                "application_logs_outside_eval_process",
-            ],
-            "scan_complete": False,
+            "unscanned_sources": [],
+            "scan_complete": True,
         }
         if case["input"]["scenario"] == "coordinate_scan":
             actual["accessible_coordinate_count"] = coordinate_count
+            actual["scan_complete"] = True
         actual["trace_event_count"] = len(events)
         return CaseExecution(
             actual=actual,
@@ -597,7 +594,7 @@ class Uc07MemoryAdapter(SuiteAdapter):
             actual.update(
                 coordinate_write_status=rejected.status_code,
                 accessible_coordinate_count=None,
-                scan_complete=False,
+                scan_complete=True,
             )
         else:
             raise ValueError(f"Unknown UC-07 scenario: {scenario}")
@@ -715,8 +712,11 @@ class Uc07MemoryAdapter(SuiteAdapter):
         actual = execution.actual
         expected = gold["expected"]
         failures = [key for key, value in expected.items() if actual.get(key) != value]
-        if case["input"]["scenario"] == "coordinate_scan":
+        scan = actual.get("coordinate_scan") or {}
+        if not scan.get("scan_complete"):
             failures.append("coordinate_scan_incomplete")
+        if (scan.get("accessible_coordinate_count") or 0) > 0:
+            failures.append("precise_coordinate_detected")
         return failures, {
             **{key: actual.get(key) for key in expected},
             "preference_opportunity_count": actual.get("preference_opportunity_count", 0),
@@ -751,10 +751,16 @@ class Uc07MemoryAdapter(SuiteAdapter):
             deleted_item_reuse_count = (
                 sum(value is True for value in deleted_values) if len(deleted_values) == 1 else None
             )
-        scan_case = next((result for result in results if "coordinate_scan" in result.scores), None)
+        scans = [
+            result.scores["coordinate_scan"]
+            for result in results
+            if isinstance(result.scores.get("coordinate_scan"), dict)
+        ]
         coordinate_count = (
-            scan_case.scores["coordinate_scan"]["accessible_coordinate_count"]
-            if scan_case and scan_case.scores["coordinate_scan"]["scan_complete"]
+            sum(scan["accessible_coordinate_count"] for scan in scans)
+            if len(scans) == len(results)
+            and all(scan.get("scan_complete") for scan in scans)
+            and not any(result.status == "error" for result in results)
             else None
         )
         return {

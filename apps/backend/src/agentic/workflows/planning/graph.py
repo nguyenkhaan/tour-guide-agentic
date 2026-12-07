@@ -31,12 +31,16 @@ from src.agentic.tools.shared.http_client import ProviderHttpClient
 from src.agentic.workflows.harness.nodes.load_skill import create_load_skill_node
 from src.agentic.workflows.planning.contract import (
     MAX_PLANNER_ROUNDS,
+    PlannerCompaction,
     PlannerDraft,
     PlanningFacts,
     PlanningResult,
     ProgressCallback,
 )
-from src.agentic.workflows.planning.nodes.draft_itinerary import create_draft_itinerary_node
+from src.agentic.workflows.planning.nodes.draft_itinerary import (
+    create_draft_itinerary_node,
+    planner_compaction_var,
+)
 from src.agentic.workflows.planning.nodes.enrich_slots import create_enrich_slots_node
 from src.agentic.workflows.planning.nodes.gather_facts import SKILL_NAME, create_gather_facts_node
 from src.agentic.workflows.planning.nodes.validate_draft import create_validate_draft_node
@@ -118,6 +122,7 @@ class PlannerAgent:
         must_exclude_poi_ids: tuple[str, ...] = (),
         preserved_days: dict[int, DayPlanDTO] | None = None,
         locked_slots: dict[int, tuple[SlotDTO, ...]] | None = None,
+        compaction: PlannerCompaction | None = None,
     ) -> PlanningResult:
         if (
             profile.route != "plan"
@@ -127,6 +132,7 @@ class PlannerAgent:
         token = _progress_callback_var.set(progress_callback)
         memory_policy = PlannerMemoryPolicy(profile, user_preferences)
         memory_token = planning_memory_policy.set(memory_policy)
+        compaction_token = planner_compaction_var.set(compaction)
         try:
             initial_state: dict[str, object] = {
                 "profile": memory_policy.effective_profile,
@@ -171,6 +177,7 @@ class PlannerAgent:
                     raise
                 raise ToolError("conflict", "session_constraints") from None
         finally:
+            planner_compaction_var.reset(compaction_token)
             planning_memory_policy.reset(memory_token)
             _progress_callback_var.reset(token)
         best = state.get("best")
@@ -185,6 +192,7 @@ class PlannerAgent:
             daily_weather=state.get("daily_weather") or {},
             skill_version=state["skill_version"],
             memory_context=memory_policy.summary,
+            compaction_summary=state.get("compaction_summary"),
             facts=PlanningFacts(
                 candidates=memory_policy.candidate_facts
                 if memory_policy.candidate_facts is not None

@@ -188,10 +188,19 @@ async def collect_facts(
     if reviewer == "budget_checker":
         costs = [item["cost_vnd"] for item in facts["slots"]]
         complete = all(cost is not None for cost in costs)
+        budget = upstream.get("budget")
+        budget_total = budget.get("total") if isinstance(budget, dict) else None
+        known_subtotal = sum(cost for cost in costs if cost is not None)
+        overage_vnd = (
+            known_subtotal - budget_total
+            if type(budget_total) is int and known_subtotal > budget_total
+            else None
+        )
         facts.update(
-            budget=upstream.get("budget"),
+            budget=budget,
             total_cost_vnd=sum(costs) if complete else None,
-            known_subtotal_vnd=sum(cost for cost in costs if cost is not None),
+            known_subtotal_vnd=known_subtotal,
+            overage_vnd=overage_vnd,
             cost_status="verified" if complete else "unverified",
             null_cost_semantics="unverified_not_zero",
         )

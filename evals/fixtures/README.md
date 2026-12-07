@@ -5,6 +5,19 @@ Mỗi suite trong `evals/suites.json` có một file đề ở đây, ví dụ `
 Định dạng và quy tắc: [hướng dẫn khung eval, mục 8](../../docs/quality/eval-harness-guide.md#8-thêm-bộ-eval-cho-một-uc). Đề cũ để tham khảo nằm trong `evals/legacy/fixtures/`.
 
 
+## UC-04 phiên bản 1.0.0
+
+20 case `uc04-<destination>-<group>-<scenario>-v1`, chia Đà Lạt / Nha Trang. Mọi trip là synthetic: lịch gốc 3 ngày dựng từ draft cố định và phải qua validator, slot `d1-s1` đã xong, slot `d2-s1` đã đặt chỗ.
+
+| Nhóm | Case | Kiểm gì |
+| --- | --- | --- |
+| `incident` (11) | `heavy-rain`, `poi-closed`, `delay`, `fatigue` × 2 địa điểm; `multi-day-closure`; `model-timeout`; `weather-unavailable` | ≥ 1 phương án qua validator (adapter tự chạy lại), chỉ đổi đúng ngày bị ảnh hưởng, slot được bảo vệ giữ nguyên, lịch chỉ đổi sau khi chọn |
+| `guard` (3) | `booked-slot`, `all-fail`, `legacy-no-lodging` | Từ chối đúng mã (`409`/`503`), không có pending, lịch cũ giữ nguyên |
+| `resume` (4) | `once`, `twice`, `double-choose`, `stale-version` | Đọc lại đúng pending, không gọi lại planner; chọn đồng thời 1 thành công 1 `409`; version cũ bị `409` |
+| `compaction` (2) | `long-session`, `followup` | Nén D-13 kích hoạt (window 16.000), token giảm, `summary_ref` khớp trace, đủ 5 mục; sự cố thứ hai sau nén vẫn đúng |
+
+Draft model trong `input.model_drafts` chỉ dùng offline; `model_failure` bơm lỗi timeout ở cả hai chế độ.
+
 ## UC-03 phiên bản 2.0.0
 
 36 case được chốt: 30 có đáp án, 4 no-answer lịch sử/hiện vật, 2 injection hư cấu.

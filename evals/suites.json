@@ -96,8 +96,8 @@
       "suite_id": "uc04-incident",
       "uc": "UC-04",
       "title": "UC-04 xử lý sự cố, resume và compaction",
-      "status": "planned",
-      "adapter": null,
+      "status": "ready",
+      "adapter": "uc04_incident",
       "modes": [
         "offline",
         "live"

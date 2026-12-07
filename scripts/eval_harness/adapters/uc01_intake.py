@@ -28,7 +28,7 @@ def _destination_group(destination_id: str | None) -> str:
 
 
 def _normalized(value: str) -> str:
-    return " ".join(unicodedata.normalize("NFKC", value).casefold().split())
+    return " ".join(unicodedata.normalize("NFKC", value).casefold().split()).strip(".,;:!")
 
 
 def _profile_value(profile: dict[str, Any], key: str) -> Any:
