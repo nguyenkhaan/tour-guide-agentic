@@ -16,7 +16,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.agentic.runtime.context import AuthenticatedRunContext
 from src.agentic.runtime.dependencies import create_agent_runtime
-from src.agentic.workflows.plan_chat.contract import PLAN_APPROVAL_INTERRUPTED, ChatPlanState
+from src.agentic.workflows.plan_chat.contract import (
+    PLAN_APPROVAL_INTERRUPTED,
+    LegacyPlanState,
+    PlanIntakeState,
+    read_plan_state,
+)
 from src.agentic.workflows.trip_assistant.contract import TripAssistantOutput
 from src.middlewares.auth_middleware import AuthenticatedUser
 from src.models.agent_sessions import AgentSessionModel
@@ -863,8 +868,16 @@ class ConversationService:
                 if raw_proposal is not None:
                     proposal = PlanProposalDTO.model_validate(raw_proposal)
                     if proposal.status == "awaiting_approval" and raw_state is not None:
-                        state = ChatPlanState.model_validate(raw_state)
-                        if state.expires_at <= datetime.now(UTC):
+                        state = read_plan_state(raw_state)
+                        now = datetime.now(UTC)
+                        expired = (
+                            isinstance(state, PlanIntakeState)
+                            and (
+                                state.proposal_expires_at is None
+                                or state.proposal_expires_at <= now
+                            )
+                        ) or (isinstance(state, LegacyPlanState) and state.expires_at <= now)
+                        if expired:
                             proposal = proposal.model_copy(update={"status": "expired"})
             except ValidationError:
                 proposal = None
