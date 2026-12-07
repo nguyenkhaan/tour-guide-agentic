@@ -7,6 +7,8 @@
 
 ---
 
+> **Update 2026-12-07:** chat proposals now carry exactly one plan (see `docs/product/decisions.md` D-26 update of 07/12/2026). The job manager below still accepts the 1–3 plan DTO shape; destination lanes apply unchanged.
+
 ## 1. Context and Problem Statement
 
 General chat plan creation (`intent="auto"`, D-26) currently executes `TripPlanningService.create_draft_plan_for_chat` synchronously inside the approval `NarrationRun` and iterates through approved proposals sequentially.
