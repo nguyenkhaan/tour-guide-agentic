@@ -458,7 +458,7 @@
                   "poi_name": null,
                   "destination_id": "nha-trang",
                   "start_time": "10:00",
-                  "end_time": "11:00",
+                  "end_time": "13:00",
                   "travel_minutes_from_prev": 0,
                   "travel_status": "verified",
                   "travel_mode": "driving-car",
@@ -681,7 +681,8 @@
           },
           "travelers": {
             "adults": 2,
-            "children": []
+            "children": [],
+            "elderly": true
           },
           "mobility": {
             "requires_confirmation": false
