@@ -513,7 +513,7 @@ Cột `state_json` phản ánh đầy đủ đối tượng `TripState` và lị
     "trip_id": "550e8400-e29b-41d4-a716-446655440000",
     "destination_id": "da-lat",
     "state_version": 3,
-    "goal": "Chuyến đi Đà Lạt 3 ngày cho 2 người lớn và 1 bé 6 tuổi",
+    "goal": "Trip to da-lat; 2026-11-20 to 2026-11-22; 2 adults, 1 children",
     "constraints": ["Ngân sách 8.000.000 VND", "Nhịp độ relaxed", "Không đi bộ quá 3 km/ngày"],
     "completed_slots": ["day1-slot1"],
     "current_status": "Đang chờ người dùng chọn phương án thay thế cho buổi chiều ngày 1 do mưa lớn",

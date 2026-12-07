@@ -10,6 +10,7 @@ from src.agentic.model.token_counter import LangChainTokenCounter, TokenCount
 from src.agentic.runtime.compaction import (
     PromptParts,
     build_compaction_summary,
+    compaction_summary_ref,
     prepare_prompt,
     resolve_compaction_summary,
 )
@@ -154,13 +155,57 @@ class CompactionSummaryTests(unittest.TestCase):
         self.assertEqual(summary.destination_id, "da-lat")
         self.assertEqual(summary.state_version, 3)
         self.assertIn("Trip to da-lat", summary.goal)
-        self.assertIn("1 children (ages 6)", summary.goal)
+        self.assertIn("1 children", summary.goal)
+        self.assertNotIn("ages", summary.goal)
         self.assertIn("Budget: 8000000 VND (stay, food)", summary.constraints)
         self.assertIn("No walking over 3 km/day", summary.constraints)
         self.assertEqual(summary.completed_slots, ["day1-slot1"])
         self.assertIn("day1-slot2", summary.current_status)
         self.assertIn("Await user choice for decision_id dec-1", summary.open_issues_next_steps)
         self.assertEqual(summary.preserved_references, ["day1-slot2", "booking:1"])
+
+    def test_open_issue_is_first_open_item(self) -> None:
+        issue = "Resolve heavy_rain incident for slots d1-s2; next: propose options and await user choice"
+        state = TripState(pending_decision=_pending())
+
+        summary = build_compaction_summary(
+            state, context=_context(), state_version=2, open_issue=issue
+        )
+
+        self.assertEqual(summary.open_issues_next_steps[0], issue)
+        self.assertIn("Await user choice for decision_id dec-1", summary.open_issues_next_steps)
+
+    def test_confirmed_booking_slot_ids_are_preserved(self) -> None:
+        state = TripState(
+            bookings=[
+                {"status": "confirmed", "slot_id": "d2-s1"},
+                {"status": "confirmed", "poi_id": "da-lat:poi:027"},
+                {"status": "cancelled", "slot_id": "d3-s1"},
+            ]
+        )
+
+        summary = build_compaction_summary(state, context=_context(), state_version=1)
+
+        self.assertIn("d2-s1", summary.preserved_references)
+        self.assertNotIn("d3-s1", summary.preserved_references)
+        self.assertTrue(all(isinstance(ref, str) for ref in summary.preserved_references))
+
+    def test_summary_never_carries_child_ages_or_mobility_text(self) -> None:
+        profile = TripProfile(
+            destination_id="da-lat",
+            travelers=Travelers(adults=2, children=[6], mobility_notes="knee surgery"),
+            missing_info=["budget"],
+            route="ask_user",
+        )
+
+        summary = build_compaction_summary(
+            TripState(profile=profile), context=_context(), state_version=1
+        )
+
+        self.assertIn("1 children", summary.goal)
+        self.assertNotIn("ages", summary.goal)
+        self.assertNotIn("knee", summary.model_dump_json())
+        self.assertIn("Mobility notes: present (not shared)", summary.constraints)
 
     def test_summary_requires_a_trip_context(self) -> None:
         context = AuthenticatedRunContext(user_id="user-a", trip_id=None, destination_id="da-lat")
@@ -266,6 +311,7 @@ class PreparePromptTests(unittest.IsolatedAsyncioTestCase):
         prepared = await self._prepare(parts)
 
         self.assertFalse(prepared.compacted)
+        self.assertIsNone(prepared.summary)
         self.assertEqual(prepared.messages, parts.messages())
         self.assertEqual(self.events, [])
 
@@ -283,6 +329,8 @@ class PreparePromptTests(unittest.IsolatedAsyncioTestCase):
         prepared = await self._prepare(parts)
 
         self.assertTrue(prepared.compacted)
+        assert prepared.summary is not None
+        self.assertEqual(compaction_summary_ref(prepared.summary), prepared.summary_ref)
         self.assertEqual(len(prepared.messages), 4)
         self.assertIs(prepared.messages[0], system)
         self.assertIs(prepared.messages[2], retrieved)

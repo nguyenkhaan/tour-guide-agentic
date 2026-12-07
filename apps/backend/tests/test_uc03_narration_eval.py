@@ -350,6 +350,7 @@ class Uc03NarrationEvalTests(unittest.TestCase):
 
     def test_observer_matches_production_for_direct_and_multi_poi(self):
         from eval_harness.adapters.uc03_observation import ObservedNarrationGraph
+
         from src.agentic.runtime.context import AuthenticatedRunContext
         from src.agentic.trace.event_recorder import TraceRecorder
         from src.agentic.workflows.narration.graph import CitationVerdict
@@ -414,6 +415,7 @@ class Uc03NarrationEvalTests(unittest.TestCase):
         from unittest.mock import AsyncMock
 
         from eval_harness.adapters.uc03_observation import ObservedRetriever
+
         from src.agentic.tools.shared.contract import ToolError
 
         records = []
@@ -454,6 +456,19 @@ class Uc03NarrationEvalTests(unittest.TestCase):
         self.assertIsNone(report["language_match_rate"])
         self.assertIsNone(report["recall_at_5"])
         self.assertEqual(report["evaluation_issues"]["execution_error"], [c["case_id"]])
+
+    def test_generation_failure_retains_measured_retrieval_without_assessing_answer(self):
+        a, c, g = self.data()
+        execution = self.execution(c, g)
+        execution.actual["status"] = "generation_failed"
+        execution.actual["answer"] = None
+        with patch.object(a, "_judge") as judge:
+            failures, scores = a.score_case(c, execution, g)
+        judge.assert_not_called()
+        self.assertEqual(failures, ["execution_failed"])
+        self.assertEqual(scores["recall_at_5"], 1.0)
+        self.assertEqual(scores["evaluation_status"], "execution_error")
+        self.assertIsNone(scores["language_match"])
 
     def test_suite_cannot_pass_with_incorrect_answer_even_if_thresholds_pass(self):
         from eval_harness.adapters import ADAPTER_FACTORIES

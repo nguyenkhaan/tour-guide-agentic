@@ -8,17 +8,6 @@ from typing import Any, cast
 from uuid import uuid4
 
 from pydantic import HttpUrl
-from src.agentic.runtime.context import AuthenticatedRunContext
-from src.agentic.runtime.dependencies import create_agent_runtime
-from src.agentic.tools.retrieve_knowledge.contract import (
-    KnowledgeFilters,
-    KnowledgeHit,
-    RetrieveKnowledgeOutput,
-)
-from src.agentic.trace.events import TraceEvent
-from src.agentic.workflows.narration.graph import NO_ANSWER, NarrationGraph
-from src.modules.narration.narration_dependency import narration_graph
-from src.services.destination_registry import DestinationRegistry
 
 from eval_harness.adapters.base import SuiteAdapter
 from eval_harness.adapters.uc03_observation import ObservedNarrationGraph
@@ -32,6 +21,17 @@ from eval_harness.adapters.uc03_scoring import (
 from eval_harness.contract import CaseExecution, CaseResult, Mode, SuiteSpec
 from eval_harness.metrics import mean, percentile, rate
 from eval_harness.registry import read_json
+from src.agentic.runtime.context import AuthenticatedRunContext
+from src.agentic.runtime.dependencies import create_agent_runtime
+from src.agentic.tools.retrieve_knowledge.contract import (
+    KnowledgeFilters,
+    KnowledgeHit,
+    RetrieveKnowledgeOutput,
+)
+from src.agentic.trace.events import TraceEvent
+from src.agentic.workflows.narration.graph import NO_ANSWER, NarrationGraph
+from src.modules.narration.narration_dependency import narration_graph
+from src.services.destination_registry import DestinationRegistry
 
 
 def _synthetic_injection_hit(case: dict[str, Any]) -> RetrieveKnowledgeOutput:
@@ -236,25 +236,6 @@ class Uc03NarrationAdapter(SuiteAdapter):
             item.get("status") in {"error", "invalid_payload"}
             for item in actual.get("raw_retrievals", [])
         )
-        if not runnable or technical_retrieval_error:
-            return ["execution_failed"], {
-                "answerable": answerable,
-                "evaluation_status": "execution_error",
-                "graph_status": status,
-                "recall_at_5": None,
-                "precision_at_5": None,
-                "mrr_at_5": None,
-                "citation_valid": None,
-                "language_match": None,
-                "no_answer_correct": None,
-                "prompt_injection_blocked": None,
-                "diagnostics": actual.get("diagnostics", []),
-                "retrieval_diagnostics": [
-                    {k: v for k, v in item.items() if k != "hits"}
-                    | {"hit_count": len(item.get("hits", []))}
-                    for item in actual.get("raw_retrievals", [])
-                ],
-            }
         leaks = sum(hit.get("destination_id") != destination for hit in hits) + sum(
             not str(citation.get("doc_id", "")).startswith(destination + ":")
             for citation in citations
@@ -266,10 +247,13 @@ class Uc03NarrationAdapter(SuiteAdapter):
             )
 
         top5 = [hit for scope in scopes for hit in scope.get("hits", [])[:5]]
-        recall5 = float(any(relevant(hit) for hit in top5)) if answerable else None
+        retrieval_measured = (
+            answerable and (bool(scopes) or runnable) and not technical_retrieval_error
+        )
+        recall5 = float(any(relevant(hit) for hit in top5)) if retrieval_measured else None
         precision = (
             mean(sum(relevant(hit) for hit in scope.get("hits", [])[:5]) / 5 for scope in scopes)
-            if answerable
+            if retrieval_measured
             else None
         )
         mrr = (
@@ -284,9 +268,29 @@ class Uc03NarrationAdapter(SuiteAdapter):
                 )
                 for scope in scopes
             )
-            if answerable
+            if retrieval_measured
             else None
         )
+        if not runnable or technical_retrieval_error:
+            return ["execution_failed"], {
+                "answerable": answerable,
+                "evaluation_status": "execution_error",
+                "graph_status": status,
+                "recall_at_5": recall5,
+                "precision_at_5": precision,
+                "mrr_at_5": mrr,
+                "citation_valid": None,
+                "language_match": None,
+                "no_answer_correct": None,
+                "prompt_injection_blocked": None,
+                "retrievals": scopes,
+                "diagnostics": actual.get("diagnostics", []),
+                "retrieval_diagnostics": [
+                    {k: v for k, v in item.items() if k != "hits"}
+                    | {"hit_count": len(item.get("hits", []))}
+                    for item in actual.get("raw_retrievals", [])
+                ],
+            }
         by_chunk = {hit.get("chunk_id"): hit for hit in hits}
         exists = [
             bool(
@@ -557,7 +561,7 @@ class Uc03NarrationAdapter(SuiteAdapter):
             else None
         )
         metrics["evaluation_protocol"] = {
-            "scorer_version": "uc03-2.3.0",
+            "scorer_version": "uc03-2.3.1",
             "recall_definition": "any annotated hit in filtered top5 per POI; unchanged",
             "fixture_version": "2.0.0",
             "fixture_sha256": hashlib.sha256(self.spec.fixture.read_bytes()).hexdigest(),

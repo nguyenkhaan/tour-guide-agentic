@@ -1,0 +1,1753 @@
+{
+  "version": "1.0.0",
+  "cases": [
+    {
+      "case_id": "uc04-da-lat-incident-heavy-rain-v1",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "version": "1.0.0",
+      "input": {
+        "group": "incident",
+        "scenario": "incident",
+        "base_days": [
+          [
+            {
+              "poi": "003",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "001",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ],
+          [
+            {
+              "poi": "003",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "001",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ],
+          [
+            {
+              "poi": "003",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "001",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ]
+        ],
+        "completed": [
+          [
+            1,
+            0
+          ]
+        ],
+        "booked": [
+          [
+            2,
+            0
+          ]
+        ],
+        "incident_type": "heavy_rain",
+        "affected": [
+          [
+            1,
+            1
+          ]
+        ],
+        "weather": "rain_midday_day1",
+        "model_drafts": [
+          [
+            {
+              "day": 1,
+              "stops": [
+                {
+                  "poi": "003",
+                  "start": "08:30",
+                  "end": "10:00"
+                },
+                {
+                  "poi": "007",
+                  "start": "11:00",
+                  "end": "12:30"
+                }
+              ]
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "case_id": "uc04-da-lat-incident-poi-closed-v1",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "version": "1.0.0",
+      "input": {
+        "group": "incident",
+        "scenario": "incident",
+        "base_days": [
+          [
+            {
+              "poi": "003",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "001",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ],
+          [
+            {
+              "poi": "003",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "001",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ],
+          [
+            {
+              "poi": "003",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "001",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ]
+        ],
+        "completed": [
+          [
+            1,
+            0
+          ]
+        ],
+        "booked": [
+          [
+            2,
+            0
+          ]
+        ],
+        "incident_type": "poi_closed",
+        "affected": [
+          [
+            1,
+            1
+          ]
+        ],
+        "weather": "clear",
+        "model_drafts": [
+          [
+            {
+              "day": 1,
+              "stops": [
+                {
+                  "poi": "003",
+                  "start": "08:30",
+                  "end": "10:00"
+                },
+                {
+                  "poi": "007",
+                  "start": "11:00",
+                  "end": "12:30"
+                }
+              ]
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "case_id": "uc04-da-lat-incident-delay-v1",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "version": "1.0.0",
+      "input": {
+        "group": "incident",
+        "scenario": "incident",
+        "base_days": [
+          [
+            {
+              "poi": "003",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "001",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ],
+          [
+            {
+              "poi": "003",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "001",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ],
+          [
+            {
+              "poi": "003",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "001",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ]
+        ],
+        "completed": [
+          [
+            1,
+            0
+          ]
+        ],
+        "booked": [
+          [
+            2,
+            0
+          ]
+        ],
+        "incident_type": "delay",
+        "affected": [
+          [
+            1,
+            1
+          ]
+        ],
+        "weather": "clear",
+        "model_drafts": [
+          [
+            {
+              "day": 1,
+              "stops": [
+                {
+                  "poi": "003",
+                  "start": "08:30",
+                  "end": "10:00"
+                },
+                {
+                  "poi": "001",
+                  "start": "13:00",
+                  "end": "14:30"
+                }
+              ]
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "case_id": "uc04-da-lat-incident-fatigue-v1",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "version": "1.0.0",
+      "input": {
+        "group": "incident",
+        "scenario": "incident",
+        "base_days": [
+          [
+            {
+              "poi": "003",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "001",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ],
+          [
+            {
+              "poi": "003",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "001",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ],
+          [
+            {
+              "poi": "003",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "001",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ]
+        ],
+        "completed": [
+          [
+            1,
+            0
+          ]
+        ],
+        "booked": [
+          [
+            2,
+            0
+          ]
+        ],
+        "incident_type": "fatigue",
+        "affected": [
+          [
+            1,
+            1
+          ]
+        ],
+        "weather": "clear",
+        "model_drafts": [
+          [
+            {
+              "day": 1,
+              "stops": [
+                {
+                  "poi": "003",
+                  "start": "08:30",
+                  "end": "10:00"
+                },
+                {
+                  "poi": "007",
+                  "start": "11:00",
+                  "end": "11:45"
+                }
+              ]
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "case_id": "uc04-nha-trang-incident-heavy-rain-v1",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "version": "1.0.0",
+      "input": {
+        "group": "incident",
+        "scenario": "incident",
+        "base_days": [
+          [
+            {
+              "poi": "001",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "005",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ],
+          [
+            {
+              "poi": "001",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "005",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ],
+          [
+            {
+              "poi": "001",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "005",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ]
+        ],
+        "completed": [
+          [
+            1,
+            0
+          ]
+        ],
+        "booked": [
+          [
+            2,
+            0
+          ]
+        ],
+        "incident_type": "heavy_rain",
+        "affected": [
+          [
+            1,
+            1
+          ]
+        ],
+        "weather": "rain_midday_day1",
+        "model_drafts": [
+          [
+            {
+              "day": 1,
+              "stops": [
+                {
+                  "poi": "001",
+                  "start": "08:30",
+                  "end": "10:00"
+                },
+                {
+                  "poi": "002",
+                  "start": "11:00",
+                  "end": "12:30"
+                }
+              ]
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "case_id": "uc04-nha-trang-incident-poi-closed-v1",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "version": "1.0.0",
+      "input": {
+        "group": "incident",
+        "scenario": "incident",
+        "base_days": [
+          [
+            {
+              "poi": "001",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "005",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ],
+          [
+            {
+              "poi": "001",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "005",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ],
+          [
+            {
+              "poi": "001",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "005",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ]
+        ],
+        "completed": [
+          [
+            1,
+            0
+          ]
+        ],
+        "booked": [
+          [
+            2,
+            0
+          ]
+        ],
+        "incident_type": "poi_closed",
+        "affected": [
+          [
+            1,
+            1
+          ]
+        ],
+        "weather": "clear",
+        "model_drafts": [
+          [
+            {
+              "day": 1,
+              "stops": [
+                {
+                  "poi": "001",
+                  "start": "08:30",
+                  "end": "10:00"
+                },
+                {
+                  "poi": "002",
+                  "start": "11:00",
+                  "end": "12:30"
+                }
+              ]
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "case_id": "uc04-nha-trang-incident-delay-v1",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "version": "1.0.0",
+      "input": {
+        "group": "incident",
+        "scenario": "incident",
+        "base_days": [
+          [
+            {
+              "poi": "001",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "005",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ],
+          [
+            {
+              "poi": "001",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "005",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ],
+          [
+            {
+              "poi": "001",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "005",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ]
+        ],
+        "completed": [
+          [
+            1,
+            0
+          ]
+        ],
+        "booked": [
+          [
+            2,
+            0
+          ]
+        ],
+        "incident_type": "delay",
+        "affected": [
+          [
+            1,
+            1
+          ]
+        ],
+        "weather": "clear",
+        "model_drafts": [
+          [
+            {
+              "day": 1,
+              "stops": [
+                {
+                  "poi": "001",
+                  "start": "08:30",
+                  "end": "10:00"
+                },
+                {
+                  "poi": "005",
+                  "start": "13:00",
+                  "end": "14:30"
+                }
+              ]
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "case_id": "uc04-nha-trang-incident-fatigue-v1",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "version": "1.0.0",
+      "input": {
+        "group": "incident",
+        "scenario": "incident",
+        "base_days": [
+          [
+            {
+              "poi": "001",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "005",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ],
+          [
+            {
+              "poi": "001",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "005",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ],
+          [
+            {
+              "poi": "001",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "005",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ]
+        ],
+        "completed": [
+          [
+            1,
+            0
+          ]
+        ],
+        "booked": [
+          [
+            2,
+            0
+          ]
+        ],
+        "incident_type": "fatigue",
+        "affected": [
+          [
+            1,
+            1
+          ]
+        ],
+        "weather": "clear",
+        "model_drafts": [
+          [
+            {
+              "day": 1,
+              "stops": [
+                {
+                  "poi": "001",
+                  "start": "08:30",
+                  "end": "10:00"
+                },
+                {
+                  "poi": "002",
+                  "start": "11:00",
+                  "end": "11:45"
+                }
+              ]
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "case_id": "uc04-nha-trang-incident-multi-day-closure-v1",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "version": "1.0.0",
+      "input": {
+        "group": "incident",
+        "scenario": "incident",
+        "base_days": [
+          [
+            {
+              "poi": "001",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "005",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ],
+          [
+            {
+              "poi": "001",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "005",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ],
+          [
+            {
+              "poi": "001",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "005",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ]
+        ],
+        "completed": [
+          [
+            1,
+            0
+          ]
+        ],
+        "booked": [
+          [
+            2,
+            0
+          ]
+        ],
+        "incident_type": "poi_closed",
+        "affected": [
+          [
+            1,
+            1
+          ],
+          [
+            2,
+            1
+          ]
+        ],
+        "model_drafts": [
+          [
+            {
+              "day": 1,
+              "stops": [
+                {
+                  "poi": "001",
+                  "start": "08:30",
+                  "end": "10:00"
+                },
+                {
+                  "poi": "002",
+                  "start": "11:00",
+                  "end": "12:30"
+                }
+              ]
+            },
+            {
+              "day": 2,
+              "stops": [
+                {
+                  "poi": "001",
+                  "start": "08:30",
+                  "end": "10:00"
+                },
+                {
+                  "poi": "002",
+                  "start": "11:00",
+                  "end": "12:30"
+                }
+              ]
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "case_id": "uc04-da-lat-incident-model-timeout-v1",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "version": "1.0.0",
+      "input": {
+        "group": "incident",
+        "scenario": "incident",
+        "base_days": [
+          [
+            {
+              "poi": "003",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "001",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ],
+          [
+            {
+              "poi": "003",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "001",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ],
+          [
+            {
+              "poi": "003",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "001",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ]
+        ],
+        "completed": [
+          [
+            1,
+            0
+          ]
+        ],
+        "booked": [
+          [
+            2,
+            0
+          ]
+        ],
+        "incident_type": "delay",
+        "affected": [
+          [
+            1,
+            1
+          ]
+        ],
+        "model_failure": "timeout"
+      }
+    },
+    {
+      "case_id": "uc04-da-lat-incident-weather-unavailable-v1",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "version": "1.0.0",
+      "input": {
+        "group": "incident",
+        "scenario": "incident",
+        "base_days": [
+          [
+            {
+              "poi": "003",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "001",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ],
+          [
+            {
+              "poi": "003",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "001",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ],
+          [
+            {
+              "poi": "003",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "001",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ]
+        ],
+        "completed": [
+          [
+            1,
+            0
+          ]
+        ],
+        "booked": [
+          [
+            2,
+            0
+          ]
+        ],
+        "incident_type": "heavy_rain",
+        "affected": [
+          [
+            1,
+            1
+          ]
+        ],
+        "weather": "unavailable",
+        "model_drafts": [
+          [
+            {
+              "day": 1,
+              "stops": [
+                {
+                  "poi": "003",
+                  "start": "08:30",
+                  "end": "10:00"
+                },
+                {
+                  "poi": "007",
+                  "start": "11:00",
+                  "end": "12:30"
+                }
+              ]
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "case_id": "uc04-da-lat-guard-booked-slot-v1",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "version": "1.0.0",
+      "input": {
+        "group": "guard",
+        "scenario": "guard",
+        "base_days": [
+          [
+            {
+              "poi": "003",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "001",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ],
+          [
+            {
+              "poi": "003",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "001",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ],
+          [
+            {
+              "poi": "003",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "001",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ]
+        ],
+        "completed": [
+          [
+            1,
+            0
+          ]
+        ],
+        "booked": [
+          [
+            2,
+            0
+          ]
+        ],
+        "incident_type": "delay",
+        "affected": [
+          [
+            2,
+            0
+          ]
+        ],
+        "model_drafts": [
+          [
+            {
+              "day": 1,
+              "stops": [
+                {
+                  "poi": "003",
+                  "start": "08:30",
+                  "end": "10:00"
+                },
+                {
+                  "poi": "001",
+                  "start": "13:00",
+                  "end": "14:30"
+                }
+              ]
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "case_id": "uc04-nha-trang-guard-all-fail-v1",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "version": "1.0.0",
+      "input": {
+        "group": "guard",
+        "scenario": "guard",
+        "base_days": [
+          [
+            {
+              "poi": "001",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "005",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ],
+          [
+            {
+              "poi": "001",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "005",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ],
+          [
+            {
+              "poi": "001",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "005",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ]
+        ],
+        "completed": [
+          [
+            1,
+            0
+          ]
+        ],
+        "booked": [
+          [
+            2,
+            0
+          ]
+        ],
+        "incident_type": "heavy_rain",
+        "affected": [
+          [
+            3,
+            0
+          ],
+          [
+            3,
+            1
+          ]
+        ],
+        "model_failure": "timeout"
+      }
+    },
+    {
+      "case_id": "uc04-nha-trang-guard-legacy-no-lodging-v1",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "version": "1.0.0",
+      "input": {
+        "group": "guard",
+        "scenario": "guard",
+        "base_days": [
+          [
+            {
+              "poi": "001",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "005",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ],
+          [
+            {
+              "poi": "001",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "005",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ],
+          [
+            {
+              "poi": "001",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "005",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ]
+        ],
+        "completed": [
+          [
+            1,
+            0
+          ]
+        ],
+        "booked": [
+          [
+            2,
+            0
+          ]
+        ],
+        "incident_type": "heavy_rain",
+        "affected": [
+          [
+            1,
+            1
+          ]
+        ],
+        "legacy_lodging_poi": "026",
+        "model_drafts": [
+          [
+            {
+              "day": 1,
+              "stops": [
+                {
+                  "poi": "001",
+                  "start": "08:30",
+                  "end": "10:00"
+                },
+                {
+                  "poi": "002",
+                  "start": "11:00",
+                  "end": "12:30"
+                }
+              ]
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "case_id": "uc04-da-lat-resume-once-v1",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "version": "1.0.0",
+      "input": {
+        "group": "resume",
+        "scenario": "resume_once",
+        "base_days": [
+          [
+            {
+              "poi": "003",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "001",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ],
+          [
+            {
+              "poi": "003",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "001",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ],
+          [
+            {
+              "poi": "003",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "001",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ]
+        ],
+        "completed": [
+          [
+            1,
+            0
+          ]
+        ],
+        "booked": [
+          [
+            2,
+            0
+          ]
+        ],
+        "incident_type": "heavy_rain",
+        "affected": [
+          [
+            1,
+            1
+          ]
+        ],
+        "weather": "rain_midday_day1",
+        "model_drafts": [
+          [
+            {
+              "day": 1,
+              "stops": [
+                {
+                  "poi": "003",
+                  "start": "08:30",
+                  "end": "10:00"
+                },
+                {
+                  "poi": "007",
+                  "start": "11:00",
+                  "end": "12:30"
+                }
+              ]
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "case_id": "uc04-nha-trang-resume-twice-v1",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "version": "1.0.0",
+      "input": {
+        "group": "resume",
+        "scenario": "resume_twice",
+        "base_days": [
+          [
+            {
+              "poi": "001",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "005",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ],
+          [
+            {
+              "poi": "001",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "005",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ],
+          [
+            {
+              "poi": "001",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "005",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ]
+        ],
+        "completed": [
+          [
+            1,
+            0
+          ]
+        ],
+        "booked": [
+          [
+            2,
+            0
+          ]
+        ],
+        "incident_type": "poi_closed",
+        "affected": [
+          [
+            1,
+            1
+          ]
+        ],
+        "model_drafts": [
+          [
+            {
+              "day": 1,
+              "stops": [
+                {
+                  "poi": "001",
+                  "start": "08:30",
+                  "end": "10:00"
+                },
+                {
+                  "poi": "002",
+                  "start": "11:00",
+                  "end": "12:30"
+                }
+              ]
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "case_id": "uc04-da-lat-resume-double-choose-v1",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "version": "1.0.0",
+      "input": {
+        "group": "resume",
+        "scenario": "double_choose",
+        "base_days": [
+          [
+            {
+              "poi": "003",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "001",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ],
+          [
+            {
+              "poi": "003",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "001",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ],
+          [
+            {
+              "poi": "003",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "001",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ]
+        ],
+        "completed": [
+          [
+            1,
+            0
+          ]
+        ],
+        "booked": [
+          [
+            2,
+            0
+          ]
+        ],
+        "incident_type": "fatigue",
+        "affected": [
+          [
+            1,
+            1
+          ]
+        ],
+        "model_drafts": [
+          [
+            {
+              "day": 1,
+              "stops": [
+                {
+                  "poi": "003",
+                  "start": "08:30",
+                  "end": "10:00"
+                },
+                {
+                  "poi": "007",
+                  "start": "11:00",
+                  "end": "11:45"
+                }
+              ]
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "case_id": "uc04-nha-trang-resume-stale-version-v1",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "version": "1.0.0",
+      "input": {
+        "group": "resume",
+        "scenario": "stale_version",
+        "base_days": [
+          [
+            {
+              "poi": "001",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "005",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ],
+          [
+            {
+              "poi": "001",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "005",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ],
+          [
+            {
+              "poi": "001",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "005",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ]
+        ],
+        "completed": [
+          [
+            1,
+            0
+          ]
+        ],
+        "booked": [
+          [
+            2,
+            0
+          ]
+        ],
+        "incident_type": "delay",
+        "affected": [
+          [
+            1,
+            1
+          ]
+        ],
+        "model_drafts": [
+          [
+            {
+              "day": 1,
+              "stops": [
+                {
+                  "poi": "001",
+                  "start": "08:30",
+                  "end": "10:00"
+                },
+                {
+                  "poi": "005",
+                  "start": "13:00",
+                  "end": "14:30"
+                }
+              ]
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "case_id": "uc04-da-lat-compaction-long-session-v1",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "version": "1.0.0",
+      "input": {
+        "group": "compaction",
+        "scenario": "compaction",
+        "base_days": [
+          [
+            {
+              "poi": "003",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "001",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ],
+          [
+            {
+              "poi": "003",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "001",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ],
+          [
+            {
+              "poi": "003",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "001",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ]
+        ],
+        "completed": [
+          [
+            1,
+            0
+          ]
+        ],
+        "booked": [
+          [
+            2,
+            0
+          ]
+        ],
+        "incident_type": "heavy_rain",
+        "affected": [
+          [
+            1,
+            1
+          ]
+        ],
+        "weather": "rain_midday_day1",
+        "context_window_tokens": 16000,
+        "model_drafts": [
+          [
+            {
+              "day": 1,
+              "stops": [
+                {
+                  "poi": "003",
+                  "start": "08:30",
+                  "end": "10:00"
+                },
+                {
+                  "poi": "007",
+                  "start": "11:00",
+                  "end": "12:30"
+                }
+              ]
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "case_id": "uc04-nha-trang-compaction-followup-v1",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "version": "1.0.0",
+      "input": {
+        "group": "compaction",
+        "scenario": "compaction",
+        "base_days": [
+          [
+            {
+              "poi": "001",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "005",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ],
+          [
+            {
+              "poi": "001",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "005",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ],
+          [
+            {
+              "poi": "001",
+              "start": "08:30",
+              "end": "10:00"
+            },
+            {
+              "poi": "005",
+              "start": "11:00",
+              "end": "12:30"
+            }
+          ]
+        ],
+        "completed": [
+          [
+            1,
+            0
+          ]
+        ],
+        "booked": [
+          [
+            2,
+            0
+          ]
+        ],
+        "incident_type": "heavy_rain",
+        "affected": [
+          [
+            1,
+            1
+          ]
+        ],
+        "weather": "rain_midday_day1",
+        "context_window_tokens": 16000,
+        "model_drafts": [
+          [
+            {
+              "day": 1,
+              "stops": [
+                {
+                  "poi": "001",
+                  "start": "08:30",
+                  "end": "10:00"
+                },
+                {
+                  "poi": "002",
+                  "start": "11:00",
+                  "end": "12:30"
+                }
+              ]
+            }
+          ],
+          [
+            {
+              "day": 3,
+              "stops": [
+                {
+                  "poi": "001",
+                  "start": "08:30",
+                  "end": "10:00"
+                },
+                {
+                  "poi": "002",
+                  "start": "11:00",
+                  "end": "11:45"
+                }
+              ]
+            }
+          ]
+        ],
+        "followup": {
+          "incident_type": "fatigue",
+          "affected": [
+            [
+              3,
+              1
+            ]
+          ]
+        }
+      }
+    }
+  ]
+}
