@@ -92,7 +92,7 @@ class InMemoryMessages:
         return _Result(self.session, list(reversed(self.messages)))
 
 
-class ChatPlanIntakeServiceTests(unittest.IsolatedAsyncioTestCase):
+class IntakeHarness(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.hit = hit_fixture()
         self.model = FakeModel([])
@@ -188,6 +188,8 @@ class ChatPlanIntakeServiceTests(unittest.IsolatedAsyncioTestCase):
             (draft_fixture(self.hit.chunk_id), CitationVerdict(supported=[True]))
         )
 
+
+class ChatPlanIntakeServiceTests(IntakeHarness):
     async def test_two_people_then_da_lat_never_hits_rag(self):
         first = await self.ask(
             "Tôi muốn một chuyến đi 2 người",

@@ -41,6 +41,7 @@ from src.modules.memory_proposal.memory_proposal_service import (
     PRIVATE_INPUT_PLACEHOLDER,
     MemoryProposalService,
     PreparedMemoryInput,
+    combine_memory_inputs,
     prepare_memory_input,
 )
 from src.modules.narration.chat_plan_job_manager import CHAT_PLAN_JOBS, ChatPlanCapacityError
@@ -60,6 +61,7 @@ from src.modules.narration.narration_dto import (
 )
 from src.services.destination_registry import DestinationRegistry
 from src.services.narration_context import NarrationTurn, resolve_narration
+from src.shared.memory_dto import MemoryProposalResultResponse
 
 
 @dataclass
@@ -76,6 +78,8 @@ class NarrationRun:
     task: asyncio.Task | None = None
     proposer_jti: str | None = None
     plan_capacity_rejected: bool = False
+    prepared: PreparedMemoryInput | None = None
+    defer_suggestion: bool = False
 
 
 NARRATION_RUNS: dict[UUID, NarrationRun] = {}
@@ -97,7 +101,11 @@ class NarrationTurnInfo:
     route: Literal["plan", "knowledge"] = "knowledge"
     proposal_issued: bool = False
     user_message_id: UUID | None = None
-    preference_message_ids: tuple[UUID, ...] = ()
+    deferred_prepared: PreparedMemoryInput | None = None
+
+
+def _is_sensitive_input(prepared: PreparedMemoryInput) -> bool:
+    return prepared.redacted or prepared.needs_clarification or prepared.unsupported_destination
 
 
 PlanProgressSink = Callable[[PlanProgressDTO], Awaitable[None]]
@@ -315,6 +323,9 @@ class NarrationService:
         safe_body = body.model_copy(
             update={"question": question or prepared.safe_text or PRIVATE_INPUT_PLACEHOLDER}
         )
+        if general_chat and trip_id is None:
+            record.prepared = prepared
+            record.defer_suggestion = True
         if body.action == "approve_plan":
             try:
                 await self._execute_run(record, safe_body, self._user, propagate_http_error=True)
@@ -324,7 +335,8 @@ class NarrationService:
         else:
             record.task = asyncio.create_task(self._execute_run(record, safe_body, self._user))
         if (
-            self._user
+            not record.defer_suggestion
+            and self._user
             and self._user.user_id == subject
             and (prepared.candidates or prepared.needs_clarification)
         ):
@@ -363,6 +375,36 @@ class NarrationService:
         if record.plan_capacity_rejected:
             raise ChatPlanCapacityError()
         return self._run_view(record)
+
+    @staticmethod
+    async def _deferred_suggestion(
+        database: AsyncSession,
+        record: NarrationRun,
+        user: AuthenticatedUser | None,
+        turn_info: NarrationTurnInfo,
+    ) -> MemoryProposalResultResponse | None:
+        """Choose the UC-07 suggestion for a deferred general-chat run once its route is known."""
+        prepared = record.prepared
+        if not record.defer_suggestion or user is None or user.user_id != record.owner:
+            return None
+        if prepared is not None and (
+            turn_info.route == "knowledge" or _is_sensitive_input(prepared)
+        ):
+            target: PreparedMemoryInput | None = (
+                prepared if prepared.candidates or prepared.needs_clarification else None
+            )
+        elif turn_info.proposal_issued and turn_info.deferred_prepared is not None:
+            target = turn_info.deferred_prepared if turn_info.deferred_prepared.candidates else None
+        else:
+            target = None
+        if target is None:
+            return None
+        suggestion = await MemoryProposalService(MemoryService(database)).suggest_for_input(
+            user, target, trip_id=None
+        )
+        if suggestion is not None:
+            record.proposer_jti = user.jti
+        return suggestion
 
     def _run_view(self, record: NarrationRun) -> NarrationRunResponse:
         response = record.response
@@ -404,6 +446,8 @@ class NarrationService:
             record.touched = monotonic()
             record.response = record.response.model_copy(update={"plan_progress": update})
 
+        turn_info = NarrationTurnInfo()
+        suggestion: MemoryProposalResultResponse | None = None
         try:
             async with get_sessionmaker()() as database:
                 async with deadline:
@@ -413,12 +457,20 @@ class NarrationService:
                         parameter.kind == Parameter.VAR_KEYWORD for parameter in parameters.values()
                     ):
                         result = await narrate(
-                            body, record.owner, on_progress=progress, on_plan_progress=plan_progress
+                            body,
+                            record.owner,
+                            on_progress=progress,
+                            on_plan_progress=plan_progress,
+                            turn_info=turn_info,
                         )
                     else:
                         result = await narrate(body, record.owner, on_progress=progress)
+                    suggestion = await NarrationService._deferred_suggestion(
+                        database, record, user, turn_info
+                    )
             record.response = record.response.model_copy(
                 update={
+                    **({"memory_suggestion": suggestion} if suggestion is not None else {}),
                     "status": "failed"
                     if result.status in {"generation_failed", "provider_unavailable"}
                     else "completed",
@@ -488,6 +540,7 @@ class NarrationService:
                     on_progress,
                     on_plan_progress,
                     turn_info=turn_info,
+                    prepared=prepared,
                 )
                 if isinstance(planning, NarrationResponse):
                     return planning
@@ -750,8 +803,9 @@ class NarrationService:
         on_progress: ProgressSink | None,
         on_plan_progress: PlanProgressSink | None,
         *,
-        turn_info: "NarrationTurnInfo | None" = None,
-    ) -> "NarrationResponse | RouteToKnowledge":
+        turn_info: NarrationTurnInfo | None = None,
+        prepared: PreparedMemoryInput | None = None,
+    ) -> NarrationResponse | RouteToKnowledge:
         session_id = body.agent_session_id
         assert session_id is not None
         language = body.preferred_language if body.language == "auto" else body.language
@@ -813,6 +867,8 @@ class NarrationService:
                 and not row.metadata_json.get(PLAN_APPROVAL_INTERRUPTED)
             )
 
+        user_message_id = uuid4()
+
         def save_turn(
             session: AgentSessionModel,
             result: NarrationResponse,
@@ -826,6 +882,7 @@ class NarrationService:
                 {"intent": "trip", "request_intent": "auto"},
                 keep_scope=True,
                 assistant_metadata=assistant_metadata,
+                user_message_id=user_message_id,
             )
             if turn_info is not None:
                 turn_info.route = "plan"
@@ -1013,6 +1070,15 @@ class NarrationService:
         else:
             updated = outcome.state
             assert updated is not None
+            if prepared is not None and prepared.candidates and not _is_sensitive_input(prepared):
+                updated = updated.model_copy(
+                    update={
+                        "preference_message_ids": (
+                            *updated.preference_message_ids,
+                            user_message_id,
+                        )
+                    }
+                )
             if outcome.spec is None:
                 await progress("clarifying")
                 result = reply(outcome.question or "", status="needs_clarification", persisted=True)
@@ -1035,6 +1101,13 @@ class NarrationService:
                 )
                 if turn_info is not None:
                     turn_info.proposal_issued = True
+                    turn_info.deferred_prepared = await self._preference_inputs(
+                        session_id,
+                        subject,
+                        updated.preference_message_ids,
+                        prepared if prepared and prepared.candidates else None,
+                        updated.draft.destination_id,
+                    )
 
         session = await self._session(
             session_id, subject, body.destination_id, for_update=True, general_chat=True
@@ -1063,6 +1136,34 @@ class NarrationService:
         await save_events()
         await self._db.commit()
         return result
+
+    async def _preference_inputs(
+        self,
+        session_id: UUID,
+        subject: str,
+        message_ids: tuple[UUID, ...],
+        current: PreparedMemoryInput | None,
+        destination_id: str | None,
+    ) -> PreparedMemoryInput | None:
+        """Re-read stored (already redacted) preference turns for a fresh UC-07 proposal."""
+        wanted = set(message_ids)
+        inputs: list[PreparedMemoryInput] = []
+        if wanted:
+            rows = await self._db.execute(
+                select(MessageModel).where(
+                    MessageModel.agent_session_id == session_id,
+                    MessageModel.user_id == subject,
+                    MessageModel.message_id.in_(wanted),
+                )
+            )
+            for row in rows.scalars().all():
+                if isinstance(row, MessageModel) and row.message_id in wanted:
+                    item = prepare_memory_input(row.content, destination_id)
+                    if item.candidates and not _is_sensitive_input(item):
+                        inputs.append(item)
+        if current is not None and not _is_sensitive_input(current):
+            inputs.append(current)
+        return combine_memory_inputs(*inputs) if inputs else None
 
     async def _recent_turns_for_plan(
         self, session_id: UUID, subject: str
@@ -1168,6 +1269,7 @@ class NarrationService:
         *,
         keep_scope: bool = False,
         assistant_metadata: dict | None = None,
+        user_message_id: UUID | None = None,
     ) -> UUID:
         now = datetime.now(UTC)
         if session.updated_at is not None and now <= session.updated_at:
@@ -1175,7 +1277,7 @@ class NarrationService:
         if not keep_scope or session.destination_id is None:
             session.destination_id = result.destination_id
         session.updated_at = now if result.answer is None else now + timedelta(microseconds=1)
-        user_message_id = uuid4()
+        user_message_id = user_message_id or uuid4()
         messages = [
             MessageModel(
                 message_id=user_message_id,
