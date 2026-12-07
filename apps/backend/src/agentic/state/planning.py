@@ -1,6 +1,6 @@
 # Khai báo state của planner graph; không chứa session, API key, tọa độ hoặc raw model output.
 from datetime import date
-from typing import NotRequired, TypedDict
+from typing import Any, NotRequired, TypedDict
 from uuid import UUID
 
 from src.agentic.memory.contract import UserPreferenceSnapshot
@@ -41,6 +41,7 @@ class PlanningState(TypedDict):
     must_exclude_poi_ids: NotRequired[tuple[str, ...]]
     preserved_days: NotRequired[dict[int, DayPlanDTO]]
     locked_slots: NotRequired[dict[int, tuple[SlotDTO, ...]]]
+    compaction_summary: NotRequired[dict[str, Any]]
 
 
 ## Kết quả: state chỉ giữ profile đã kiểm, facts công khai, draft hiện tại và bản tốt nhất.

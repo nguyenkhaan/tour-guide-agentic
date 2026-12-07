@@ -1,15 +1,21 @@
 """Deterministic report checks against backend facts, independent of model instructions."""
 
 from dataclasses import dataclass
+from datetime import date
 from typing import Any
 
 from src.agentic.tools.get_weather_forecast.contract import WeatherForecastOutput
 from src.agentic.tools.shared.contract import ToolError
-from src.services.itinerary_validator import ItineraryValidator
+from src.services.itinerary_validator import ItineraryValidator, is_within_opening_hours
 from src.shared.itinerary_dto import SlotDTO
 from src.shared.review_dto import ReviewReportResponse
 
 TRAVEL_UNVERIFIED_RULE = "travel_time_unverified"
+_YOUNG_CHILD_MAX_AGE = 6
+_CHILD_UNSAFE_TAGS = frozenset({"adventure", "climbing", "trekking", "canyoning", "rafting"})
+_ELDERLY_UNSAFE_TAGS = frozenset(
+    {"adventure", "climbing", "trekking", "rocks", "waterfall", "canyoning", "rafting"}
+)
 
 
 @dataclass(frozen=True)
@@ -37,9 +43,35 @@ def required_fact_findings(
             required.append(
                 RequiredFinding("budget_exceeded", next(ref for ref, cost in known if cost > 0))
             )
+    elif reviewer == "local_expert":
+        for item in facts["slots"]:
+            ref = item["slot_id"]
+            poi = item.get("poi") or {}
+            opening_hours = poi.get("opening_hours")
+            if poi.get("opening_hours_status") != "verified" or not isinstance(opening_hours, str):
+                continue
+            if ref not in slots:
+                continue
+            day, raw_slot = slots[ref]
+            slot = SlotDTO.model_validate(raw_slot)
+            if (
+                is_within_opening_hours(
+                    opening_hours,
+                    date.fromisoformat(day["date"]),
+                    slot.start_time,
+                    slot.end_time,
+                )
+                is False
+            ):
+                required.append(RequiredFinding("outside_opening_hours", ref))
     elif reviewer == "safety_reviewer":
         validator = ItineraryValidator()
         travelers = facts.get("travelers") or {}
+        children = travelers.get("children") or []
+        has_young_child = any(type(age) is int and age <= _YOUNG_CHILD_MAX_AGE for age in children)
+        has_elderly = bool(travelers.get("elderly") or travelers.get("has_elderly")) or (
+            type(travelers.get("seniors")) is int and travelers["seniors"] > 0
+        )
         for item in facts["slots"]:
             ref = item["slot_id"]
             restriction = item.get("restriction") or {}
@@ -49,6 +81,12 @@ def required_fact_findings(
                 required.append(RequiredFinding("active_restriction", ref, True))
             if travelers.get("mobility_requires_confirmation"):
                 required.append(RequiredFinding("mobility_unverified", ref))
+            poi = item.get("poi") or {}
+            poi_tags = {tag.lower() for tag in (poi.get("tags") or ()) if isinstance(tag, str)}
+            if has_young_child and (poi_tags & _CHILD_UNSAFE_TAGS):
+                required.append(RequiredFinding("child_safety", ref))
+            if has_elderly and (poi_tags & _ELDERLY_UNSAFE_TAGS):
+                required.append(RequiredFinding("elderly_safety", ref))
             day, raw_slot = slots[ref]
             weather = (facts.get("weather") or {}).get(day["date"], {})
             if weather.get("status") == "unavailable" or not weather.get("hours"):

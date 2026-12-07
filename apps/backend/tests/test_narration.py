@@ -26,7 +26,7 @@ from src.agentic.workflows.narration.graph import (
     NarrationDraft,
     NarrationGraph,
 )
-from src.agentic.workflows.plan_chat.contract import PlanChatDecision
+from src.agentic.workflows.plan_chat.contract import PlanTurn
 from src.app import app
 from src.db import get_db
 from src.middlewares.auth_middleware import AuthenticatedUser, auth_middleware
@@ -78,12 +78,12 @@ class FakeModel:
     def structured(self, schema):
         async def invoke(messages):
             self.calls.append((schema, json.loads(messages[1].content)))
-            if schema is PlanChatDecision and self.classifier_error is not None:
+            if schema is PlanTurn and self.classifier_error is not None:
                 raise self.classifier_error
             value = (
-                PlanChatDecision(intent="knowledge")
-                if schema is PlanChatDecision
-                and (not self.responses or not isinstance(self.responses[0], PlanChatDecision))
+                PlanTurn(kind="knowledge")
+                if schema is PlanTurn
+                and (not self.responses or not isinstance(self.responses[0], PlanTurn))
                 else self.responses.popleft()
             )
             if isinstance(value, Exception):

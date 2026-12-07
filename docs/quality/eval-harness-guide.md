@@ -12,7 +12,7 @@ Eval là bài kiểm tra chất lượng cho agent, giống một đề thi có 
 - **So sánh với lần chạy trước** (`--baseline`) để làm regression theo đề bài §6.3.
 - **Một khuôn adapter**: mỗi UC tự viết phần "cho agent làm bài" và "chấm bài", không phải sửa lõi.
 
-Suite `uc01-intake` đã có fixture, gold và adapter, đang ở trạng thái `ready`; `uc02-itinerary` cũng `ready` với 15 case và đã đạt ngưỡng trong lần chạy live ngày 02/12/2026. UC-03 hiện cũng `ready` với bộ 36 case phiên bản 2.0.0; trạng thái các suite khác tra trực tiếp `evals/suites.json`.
+Suite `uc01-intake` đã có fixture, gold và adapter, đang ở trạng thái `ready`; `uc02-itinerary` cũng `ready` với 15 case và đã đạt ngưỡng trong lần chạy live ngày 02/12/2026. UC-03 hiện cũng `ready` với bộ 36 case phiên bản 2.0.0. `uc04-incident` `ready` (offline và live) với 20 case, mô tả ở [`evals/fixtures/README.md`](../../evals/fixtures/README.md); trạng thái các suite khác tra trực tiếp `evals/suites.json`.
 
 > **Đề và đáp án cũ đã được chuyển vào `evals/legacy/` và sẽ được làm lại.** Chúng chỉ để tham khảo, không thuộc khung này và không được đăng ký trong `suites.json`. Lệnh cũ `scripts/run_eval.py --case-id <id>` vẫn chạy trên các file đó vì một số test backend còn dùng. Chi tiết xem [`evals/legacy/README.md`](../../evals/legacy/README.md).
 
@@ -467,3 +467,8 @@ assessment_error, không gắn lỗi chất lượng cho baseline. Không thử 
 để chọn kết quả thuận lợi. Điều kiện không trộn truyền thống được hiểu là quy đúng
 truyền thống cho từng POI, không yêu cầu câu trả lời tự tuyên bố 'không trộn'.
 - **Cấu hình retrieval UC-03 (07/12/2026):** `RAG_RETRIEVAL_MODE=dense` (mặc định, cấu hình 1) hoặc `hybrid_bm25_rrf` (cấu hình 2). Chọn trong môi trường của tiến trình chạy eval, không cần sửa `.env`. Report ghi tham số tại `suites[].metrics.retrieval_configuration`; fixture/gold/scorer và các ngưỡng không đổi. `--output` đặt tên file gồm UC, cấu hình và ngày chạy; `--baseline` dùng report cấu hình 1 có cùng protocol. Không ghi đè hoặc chấm lại baseline chỉ để đạt điểm cao hơn. BM25 đọc payload từ Qdrant, không embedding lại; thêm latency đọc/index trong lượt chạy. Tham số và giới hạn được mô tả tại `docs/design/rag.md`.
+
+Scorer 2.3.1 giữ Recall@5, Precision@5 và MRR@5 ở mức case khi retrieval đã
+được quan sát thành công nhưng generation hoặc checker thất bại. Case vẫn là
+`execution_error`, các chỉ số câu trả lời chưa đo vẫn là null và benchmark chưa
+hoàn tất; không so baseline khác phiên bản scorer.

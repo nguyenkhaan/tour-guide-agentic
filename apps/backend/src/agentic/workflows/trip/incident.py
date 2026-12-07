@@ -1,11 +1,17 @@
 from collections.abc import Awaitable, Callable
-from typing import TypedDict
+from typing import Any, NamedTuple, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
 from src.agentic.workflows.trip.contract import TripWorkflowDeps
 from src.agentic.workflows.trip.nodes.checkpoint import save_checkpoint
 from src.shared.trip_state_dto import PendingDecision, TripState
+
+
+class IncidentProposal(NamedTuple):
+    pending: PendingDecision
+    # D-13 summary sent to the planner in place of the old plan; None when not compacted.
+    compaction_summary: dict[str, Any] | None = None
 
 
 class IncidentState(TypedDict):
@@ -17,7 +23,7 @@ async def run_incident_workflow(
     deps: TripWorkflowDeps,
     trip_state: TripState,
     version: int,
-    generate: Callable[[int], Awaitable[PendingDecision]],
+    generate: Callable[[int], Awaitable[IncidentProposal]],
 ) -> IncidentState:
     async def checkpoint(state: IncidentState) -> dict[str, int]:
         new_version = await save_checkpoint(
@@ -30,8 +36,11 @@ async def run_incident_workflow(
         return {"version": new_version}
 
     async def propose(state: IncidentState) -> IncidentState:
-        pending = await generate(state["version"] + 1)
-        updated = state["trip_state"].model_copy(update={"pending_decision": pending})
+        proposal = await generate(state["version"] + 1)
+        changes: dict[str, Any] = {"pending_decision": proposal.pending}
+        if proposal.compaction_summary is not None:
+            changes["compaction_summary"] = proposal.compaction_summary
+        updated = state["trip_state"].model_copy(update=changes)
         new_version = await save_checkpoint(
             deps,
             updated,

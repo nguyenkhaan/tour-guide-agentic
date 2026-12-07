@@ -694,6 +694,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/narration/plan-jobs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Chat Plan Job */
+        get: operations["get_chat_plan_job_api_narration_plan_jobs__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/narration/plan-jobs/{job_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Chat Plan Job */
+        post: operations["cancel_chat_plan_job_api_narration_plan_jobs__job_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/narration/runs": {
         parameters: {
             query?: never;
@@ -720,6 +754,23 @@ export interface paths {
         };
         /** Get Narration Run */
         get: operations["get_narration_run_api_narration_runs__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/narration/sessions/{agent_session_id}/plan-jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Session Plan Jobs */
+        get: operations["list_session_plan_jobs_api_narration_sessions__agent_session_id__plan_jobs_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1819,6 +1870,77 @@ export interface components {
             booking_id: string;
             /** Idempotency Key */
             idempotency_key: string;
+        };
+        /** ChatPlanJobDTO */
+        ChatPlanJobDTO: {
+            /**
+             * Agent Session Id
+             * Format: uuid
+             */
+            agent_session_id: string;
+            /** Completed Count */
+            completed_count: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created Plans */
+            created_plans?: components["schemas"]["PlanBoardCardDTO"][];
+            /** Failed Count */
+            failed_count: number;
+            /** Items */
+            items: components["schemas"]["ChatPlanJobItemDTO"][];
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            /** Plan Count */
+            plan_count: number;
+            /**
+             * Proposal Id
+             * Format: uuid
+             */
+            proposal_id: string;
+            /** Result Message Id */
+            result_message_id?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "running" | "completed" | "failed" | "cancelled";
+            /** Summary Answer */
+            summary_answer?: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** ChatPlanJobItemDTO */
+        ChatPlanJobItemDTO: {
+            card?: components["schemas"]["PlanBoardCardDTO"] | null;
+            /** Destination Id */
+            destination_id: string;
+            /** Destination Name */
+            destination_name: string;
+            /** Error Message */
+            error_message?: string | null;
+            /** Plan Index */
+            plan_index: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "planning_itinerary" | "reviewing_itinerary" | "completed" | "failed" | "cancelled";
+            /** Title */
+            title: string;
+        };
+        /** ChatPlanJobListResponse */
+        ChatPlanJobListResponse: {
+            /** Items */
+            items?: components["schemas"]["ChatPlanJobDTO"][];
         };
         /** ChooseIncidentRequest */
         ChooseIncidentRequest: {
@@ -3548,6 +3670,7 @@ export interface components {
             language: "vi" | "en";
             /** Persisted */
             persisted?: boolean | null;
+            plan_job?: components["schemas"]["ChatPlanJobDTO"] | null;
             plan_proposal?: components["schemas"]["PlanProposalDTO"] | null;
             /**
              * Poi Ids
@@ -3580,6 +3703,7 @@ export interface components {
             /** Destination Id */
             destination_id: string;
             memory_suggestion?: components["schemas"]["MemoryProposalResultResponse"] | null;
+            plan_job?: components["schemas"]["ChatPlanJobDTO"] | null;
             plan_progress?: components["schemas"]["PlanProgressDTO"] | null;
             plan_proposal?: components["schemas"]["PlanProposalDTO"] | null;
             /**
@@ -8457,6 +8581,104 @@ export interface operations {
             };
         };
     };
+    get_chat_plan_job_api_narration_plan_jobs__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatPlanJobDTO"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    cancel_chat_plan_job_api_narration_plan_jobs__job_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatPlanJobDTO"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     start_narration_run_api_narration_runs_post: {
         parameters: {
             query?: never;
@@ -8546,6 +8768,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NarrationRunResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    list_session_plan_jobs_api_narration_sessions__agent_session_id__plan_jobs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agent_session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatPlanJobListResponse"];
                 };
             };
             /** @description Unauthorized */

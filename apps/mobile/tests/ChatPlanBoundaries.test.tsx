@@ -178,7 +178,7 @@ it.each(["new", "resumed"] as const)("AgentSessions %s general chat sends auto i
 });
 
 it.each([
-  ["knowledge", "retrieving", 195_000], ["auto", "planning_itinerary", 600_000]
+  ["knowledge", "retrieving", 195_000], ["auto", "proposing_plan", 195_000]
 ] as const)("%s polling at %s accepts %i ms, then expires", async (intent, stage, milliseconds) => {
   const api = makeApi();
   const pending: NarrationRunResponse = { run_id: "pending", destination_id: "da-lat", status: "running", current_stage: stage, progress: [] };

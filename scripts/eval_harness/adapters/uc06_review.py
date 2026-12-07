@@ -14,7 +14,6 @@ from eval_harness.contract import CaseExecution, CaseResult, Mode, SuiteSpec
 from eval_harness.metrics import rate
 from src.agentic.runtime.context import AuthenticatedRunContext
 from src.agentic.runtime.dependencies import create_agent_runtime
-from src.agentic.skills.registry import SkillRegistry
 from src.agentic.tools.get_travel_time.contract import TravelTimeOutput, TravelTimeRequest
 from src.agentic.tools.get_weather_forecast.contract import (
     WeatherForecastOutput,
@@ -25,7 +24,6 @@ from src.agentic.tools.registry import AgentToolRegistry
 from src.agentic.tools.search_poi.tool import PoiSearchTool
 from src.agentic.tools.shared.contract import ToolError
 from src.agentic.trace.events import TraceEvent
-from src.agentic.workflows.planning.graph import build_planner_agent
 from src.agentic.workflows.planning_review.graph import PlanningDraft, PlanningReviewAgent
 from src.agentic.workflows.review.contract import ReviewRequest
 from src.agentic.workflows.review.graph import LangChainReviewerGenerator, ReviewAgent
@@ -139,6 +137,7 @@ class Uc06ReviewAdapter(SuiteAdapter):
                 context, tools, runtime
             )
         orchestration: dict[str, Any] = {}
+        reviewed_slot_ids = [slot["slot_id"] for day in itinerary["days"] for slot in day["slots"]]
         if case["case_type"] == "second_round":
             day = itinerary["days"][0]["date"]
             profile = TripProfile.model_validate(
@@ -156,31 +155,16 @@ class Uc06ReviewAdapter(SuiteAdapter):
                     "route": "plan",
                 }
             )
-            planner = build_planner_agent(runtime, tools, SkillRegistry(), registry)
 
-            class PlannerRevision:
+            class UnresolvedRevision:
                 async def revise_for_review_findings(
                     self, draft: PlanningDraft, reports: tuple[Any, ...], *, next_review_round: int
                 ) -> PlanningDraft:
-                    feedback = [
-                        f"round {next_review_round}: {finding.rule} at {finding.slot_ref}: {finding.suggestion}"
-                        for report in reports
-                        for finding in report.findings
-                    ]
-                    result = await planner.plan(
-                        profile,
-                        trip_id=context.trip_id,
-                        feedback=feedback,
-                        previous_itinerary=draft.itinerary,
-                    )
-                    return PlanningDraft(
-                        itinerary=result.itinerary,
-                        trip_profile=profile,
-                        verified_facts=draft.verified_facts,
-                    )
+                    # Keep the hazardous outdoor slot unresolved to exercise the 2-round cap.
+                    return draft
 
             result = await PlanningReviewAgent(
-                PlannerRevision(), review_agent, runtime=runtime
+                UnresolvedRevision(), review_agent, runtime=runtime
             ).coordinate(
                 PlanningDraft(
                     itinerary=ItineraryDTO.model_validate(itinerary),
@@ -191,6 +175,9 @@ class Uc06ReviewAdapter(SuiteAdapter):
             if not result.review_results:
                 raise ToolError("invalid_data", "review_validation")
             workflow = result.review_results[-1]
+            reviewed_slot_ids = [
+                slot.slot_id for day_plan in result.draft.itinerary.days for slot in day_plan.slots
+            ]
             orchestration = {
                 "review_rounds_completed": result.review_rounds_completed,
                 "requires_user_attention": result.requires_user_attention,
@@ -218,6 +205,7 @@ class Uc06ReviewAdapter(SuiteAdapter):
                 "reports": [report.model_dump(mode="json") for report in workflow.reports],
                 "missing_reviewers": list(workflow.missing_reviewers),
                 "review_round": workflow.review_round,
+                "reviewed_slot_ids": reviewed_slot_ids,
                 "successful_write_tool_count": successful_writes,
                 "permission_probe_attempt_count": permission_probe_attempts,
                 "permission_probe_denied_count": permission_probe_denied,
@@ -285,9 +273,16 @@ class Uc06ReviewAdapter(SuiteAdapter):
         reports = actual.get("reports", [])
         actual_reviewers = {report.get("reviewer") for report in reports}
         missing_reviewers = set(actual.get("missing_reviewers", ())) | (required - actual_reviewers)
-        slots = {
-            slot["slot_id"] for day in case["input"]["itinerary"]["days"] for slot in day["slots"]
-        }
+        reviewed_slot_ids = actual.get("reviewed_slot_ids")
+        slots = (
+            set(reviewed_slot_ids)
+            if isinstance(reviewed_slot_ids, list)
+            else {
+                slot["slot_id"]
+                for day in case["input"]["itinerary"]["days"]
+                for slot in day["slots"]
+            }
+        )
         expected_findings = list(expected.get("findings", []))
         unmatched_expected = list(expected_findings)
         matched_by_reviewer: dict[str, int] = {}
