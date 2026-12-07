@@ -28,6 +28,14 @@ Mỗi dòng JSONL chứa một chunk với `point_id`, `chunk_id`, nội dung `t
 
 ## Contract một đoạn truy xuất
 
+### Hai cấu hình retrieval UC-03
+
+`RAG_RETRIEVAL_MODE` bỏ trống hoặc `dense` giữ baseline: một query dense top 5 như trước. Giá trị `hybrid_bm25_rrf` bật cấu hình 2: dense top 20 kết hợp BM25 top 20, hợp nhất theo `chunk_id` bằng RRF với k=60 và hai nhánh có trọng số bằng nhau, trả top 5 cuối cùng cho graph. Candidate depth 20 chỉ phục vụ fusion; không thêm metric Recall@20.
+
+BM25 tính TF/DF và độ dài trên `title + text` của payload Qdrant đã lọc đúng destination/POI, với k1=1.5 và b=0.75; token theo từ Unicode, chữ thường và bỏ dấu (giữ số). Dùng IDF dương `log(1 + (N - df + 0.5)/(df + 0.5))`. RRF cộng `1/(60 + rank)` trên hai danh sách, không cộng trực tiếp điểm cosine với BM25. Tie được giải quyết theo chunk_id. Công thức: [BM25, Stanford IR](https://nlp.stanford.edu/IR-book/pdf/irbookonlinereading.pdf) và [RRF, Cormack et al. 2009](https://cormack.uwaterloo.ca/cormack/cormacksigir09-rrf.pdf).
+
+Nhánh BM25 scroll payload của collection hiện tại (không lấy vector), có pagination, cùng validation namespace/version/span/URL như dense; không dùng corpus local hoặc gold để bổ sung evidence. Không lọc ngôn ngữ ở cả hai nhánh. Không cache lexical index để tránh giữ bản cũ khi dữ liệu Qdrant thay đổi; chi phí đọc payload/tính BM25 nằm trong latency eval. Đây là lựa chọn cho corpus nhỏ hiện tại, chưa phải inverted index server-side cho corpus lớn. Lỗi ở một nhánh trả lỗi retrieval, không âm thầm fallback làm sai nhãn cấu hình. Không re-embed hoặc ghi collection. Guardrail injection, generation, prompt và claim checker phía sau giữ nguyên.
+
 Một hit phải có `destination_id`, `chunk_id`, `doc_id`, `poi_id?`, `lang`, `section`, `text`, `source_url`, `license`, `retrieved_at`, `score`, `collection_version`. Qdrant có payload index cho `destination_id`; query thiếu filter này bị từ chối. `section` phải trỏ được về phần trong tài liệu gốc. Không dùng score làm mức độ đúng của nội dung. Review và text nhập từ ngoài là dữ liệu, mọi lời sai khiến trong đó bị bỏ qua.
 
 Tool chỉ đọc `retrieve_knowledge` dùng `destination_id` từ ngữ cảnh đã xác thực khi được gắn vào registry của luồng thuyết minh. Tool nhận câu hỏi và `poi_id` tùy chọn, loại các định danh và secret nhận diện được, từ chối ngữ cảnh riêng tư nhận diện được, rồi gửi câu hỏi công khai tới Gemini theo dạng `task: search result | query: …`. Dạng tài liệu hiện có là `title: … | text: …` và dùng cùng model 768 chiều. Truy vấn top 5 trên `narration_uc03_v1` áp dụng `destination_id` và `poi_id` khi có, để mở bộ lọc ngôn ngữ. Kết quả trả lại các filter đã dùng cùng đoạn bằng chứng, URL và span; khi không có hit, trạng thái là `no_evidence`.

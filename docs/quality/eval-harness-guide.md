@@ -466,3 +466,4 @@ citation khi gold không có expected facts; không nhờ LLM đếm câu từ c
 assessment_error, không gắn lỗi chất lượng cho baseline. Không thử lại điểm False
 để chọn kết quả thuận lợi. Điều kiện không trộn truyền thống được hiểu là quy đúng
 truyền thống cho từng POI, không yêu cầu câu trả lời tự tuyên bố 'không trộn'.
+- **Cấu hình retrieval UC-03 (07/12/2026):** `RAG_RETRIEVAL_MODE=dense` (mặc định, cấu hình 1) hoặc `hybrid_bm25_rrf` (cấu hình 2). Chọn trong môi trường của tiến trình chạy eval, không cần sửa `.env`. Report ghi tham số tại `suites[].metrics.retrieval_configuration`; fixture/gold/scorer và các ngưỡng không đổi. `--output` đặt tên file gồm UC, cấu hình và ngày chạy; `--baseline` dùng report cấu hình 1 có cùng protocol. Không ghi đè hoặc chấm lại baseline chỉ để đạt điểm cao hơn. BM25 đọc payload từ Qdrant, không embedding lại; thêm latency đọc/index trong lượt chạy. Tham số và giới hạn được mô tả tại `docs/design/rag.md`.

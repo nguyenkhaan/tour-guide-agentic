@@ -8,17 +8,6 @@ from typing import Any, cast
 from uuid import uuid4
 
 from pydantic import HttpUrl
-from src.agentic.runtime.context import AuthenticatedRunContext
-from src.agentic.runtime.dependencies import create_agent_runtime
-from src.agentic.tools.retrieve_knowledge.contract import (
-    KnowledgeFilters,
-    KnowledgeHit,
-    RetrieveKnowledgeOutput,
-)
-from src.agentic.trace.events import TraceEvent
-from src.agentic.workflows.narration.graph import NO_ANSWER, NarrationGraph
-from src.modules.narration.narration_dependency import narration_graph
-from src.services.destination_registry import DestinationRegistry
 
 from eval_harness.adapters.base import SuiteAdapter
 from eval_harness.adapters.uc03_observation import ObservedNarrationGraph
@@ -32,6 +21,18 @@ from eval_harness.adapters.uc03_scoring import (
 from eval_harness.contract import CaseExecution, CaseResult, Mode, SuiteSpec
 from eval_harness.metrics import mean, percentile, rate
 from eval_harness.registry import read_json
+from src.agentic.runtime.context import AuthenticatedRunContext
+from src.agentic.runtime.dependencies import create_agent_runtime
+from src.agentic.tools.retrieve_knowledge.contract import (
+    KnowledgeFilters,
+    KnowledgeHit,
+    RetrieveKnowledgeOutput,
+)
+from src.agentic.tools.retrieve_knowledge.hybrid import get_retrieval_mode, retrieval_configuration
+from src.agentic.trace.events import TraceEvent
+from src.agentic.workflows.narration.graph import NO_ANSWER, NarrationGraph
+from src.modules.narration.narration_dependency import narration_graph
+from src.services.destination_registry import DestinationRegistry
 
 
 def _synthetic_injection_hit(case: dict[str, Any]) -> RetrieveKnowledgeOutput:
@@ -502,6 +503,7 @@ class Uc03NarrationAdapter(SuiteAdapter):
             result.case_id for result in results if result.status == "error"
         ]
         metrics: dict[str, Any] = {
+            "retrieval_configuration": retrieval_configuration(get_retrieval_mode()),
             "destination_metrics": destinations,
             "evaluation_issues": issue_groups,
             "benchmark_complete": bool(results)
