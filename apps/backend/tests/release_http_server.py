@@ -35,7 +35,7 @@ from src.agentic.workflows.narration.graph import (
     NarrationDraft,
     NarrationGraph,
 )
-from src.agentic.workflows.plan_chat.contract import PlanChatDecision
+from src.agentic.workflows.plan_chat.contract import PlanTurn
 from src.agentic.workflows.planning.contract import PlannerDraft
 from src.agentic.workflows.planning.graph import get_planner_resources
 from src.app import (
@@ -195,8 +195,8 @@ def create_release_test_app():
                 def structured(self, schema):
                     async def invoke(messages):
                         data = json.loads(messages[1].content)
-                        if schema is PlanChatDecision:
-                            parsed = PlanChatDecision(intent="knowledge")
+                        if schema is PlanTurn:
+                            parsed = PlanTurn(kind="knowledge")
                         elif schema is CitationVerdict:
                             parsed = CitationVerdict(supported=[True] * len(data["claims"]))
                         else:
