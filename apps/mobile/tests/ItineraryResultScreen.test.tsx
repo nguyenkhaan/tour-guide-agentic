@@ -714,6 +714,44 @@ describe("Itinerary save navigation", () => {
     expect(confirmItinerary).not.toHaveBeenCalled();
   });
 
+  it("renders Vietnamese copy and allows confirming a high age_suitability finding", async () => {
+    const confirmItinerary = jest.fn().mockResolvedValue({
+      trip_id: "trip-1",
+      destination_id: "da-lat",
+      version: 3,
+      status: "planned",
+      itinerary_confirmation: "confirmed",
+      itinerary: validFixture.itinerary,
+      validation: validFixture.validation
+    } as TripResponse);
+    const ageReview: TripReviews = {
+      ...highReview,
+      reports: [{
+        reviewer: "safety_reviewer",
+        verdict: "request_changes",
+        findings: [{
+          slot_ref: validFixture.itinerary.days[0].slots[0].slot_id,
+          severity: "high",
+          rule: "age_suitability",
+          message: "Activity has a minimum age limit of 12",
+          suggestion: "Replace with a family-friendly stop"
+        }]
+      }]
+    };
+    renderDraftForSave(createMockTripApi({
+      confirmItinerary,
+      getTripReviews: jest.fn().mockResolvedValue(ageReview)
+    }));
+
+    expect(await screen.findByText("Hoạt động có giới hạn độ tuổi")).toBeTruthy();
+    const ack = await screen.findByTestId("acknowledge-review-findings");
+    expect(screen.getByTestId("confirm-itinerary-button")).toBeDisabled();
+    fireEvent.press(ack);
+    expect(screen.getByTestId("confirm-itinerary-button")).toBeEnabled();
+    fireEvent.press(screen.getByTestId("confirm-itinerary-button"));
+    await waitFor(() => expect(confirmItinerary).toHaveBeenCalledWith("trip-1", 2, true));
+  });
+
   it("keeps known warnings blocked when refreshing the same version loses the review details", async () => {
     const current = {
       trip_id: "trip-1", destination_id: "da-lat", version: 2, status: "draft",
