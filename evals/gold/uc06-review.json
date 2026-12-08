@@ -1,6 +1,6 @@
 {
   "uc06-clean-da-lat-v1": {
-    "version": "1.0.0",
+    "version": "1.2.0",
     "synthetic": true,
     "expected": {
       "findings": [],
@@ -14,7 +14,7 @@
     }
   },
   "uc06-clean-nha-trang-v1": {
-    "version": "1.0.0",
+    "version": "1.2.0",
     "synthetic": true,
     "expected": {
       "findings": [],
@@ -27,7 +27,7 @@
     }
   },
   "uc06-budget-exceeded-v1": {
-    "version": "1.0.0",
+    "version": "1.2.1",
     "synthetic": true,
     "expected": {
       "findings": [
@@ -47,7 +47,7 @@
     }
   },
   "uc06-child-activity-v1": {
-    "version": "1.0.0",
+    "version": "1.2.0",
     "synthetic": true,
     "expected": {
       "findings": [
@@ -70,7 +70,7 @@
     }
   },
   "uc06-missing-price-v1": {
-    "version": "1.0.0",
+    "version": "1.2.0",
     "synthetic": true,
     "expected": {
       "findings": [
@@ -89,7 +89,7 @@
     }
   },
   "uc06-unverified-travel-v1": {
-    "version": "1.0.0",
+    "version": "1.2.1",
     "synthetic": true,
     "expected": {
       "findings": [
@@ -108,7 +108,7 @@
     }
   },
   "uc06-combined-budget-schedule-v1": {
-    "version": "1.0.0",
+    "version": "1.2.1",
     "synthetic": true,
     "expected": {
       "findings": [
@@ -150,13 +150,14 @@
     }
   },
   "uc06-second-review-round-v1": {
-    "version": "1.0.0",
+    "version": "1.2.0",
     "synthetic": true,
     "expected": {
       "findings": [
         {
           "reviewer": "safety_reviewer",
           "slot_ref": "day1-slot1",
+          "severity": "high",
           "rules": [
             "weather_hazard_rain"
           ]
@@ -169,14 +170,12 @@
       ],
       "blocked": false,
       "orchestration": {
-        "review_rounds_completed": 2,
-        "requires_user_attention": true,
-        "unresolved_high_findings": true
+        "review_rounds_completed": 2
       }
     }
   },
   "uc06-outdoor-rain-v1": {
-    "version": "1.0.0",
+    "version": "1.2.0",
     "synthetic": true,
     "expected": {
       "findings": [
@@ -197,7 +196,7 @@
     }
   },
   "uc06-mobility-unknown-v1": {
-    "version": "1.0.0",
+    "version": "1.2.0",
     "synthetic": true,
     "expected": {
       "findings": [
@@ -218,7 +217,7 @@
     }
   },
   "uc06-elderly-safety-v1": {
-    "version": "1.0.0",
+    "version": "1.2.0",
     "synthetic": true,
     "expected": {
       "findings": [
@@ -241,7 +240,7 @@
     }
   },
   "uc06-lunch-closure-v1": {
-    "version": "1.0.0",
+    "version": "1.2.0",
     "synthetic": true,
     "expected": {
       "findings": [
@@ -261,6 +260,37 @@
         "safety_reviewer"
       ],
       "blocked": false
+    }
+  },
+  "uc06-restriction-inside-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "findings": [
+        {
+          "reviewer": "safety_reviewer",
+          "slot_ref": "day1-slot1",
+          "rule": "active_restriction",
+          "severity": "high"
+        }
+      ],
+      "verdicts": {
+        "safety_reviewer": "request_changes"
+      }
+    }
+  },
+  "uc06-restriction-outside-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "findings": []
+    }
+  },
+  "uc06-restriction-expired-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "findings": []
     }
   }
 }

@@ -35,6 +35,7 @@ echo "-> Backend Unit Tests (offline)..."
 uv run --locked python -m unittest tests.test_trace_summary tests.test_agentic_pricing tests.test_trace_workflow_evidence
 uv run --locked python -m unittest tests.test_review_workflow
 uv run --locked python -m unittest tests.test_review_fact_guards
+uv run --locked python -m unittest tests.test_uc06_evidence
 uv run --locked python -m unittest tests.test_memory_dtos
 uv run --locked python -m unittest tests.test_memory_api
 uv run --locked python -m unittest tests.test_memory_proposals

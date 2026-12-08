@@ -494,6 +494,13 @@ export function getActiveViolationsForSlot(
   return violations.filter((v) => v.slot_ref === slotId);
 }
 
+export function getItinerarySlotLabels(days: readonly DayPlanDTO[]): ReadonlyMap<string, string> {
+  return new Map(days.flatMap((day) => day.slots.map((slot, index) => [
+    slot.slot_id,
+    `Ngày ${day.day_number} · ${slot.start_time.slice(0, 5)} · ${slot.poi_name || `Điểm dừng ${index + 1}`}`
+  ] as const)));
+}
+
 export type ToolHealthReport = {
   hasWeatherIssue: boolean;
   unavailableWeatherDays: string[];

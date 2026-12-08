@@ -40,7 +40,13 @@ const ruleCopy: Record<string, Omit<RuleCopy, "Icon">> = {
   weather_hazard_rain: { title: "Dự báo mưa lớn", hint: "Cân nhắc hoạt động trong nhà" },
   weather_hazard_thunderstorm: { title: "Dự báo có dông", hint: "Tránh hoạt động ngoài trời" },
   weather_unavailable: { title: "Chưa có dự báo thời tiết", hint: "Mang theo áo mưa dự phòng" },
-  restricted_area_active: { title: "Khu vực đang hạn chế", hint: "Không nên ghé lúc này" },
+  active_restriction: { title: "Khu vực đang hạn chế", hint: "Chọn một điểm dừng khác hoặc kiểm tra quy định trước khi ghé" },
+  age_suitability: { title: "Hoạt động có giới hạn độ tuổi", hint: "Kiểm tra điều kiện độ tuổi hoặc chọn hoạt động phù hợp hơn cho đoàn" },
+  child_safety: { title: "Hoạt động có thể không phù hợp với trẻ nhỏ", hint: "Cân nhắc đổi sang địa điểm an toàn hơn cho trẻ nhỏ" },
+  elderly_safety: { title: "Hoạt động có thể quá sức với người lớn tuổi", hint: "Cân nhắc đổi sang địa điểm dễ di chuyển hơn" },
+  child_mobility_and_rain_safety: { title: "Hoạt động ngoài trời có thể không phù hợp với trẻ nhỏ khi trời mưa", hint: "Cân nhắc hoạt động trong nhà" },
+  child_steep_terrain_safety: { title: "Địa hình dốc có thể không phù hợp với trẻ nhỏ", hint: "Chọn hoạt động phù hợp hơn với khả năng di chuyển" },
+  restricted_area_active: { title: "Khu vực đang hạn chế", hint: "Chọn một điểm dừng ngoài khu vực hạn chế" },
   restricted_area_unknown: { title: "Chưa rõ tình trạng khu vực", hint: "Nên kiểm tra trước khi đi" },
   invalid_time_window: { title: "Khung giờ chưa hợp lệ", hint: "Chỉnh lại giờ bắt đầu và kết thúc" },
   invalid_slot_time: { title: "Khung giờ chưa hợp lệ", hint: "Chỉnh lại giờ bắt đầu và kết thúc" },
@@ -52,6 +58,9 @@ const ruleCopy: Record<string, Omit<RuleCopy, "Icon">> = {
   pace_distance_exceeded: { title: "Đi bộ quá nhiều trong ngày", hint: "Cân nhắc đi xe giữa các điểm" },
   budget_exceeded: { title: "Vượt ngân sách", hint: "Đổi sang lựa chọn tiết kiệm hơn" },
   budget_incomplete: { title: "Chi phí chưa đầy đủ", hint: "Một số giá chưa được xác minh" },
+  cost_unverified: { title: "Chi phí của điểm dừng chưa xác minh", hint: "Kiểm tra giá trước khi quyết định" },
+  mobility_unverified: { title: "Chưa xác minh điều kiện di chuyển", hint: "Hỏi nơi cung cấp dịch vụ về điều kiện tiếp cận trước khi đi" },
+  route_backtracking: { title: "Tuyến đi có đoạn quay ngược", hint: "Cân nhắc đổi thứ tự các điểm dừng" },
   destination_mismatch: { title: "Địa điểm không thuộc điểm đến", hint: "Thay bằng địa điểm khác" },
   poi_namespace_invalid: { title: "Địa điểm không hợp lệ", hint: "Thay bằng địa điểm khác" },
   duplicate_day: { title: "Ngày bị lặp lại", hint: "Tạo lại lịch trình cho ngày này" },
@@ -74,10 +83,15 @@ const extraRuleIcons: Record<string, LucideIcon> = {
   must_exclude_present: ListX
 };
 
+export function lookupRuleCopy(rule: string): RuleCopy | null {
+  if (!Object.prototype.hasOwnProperty.call(ruleCopy, rule)) return null;
+  return { ...ruleCopy[rule], Icon: ruleIcons[rule] ?? extraRuleIcons[rule] ?? CircleHelp };
+}
+
 export function describeRule(rule: string): RuleCopy {
-  const copy = ruleCopy[rule];
-  if (copy) return { ...copy, Icon: ruleIcons[rule] ?? extraRuleIcons[rule] ?? CircleHelp };
-  return { title: "Cần kiểm tra lại hoạt động này", hint: "Xem chi tiết hoạt động trong lịch trình", Icon: CircleHelp };
+  return lookupRuleCopy(rule) ?? {
+    title: "Cần kiểm tra lại hoạt động này", hint: "Xem chi tiết hoạt động trong lịch trình", Icon: CircleHelp
+  };
 }
 
 export function severityLabel(severity: string | null | undefined): string {

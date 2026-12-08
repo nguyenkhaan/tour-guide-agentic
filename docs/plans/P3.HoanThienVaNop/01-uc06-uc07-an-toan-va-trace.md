@@ -52,19 +52,26 @@ PS3.1.2 chưa được đánh dấu hoàn thành toàn bộ. PS3.1.1 vẫn mở:
 
 ## PS3.1.3 — Frontend: tích hợp màn hình review UC-06 với API thật
 
-- [ ] Hiển thị rõ findings high và yêu cầu người dùng đọc/xác nhận trước khi gửi `acknowledge_high_findings=true` cùng version hiện tại; không tự bật cờ hoặc gọi trạng thái confirmed là an toàn.
+- [x] Hiển thị chi tiết findings high khi trip và phiên bản trong phản hồi review khớp lịch trình đang mở. Chỉ gửi `acknowledge_high_findings=true` khi người dùng đã tích xác nhận. Khi thiếu chi tiết, khóa lưu và cho tải lại. Trạng thái confirmed chỉ ghi nhận quyết định của người dùng.
 
-- [ ] Chuẩn bị ít nhất 10 itinerary sạch/cài 1–2 lỗi.
-- [ ] Đo reviewer recall, precision và false positive.
-- [ ] So sánh tỷ lệ qua validator khi bật/tắt reviewer trên cùng bộ case.
-- [ ] Xác nhận reviewer bắt được ít nhất 75% lỗi cài sẵn.
-- [ ] Tạo màn hình hiển thị verdict/findings từng reviewer theo slot.
-- [ ] Hiển thị rõ trạng thái review thiếu khi một reviewer timeout; không giả `approve`.
-- [ ] Chạy clean approve, high finding, reviewer disagreement, timeout và invalid finding bị server loại qua review API với fixture kiểm soát.
-- [ ] Dùng generated `ReviewReport` type; không gộp findings thành một nhãn làm mất reviewer/slot.
-- [ ] Thêm component test cho hai vòng review và high finding còn lại.
-- [ ] Bấm vào finding chuyển tới đúng ngày và slot theo `slot_ref` trên màn hình lịch trình; nếu `slot_ref` không còn trong lịch hiện tại thì không điều hướng và báo rõ.
-- [ ] Xuất một trace UC-06 thành công đã che dữ liệu vào `docs/traces/`.
+- [x] Chuẩn bị 14 itinerary tổng hợp gồm lịch sạch và lịch cài 1–2 lỗi, chia đều giữa Đà Lạt và Nha Trang.
+- [x] Đo recall, precision và false positive trên bộ fixture với reviewer kiểm soát.
+- [x] So sánh tỷ lệ qua validator khi bật/tắt reviewer trên cùng bộ fixture.
+- [x] Xuất bảng so sánh live theo điểm đến và tổng hợp trên 6 cặp yêu cầu, gồm 5 cặp hoàn chỉnh (6.1.3).
+- [ ] Chuẩn bị bản ghi vùng hạn chế đầu tiên theo D-11 (6.2.1). Đã ghi nguồn chính thức cho bãi biển Trần Phú và POI đối chiếu `nha-trang:poi:011`. Còn chờ ranh giới vùng nước, khoảng hiệu lực và duyệt nguồn.
+- [x] Kiểm thử geofence giả lập (6.2.2). Planner lọc POI, validator chặn slot trong vùng đang hiệu lực và dừng trước review. Ba ca trong vùng, ngoài vùng và hết hiệu lực của suite `uc06-review` đều đạt trong lượt live ngày 03/12/2026.
+- [x] Hiển thị cảnh báo vùng hạn chế và mở đúng điểm dừng (6.2.3). Đã kiểm bằng Playwright trên mobile và tablet cho cả lỗi chặn từ validator lẫn finding `high` từ safety reviewer.
+- [x] Xác nhận reviewer bắt được ít nhất 75% lỗi cài sẵn.
+- [x] Tích hợp `GET /api/trips/{trip_id}/reviews` vào màn lịch trình và hiển thị verdict riêng cho từng reviewer.
+- [x] Hiển thị từng finding với reviewer, mức độ và slot tương ứng, kể cả khi nhiều slot có cùng rule.
+- [x] Hiển thị rõ trạng thái review thiếu khi một reviewer timeout; không giả `approve`.
+- [x] Chạy clean approve, high finding, reviewer disagreement, timeout và invalid finding bị server loại qua review API với fixture kiểm soát.
+- [x] Dùng type sinh từ OpenAPI cho reports và findings của hội đồng review (`ReviewStatusResponse.reports`).
+- [x] Thêm component test cho hai vòng review và high finding còn lại.
+- [x] Bấm vào finding chuyển đúng ngày, cuộn tới slot theo `slot_ref` và làm nổi bật điểm dừng. Nếu slot đã bị xóa, finding hiện thông báo tại chỗ.
+- [x] Xuất trace đã che dữ liệu từ một lượt UC-06 chạy đủ hai vòng và lưu được lịch trình qua API kiểm soát.
+
+Bằng chứng kiểm soát đã có số đo theo địa điểm, kết quả API và trace. Lượt live ngày 04/12/2026 trên bộ 16 ca `uc06-review` đạt 16/16 ca (recall 100%, vượt ngưỡng 75%, 0 lượt ghi thành công); lưu tại [`2026-12-04-uc06-review-acceptance-live.json`](../../../evals/results/baselines/2026-12-04-uc06-review-acceptance-live.json). [Báo cáo UC-06](../../reports/PS3.1.3-uc06-evidence.md)
 
 ## PS3.1.4 — Backend/Data: hoàn thành database và API memory UC-07
 

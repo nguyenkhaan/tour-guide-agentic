@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import {
   ActivityIndicator,
   Modal,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -44,6 +45,7 @@ import type {
   ViolationContract
 } from "../models/itineraryContracts";
 import {
+  getItinerarySlotLabels,
   mergeDestinationPoiSummary,
   toDestinationId,
   tripResponseToItineraryResponse
@@ -63,7 +65,7 @@ import { TripMapScreen, type TripMapStop } from "../components/TripMapScreen";
 import { Badge } from "../../../components/Badge";
 import { IconBadge, toneColor, type IconTone } from "../../../components/IconBadge";
 import { MonoLabel } from "../../../components/MonoLabel";
-import { ReviewSummary } from "../components/ReviewSummary";
+import { findReviewDetails, HighReviewDetails, ReviewSummary } from "../components/ReviewSummary";
 import { TripAlertRow } from "../components/TripAlertRow";
 import { StatusRow } from "../../../components/StatusRow";
 import { ScreenHeader } from "../../../components/ScreenHeader";
@@ -104,13 +106,19 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
   const [activeDayNumber, setActiveDayNumber] = useState<number>(1);
   const [mapOpen, setMapOpen] = useState(route?.params?.initialTab === "map");
   const [saveOpen, setSaveOpen] = useState(false);
-  const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null);
+  const [focusedSlotId, setSelectedSlotId] = useState<string | null>(null);
+  const timelineScroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const selectedTimelineSlot = useRef<ComponentRef<typeof View>>(null);
+  const pendingSlotJump = useRef<{
+    itinerary: ItineraryResponse; day: number; slotId: string; waitForSaveDismiss: boolean;
+  } | null>(null);
   const [selectedDetailContext, setSelectedDetailContext] = useState<{
     poi: PoiDisplayInfo;
     slotId: string | null;
   } | null>(null);
   const [testState, setTestState] = useState<TestState>("ready");
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [reviewReloadFailed, setReviewReloadFailed] = useState(false);
   const hasMatchingDraftItinerary = Boolean(
     draft.itinerary && (!paramTripId || draft.itinerary.trip_id === paramTripId)
   );
@@ -131,15 +139,15 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
   const [confirming, setConfirming] = useState(false);
   const [confirmError, setConfirmError] = useState<string | null>(null);
   const [confirmConflict, setConfirmConflict] = useState(false);
-  const [serverRequiresAcknowledgement, setServerRequiresAcknowledgement] = useState(false);
-  const [acknowledgedVersion, setAcknowledgedVersion] = useState<number | null>(null);
+  const [requiredReview, setRequiredReview] = useState<{ tripId: string; version: number } | null>(null);
+  const [acknowledgedReview, setAcknowledgedReview] = useState<TripReviews | null>(null);
+  const [reviewAttempt, setReviewAttempt] = useState(0);
   const [completedSlotIds, setCompletedSlotIds] = useState<string[]>(
     () => (draft.trip as (TripProfileResponseWithCompletion | null))?.completed_slot_ids ?? []
   );
   const hydratedTripIdRef = useRef<string | null>(null);
   const [loadedTripState, setLoadedTrip] = useState<TripResponse | null>(null);
   const loadedTrip = loadedTripState?.trip_id === tripId ? loadedTripState : null;
-  const [tripReviews, setTripReviews] = useState<TripReviews | null>(null);
   const [tripAlerts, setTripAlerts] = useState<TripAlerts | null>(null);
   const [tripSummary, setTripSummary] = useState<TripSummary | null>(null);
   const [tripStatusState, setTripStatusState] = useState<"idle" | "loading" | "ready" | "unavailable">("idle");
@@ -163,23 +171,58 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     return hasMatchingDraftItinerary ? (draft.itinerary ?? null) : null;
   }, [selectedScenario, destinationId, hasMatchingDraftItinerary, draft.itinerary]);
 
-  const days = useMemo(() => itinerary?.itinerary?.days || [], [itinerary]);
+  const itineraryDays = itinerary?.itinerary?.days;
+  const days = useMemo(() => itineraryDays ?? [], [itineraryDays]);
+  const slotLabels = useMemo(() => getItinerarySlotLabels(days), [days]);
   useEffect(() => {
     if (!selectedScenario && tripId && itinerary && itinerary.trip_id === tripId) {
       const { version } = itinerary;
       setTripVersion((current) => ({ tripId, version: Math.max(current?.tripId === tripId ? current.version : 0, version) }));
     }
   }, [itinerary, selectedScenario, tripId]);
-  const needsAcknowledgement = Boolean(itinerary?.has_high_findings ||
-    tripReviews?.has_high_findings || serverRequiresAcknowledgement);
-  const acknowledged = acknowledgedVersion === itinerary?.version;
+  const itineraryVersion = itinerary?.version;
+  const reviewRequest = useMemo(() => ({
+    tripId, version: itineraryVersion, destinationId, selectedScenario, attempt: reviewAttempt, tripApi
+  }), [tripId, itineraryVersion, destinationId, selectedScenario, reviewAttempt, tripApi]);
+  const [reviewResult, setReviewResult] = useState<{ request: typeof reviewRequest; reviews: TripReviews | null } | null>(null);
+  const fetchedReviews = reviewResult?.request === reviewRequest ? reviewResult.reviews : null;
+  const ownReviews = fetchedReviews?.trip_id === tripId &&
+    fetchedReviews?.destination_id === destinationId ? fetchedReviews : null;
+  const needsItineraryReload = Boolean(itinerary && tripId && (
+    itinerary.trip_id !== tripId ||
+    (ownReviews && ownReviews.version !== itinerary.version) ||
+    (tripVersion !== null && tripVersion > itinerary.version)
+  ));
+  const tripReviews = itinerary?.trip_id === tripId && !needsItineraryReload ? ownReviews : null;
+  const canLoadReviews = Boolean(tripId && itineraryVersion !== undefined && !selectedScenario && tripApi.getTripReviews);
+  const loadingReviews = canLoadReviews && reviewResult?.request !== reviewRequest;
+  const reviewDetails = useMemo(() => findReviewDetails(tripReviews, days), [tripReviews, days]);
+  const highDetails = reviewDetails.filter((detail) => detail.severity === "high");
+  const hasKnownHighFindings = Boolean(itinerary?.has_high_findings || tripReviews?.has_high_findings || highDetails.length);
+  const needsAcknowledgement = hasKnownHighFindings ||
+    (requiredReview !== null && requiredReview.tripId === tripId && requiredReview.version === itineraryVersion);
+  const canAcknowledge = needsAcknowledgement && highDetails.length > 0 &&
+    !confirmConflict && highDetails.every(({ copy, slotLabel }) => copy && slotLabel);
+  const acknowledged = canAcknowledge && tripReviews === acknowledgedReview;
 
   useEffect(() => {
-    setAcknowledgedVersion(null);
-    setServerRequiresAcknowledgement(false);
+    if (!hasKnownHighFindings || !tripId || itineraryVersion === undefined) return;
+    setRequiredReview((current) => current?.tripId === tripId && current.version === itineraryVersion
+      ? current
+      : { tripId, version: itineraryVersion });
+  }, [hasKnownHighFindings, tripId, itineraryVersion]);
+
+  const retryReviews = useCallback(() => {
+    setAcknowledgedReview(null);
+    setReviewAttempt((attempt) => attempt + 1);
+  }, []);
+
+  useEffect(() => {
+    setAcknowledgedReview(null);
     setConfirmConflict(false);
     setConfirmError(null);
-  }, [tripId, itinerary?.version]);
+    setReviewReloadFailed(false);
+  }, [tripId, itineraryVersion]);
 
   const activeDayPlan = useMemo(
     () => days.find((d) => d.day_number === activeDayNumber) || days[0],
@@ -187,6 +230,39 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
   );
 
   const resolvedDayNumber = activeDayPlan?.day_number ?? 1;
+  const selectedSlotId = activeDayPlan?.slots.some((slot) => slot.slot_id === focusedSlotId)
+    ? focusedSlotId
+    : null;
+
+  const scrollToSelectedSlot = useCallback(() => {
+    const target = pendingSlotJump.current;
+    if (!target || target.waitForSaveDismiss || target.itinerary !== itinerary || target.day !== resolvedDayNumber ||
+      target.slotId !== selectedSlotId) return;
+    const scroll = timelineScroll.current;
+    const content = scroll?.getInnerViewRef();
+    if (!scroll || !content) return;
+    selectedTimelineSlot.current?.measureLayout(content, (_x, y) => {
+      if (pendingSlotJump.current !== target || timelineScroll.current !== scroll) return;
+      pendingSlotJump.current = null;
+      scroll.scrollTo({ y: Math.max(0, y - tokens.spacing.sm), animated: true });
+    }, () => {
+      // If the new day's row has not laid out, its onLayout retries the jump.
+    });
+  }, [itinerary, resolvedDayNumber, selectedSlotId]);
+
+  const handleSaveDismiss = () => {
+    const target = pendingSlotJump.current;
+    if (!target?.waitForSaveDismiss) return;
+    target.waitForSaveDismiss = false;
+    scrollToSelectedSlot();
+  };
+
+  useLayoutEffect(() => {
+    if (pendingSlotJump.current && pendingSlotJump.current.itinerary !== itinerary) {
+      pendingSlotJump.current = null;
+    }
+    scrollToSelectedSlot();
+  }, [scrollToSelectedSlot, itinerary]);
 
   useEffect(() => {
     if (days.length === 0) {
@@ -202,8 +278,9 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
   }, [days, activeDayNumber]);
 
   useEffect(() => {
+    pendingSlotJump.current = null;
     setSelectedSlotId(null);
-  }, [resolvedDayNumber, selectedScenario, destinationId]);
+  }, [tripId, selectedScenario, destinationId]);
 
   useEffect(() => {
     if (selectedScenario || !tripId || !tripApi.getTrip) {
@@ -281,34 +358,41 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
   }, [selectedScenario, hasMatchingDraftItinerary, tripId, tripApi, updateDraft]);
 
   useEffect(() => {
+    if (!reviewRequest.tripId || reviewRequest.version === undefined || reviewRequest.selectedScenario || !reviewRequest.tripApi.getTripReviews) return;
+    let cancelled = false;
+    void reviewRequest.tripApi.getTripReviews(reviewRequest.tripId).then(
+      (reviews) => { if (!cancelled) setReviewResult({ request: reviewRequest, reviews }); },
+      () => { if (!cancelled) setReviewResult({ request: reviewRequest, reviews: null }); }
+    );
+    return () => { cancelled = true; };
+  }, [reviewRequest]);
+
+  useEffect(() => {
     if (selectedScenario || !tripId) {
       setTripStatusState("idle");
       return;
     }
-    if (!tripApi.getTripReviews && !tripApi.getTripAlerts && !tripApi.getTripSummary) {
+    if (!tripApi.getTripAlerts && !tripApi.getTripSummary) {
       setTripStatusState("idle");
       return;
     }
     setTripStatusState("loading");
     setTripStatusError(null);
-    setTripReviews(null);
     setTripAlerts(null);
     setTripSummary(null);
-    const reviewRequest = tripApi.getTripReviews ? tripApi.getTripReviews(tripId) : Promise.resolve(null);
     const alertRequest = tripApi.getTripAlerts ? tripApi.getTripAlerts(tripId, "open") : Promise.resolve(null);
     const summaryRequest = tripApi.getTripSummary ? tripApi.getTripSummary(tripId) : Promise.resolve(null);
     let cancelled = false;
-    void Promise.allSettled([reviewRequest, alertRequest, summaryRequest]).then(([review, alerts, summary]) => {
+    void Promise.allSettled([alertRequest, summaryRequest]).then(([alerts, summary]) => {
       if (cancelled) return;
-      if (review.status === "fulfilled" && review.value) setTripReviews(review.value);
       if (alerts.status === "fulfilled" && alerts.value) setTripAlerts(alerts.value);
       if (summary.status === "fulfilled" && summary.value) setTripSummary(summary.value);
-      const rejected = [review, alerts, summary].filter((result) => result.status === "rejected");
+      const rejected = [alerts, summary].filter((result) => result.status === "rejected");
       setTripStatusError(rejected.length ? "Một số trạng thái chưa khả dụng." : null);
       setTripStatusState("ready");
     });
     return () => { cancelled = true; };
-  }, [destinationId, selectedScenario, tripApi, tripId, itinerary?.version]);
+  }, [destinationId, selectedScenario, tripApi, tripId, itineraryDays]);
 
   useEffect(() => {
     setPoiCatalogById({});
@@ -376,11 +460,10 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
 
   useEffect(() => {
     setRoutePathsByKey({});
-    if (!itinerary || !tripApi.getDestinationRoutePaths) {
+    if (!itineraryDays || !tripApi.getDestinationRoutePaths) {
       return;
     }
 
-    const itineraryDays = itinerary.itinerary?.days ?? [];
     const seenLegs = new Set<string>();
     const legs: DestinationRouteLegInput[] = [];
 
@@ -475,25 +558,18 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [destinationId, itinerary, tripApi]);
+  }, [destinationId, itineraryDays, tripApi]);
 
   const activeDate = activeDayPlan?.date ?? null;
-  const embeddedDayWeather: DayWeatherDTO | null = useMemo(() => {
-    if (activeDayPlan?.weather) {
-      return activeDayPlan.weather;
-    }
-    if (activeDate && itinerary?.daily_weather?.[activeDate]) {
-      return itinerary.daily_weather[activeDate];
-    }
-    return null;
-  }, [activeDayPlan, activeDate, itinerary]);
+  const embeddedDayWeather = activeDayPlan?.weather ?? (activeDate ? itinerary?.daily_weather?.[activeDate] : null);
+  const weatherStatus = activeDate ? itinerary?.weather_status?.[activeDate] : null;
 
   useEffect(() => {
     if (
       !activeDate ||
       embeddedDayWeather ||
       !tripApi.getDestinationWeather ||
-      itinerary?.weather_status?.[activeDate] === "unavailable"
+      weatherStatus === "unavailable"
     ) {
       return;
     }
@@ -524,7 +600,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     destinationId,
     embeddedDayWeather,
     fetchedWeatherByKey,
-    itinerary,
+    weatherStatus,
     tripApi
   ]);
 
@@ -554,6 +630,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
   const restrictionReviewSlots = useMemo(() => {
     const slotIds = new Set<string>();
     for (const report of tripReviews?.reports ?? []) {
+      if (report.reviewer !== "safety_reviewer") continue;
       for (const finding of report.findings) {
         if (
           finding.rule === "active_restriction" ||
@@ -589,15 +666,17 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
 
   const dateRangeLabel =
     days.length > 0
-      ? `${formatDate(days[0].date)} — ${formatDate(days[days.length - 1].date)}`
+      ? shortDateRange(days[0].date, days[days.length - 1].date)
       : "";
 
-  const handleRefresh = useCallback(async () => {
+  const handleRefresh = useCallback(async (fromReviewMismatch = false) => {
     if (!tripId || !tripApi.getTrip) {
       setIsRefreshing(false);
       return;
     }
     setIsRefreshing(true);
+    setReviewReloadFailed(false);
+    setAcknowledgedReview(null);
     try {
       const updatedTrip = await tripApi.getTrip(tripId);
       setLoadedTrip(updatedTrip);
@@ -606,7 +685,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
       const updatedItinerary = tripResponseToItineraryResponse(updatedTrip);
       setConfirmConflict(false);
       setConfirmError(null);
-      setAcknowledgedVersion(null);
+      if (updatedItinerary?.version === itineraryVersion) retryReviews();
       updateDraft({
         ...(updatedItinerary ? { itinerary: updatedItinerary } : {}),
         trip: draft.trip?.trip_id === updatedTrip.trip_id
@@ -615,6 +694,11 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
       });
       setTestState("ready");
     } catch (err) {
+      if (fromReviewMismatch && (!(err instanceof ApiClientError) ||
+        ["unavailable", "server", "conflict"].includes(err.kind))) {
+        setReviewReloadFailed(true);
+        return;
+      }
       if (err instanceof ApiClientError) {
         if (err.kind === "unauthorized") setTestState("error_unauthorized");
         else if (err.kind === "conflict") setTestState("error_conflict");
@@ -625,18 +709,18 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     } finally {
       setIsRefreshing(false);
     }
-  }, [tripId, tripApi, updateDraft, draft.trip]);
+  }, [tripId, tripApi, updateDraft, draft.trip, itineraryVersion, retryReviews]);
+
+  const saveBlocked = !tripReviews || itinerary?.validation_status === "invalid" ||
+    confirming || isRefreshing || confirmConflict || needsItineraryReload || (needsAcknowledgement && !acknowledged);
+  const showHighDetails = needsAcknowledgement && !confirmConflict && !needsItineraryReload && highDetails.length > 0;
 
   const handleConfirmItinerary = useCallback(async () => {
-    if (!tripId || !itinerary || itinerary.status !== "draft" || !tripApi.confirmItinerary || confirming) return;
+    if (!tripId || !itinerary || itinerary.status !== "draft" || !tripApi.confirmItinerary || saveBlocked) return;
     setConfirming(true);
     setConfirmError(null);
     try {
-      if (needsAcknowledgement && !acknowledged) {
-        setConfirmError("Hãy đọc các lưu ý và xác nhận trước khi lưu lịch trình.");
-        return;
-      }
-      const confirmedTrip = needsAcknowledgement
+      const confirmedTrip = acknowledged
         ? await tripApi.confirmItinerary(tripId, itinerary.version, true)
         : await tripApi.confirmItinerary(tripId, itinerary.version);
       const confirmedItinerary = tripResponseToItineraryResponse(confirmedTrip);
@@ -650,17 +734,17 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     } catch (err) {
       const clientError = asApiClientError(err);
       if (clientError.kind === "conflict" && clientError.message === "High review findings require explicit acknowledgement") {
-        setServerRequiresAcknowledgement(true);
-        setAcknowledgedVersion(null);
-        setConfirmError("Lịch trình có lưu ý quan trọng cần bạn đọc và xác nhận trước khi lưu.");
+        setRequiredReview({ tripId, version: itinerary.version });
+        retryReviews();
       } else {
+        if (clientError.kind === "conflict") setAcknowledgedReview(null);
         setConfirmConflict(clientError.kind === "conflict");
         setConfirmError(clientError.kind === "conflict" ? "Chưa thể xác nhận bản đang hiển thị. Hãy tải lại lịch trình mới nhất, kiểm tra rồi bấm lưu lại." : "Không thể lưu lịch trình. Hãy thử lại.");
       }
     } finally {
       setConfirming(false);
     }
-  }, [tripId, itinerary, tripApi, confirming, updateDraft, draft.trip, navigation, needsAcknowledgement, acknowledged, activeFooterTab]);
+  }, [tripId, itinerary, tripApi, saveBlocked, confirming, updateDraft, draft.trip, navigation, needsAcknowledgement, acknowledged, activeFooterTab, retryReviews]);
 
   const handleRetryFromError = useCallback(() => {
     setTestState("ready");
@@ -673,8 +757,32 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
   }, [itinerary, selectedScenario, tripId, tripApi.getTrip, handleRefresh]);
 
   const handleSelectSlot = useCallback((slotId: string) => {
+    pendingSlotJump.current = null;
     setSelectedSlotId(slotId);
   }, []);
+
+  const handleSelectDay = (day: number) => {
+    if (day === resolvedDayNumber) return;
+    pendingSlotJump.current = null;
+    setSelectedSlotId(null);
+    setActiveDayNumber(day);
+  };
+
+  const jumpToSlot = (slotId: string) => {
+    const targetDay = days.find((day) => day.slots.some((slot) => slot.slot_id === slotId));
+    if (!targetDay || !itinerary) return;
+    // Web restores focus to the modal's trigger on dismissal, which can scroll the timeline again.
+    // React Native exposes onDismiss on iOS; Android can scroll while the modal closes.
+    const waitForSaveDismiss = saveOpen && (Platform.OS === "web" || Platform.OS === "ios");
+    pendingSlotJump.current = { itinerary, day: targetDay.day_number, slotId, waitForSaveDismiss };
+    setSaveOpen(false);
+    if (targetDay.day_number === resolvedDayNumber && selectedSlotId === slotId) {
+      scrollToSelectedSlot();
+      return;
+    }
+    setActiveDayNumber(targetDay.day_number);
+    setSelectedSlotId(slotId);
+  };
 
   const handleEditSlot = useCallback((slotId: string) => {
     if (!tripId || selectedScenario) return;
@@ -715,11 +823,11 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
         activeDayPlan?.slots.find((s) => s.poi_id === poi.poi_id)?.slot_id ??
         null;
       if (targetSlotId) {
-        setSelectedSlotId(targetSlotId);
+        handleSelectSlot(targetSlotId);
       }
       setSelectedDetailContext(null);
     },
-    [selectedDetailContext, activeDayPlan]
+    [selectedDetailContext, activeDayPlan, handleSelectSlot]
   );
 
   const handleConfirmDeletePlan = useCallback(async () => {
@@ -757,14 +865,18 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     if (!tripId || !itinerary || !tripApi.updateCompletedSlots || completedUpdatingSlotId) return;
     setCompletedUpdatingSlotId(slotId);
     try {
+      const expectedVersion = tripVersion ?? itinerary.version;
       const response = await tripApi.updateCompletedSlots(tripId, {
         completed,
-        expected_version: tripVersion ?? itinerary.version,
+        expected_version: expectedVersion,
         slot_id: slotId
       });
       setCompletedSlotIds(response.completed_slot_ids);
       setTripVersion({ tripId, version: response.version });
-      if (draft.trip?.trip_id === tripId) updateDraft({ trip: { ...draft.trip, version: response.version } });
+      updateDraft({
+        ...(itinerary.version === expectedVersion ? { itinerary: { ...itinerary, version: response.version } } : {}),
+        ...(draft.trip?.trip_id === tripId ? { trip: { ...draft.trip, version: response.version } } : {})
+      });
     } catch (error) {
       setTripStatusError(asApiClientError(error).kind === "conflict" ? "Lịch trình đã thay đổi. Hãy tải lại trước khi cập nhật điểm đã đi." : "Chưa cập nhật được điểm đã đi. Hãy thử lại.");
     } finally {
@@ -811,15 +923,16 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
       });
       setLoadedTrip(updatedTrip);
       setTripVersion({ tripId, version: updatedTrip.version });
-      if (draftTrip?.trip_id === updatedTrip.trip_id) {
-        updateDraft({
-          trip: {
-            ...draftTrip,
-            title: updatedTrip.title,
-            version: updatedTrip.version
-          }
-        });
-      }
+      // Renaming advances the version even though the displayed itinerary is unchanged.
+      const updatedItinerary = itinerary?.trip_id === updatedTrip.trip_id && itinerary.version === expectedVersion
+        ? { ...itinerary, version: updatedTrip.version }
+        : tripResponseToItineraryResponse(updatedTrip);
+      updateDraft({
+        ...(updatedItinerary ? { itinerary: updatedItinerary } : {}),
+        ...(draftTrip?.trip_id === updatedTrip.trip_id
+          ? { trip: { ...draftTrip, title: updatedTrip.title, version: updatedTrip.version } }
+          : {})
+      });
       setIsEditingTitle(false);
       setEditingTitle("");
     } catch (err) {
@@ -840,7 +953,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     draftTrip,
     editingTitle,
     isSavingTitle,
-    itinerary?.version,
+    itinerary,
     loadedTrip?.version,
     tripApi,
     tripId,
@@ -946,6 +1059,17 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     message: v.message,
     suggestion: v.suggestion ?? null
   }));
+  const blockedByRestriction = itinerary.validation_status === "invalid" &&
+    violations.some((v) => v.rule === "restricted_area_active" && v.severity === "error");
+  const waitingForRestrictionFix = blockedByRestriction && (!tripReviews || tripReviews.review_round === 0);
+  const validationBanner = <ViolationBanner
+    onSelectSlot={jumpToSlot} plannerRoundsExhausted={itinerary.planner_rounds >= 4}
+    plannerRoundsUsed={itinerary.planner_rounds} slotLabels={slotLabels}
+    validationStatus={itinerary.validation_status} violations={violations}
+  />;
+  const restrictionReviewStatus = <StatusRow
+    label="Cần đổi điểm dừng trước khi hội đồng kiểm tra lịch trình." variant="danger"
+  />;
 
   const isWeatherAvailable = Boolean(
     activeDayPlan && itinerary.weather_status?.[activeDayPlan.date] === "available"
@@ -1042,6 +1166,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     <SafeAreaView edges={["top", "bottom"]} style={styles.root} testID="itinerary-result-screen">
       <View style={styles.body}>
         <ScrollView
+          ref={timelineScroll}
           contentContainerStyle={styles.scrollContent}
           refreshControl={<RefreshControl onRefresh={() => void handleRefresh()} refreshing={isRefreshing} />}
           style={styles.scrollBody}
@@ -1052,7 +1177,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
               <ChevronLeft color={tokens.color.ink} size={22} strokeWidth={1.9} />
             </Pressable>
             <View style={styles.navTitles}>
-              {dateRangeLabel ? <MonoLabel style={styles.dateSubtitle}>{shortDateRange(days[0].date, days[days.length - 1].date)}</MonoLabel> : null}
+              {dateRangeLabel ? <MonoLabel style={styles.dateSubtitle}>{dateRangeLabel}</MonoLabel> : null}
               {titleNode}
               {isEditingTitle && titleEditError ? <Text style={styles.titleEditError}>{titleEditError}</Text> : null}
             </View>
@@ -1069,7 +1194,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
               {availableDays.map((day) => {
                 const active = day.dayNumber === resolvedDayNumber;
                 return (
-                  <Pressable accessibilityLabel={day.dateLabel} accessibilityRole="tab" accessibilityState={{ selected: active }} key={day.dayNumber} onPress={() => setActiveDayNumber(day.dayNumber)} style={[styles.dayTab, active && styles.dayTabActive]} testID={`day-tab-${day.dayNumber}`}>
+                  <Pressable accessibilityLabel={day.dateLabel} accessibilityRole="tab" accessibilityState={{ selected: active }} key={day.dayNumber} onPress={() => handleSelectDay(day.dayNumber)} style={[styles.dayTab, active && styles.dayTabActive]} testID={`day-tab-${day.dayNumber}`}>
                     <MonoLabel style={styles.dayTabLabel}>Ngày</MonoLabel>
                     <Text style={[styles.dayTabNumber, active && styles.dayTabNumberActive]}>{String(day.dayNumber).padStart(2, "0")}</Text>
                   </Pressable>
@@ -1101,17 +1226,34 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
               <View style={styles.draftIcon}><ShieldCheck color={tokens.color.lime} size={21} strokeWidth={1.9} /></View>
               <View style={styles.draftCopy}>
                 <Text style={styles.draftTitle}>Bản nháp · chưa lưu</Text>
-                <Text style={styles.draftText}>Xem lưu ý của 3 người kiểm tra rồi lưu lịch trình.</Text>
+                <Text style={styles.draftText}>{blockedByRestriction
+                  ? "Đổi các điểm dừng trong vùng hạn chế trước khi lưu."
+                  : "Xem lưu ý của 3 người kiểm tra rồi lưu lịch trình."}</Text>
               </View>
               <ChevronRight color={tokens.color.lime} size={22} strokeWidth={1.9} />
             </Pressable>
           ) : null}
+          {blockedByRestriction ? <View style={styles.gapTop}>{validationBanner}</View> : null}
+          {waitingForRestrictionFix ? <View style={styles.gapTop}>{restrictionReviewStatus}</View> : null}
 
-          {tripStatusState === "loading" ? <View style={styles.gapTop}><StatusRow label="Đang cập nhật trạng thái chuyến đi" variant="info" /></View> : null}
-          {tripStatusError ? <View style={styles.gapTop}><StatusRow label={tripStatusError} consequence="Bạn vẫn có thể xem lịch trình" /></View> : null}
-          {tripSummary?.is_stale ? <View style={styles.gapTop}><StatusRow label="Tóm tắt chuyến đi chưa cập nhật" consequence="Lịch trình hiện tại vẫn là nguồn chính" /></View> : null}
+          {tripStatusState === "loading" || loadingReviews ? <View style={styles.gapTop}><StatusRow label="Đang cập nhật trạng thái chuyến đi" variant="info" /></View> : null}
+          {tripStatusError || (canLoadReviews && !loadingReviews && !ownReviews) ? (
+            <View style={styles.gapTop}><StatusRow label={tripStatusError ?? "Một số trạng thái chưa khả dụng."} consequence="Bạn vẫn có thể xem lịch trình" /></View>
+          ) : null}
+          {tripSummary && (tripSummary.is_stale || tripSummary.generated_from_version < (tripVersion ?? itinerary.version)) ? <View style={styles.gapTop}><StatusRow label="Tóm tắt chuyến đi chưa cập nhật" consequence="Lịch trình hiện tại vẫn là nguồn chính" /></View> : null}
           {tripAlerts?.items.map((alert: TripAlert) => <View key={alert.trip_alert_id} style={styles.gapTop}><TripAlertRow alert={alert} onResolve={handleResolveTripAlert} resolving={resolvingAlertId === alert.trip_alert_id} /></View>)}
-          {!isDraft && tripReviews ? <View style={styles.gapTop}><ReviewSummary onSelectSlot={handleSelectSlot} reviews={tripReviews} /></View> : null}
+          {!isDraft && !selectedScenario && needsItineraryReload ? (
+            <View style={styles.gapTop}>
+              <StatusRow label="Kết quả kiểm tra và lịch trình chưa khớp phiên bản." />
+              {reviewReloadFailed ? <StatusRow label="Chưa tải được lịch trình mới nhất. Hãy thử lại." variant="danger" /> : null}
+              {tripApi.getTrip ? <AppButton label="Tải lại lịch trình mới nhất" loading={isRefreshing}
+                onPress={() => void handleRefresh(true)} testID="reload-reviewed-itinerary" variant="outline" /> : null}
+            </View>
+          ) : null}
+          {!isDraft && canLoadReviews && !loadingReviews && !ownReviews && !needsItineraryReload ? (
+            <AppButton label="Tải lại kết quả kiểm tra" onPress={retryReviews} variant="outline" />
+          ) : null}
+          {!isDraft && tripReviews && !waitingForRestrictionFix ? <View style={styles.gapTop}><ReviewSummary details={reviewDetails} onSelectSlot={jumpToSlot} reviews={tripReviews} /></View> : null}
           {showWeatherBanner ? <View style={styles.gapTop}><WeatherAndToolBanner dayWeather={resolvedDayWeather} destinationName={destinationNameVi} routingNotice={routingNotice} weather={weatherDayInfo} /></View> : null}
 
           {/* `.tl` timeline: time header, stop card, transit line */}
@@ -1169,23 +1311,30 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
                       </Pressable>
                     ) : null}
                   </View>
-                  <TimelineSlotCard
-                    hasRestrictionFinding={restrictionReviewSlots.has(slot.slot_id)}
-                    isCompleted={isCompleted}
-                    isSelected={isSlotSelected}
-                    onEdit={canEdit ? handleEditSlot : undefined}
-                    onOpenDetail={(detailPoi) => setSelectedDetailContext({ poi: detailPoi, slotId: slot.slot_id })}
-                    orderNumber={index + 1}
-                    poi={poi}
-                    slot={slotContract}
-                    violations={violations}
-                  />
+                  <View
+                    collapsable={!isSlotSelected}
+                    onLayout={isSlotSelected ? scrollToSelectedSlot : undefined}
+                    ref={isSlotSelected ? selectedTimelineSlot : undefined}
+                    testID={isSlotSelected ? "selected-timeline-slot-row" : undefined}
+                  >
+                    <TimelineSlotCard
+                      hasRestrictionFinding={restrictionReviewSlots.has(slot.slot_id)}
+                      isCompleted={isCompleted}
+                      isSelected={isSlotSelected}
+                      onEdit={canEdit ? handleEditSlot : undefined}
+                      onOpenDetail={(detailPoi) => setSelectedDetailContext({ poi: detailPoi, slotId: slot.slot_id })}
+                      orderNumber={index + 1}
+                      poi={poi}
+                      slot={slotContract}
+                      violations={violations}
+                    />
+                  </View>
                 </View>
               );
             })}
           </View>
 
-          {!isDraft ? <ViolationBanner defaultExpanded={false} onSelectSlot={handleSelectSlot} plannerRoundsExhausted={itinerary.planner_rounds >= 4} plannerRoundsUsed={itinerary.planner_rounds} validationStatus={itinerary.validation_status} violations={violations} /> : null}
+          {!isDraft && !blockedByRestriction ? validationBanner : null}
 
           {canEdit ? (
             <>
@@ -1229,7 +1378,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
       ) : null}
 
       {/* 13-luu-lich-trinh-3-nguoi-kiem-tra */}
-      <Modal animationType="slide" onRequestClose={() => setSaveOpen(false)} presentationStyle="fullScreen" visible={saveOpen && isDraft}>
+      <Modal animationType="slide" onDismiss={handleSaveDismiss} onRequestClose={() => setSaveOpen(false)} presentationStyle="fullScreen" visible={saveOpen && isDraft}>
         <SafeAreaView edges={["top", "bottom"]} style={styles.root} testID="save-itinerary-screen">
           <ScrollView contentContainerStyle={styles.scrollContent}>
             <View style={styles.topNav}>
@@ -1241,23 +1390,53 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
                 <Text style={styles.destinationTitle}>Lưu lịch trình</Text>
               </View>
             </View>
-            <Text style={styles.saveHeadline}><Text style={styles.saveHeadlineBold}>3 người kiểm tra</Text>{"\n"}đã đọc lịch trình</Text>
-            <Text style={styles.saveLead}>Hãy đọc các lưu ý và xác nhận trước khi lưu.</Text>
-            <SaveStats reviews={tripReviews} dayCount={days.length} />
+            <Text style={styles.saveHeadline}>Kết quả kiểm tra lịch trình</Text>
+            <Text style={styles.saveLead}>{blockedByRestriction
+              ? "Lịch trình chỉ lưu được sau khi đổi các điểm dừng trong vùng hạn chế."
+              : "Hãy đọc các lưu ý và xác nhận trước khi lưu."}</Text>
+            {waitingForRestrictionFix ? restrictionReviewStatus : tripReviews ? <SaveStats reviews={tripReviews} dayCount={days.length} /> :
+              loadingReviews ? <StatusRow label="Đang tải kết quả kiểm tra lịch trình" variant="info" /> :
+              !needsItineraryReload ? <View>
+                <StatusRow label="Không thể tải kết quả kiểm tra cho lịch trình này." variant="danger" />
+                {canLoadReviews ? <AppButton label="Tải lại kết quả kiểm tra" onPress={retryReviews}
+                  testID="reload-review-before-confirm" variant="outline" /> : null}
+              </View> : null}
             <View style={styles.findings}>
-              {tripReviews ? <ReviewSummary onSelectSlot={(slotId) => { setSaveOpen(false); handleSelectSlot(slotId); }} reviews={tripReviews} /> : null}
-              <ViolationBanner defaultExpanded onSelectSlot={(slotId) => { setSaveOpen(false); handleSelectSlot(slotId); }} plannerRoundsExhausted={itinerary.planner_rounds >= 4} plannerRoundsUsed={itinerary.planner_rounds} validationStatus={itinerary.validation_status} violations={violations} />
+              {tripReviews && !waitingForRestrictionFix ? <ReviewSummary details={reviewDetails} highDetailsShownSeparately={showHighDetails} onSelectSlot={jumpToSlot} reviews={tripReviews} /> : null}
+              <ViolationBanner defaultExpanded onSelectSlot={jumpToSlot} plannerRoundsExhausted={itinerary.planner_rounds >= 4}
+                plannerRoundsUsed={itinerary.planner_rounds} slotLabels={slotLabels} validationStatus={itinerary.validation_status} violations={violations} />
             </View>
             {confirmError ? <Text style={styles.deleteErrorText}>{confirmError}</Text> : null}
-            {needsAcknowledgement ? (
-              <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: acknowledged }} onPress={() => setAcknowledgedVersion(acknowledged ? null : itinerary.version)} style={[styles.ackOption, acknowledged && styles.ackOptionOn]} testID="acknowledge-review-findings">
-                <View style={[styles.ackRadio, acknowledged && styles.ackRadioOn]}>{acknowledged ? <Check color={tokens.color.lime} size={14} strokeWidth={2.4} /> : null}</View>
-                <Text style={styles.ackText}>Tôi đã đọc lưu ý mức cao</Text>
-              </Pressable>
+            {needsItineraryReload ? (
+              <StatusRow label="Kết quả kiểm tra và lịch trình chưa khớp." consequence="Tải lịch trình mới nhất để tiếp tục" />
             ) : null}
-            {confirmConflict && tripApi.getTrip ? <AppButton label="Tải lại lịch trình mới nhất" loading={isRefreshing} onPress={() => void handleRefresh()} style={styles.gapTop} testID="reload-itinerary-before-confirm" variant="outline" /> : null}
+            {needsAcknowledgement && !confirmConflict && !needsItineraryReload ? (
+              <View style={styles.findings}>
+                {showHighDetails ? <HighReviewDetails details={highDetails} onSelectSlot={jumpToSlot} /> : null}
+                {canAcknowledge ? (
+                  <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: acknowledged, disabled: confirming || isRefreshing }}
+                    disabled={confirming || isRefreshing} onPress={() => setAcknowledgedReview(acknowledged ? null : tripReviews)}
+                    style={[styles.ackOption, acknowledged && styles.ackOptionOn]} testID="acknowledge-review-findings">
+                    <View style={[styles.ackRadio, acknowledged && styles.ackRadioOn]}>{acknowledged ? <Check color={tokens.color.lime} size={14} strokeWidth={2.4} /> : null}</View>
+                    <Text style={styles.ackText}>Tôi đã đọc các cảnh báo mức cao và đồng ý lưu lịch trình này.</Text>
+                  </Pressable>
+                ) : (
+                  tripReviews ? <>
+                    <StatusRow label="Chưa có đủ chi tiết các cảnh báo mức cao để xác nhận." variant="danger" />
+                    <AppButton label="Tải lại kết quả kiểm tra" onPress={retryReviews}
+                      testID="reload-review-before-confirm" variant="outline" />
+                    <AppButton label="Tối ưu lại lịch" onPress={() => {
+                      if (!tripId) return;
+                      setSaveOpen(false);
+                      navigation.navigate("ItineraryEdit", { tripId, initialMode: "replan" });
+                    }} testID="replan-before-confirm" variant="outline" />
+                  </> : null
+                )}
+              </View>
+            ) : null}
+            {(confirmConflict || needsItineraryReload) && tripApi.getTrip ? <AppButton label="Tải lại lịch trình mới nhất" loading={isRefreshing} onPress={() => void handleRefresh()} style={styles.gapTop} testID="reload-itinerary-before-confirm" variant="outline" /> : null}
             <AppButton
-              disabled={confirming || itinerary.validation_status === "invalid" || (needsAcknowledgement && !acknowledged)}
+              disabled={saveBlocked}
               label="Lưu lịch trình"
               loading={confirming}
               onPress={() => void handleConfirmItinerary()}
@@ -1323,14 +1502,15 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
 }
 
 /** Stat grid of 13-luu-lich-trinh: worst finding per reviewer plus trip length; unknown stays explicit. */
-function SaveStats({ reviews, dayCount }: { reviews: TripReviews | null; dayCount: number }) {
+function SaveStats({ reviews, dayCount }: { reviews: TripReviews; dayCount: number }) {
   const label = (key: TripReviews["reports"][number]["reviewer"]) => {
     const report = reviews?.reports.find((item) => item.reviewer === key);
-    if (!report) return "Chưa có kết quả";
+    if (!report || reviews?.missing_reviewers.includes(key)) return "Chưa nhận được kết quả";
     const findings = report.findings;
     const high = findings.filter((item) => item.severity === "high").length;
     const medium = findings.filter((item) => item.severity === "medium").length;
-    return high ? `${high} cao` : medium ? `${medium} vừa` : findings.length ? `${findings.length} thấp` : "Đạt";
+    return high ? `${high} cao` : medium ? `${medium} vừa` : findings.length ? `${findings.length} thấp`
+      : report.verdict === "approve" ? "Đạt" : "Cần điều chỉnh";
   };
   return (
     <View style={styles.statGrid}>
@@ -1387,13 +1567,3 @@ function longDateLabel(iso: string): string {
   const [, m, d] = iso.split("-");
   return `${WEEKDAYS[date.getDay()]}, ${d}/${m}`;
 }
-
-function formatDate(isoDate: string): string {
-  if (!isoDate) return "";
-  const parts = isoDate.split("-");
-  if (parts.length === 3) {
-    return `${parts[2]}/${parts[1]}/${parts[0]}`;
-  }
-  return isoDate;
-}
-

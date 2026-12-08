@@ -121,6 +121,7 @@ class AgentToolRegistry:
             knowledge=knowledge,
             travel=self._travel,
             session=self._session,
+            restricted_area=self._restricted_area,
             booking=self._booking,
             memory=self._memory,
         )
@@ -135,6 +136,8 @@ class AgentToolRegistry:
         session: AsyncSession | None = None,
         booking: BookingToolSet | None = None,
         memory: MemoryToolSet | None = None,
+        *,
+        restricted_area: CheckRestrictedAreaTool | None = None,
     ) -> None:
         self._destinations = destinations
         self._poi = poi
@@ -142,7 +145,7 @@ class AgentToolRegistry:
         self._knowledge = knowledge
         self._get_poi = GetPoiTool(destinations)
         self._opening_hours = GetOpeningHoursTool(destinations)
-        self._restricted_area = CheckRestrictedAreaTool(destinations)
+        self._restricted_area = restricted_area or CheckRestrictedAreaTool(destinations)
         self._travel = travel
         self._session = session
         memory_service = (
@@ -175,6 +178,7 @@ class AgentToolRegistry:
             knowledge=self._knowledge,
             travel=self._travel,
             session=self._session,
+            restricted_area=self._restricted_area,
             booking=booking,
             memory=self._memory,
         )
@@ -188,6 +192,7 @@ class AgentToolRegistry:
             knowledge=self._knowledge,
             travel=self._travel,
             session=self._session,
+            restricted_area=self._restricted_area,
             booking=self._booking,
             memory=memory,
         )
