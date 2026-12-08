@@ -150,3 +150,5 @@ Test tối thiểu gồm unit cho schema/validator/permission, integration cho w
 
 Xem [danh sách quyết định](decisions.md). D-12 chỉ ghi các lệnh đã chạy thành công; dev/lint/eval/build vẫn chưa xác định cho đến khi phần triển khai tương ứng sẵn sàng.
 
+<!-- UC-03 retrieval experiment approved 07/12/2026 -->
+UC-03 hỗ trợ hai cấu hình retrieval: `RAG_RETRIEVAL_MODE=dense` mặc định giữ baseline và `hybrid_bm25_rrf` kết hợp dense/BM25 bằng RRF, trả cùng top 5 và giữ nguyên generation/citation checker. Chỉ chọn cấu hình trong tiến trình muốn chạy; không đổi corpus, provider, API hoặc ngưỡng benchmark. Chi tiết và giới hạn tại [thiết kế RAG](../design/rag.md#hai-cấu-hình-retrieval-uc-03).

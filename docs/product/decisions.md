@@ -365,3 +365,7 @@ Scorer 2.2 tách kiểm chứng grounding (không đọc expected facts) khỏi 
 khóa độ dài schema theo từng case và sửa hiển thị UTF-8 CLI Windows. Không sửa gold
 để khớp output, không sinh lại case lỗi chất lượng để lấy điểm tốt hơn; chấm lại output
 đã lưu và thử lại lỗi dịch vụ phải ghi nguồn/provenance rõ ràng.
+
+### UC-03 — Cấu hình 2: BM25 + RRF (07/12/2026)
+
+Theo yêu cầu người dùng, bổ sung hybrid retrieval có thể chọn bằng `RAG_RETRIEVAL_MODE=hybrid_bm25_rrf`; mặc định `dense` giữ cấu hình 1. Cấu hình 2 lấy tối đa 20 dense candidates và 20 BM25 candidates rồi gộp theo chunk_id bằng tổng 1/(60 + rank), trả tối đa 5 hit. BM25 dùng k1=1.5, b=0.75, token Unicode bỏ dấu và chữ thường trên title + text. BM25 đọc đúng payload trong collection Qdrant đang dùng, có cùng filter destination/POI và validation như dense; không dùng gold hoặc nguồn local thay thế, không ghi Qdrant hay embedding lại corpus. Không thêm dependency, provider, tool permission, API DTO hoặc migration. Generation, prompt, guardrail, checker, fixture/gold và ngưỡng eval giữ nguyên. Báo cáo ghi cấu hình retrieval và so với baseline đã chạy; không cam kết chất lượng tăng hoặc chỉnh scorer để đạt điểm.

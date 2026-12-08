@@ -3,6 +3,8 @@ from dataclasses import dataclass
 
 from dotenv import load_dotenv
 
+from src.agentic.tools.retrieve_knowledge.hybrid import get_retrieval_mode
+
 load_dotenv()
 
 
@@ -17,6 +19,7 @@ class Settings:
     qdrant_api_key: str | None = None
     qdrant_collection_name: str = "narration_uc03_v1"
     qdrant_collection_version: str = "v1"
+    rag_retrieval_mode: str = "dense"
     test_database_url: str | None = None
     test_db_schema: str = "integration_test"
     app_env: str = "development"
@@ -220,6 +223,7 @@ def get_settings() -> Settings:
         qdrant_api_key=os.getenv("QDRANT_API_KEY") or None,
         qdrant_collection_name=get_env_var("QDRANT_COLLECTION_NAME", "narration_uc03_v1"),
         qdrant_collection_version=get_env_var("QDRANT_COLLECTION_VERSION", "v1"),
+        rag_retrieval_mode=get_retrieval_mode(),
         app_env=os.getenv("APP_ENV") or os.getenv("ENVIRONMENT") or "development",
         storage_provider=get_env_var("STORAGE_PROVIDER", "minio"),
         storage_endpoint_url=get_env_var("STORAGE_ENDPOINT_URL", "http://localhost:9000"),

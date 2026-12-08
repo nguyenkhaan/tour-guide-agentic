@@ -28,6 +28,7 @@ from src.agentic.tools.retrieve_knowledge.contract import (
     KnowledgeHit,
     RetrieveKnowledgeOutput,
 )
+from src.agentic.tools.retrieve_knowledge.hybrid import get_retrieval_mode, retrieval_configuration
 from src.agentic.trace.events import TraceEvent
 from src.agentic.workflows.narration.graph import NO_ANSWER, NarrationGraph
 from src.modules.narration.narration_dependency import narration_graph
@@ -506,6 +507,7 @@ class Uc03NarrationAdapter(SuiteAdapter):
             result.case_id for result in results if result.status == "error"
         ]
         metrics: dict[str, Any] = {
+            "retrieval_configuration": retrieval_configuration(get_retrieval_mode()),
             "destination_metrics": destinations,
             "evaluation_issues": issue_groups,
             "benchmark_complete": bool(results)

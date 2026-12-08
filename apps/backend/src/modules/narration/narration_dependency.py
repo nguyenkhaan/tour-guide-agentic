@@ -42,6 +42,7 @@ async def narration_graph(
                 client,
                 collection_name=settings.qdrant_collection_name,
                 collection_version=settings.qdrant_collection_version,
+                retrieval_mode=settings.rag_retrieval_mode,
             )
             tools = AgentToolRegistry(
                 destinations,
