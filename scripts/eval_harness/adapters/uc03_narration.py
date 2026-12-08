@@ -12,7 +12,9 @@ from pydantic import HttpUrl
 from eval_harness.adapters.base import SuiteAdapter
 from eval_harness.adapters.uc03_observation import ObservedNarrationGraph
 from eval_harness.adapters.uc03_scoring import (
+    SCORER_VERSION,
     Assessment,
+    AssessmentError,
     assess_answer,
     corpus_fingerprint,
     matches,
@@ -317,11 +319,17 @@ class Uc03NarrationAdapter(SuiteAdapter):
         assessment = None
         judge_metadata: dict[str, Any] = {}
         judge_error = None
+        judge_error_details = None
         if runnable:
             try:
                 assessment, judge_metadata = self._judge(case, actual, expected)
             except Exception as error:
                 judge_error = type(error).__name__
+                judge_error_details = (
+                    error.details
+                    if isinstance(error, AssessmentError)
+                    else {"stage": "assessment", "code": "unexpected_error"}
+                )
         if judge_error:
             return ["assessment_unavailable"], {
                 "answerable": answerable,
@@ -334,6 +342,7 @@ class Uc03NarrationAdapter(SuiteAdapter):
                 "raw_retrievals": actual.get("raw_retrievals", []),
                 "generation_context": actual.get("generation_context", hits),
                 "judge_error": judge_error,
+                "judge_error_details": judge_error_details,
                 "recall_at_5": recall5,
                 "precision_at_5": precision,
                 "mrr_at_5": mrr,
@@ -574,7 +583,7 @@ class Uc03NarrationAdapter(SuiteAdapter):
             else None
         )
         metrics["evaluation_protocol"] = {
-            "scorer_version": "uc03-2.3.1",
+            "scorer_version": SCORER_VERSION,
             "recall_definition": "any annotated hit in filtered top5 per POI; unchanged",
             "fixture_version": "2.0.0",
             "fixture_sha256": hashlib.sha256(self.spec.fixture.read_bytes()).hexdigest(),

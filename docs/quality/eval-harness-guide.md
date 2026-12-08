@@ -473,3 +473,23 @@ Scorer 2.3.1 giữ Recall@5, Precision@5 và MRR@5 ở mức case khi retrieval 
 được quan sát thành công nhưng generation hoặc checker thất bại. Case vẫn là
 `execution_error`, các chỉ số câu trả lời chưa đo vẫn là null và benchmark chưa
 hoàn tất; không so baseline khác phiên bản scorer.
+
+### Scorer 2.4.0 — Chẩn đoán và sửa excerpt (lịch sử)
+
+Phiên bản `uc03-2.4.0` giữ fixture/gold/ngưỡng, retrieval và production graph. Grounding không chấm expected facts; completeness đọc đầy đủ attribution/contrast và chấp nhận diễn đạt tương đương, nhưng không suy ra ý phủ định từ việc không đề cập. Không có ngoại lệ dành riêng cho case 10.
+
+- `judge_error_details` ghi `stage` (`grounding`, `completeness`, `excerpts`), `code`, `attempts`, `invalid_indices` (zero-based), `model_error_code`; lỗi bất ngờ chỉ ghi `assessment/unexpected_error`. Không lưu message gốc hoặc payload provider.
+- Quyết định fact hợp lệ được khóa. Excerpt của item True không nằm trong answer có tối đa một lượt sửa chỉ trả `answer_spans`, không có boolean và không đọc gold. Chỉ thay excerpt lỗi; giữ excerpt hợp lệ và item False. Vẫn lỗi sau sửa → `assessment_error`, không đổi thành False hoặc PASS. Lỗi schema `invalid_data` của completeness được thử lại tối đa một lần trước khi có quyết định hợp lệ.
+- `attempts` ở completeness là số lượt gọi chấm fact; ở excerpts, 2 nghĩa là excerpt ban đầu và một lượt sửa. `excerpt_format_corrections` ghi số lượt sửa đã thực hiện ở kết quả chấm thành công. Không thay retry/timeout của model production.
+- Report 2.3.1 được giữ nguyên. Kiểm tra nhất quán bằng answer/evidence đã lưu, ghi source report, run_id và hash input cố định; cùng scorer 2.4.0 cho ba cấu hình. Review tập con không phải benchmark PASS 36/36. Không trộn case chấm bằng hai protocol để công bố kết quả mới.
+
+JSON trong `evals/results/` là artifact local trừ `baselines/`; dùng đường dẫn dạng chữ thay cho link GitHub tới file không commit. Cấu hình 3 đang thử nghiệm: 35/36 không đồng nghĩa suite PASS hoặc hoàn thành release gate.
+
+### Scorer 2.5.0 — Chọn đoạn nguyên văn bằng ID (hiện hành)
+
+Giữ nguyên rubric nội dung của 2.4.0, fixture/gold/ngưỡng và pipeline production. Eval đánh số các dòng không rỗng của answer, lưu offsets Unicode (start/end) vào bản gốc và đưa `answer_segments` cho judge completeness. Model trả `facts_correct` và `supporting_segment_ids`, không tự chép excerpt. Code lấy nguyên văn từ answer theo offsets để tạo `fact_answer_spans`.
+
+- True phải có ID hỗ trợ; False có danh sách rỗng. ID là số nguyên strict, nằm trong phạm vi và không trùng; chỉ trỏ tới citation không được tính là phát biểu thực tế. Nhiều đoạn có thể hỗ trợ một fact ghép. ID chỉ bảo đảm nguồn trích, không chứng minh fact đúng về ngữ nghĩa.
+- ID không hợp lệ có tối đa một lượt sửa ID, schema không có boolean, không đọc gold; giữ các quyết định fact và lựa chọn hợp lệ. Vẫn sai → `segment_selection/invalid_segment_selection`, không tự cho PASS. False hợp lệ không được chấm lại để tìm True.
+- Metadata thêm `fact_segment_ids`, `answer_segment_offsets` và `segment_id_corrections`. Không thay generation, checker production hoặc retry dịch vụ production.
+- Chấm lại toàn bộ output của ba report thực thi đầy đủ bằng cùng scorer; giữ nguyên answer, citation, evidence, rank và report nguồn. JSON mới có `mode=frozen_regrade`, provenance source/hash/run_id và ghi rõ latency/token/cost production được lấy từ lần chạy nguồn. Không gọi lại retrieval/generation; chi phí judge mới nằm trong `scores.judge`. Đây là đánh giá lại output cố định, không phải một lượt chạy live mới.

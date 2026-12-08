@@ -376,4 +376,13 @@ Người dùng duyệt `hybrid_bm25_rrf_rerank`: giữ dense top 20, BM25 top 20
 
 ### D-12 — Lệnh bổ sung cho reranker GPU UC-03 (07/12/2026)
 
+
 Đã chạy thành công từ `apps/backend`: `uv sync --locked --extra rerank-gpu` và `uv run --locked --extra rerank-gpu python -m scripts.prepare_reranker --download`. Lệnh chuẩn bị chỉ tải revision safetensors cố định vào cache Hugging Face ngoài repo và nạp lên GPU để kiểm tra, không gọi embedding/Qdrant/LLM. Bỏ `--download` để chỉ kiểm tra cache/CUDA sẵn có. Khi dùng cấu hình 3, các lệnh `uv run` cần thêm `--extra rerank-gpu` để giữ dependency GPU; chế độ mặc định `uv sync`/`uv run` không cài extra này. Chọn `RAG_RETRIEVAL_MODE` trong tiến trình chạy, không tự sửa `.env`.
+
+### UC-03 — Review evaluator và public loader (08/12/2026)
+
+Người dùng duyệt sửa evaluator và tài liệu, chưa thay pipeline RAG production. Scorer `uc03-2.4.0` tách sửa excerpt khỏi chấm lại fact: boolean hợp lệ được giữ nguyên; tối đa một lần sửa excerpt, không retry False để tìm True. Lỗi chấm có stage/code/attempts/invalid indices an toàn, không ghi raw exception/provider payload. Dọn hướng dẫn grounding mâu thuẫn và làm rõ attribution/contrast trong rubric completeness, không đưa gold vào generation hoặc grounding. Giữ fixture/gold/ngưỡng và cách tổng hợp metric; assessment_error vẫn làm benchmark chưa hoàn tất. Report cũ giữ nguyên; chấm lại output cố định có provenance và cùng scorer cho cả ba cấu hình. Cấu hình 3 vẫn thử nghiệm, chưa đạt release gate; merge do team quyết định. Public `ensure_loaded()` đóng gói lock/load hiện có; tối ưu tokenize và generation được hoãn.
+
+### UC-03 — Chọn đoạn bằng ID, scorer 2.5.0 (08/12/2026)
+
+Người dùng duyệt thay cơ chế model chép excerpt bằng ID đoạn nguyên văn, giữ nguyên nội dung rubric 2.4.0 và pipeline production. Model completeness chọn ID các dòng answer; code cắt từ offsets gốc, không sinh hay bổ sung fact. Boolean hợp lệ giữ nguyên khi sửa ID; tối đa một lượt sửa lựa chọn không hợp lệ, không retry False để tìm True. Giữ fixture/gold/ngưỡng và source reports. Chấm lại đầy đủ ba report có thực thi hoàn chỉnh bằng cùng scorer, ghi provenance và phân biệt frozen regrade với live run. Không thay generation để sửa thiếu ý, không kết luận 36/36 nếu còn case fail/error.

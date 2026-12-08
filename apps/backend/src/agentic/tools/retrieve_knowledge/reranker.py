@@ -63,6 +63,11 @@ class CudaCrossEncoder:
         self._tokenizer: Any = None
         self._model: Any = None
 
+    def ensure_loaded(self) -> None:
+        """Validate the pinned cache and CUDA under the same inference lock."""
+        with self._lock:
+            self._load()
+
     def _load(self) -> bool:
         if self._model is not None:
             return False

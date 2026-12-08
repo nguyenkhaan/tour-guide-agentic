@@ -29,7 +29,7 @@
 
 ## Eval live
 
-- File: [UC03-config3-bm25-rrf-rerank-2026-12-08-030440-live.json](../../evals/results/UC03-config3-bm25-rrf-rerank-2026-12-08-030440-live.json).
+- File: `evals/results/UC03-config3-bm25-rrf-rerank-2026-12-08-030440-live.json` (artifact local, không commit theo policy; không phải link tải trên GitHub).
 - Nhãn: `uc03-config3-bm25-rrf-rerank-gpu-dev-integrated-2026-12-08-030440`.
 - Chạy từ 03:04:44 đến 03:11:01 ngày 08/12/2026, giờ Việt Nam; khoảng 6 phút 17 giây, bao gồm quá trình chấm.
 - Kết quả **35/36 case đạt; suite FAIL** vì còn một case thiếu ý theo đánh giá model. Benchmark hoàn tất; execution_error, assessment_error và runner_error đều rỗng. Đây không phải lượt chạy bị hết quota hoặc lỗi GPU.

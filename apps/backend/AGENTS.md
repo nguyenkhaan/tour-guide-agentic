@@ -75,7 +75,9 @@ apps/backend/
 
 - Allowed callers: only this backend calls Supabase, the model provider, Gemini embeddings, Qdrant, Open-Meteo and openrouteservice. HTTP tools use the endpoint allowlist in `src/agentic/tools/shared/http_client.py`, a 10-second timeout and at most one transient retry, with error codes `timeout`, `unavailable`, `not_found`, `invalid_data`, `permission_denied`, `conflict`, `approval_required`.
 - Send only public licensed data or redacted inputs to the model provider, embedding API and Qdrant: no personal data, precise coordinates, health data, tokens or private memory.
-- Environment variables (names only; see `.env.example`): `APP_ENV`, `DATABASE_URL`, `TEST_DATABASE_URL`, `TEST_DB_SCHEMA`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `ACCESS_SECRET`, `REFRESH_SECRET`, `JWT_ALGORITHM`, `CORS_ALLOWED_ORIGINS`, `GEMINI_API_KEY` (embeddings only), `QDRANT_URL`, `QDRANT_API_KEY`, `ORS_API_KEY`, `AGENT_MODEL_PROVIDER`, `AGENT_MODEL`, `AGENT_API_KEY`, `AGENT_TIMEOUT_MS`, `AGENT_MAX_RETRIES`, `AGENT_TEMPERATURE`, `AGENT_MAX_OUTPUT_TOKENS`, `AGENT_CONTEXT_WINDOW_TOKENS` (context compaction, D-13), `SUPPORTED_PROVIDERS`. Add new names to `src/core/setting.py` and `.env.example` together.
+- Environment variables (names only; see `.env.example`): `APP_ENV`, `DATABASE_URL`, `TEST_DATABASE_URL`, `TEST_DB_SCHEMA`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `ACCESS_SECRET`, `REFRESH_SECRET`, `JWT_ALGORITHM`, `CORS_ALLOWED_ORIGINS`, `GEMINI_API_KEY` (embeddings only), `QDRANT_URL`, `QDRANT_API_KEY`, `RAG_RETRIEVAL_MODE`, `ORS_API_KEY`, `AGENT_MODEL_PROVIDER`, `AGENT_MODEL`, `AGENT_API_KEY`, `AGENT_TIMEOUT_MS`, `AGENT_MAX_RETRIES`, `AGENT_TEMPERATURE`, `AGENT_MAX_OUTPUT_TOKENS`, `AGENT_CONTEXT_WINDOW_TOKENS` (context compaction, D-13), `SUPPORTED_PROVIDERS`. Add new names to `src/core/setting.py` and `.env.example` together.
+
+`RAG_RETRIEVAL_MODE` accepts `dense` (default), `hybrid_bm25_rrf`, or `hybrid_bm25_rrf_rerank`. The third mode requires the optional `rerank-gpu` environment, pinned model cache and compatible CUDA GPU; no CPU or hybrid fallback.
 
 ## 6. Commands
 

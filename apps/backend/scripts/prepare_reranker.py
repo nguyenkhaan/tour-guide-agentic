@@ -38,8 +38,7 @@ def main() -> None:
         )
     # Validate weights and CUDA initialization without generating any answer.
     reranker = get_reranker()
-    with reranker._lock:
-        reranker._load()
+    reranker.ensure_loaded()
     print(json.dumps({"reranker": reranker_configuration(), "gpu": torch.cuda.get_device_name(0)}))
 
 

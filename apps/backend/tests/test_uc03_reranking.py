@@ -25,6 +25,20 @@ evidence = hybrid_tests.evidence
 
 
 class RerankingTests(unittest.TestCase):
+    def test_public_loader_uses_shared_lock_and_preserves_failures(self):
+        subject = CudaCrossEncoder()
+        subject._lock = MagicMock()
+        with patch.object(subject, "_load") as load:
+            subject.ensure_loaded()
+            load.assert_called_once()
+            subject._lock.__enter__.assert_called_once()
+            subject._lock.__exit__.assert_called_once()
+        with patch.object(
+            subject, "_load", side_effect=ToolError("unavailable", "knowledge_reranker")
+        ):
+            with self.assertRaises(ToolError):
+                subject.ensure_loaded()
+
     def test_concurrent_requests_share_one_instance(self):
         module = "src.agentic.tools.retrieve_knowledge.reranker"
         with patch(f"{module}._instance", None), patch(f"{module}.CudaCrossEncoder") as factory:

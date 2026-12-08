@@ -154,3 +154,5 @@ Xem [danh sách quyết định](decisions.md). D-12 chỉ ghi các lệnh đã 
 
 <!-- UC-03 retrieval experiment approved 07/12/2026 -->
 UC-03 hỗ trợ ba cấu hình retrieval: `RAG_RETRIEVAL_MODE=dense` mặc định giữ baseline; `hybrid_bm25_rrf` kết hợp dense/BM25 bằng RRF; `hybrid_bm25_rrf_rerank` thêm cross-encoder BGE đa ngôn ngữ local CUDA/FP16 trên RRF top 20. Cả ba trả top 5 mỗi POI, giữ nguyên generation/citation checker. Cấu hình 3 cần extra `rerank-gpu`, model revision cố định trong cache ngoài repo và GPU NVIDIA tương thích; không fallback CPU hoặc cấu hình khác. Chỉ chọn cấu hình trong tiến trình muốn chạy; không đổi corpus, generation provider, API hoặc ngưỡng benchmark. Chi tiết và giới hạn tại [thiết kế RAG](../design/rag.md#ba-cấu-hình-retrieval-uc-03).
+
+UC-03 evaluator `uc03-2.5.0` ghi lỗi chấm có cấu trúc và chọn đoạn answer nguyên văn bằng ID; sửa ID không thay boolean đã chấm; không đổi fixture/gold/ngưỡng hoặc pipeline production. Cấu hình 3 hiện là thử nghiệm, chưa đạt release gate. Team quyết định việc merge độc lập với việc nghiệm thu UC03; chi tiết tại hướng dẫn eval.
