@@ -30,6 +30,7 @@ class PlanningDraft(BaseModel):
 
     itinerary: ItineraryDTO
     trip_profile: TripProfile | None = None
+    planner_validation: ValidationResult | None = None
     verified_facts: dict[str, Any] = Field(default_factory=dict)
 
 
@@ -142,6 +143,8 @@ class PlanningReviewAgent:
 
     def _validate(self, state: _State) -> dict[str, object]:
         draft = state["current"]
+        if draft.planner_validation is not None:
+            return {"validation": draft.planner_validation}
         validation = (
             self._validator.validate(draft.itinerary, draft.trip_profile)
             if draft.trip_profile is not None

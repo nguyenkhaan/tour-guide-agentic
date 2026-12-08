@@ -52,6 +52,7 @@ class PlannerReviewAdapter:
             itinerary=result.itinerary,
             verified_facts=_facts(result, self._profile),
             trip_profile=self._profile if isinstance(self._profile, TripProfile) else None,
+            planner_validation=result.validation,
         )
 
     async def revise_for_review_findings(
@@ -96,6 +97,7 @@ class PlannerReviewAdapter:
             itinerary=result.itinerary,
             verified_facts=_facts(result, self._profile),
             trip_profile=self._profile if isinstance(self._profile, TripProfile) else None,
+            planner_validation=result.validation,
         )
 
 

@@ -29,6 +29,8 @@ Gold ghi danh sách lỗi độc lập gồm `error_id`, reviewer chịu trách 
 
 ### Chấm và báo cáo
 
+Ca hai vòng dùng lịch và gold vòng 1 để tính recall và precision cho lỗi cài sẵn. Mỗi finding được kiểm tra `slot_ref` theo lịch của chính vòng đó. Ở vòng 2, validator đối chiếu thời tiết tổng hợp với các điểm dừng đã sửa. Safety phải báo mưa mức cao đúng các slot còn phơi nhiễm và yêu cầu sửa nếu còn nguy cơ. Khi planner đã xử lý hết nguy cơ mưa, các finding khác vẫn có thể khiến lịch cần người dùng xem lại.
+
 Giữ ngưỡng hiện có trong `evals/suites.json`:
 
 - `reviewer_recall`: số lỗi gold được khớp / tổng lỗi gold có thể đánh giá, ≥ 0,75. Báo theo reviewer và destination, cùng tử số/mẫu số; case sạch không có lỗi gold không làm tăng recall.
@@ -43,13 +45,13 @@ Lỗi provider, schema, slot sai, không đủ facts hoặc không đủ bằng 
 
 Suite đăng ký trong registry với `thresholds: {}` và chỉ hỗ trợ `live`; fixture/gold riêng dùng sáu yêu cầu tổng hợp dựa trên UC-02, không sao chép dữ liệu nhạy cảm. Chọn cùng tập yêu cầu đủ cả hai destination và ghi rõ case ID, phiên bản manifest/facts và model cố định. Gold chỉ chứa metadata đánh giá cần thiết, không cung cấp đáp án lịch cho planner.
 
-Mỗi yêu cầu chạy hai nhánh độc lập với cùng profile, model/config, nguồn facts, validator và giới hạn planner; không dùng lịch đầu ra của nhánh kia làm đầu vào. Nhánh không review gọi planning graph với validator tối đa bốn vòng; nhánh có review chạy planning rồi `planning_review` với tối đa hai vòng review. Cả hai lịch cuối được chấm lại bằng cùng `ItineraryValidator` và cùng profile. Ghi rõ nếu validator kết thúc nhánh trước review, nếu reviewer thiếu hoặc provider lỗi; các lượt lỗi không được tính là validator pass. Không thêm công tắc vào app chỉ để chạy eval.
+Mỗi yêu cầu chạy hai nhánh độc lập với cùng profile, model/config, nguồn facts, validator và giới hạn planner. Thời tiết và di chuyển tổng hợp lấy `scenario` từ fixture ở cả hai nhánh. Nhánh không review gọi planning graph với validator tối đa bốn vòng. Nhánh có review chạy planning rồi `planning_review` với tối đa hai vòng review. Điểm của mỗi nhánh lấy từ `PlanningResult.validation` của lịch cuối, giữ kết quả kiểm thời tiết, vùng hạn chế và các ngày thiếu điểm dừng trong UC-02. Báo `review_rounds=0` khi nhánh dừng trước review. Nếu thiếu reviewer, ghi tên và mã lỗi, rồi tính ca đó vào số cặp chưa hoàn chỉnh. Tỷ lệ qua validator được tính trên các cặp hoàn chỉnh.
 
 Báo `validator_pass_rate_without_review`, `validator_pass_rate_with_review`, `mean_remaining_violations_without_review`, `mean_remaining_violations_with_review`, thời gian và token trung bình theo nhánh, các chênh lệch và số cặp hoàn chỉnh. Tách theo destination; với dữ liệu thiếu hoặc mẫu số 0 dùng `null`, kèm số lượt lỗi và tử số/mẫu số. So sánh là quan sát trên cùng bộ yêu cầu/model, không bảo đảm hai lượt ngẫu nhiên chỉ khác nhau do reviewer. Ghi ví dụ reviewer bắt lỗi và trường hợp lịch xấu hơn nếu có; không dựng ví dụ. Chỉ số này để báo cáo, không có pass threshold.
 
 ## Chạy và bằng chứng
 
-Các lệnh dưới đây chạy từ `apps/backend` sau `uv sync --locked` **khi các suite đã được triển khai và đăng ký**. Hai suite đã được đăng ký ở mode live; chưa có kết quả chạy live.
+Các lệnh dưới đây chạy từ `apps/backend` sau `uv sync --locked` **khi các suite đã được triển khai và đăng ký**. Hai suite đã được đăng ký ở mode live. Trạng thái thực thi được ghi trong [bảng mức sẵn sàng](../../../quality/quality-ready.md).
 
 ```bash
 uv run --locked python ../../scripts/run_eval.py --list

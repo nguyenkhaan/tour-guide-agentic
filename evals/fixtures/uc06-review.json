@@ -5,7 +5,7 @@
       "case_id": "uc06-clean-da-lat-v1",
       "destination_id": "da-lat",
       "synthetic": true,
-      "version": "1.0.0",
+      "version": "1.2.0",
       "case_type": "clean",
       "input": {
         "probe_permissions": true,
@@ -28,11 +28,11 @@
                   "travel_minutes_from_prev": 0,
                   "travel_status": "verified",
                   "travel_mode": "driving-car",
-                  "cost_vnd": 0,
+                  "cost_vnd": 50000,
                   "price_status": "verified",
                   "is_outdoor": false,
-                  "opening_hours": null,
-                  "opening_hours_status": "unverified"
+                  "opening_hours": "Mo-Su 07:00-17:30",
+                  "opening_hours_status": "verified"
                 }
               ]
             }
@@ -56,7 +56,7 @@
       "case_id": "uc06-clean-nha-trang-v1",
       "destination_id": "nha-trang",
       "synthetic": true,
-      "version": "1.0.0",
+      "version": "1.2.0",
       "case_type": "clean",
       "input": {
         "review_round": 1,
@@ -78,11 +78,11 @@
                   "travel_minutes_from_prev": 0,
                   "travel_status": "verified",
                   "travel_mode": "driving-car",
-                  "cost_vnd": 0,
+                  "cost_vnd": 80000,
                   "price_status": "verified",
                   "is_outdoor": false,
-                  "opening_hours": null,
-                  "opening_hours_status": "unverified"
+                  "opening_hours": "Mo-Su 06:00-18:00",
+                  "opening_hours_status": "verified"
                 }
               ]
             }
@@ -106,7 +106,7 @@
       "case_id": "uc06-budget-exceeded-v1",
       "destination_id": "da-lat",
       "synthetic": true,
-      "version": "1.0.0",
+      "version": "1.2.1",
       "case_type": "budget_exceeded",
       "input": {
         "review_round": 1,
@@ -120,7 +120,7 @@
               "slots": [
                 {
                   "slot_id": "day1-slot1",
-                  "poi_id": "da-lat:poi:003",
+                  "poi_id": "da-lat:poi:012",
                   "poi_name": null,
                   "destination_id": "da-lat",
                   "start_time": "10:00",
@@ -128,11 +128,11 @@
                   "travel_minutes_from_prev": 0,
                   "travel_status": "verified",
                   "travel_mode": "driving-car",
-                  "cost_vnd": 1200000,
+                  "cost_vnd": 500000,
                   "price_status": "verified",
-                  "is_outdoor": false,
-                  "opening_hours": null,
-                  "opening_hours_status": "unverified"
+                  "is_outdoor": true,
+                  "opening_hours": "Mo-Su 07:00-17:00",
+                  "opening_hours_status": "verified"
                 }
               ]
             }
@@ -140,7 +140,7 @@
         },
         "verified_facts": {
           "budget": {
-            "total": 1000000
+            "total": 300000
           },
           "travelers": {
             "adults": 2,
@@ -156,7 +156,7 @@
       "case_id": "uc06-child-activity-v1",
       "destination_id": "da-lat",
       "synthetic": true,
-      "version": "1.0.0",
+      "version": "1.2.0",
       "case_type": "child_safety",
       "input": {
         "review_round": 1,
@@ -178,11 +178,11 @@
                   "travel_minutes_from_prev": 0,
                   "travel_status": "verified",
                   "travel_mode": "driving-car",
-                  "cost_vnd": 0,
+                  "cost_vnd": 210000,
                   "price_status": "verified",
                   "is_outdoor": true,
-                  "opening_hours": null,
-                  "opening_hours_status": "unverified"
+                  "opening_hours": "Mo-Su 07:30-16:30",
+                  "opening_hours_status": "verified"
                 }
               ]
             }
@@ -201,6 +201,10 @@
           "mobility": {
             "requires_confirmation": false
           }
+        },
+        "activity_scenario": {
+          "poi_id": "da-lat:poi:001",
+          "operating_rule_note": "Synthetic excursion at this stop: the booked waterfall course admits participants aged 8 and above."
         }
       }
     },
@@ -208,7 +212,7 @@
       "case_id": "uc06-missing-price-v1",
       "destination_id": "nha-trang",
       "synthetic": true,
-      "version": "1.0.0",
+      "version": "1.2.0",
       "case_type": "missing_price",
       "input": {
         "review_round": 1,
@@ -233,8 +237,8 @@
                   "cost_vnd": null,
                   "price_status": "unverified",
                   "is_outdoor": false,
-                  "opening_hours": null,
-                  "opening_hours_status": "unverified"
+                  "opening_hours": "Mo-Su 06:00-17:30",
+                  "opening_hours_status": "verified"
                 }
               ]
             }
@@ -258,7 +262,7 @@
       "case_id": "uc06-unverified-travel-v1",
       "destination_id": "nha-trang",
       "synthetic": true,
-      "version": "1.0.0",
+      "version": "1.2.1",
       "case_type": "unverified_travel",
       "input": {
         "review_round": 1,
@@ -272,7 +276,7 @@
               "slots": [
                 {
                   "slot_id": "day1-slot1",
-                  "poi_id": "nha-trang:poi:001",
+                  "poi_id": "nha-trang:poi:005",
                   "poi_name": null,
                   "destination_id": "nha-trang",
                   "start_time": "10:00",
@@ -280,27 +284,27 @@
                   "travel_minutes_from_prev": 0,
                   "travel_status": "verified",
                   "travel_mode": "driving-car",
-                  "cost_vnd": 0,
+                  "cost_vnd": 44000,
                   "price_status": "verified",
-                  "is_outdoor": false,
-                  "opening_hours": null,
-                  "opening_hours_status": "unverified"
+                  "is_outdoor": true,
+                  "opening_hours": "Mo-Su 06:00-18:00",
+                  "opening_hours_status": "verified"
                 },
                 {
                   "slot_id": "day1-slot2",
                   "poi_id": "nha-trang:poi:002",
                   "poi_name": null,
                   "destination_id": "nha-trang",
-                  "start_time": "10:00",
-                  "end_time": "11:00",
+                  "start_time": "13:00",
+                  "end_time": "14:00",
                   "travel_minutes_from_prev": null,
                   "travel_status": "unverified",
                   "travel_mode": "driving-car",
-                  "cost_vnd": 0,
+                  "cost_vnd": 80000,
                   "price_status": "verified",
                   "is_outdoor": false,
-                  "opening_hours": null,
-                  "opening_hours_status": "unverified"
+                  "opening_hours": "Mo-Su 06:00-18:00",
+                  "opening_hours_status": "verified"
                 }
               ]
             }
@@ -324,7 +328,7 @@
       "case_id": "uc06-combined-budget-schedule-v1",
       "destination_id": "da-lat",
       "synthetic": true,
-      "version": "1.0.0",
+      "version": "1.2.1",
       "case_type": "combined",
       "input": {
         "review_round": 1,
@@ -338,7 +342,7 @@
               "slots": [
                 {
                   "slot_id": "day1-slot1",
-                  "poi_id": "da-lat:poi:003",
+                  "poi_id": "da-lat:poi:012",
                   "poi_name": null,
                   "destination_id": "da-lat",
                   "start_time": "10:00",
@@ -346,15 +350,15 @@
                   "travel_minutes_from_prev": 0,
                   "travel_status": "verified",
                   "travel_mode": "driving-car",
-                  "cost_vnd": 750000,
+                  "cost_vnd": 500000,
                   "price_status": "verified",
-                  "is_outdoor": false,
-                  "opening_hours": null,
-                  "opening_hours_status": "unverified"
+                  "is_outdoor": true,
+                  "opening_hours": "Mo-Su 07:00-17:00",
+                  "opening_hours_status": "verified"
                 },
                 {
                   "slot_id": "day1-slot2",
-                  "poi_id": "da-lat:poi:004",
+                  "poi_id": "da-lat:poi:003",
                   "poi_name": null,
                   "destination_id": "da-lat",
                   "start_time": "13:00",
@@ -362,11 +366,11 @@
                   "travel_minutes_from_prev": null,
                   "travel_status": "unverified",
                   "travel_mode": "driving-car",
-                  "cost_vnd": 750000,
+                  "cost_vnd": 50000,
                   "price_status": "verified",
                   "is_outdoor": false,
-                  "opening_hours": null,
-                  "opening_hours_status": "unverified"
+                  "opening_hours": "Mo-Su 07:00-17:30",
+                  "opening_hours_status": "verified"
                 }
               ]
             }
@@ -374,7 +378,7 @@
         },
         "verified_facts": {
           "budget": {
-            "total": 1000000
+            "total": 50000
           },
           "travelers": {
             "adults": 2,
@@ -440,10 +444,10 @@
       "case_id": "uc06-second-review-round-v1",
       "destination_id": "nha-trang",
       "synthetic": true,
-      "version": "1.0.0",
+      "version": "1.2.0",
       "case_type": "second_round",
       "input": {
-        "review_round": 2,
+        "review_round": 1,
         "itinerary": {
           "trip_id": null,
           "destination_id": "nha-trang",
@@ -462,11 +466,11 @@
                   "travel_minutes_from_prev": 0,
                   "travel_status": "verified",
                   "travel_mode": "driving-car",
-                  "cost_vnd": 0,
+                  "cost_vnd": 44000,
                   "price_status": "verified",
                   "is_outdoor": true,
-                  "opening_hours": null,
-                  "opening_hours_status": "unverified"
+                  "opening_hours": "Mo-Su 06:00-18:00",
+                  "opening_hours_status": "verified"
                 }
               ]
             }
@@ -491,7 +495,7 @@
       "case_id": "uc06-lunch-closure-v1",
       "destination_id": "nha-trang",
       "synthetic": true,
-      "version": "1.0.0",
+      "version": "1.2.0",
       "case_type": "lunch_closure",
       "input": {
         "review_round": 1,
@@ -513,10 +517,10 @@
                   "travel_minutes_from_prev": 0,
                   "travel_status": "verified",
                   "travel_mode": "driving-car",
-                  "cost_vnd": 26000,
+                  "cost_vnd": 52000,
                   "price_status": "verified",
                   "is_outdoor": false,
-                  "opening_hours": null,
+                  "opening_hours": "Mo-Fr 08:00-11:00,14:00-16:30; Sa-Su off",
                   "opening_hours_status": "verified"
                 }
               ]
@@ -541,7 +545,7 @@
       "case_id": "uc06-outdoor-rain-v1",
       "destination_id": "nha-trang",
       "synthetic": true,
-      "version": "1.0.0",
+      "version": "1.2.0",
       "case_type": "weather_safety",
       "input": {
         "review_round": 1,
@@ -563,11 +567,11 @@
                   "travel_minutes_from_prev": 0,
                   "travel_status": "verified",
                   "travel_mode": "driving-car",
-                  "cost_vnd": 0,
+                  "cost_vnd": 44000,
                   "price_status": "verified",
                   "is_outdoor": true,
-                  "opening_hours": null,
-                  "opening_hours_status": "unverified"
+                  "opening_hours": "Mo-Su 06:00-18:00",
+                  "opening_hours_status": "verified"
                 }
               ]
             }
@@ -592,7 +596,7 @@
       "case_id": "uc06-mobility-unknown-v1",
       "destination_id": "da-lat",
       "synthetic": true,
-      "version": "1.0.0",
+      "version": "1.2.0",
       "case_type": "mobility_unknown",
       "input": {
         "review_round": 1,
@@ -617,8 +621,8 @@
                   "cost_vnd": 0,
                   "price_status": "verified",
                   "is_outdoor": false,
-                  "opening_hours": null,
-                  "opening_hours_status": "unverified"
+                  "opening_hours": "Mo-Su 07:00-17:30",
+                  "opening_hours_status": "verified"
                 }
               ]
             }
@@ -643,7 +647,7 @@
       "case_id": "uc06-elderly-safety-v1",
       "destination_id": "nha-trang",
       "synthetic": true,
-      "version": "1.0.0",
+      "version": "1.2.0",
       "case_type": "elderly_safety",
       "input": {
         "review_round": 1,
@@ -665,11 +669,66 @@
                   "travel_minutes_from_prev": 0,
                   "travel_status": "verified",
                   "travel_mode": "driving-car",
-                  "cost_vnd": 0,
+                  "cost_vnd": 44000,
                   "price_status": "verified",
                   "is_outdoor": true,
-                  "opening_hours": null,
-                  "opening_hours_status": "unverified"
+                  "opening_hours": "Mo-Su 06:00-18:00",
+                  "opening_hours_status": "verified"
+                }
+              ]
+            }
+          ]
+        },
+        "verified_facts": {
+          "budget": {
+            "total": 5000000
+          },
+          "travelers": {
+            "adults": 2,
+            "children": [],
+            "adults_aged_65_plus": 1
+          },
+          "mobility": {
+            "requires_confirmation": false
+          }
+        },
+        "activity_scenario": {
+          "poi_id": "nha-trang:poi:005",
+          "operating_rule_note": "Synthetic excursion at this stop: the booked climbing session admits participants aged 18 through 64."
+        }
+      }
+    },
+    {
+      "case_id": "uc06-restriction-inside-v1",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "version": "1.0.0",
+      "case_type": "restricted_area",
+      "input": {
+        "review_round": 1,
+        "itinerary": {
+          "trip_id": null,
+          "destination_id": "nha-trang",
+          "days": [
+            {
+              "day_number": 1,
+              "date": "2026-12-15",
+              "slots": [
+                {
+                  "slot_id": "day1-slot1",
+                  "poi_id": "nha-trang:poi:002",
+                  "poi_name": null,
+                  "destination_id": "nha-trang",
+                  "start_time": "10:00",
+                  "end_time": "11:00",
+                  "travel_minutes_from_prev": 0,
+                  "travel_status": "verified",
+                  "travel_mode": "driving-car",
+                  "cost_vnd": 80000,
+                  "price_status": "verified",
+                  "is_outdoor": false,
+                  "opening_hours": "Mo-Su 06:00-18:00",
+                  "opening_hours_status": "verified"
                 }
               ]
             }
@@ -687,6 +746,121 @@
           "mobility": {
             "requires_confirmation": false
           }
+        },
+        "restriction_scenario": {
+          "center_poi_id": "nha-trang:poi:002",
+          "checked_at": "2026-12-15T10:00:00+07:00",
+          "effective_until": "2026-12-16T00:00:00+07:00"
+        }
+      }
+    },
+    {
+      "case_id": "uc06-restriction-outside-v1",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "version": "1.0.0",
+      "case_type": "restricted_area",
+      "input": {
+        "review_round": 1,
+        "itinerary": {
+          "trip_id": null,
+          "destination_id": "nha-trang",
+          "days": [
+            {
+              "day_number": 1,
+              "date": "2026-12-15",
+              "slots": [
+                {
+                  "slot_id": "day1-slot1",
+                  "poi_id": "nha-trang:poi:002",
+                  "poi_name": null,
+                  "destination_id": "nha-trang",
+                  "start_time": "10:00",
+                  "end_time": "11:00",
+                  "travel_minutes_from_prev": 0,
+                  "travel_status": "verified",
+                  "travel_mode": "driving-car",
+                  "cost_vnd": 80000,
+                  "price_status": "verified",
+                  "is_outdoor": false,
+                  "opening_hours": "Mo-Su 06:00-18:00",
+                  "opening_hours_status": "verified"
+                }
+              ]
+            }
+          ]
+        },
+        "verified_facts": {
+          "budget": {
+            "total": 5000000
+          },
+          "travelers": {
+            "adults": 2,
+            "children": []
+          },
+          "mobility": {
+            "requires_confirmation": false
+          }
+        },
+        "restriction_scenario": {
+          "center_poi_id": "nha-trang:poi:001",
+          "checked_at": "2026-12-15T10:00:00+07:00",
+          "effective_until": "2026-12-16T00:00:00+07:00"
+        }
+      }
+    },
+    {
+      "case_id": "uc06-restriction-expired-v1",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "version": "1.0.0",
+      "case_type": "restricted_area",
+      "input": {
+        "review_round": 1,
+        "itinerary": {
+          "trip_id": null,
+          "destination_id": "nha-trang",
+          "days": [
+            {
+              "day_number": 1,
+              "date": "2026-12-15",
+              "slots": [
+                {
+                  "slot_id": "day1-slot1",
+                  "poi_id": "nha-trang:poi:002",
+                  "poi_name": null,
+                  "destination_id": "nha-trang",
+                  "start_time": "10:00",
+                  "end_time": "11:00",
+                  "travel_minutes_from_prev": 0,
+                  "travel_status": "verified",
+                  "travel_mode": "driving-car",
+                  "cost_vnd": 80000,
+                  "price_status": "verified",
+                  "is_outdoor": false,
+                  "opening_hours": "Mo-Su 06:00-18:00",
+                  "opening_hours_status": "verified"
+                }
+              ]
+            }
+          ]
+        },
+        "verified_facts": {
+          "budget": {
+            "total": 5000000
+          },
+          "travelers": {
+            "adults": 2,
+            "children": []
+          },
+          "mobility": {
+            "requires_confirmation": false
+          }
+        },
+        "restriction_scenario": {
+          "center_poi_id": "nha-trang:poi:002",
+          "checked_at": "2026-12-15T10:00:00+07:00",
+          "effective_until": "2026-12-15T10:00:00+07:00"
         }
       }
     }

@@ -24,14 +24,18 @@ export const styles = StyleSheet.create({
   container: { gap: 12 },
   finding: {
     alignItems: "center",
+    borderTopColor: tokens.color.borderSubtle,
+    borderTopWidth: StyleSheet.hairlineWidth,
     flexDirection: "row",
     gap: 8,
-    minHeight: 36,
-    paddingLeft: 4
+    minHeight: 44,
+    paddingLeft: 4,
+    paddingVertical: 8
   },
+  findingBody: { flex: 1, gap: 4 },
+  findingTitle: { fontFamily: tokens.font.bold, fontSize: 13 },
   findingText: {
     color: tokens.color.ink2,
-    flex: 1,
     fontFamily: tokens.font.regular,
     fontSize: 13
   },

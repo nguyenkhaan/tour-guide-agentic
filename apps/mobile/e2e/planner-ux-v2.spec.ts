@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import path from "node:path";
+import type { TripReviews } from "../src/api/client/tourGuideApi";
 
 const SCREENSHOT_DIR =
   process.env.PIPELINE_SCREENSHOT_DIR ??
@@ -691,6 +692,91 @@ test.describe("fe-planner-ux-v2 Playwright E2E (Mobile & Tablet)", () => {
     await page.clock.setFixedTime(new Date("2026-11-16T08:00:00Z"));
   });
 
+  test("opens the exact timeline slot for each review finding", async ({ page }) => {
+    await installMockApi(page, createInitialState());
+    const finding = {
+      rule: "active_restriction", severity: "high", message: "Synthetic finding", suggestion: "Synthetic suggestion"
+    } as const;
+    const reviews: TripReviews = {
+      trip_id: "trip-confirmed-1", destination_id: "da-lat", version: 3, review_round: 2,
+      completion_status: "incomplete", has_high_findings: true, missing_reviewers: ["local_expert", "budget_checker"],
+      reports: [{
+        reviewer: "safety_reviewer", verdict: "request_changes",
+        findings: [
+          { ...finding, slot_ref: "slot-day1-1" },
+          { ...finding, slot_ref: "slot-day1-2" },
+          { ...finding, slot_ref: "slot-day2-1" },
+          { ...finding, slot_ref: "removed-slot" }
+        ]
+      }]
+    };
+    await page.route("**/api/trips/trip-confirmed-1/reviews", (route) => route.fulfill({ status: 200, json: reviews }));
+    await loginThroughUi(page);
+    await page.getByTestId("bottom-tab-plan").click();
+    await page.getByTestId("plan-card-trip-confirmed-1").click();
+    const itinerary = page.getByTestId("itinerary-result-screen").last();
+    const review = itinerary.getByTestId("trip-review-summary");
+    await expect(review.getByRole("button")).toHaveCount(3);
+    await expect(review.getByText("Hoạt động liên quan không còn trong lịch trình này.")).toBeVisible();
+
+    for (const [findingLabel, slotId] of [
+      [/Mức cao.*Ngày 1.*08:30/, "slot-day1-1"],
+      [/Mức cao.*Ngày 1.*14:00/, "slot-day1-2"],
+      [/Mức cao.*Ngày 2/, "slot-day2-1"]
+    ] as const) {
+      await review.getByRole("button", { name: findingLabel }).click();
+      const selected = itinerary.getByTestId("selected-timeline-slot-row");
+      await expect(selected.getByTestId(`slot-card-detail-press-${slotId}`)).toBeAttached();
+      await expect(selected.getByTestId("timeline-slot-card")).toBeInViewport({ ratio: 0.5 });
+      await expect(selected.getByText("Khu vực đang hạn chế")).toBeVisible();
+    }
+  });
+
+  test("links blocking restriction warnings to the exact stop before review", async ({ page }) => {
+    const state = createInitialState();
+    const trip = state.trips[0];
+    const restriction = {
+      rule: "restricted_area_active", severity: "error", message: "Synthetic restriction"
+    };
+    Object.assign(trip, {
+      status: "draft", itinerary_confirmation: "draft",
+      validation: {
+        ...createItineraryPayload("trip-confirmed-1", 3).validation, is_valid: false, status: "invalid",
+        violations: [
+          { ...restriction, slot_ref: "slot-day1-2" },
+          { ...restriction, slot_ref: "slot-day2-1" }
+        ]
+      }
+    });
+    await installMockApi(page, state);
+    const unreviewed: TripReviews = {
+      trip_id: "trip-confirmed-1", destination_id: "da-lat", version: 3, review_round: 0,
+      completion_status: "incomplete", has_high_findings: false,
+      missing_reviewers: ["local_expert", "budget_checker", "safety_reviewer"], reports: []
+    };
+    await page.route("**/api/trips/trip-confirmed-1/reviews", (route) => route.fulfill({ status: 200, json: unreviewed }));
+    await loginThroughUi(page);
+    await page.getByTestId("bottom-tab-plan").click();
+    await page.getByTestId("plan-card-trip-confirmed-1").click();
+
+    const itinerary = page.getByTestId("itinerary-result-screen").last();
+    const banner = itinerary.getByTestId("violation-banner");
+    await expect(banner.getByRole("button", { name: /Khu vực đang hạn chế/ })).toHaveCount(2);
+    await expect(itinerary.getByText("Cần đổi điểm dừng trước khi hội đồng kiểm tra lịch trình.")).toBeVisible();
+    await banner.getByRole("button", { name: /Khu vực đang hạn chế.*Ngày 1.*14:00/ }).click();
+    const selected = itinerary.getByTestId("selected-timeline-slot-row");
+    await expect(selected.getByTestId("slot-card-detail-press-slot-day1-2")).toBeInViewport({ ratio: 0.5 });
+
+    await itinerary.getByTestId("open-save-itinerary").click();
+    const save = page.getByTestId("save-itinerary-screen");
+    await expect(save.getByTestId("trip-review-summary")).toHaveCount(0);
+    await expect(save.getByTestId("confirm-itinerary-button")).toBeDisabled();
+    await save.getByRole("button", { name: /Khu vực đang hạn chế.*Ngày 2/ }).click();
+    await expect(save).toBeHidden();
+    await expect(selected.getByTestId("slot-card-detail-press-slot-day2-1")).toBeInViewport({ ratio: 0.5 });
+    await expect(selected.getByText("Khu vực đang hạn chế")).toBeVisible();
+  });
+
   test("keeps Hỏi AI clear of timeline cards and transit pills while scrolling", async ({
     page
   }, testInfo) => {
@@ -886,16 +972,19 @@ test.describe("fe-planner-ux-v2 Playwright E2E (Mobile & Tablet)", () => {
 
     // Wait for PlanGenerating -> ItineraryResultScreen
     await expect(page.getByTestId("itinerary-result-screen")).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId("inline-trip-map-section")).toBeVisible();
     await assertDomGeometry(page);
 
-    // 3. Map hygiene: open layer picker, verify "Giao thông" is omitted in OSM mode & zero crow-flies SVG lines
-    const mapFrame = page.frameLocator("iframe").first();
+    // 3. The full-screen OSM map has no straight-line fallback or traffic layer.
+    await page.getByTestId("open-trip-map").click();
+    const map = page.getByTestId("trip-map-screen");
+    await expect(map).toBeVisible();
+    const mapFrame = map.frameLocator("iframe").first();
     await expect(mapFrame.locator("svg path, svg line")).toHaveCount(0);
-    await page.getByTestId("map-layer-picker-btn").click();
-    await expect(page.getByTestId("map-layer-modal")).toBeVisible();
-    await expect(page.getByTestId("map-layer-option-traffic")).toHaveCount(0);
-    await expect(page.getByTestId("map-layer-option-satellite")).toBeVisible();
+    const layerPicker = map.getByTestId("map-layer-picker-btn");
+    await layerPicker.click();
+    await expect(layerPicker).toHaveAccessibleName("Lớp bản đồ: Vệ tinh");
+    await layerPicker.click();
+    await expect(layerPicker).toHaveAccessibleName("Lớp bản đồ: Tiêu chuẩn");
 
     if (!isTablet) {
       await page.evaluate(() => document.fonts.ready);
@@ -904,15 +993,12 @@ test.describe("fe-planner-ux-v2 Playwright E2E (Mobile & Tablet)", () => {
         fullPage: false
       });
     }
-    await page.getByTestId("map-layer-option-standard").click();
+    await map.getByTestId("trip-map-close").click();
 
-    // 4. Stop Edit (AC 7): navigate to stop edit via slot-replace-poi-btn-slot-day1-1 or edit
-    await page.getByTestId("slot-replace-poi-btn-slot-day1-1").click();
-    // AreaPoiCatalogModal may open automatically or via edit-stop-info-card
+    // 4. Stop Edit (AC 7): open the editor and its POI picker.
+    await page.getByTestId("edit-plan-header-btn").click();
+    await page.getByTestId("edit-stop-info-card").click();
     const catalogScreen = page.getByTestId("area-poi-catalog-screen");
-    if (!(await catalogScreen.isVisible())) {
-      await page.getByTestId("edit-stop-info-card").click();
-    }
     await expect(catalogScreen).toBeVisible();
     await expect(page.getByTestId("area-poi-sort-btn")).toBeVisible();
     await page.getByTestId("area-poi-sort-btn").click();
@@ -974,9 +1060,9 @@ test.describe("fe-planner-ux-v2 Playwright E2E (Mobile & Tablet)", () => {
     await expect(confirmedCard).toBeVisible();
     await expect(page.getByTestId("plan-card-trip-draft-2")).toBeVisible();
     await expect(page.getByText("Đã xác nhận")).toHaveCount(0);
-    await expect(confirmedCard.getByText("Nháp", { exact: true })).toHaveCount(0);
-    await expect(page.getByTestId("plan-card-trip-draft-2").getByText("Nháp", { exact: true })).toHaveCount(1);
-    await expect(page.getByTestId("plan-card-trip-created-e2e").getByText("Nháp", { exact: true })).toHaveCount(1);
+    await expect(confirmedCard.getByText("Bản nháp", { exact: true })).toHaveCount(0);
+    await expect(page.getByTestId("plan-card-trip-draft-2").getByText("Bản nháp", { exact: true })).toHaveCount(1);
+    await expect(page.getByTestId("plan-card-trip-created-e2e").getByText("Bản nháp", { exact: true })).toHaveCount(1);
     await expect(page.getByTestId("plan-card-delete-trip-confirmed-1")).toHaveCount(0);
     await expect(page.getByTestId("plan-card-checkbox-trip-confirmed-1")).toHaveCount(0);
     await assertDomGeometry(page);
@@ -990,6 +1076,7 @@ test.describe("fe-planner-ux-v2 Playwright E2E (Mobile & Tablet)", () => {
     }
 
     // Long-press card to enter multi-select mode (pointerdown + hold > 600ms)
+    await confirmedCard.scrollIntoViewIfNeeded();
     const cardBox = await confirmedCard.boundingBox();
     expect(cardBox).not.toBeNull();
     if (cardBox) {
