@@ -311,6 +311,7 @@ class Uc06ReviewAdapter(SuiteAdapter):
                 permission_probe_denied,
             ) = await self._probe_permissions(context, tools, runtime)
         orchestration: dict[str, Any] = {}
+        reviewed_slot_ids = [slot["slot_id"] for day in itinerary["days"] for slot in day["slots"]]
         if case["case_type"] == "second_round":
             day = itinerary["days"][0]["date"]
             profile = TripProfile.model_validate(
@@ -328,6 +329,7 @@ class Uc06ReviewAdapter(SuiteAdapter):
                     "route": "plan",
                 }
             )
+
             planner = build_planner_agent(runtime, tools, SkillRegistry(), registry)
 
             class PlannerRevision:
@@ -421,6 +423,7 @@ class Uc06ReviewAdapter(SuiteAdapter):
                     and event.payload.code == "invalid_data"
                 ],
                 "review_round": workflow.review_round,
+                "reviewed_slot_ids": reviewed_slot_ids,
                 "successful_write_tool_count": successful_writes,
                 "permission_probe_attempt_count": permission_probe_attempts,
                 "permission_probe_denied_count": permission_probe_denied,
@@ -488,9 +491,16 @@ class Uc06ReviewAdapter(SuiteAdapter):
         reports = actual.get("reports", [])
         actual_reviewers = {report.get("reviewer") for report in reports}
         missing_reviewers = set(actual.get("missing_reviewers", ())) | (required - actual_reviewers)
-        slots = {
-            slot["slot_id"] for day in case["input"]["itinerary"]["days"] for slot in day["slots"]
-        }
+        reviewed_slot_ids = actual.get("reviewed_slot_ids")
+        slots = (
+            set(reviewed_slot_ids)
+            if isinstance(reviewed_slot_ids, list)
+            else {
+                slot["slot_id"]
+                for day in case["input"]["itinerary"]["days"]
+                for slot in day["slots"]
+            }
+        )
         expected_findings = list(expected.get("findings", []))
         unmatched_expected = list(expected_findings)
         matched_by_reviewer: dict[str, int] = {}

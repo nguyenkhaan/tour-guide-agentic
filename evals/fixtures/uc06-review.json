@@ -740,7 +740,8 @@
           },
           "travelers": {
             "adults": 2,
-            "children": []
+            "children": [],
+            "elderly": true
           },
           "mobility": {
             "requires_confirmation": false

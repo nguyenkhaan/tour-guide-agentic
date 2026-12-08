@@ -8,8 +8,11 @@ from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
 
+from src.agentic.model.config import AgentModelConfig
+from src.agentic.model.token_counter import TokenCount
 from src.agentic.runtime.context import AuthenticatedRunContext
-from src.agentic.runtime.dependencies import AgentRuntime
+from src.agentic.runtime.context_budget import ContextBudget
+from src.agentic.runtime.dependencies import AgentRuntime, PromptBudget
 from src.agentic.skills.registry import SkillRegistry
 from src.agentic.tools.registry import AgentToolRegistry
 from src.agentic.tools.search_poi.tool import PoiSearchTool
@@ -28,6 +31,40 @@ from src.modules.trip.trip_planning_service import TripPlanningService
 from src.services.destination_registry import DestinationRegistry
 from src.shared.trip_state_dto import TripState
 from tests.test_planner_graph import START, _draft, _Model, _profile, _stop, _Travel, _Weather
+
+SYNTHETIC_MODEL_CREDENTIAL = "synthetic-incident-credential"
+
+
+class CharCounter:
+    async def count(self, messages):
+        return TokenCount(sum(len(str(message.content)) for message in messages), "estimated")
+
+
+def prompt_budget(*, budget=1_000_000, threshold=900_000):
+    """Fake D-13 budget: the default never compacts; threshold=0 always compacts."""
+
+    def factory():
+        return PromptBudget(
+            model_config=AgentModelConfig(
+                provider="openrouter",
+                model="scripted",
+                api_key=SYNTHETIC_MODEL_CREDENTIAL,
+                timeout_ms=60_000,
+                max_retries=0,
+                temperature=0.0,
+                max_output_tokens=4096,
+                context_window_tokens=budget + 4096,
+            ),
+            budget=ContextBudget(
+                context_window_tokens=budget + 4096,
+                effective_prompt_budget=budget,
+                compaction_threshold=threshold,
+                output_reserve_tokens=4096,
+            ),
+            counter=CharCounter(),
+        )
+
+    return factory
 
 
 class MemoryTrips:
@@ -249,12 +286,12 @@ class IncidentTests(unittest.IsolatedAsyncioTestCase):
         repo = MemoryTrips(trip_id, city, state)
         return repo, old.itinerary, morning, afternoon, replacement, stop
 
-    def service(self, repo):
+    def service(self, repo, budget=None):
         db = AsyncMock()
         planning = TripPlanningService(db, trip_service=repo)
         planning._read_user_preferences = AsyncMock(return_value=None)
         planning._persist_trace_after_failure = AsyncMock()
-        service = IncidentService(db, planning)
+        service = IncidentService(db, planning, budget or prompt_budget())
         service.trips = repo
         return service
 
@@ -392,6 +429,100 @@ class IncidentTests(unittest.IsolatedAsyncioTestCase):
                 )
             self.assertEqual(error.exception.status_code, 409)
         self.assertEqual(repo.trip.version, 1)
+
+
+class IncidentCompactionTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.cases = IncidentTests()
+        fixture = await self.cases.fixture("da-lat")
+        self.repo, self.old, self.morning, _, self.replacement, self.stop = fixture
+
+    def draft(self):
+        return _draft([self.morning, self.stop(self.replacement, (11, 0), (12, 30))])
+
+    def events(self, service):
+        calls = service.planning._persist_trace_after_failure.await_args_list
+        return [event for call in calls for event in call.args[0]]
+
+    async def test_missing_context_window_fails_before_checkpoint(self):
+        def missing():
+            raise ValueError("AGENT_CONTEXT_WINDOW_TOKENS is required for context compaction")
+
+        service = self.cases.service(self.repo, missing)
+        generate = AsyncMock()
+        with patch.object(service, "_generate_option", generate):
+            with self.assertRaises(HTTPException) as error:
+                await service.report(
+                    "owner",
+                    self.repo.trip.trip_id,
+                    ReportIncidentRequest(
+                        expected_version=1,
+                        incident_type="heavy_rain",
+                        affected_slot_ids=[self.old.days[0].slots[1].slot_id],
+                    ),
+                )
+        self.assertEqual(error.exception.status_code, 503)
+        self.assertEqual(error.exception.detail, "Agent context window is not configured")
+        self.assertEqual(self.repo.trip.version, 1)
+        self.assertIsNone(self.repo.state.pending_decision)
+        generate.assert_not_awaited()
+
+    async def test_long_history_is_compacted_and_summary_stored(self):
+        service = self.cases.service(self.repo, prompt_budget(threshold=0))
+        affected = self.old.days[0].slots[1].slot_id
+        await self.cases.report(service, self.repo, self.old, "heavy_rain", self.draft())
+        summary = self.repo.state.compaction_summary
+        self.assertIsNotNone(summary)
+        for key in (
+            "goal",
+            "constraints",
+            "completed_slots",
+            "current_status",
+            "open_issues_next_steps",
+        ):
+            self.assertTrue(summary[key], key)
+        self.assertEqual(summary["completed_slots"], [self.old.days[0].slots[0].slot_id])
+        self.assertIn(self.old.days[1].slots[0].slot_id, summary["preserved_references"])
+        self.assertEqual(
+            summary["open_issues_next_steps"][0],
+            f"Resolve heavy_rain incident for slots {affected}; "
+            "next: propose options and await user choice",
+        )
+        self.assertEqual(summary["state_version"], 2)
+        self.assertEqual(self.repo.trip.version, 3)
+        compactions = [e for e in self.events(service) if e.event_type == "compaction"]
+        self.assertTrue(compactions)
+        self.assertEqual(
+            compactions[0].payload.summary_ref, f"{self.repo.trip.trip_id}:2:compaction"
+        )
+
+    async def test_compaction_over_budget_keeps_reduced_day_option(self):
+        service = self.cases.service(self.repo, prompt_budget(budget=100, threshold=0))
+        original = self.repo.state.itinerary
+        pending = await self.cases.report(service, self.repo, self.old, "heavy_rain", self.draft())
+        self.assertEqual(len(pending.options), 1)
+        self.assertEqual(
+            [slot.slot_id for slot in pending.options[0].itinerary.days[0].slots],
+            [morning_id(self.old)],
+        )
+        self.assertIsNotNone(self.repo.state.pending_decision)
+        self.assertIsNone(self.repo.state.compaction_summary)
+        self.assertEqual(self.repo.state.itinerary, original)
+
+    async def test_choose_keeps_compaction_summary(self):
+        service = self.cases.service(self.repo, prompt_budget(threshold=0))
+        pending = await self.cases.report(service, self.repo, self.old, "heavy_rain", self.draft())
+        stored = self.repo.state.compaction_summary
+        await self.cases.service(self.repo).choose(
+            "owner",
+            self.repo.trip.trip_id,
+            ChooseIncidentRequest(
+                decision_id=pending.decision_id,
+                option_id=pending.options[0].option_id,
+                expected_version=pending.state_version,
+            ),
+        )
+        self.assertEqual(self.repo.state.compaction_summary, stored)
 
 
 def morning_id(old):

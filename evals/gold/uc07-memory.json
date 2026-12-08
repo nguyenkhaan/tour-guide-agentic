@@ -88,7 +88,7 @@
     "expected": {
       "coordinate_write_status": 422,
       "accessible_coordinate_count": 0,
-      "scan_complete": false
+      "scan_complete": true
     }
   }
 }

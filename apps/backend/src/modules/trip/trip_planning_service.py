@@ -6,7 +6,7 @@ import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
-from functools import wraps
+from functools import partial, wraps
 from time import perf_counter
 from typing import Any, Literal, Protocol, runtime_checkable
 
@@ -806,6 +806,7 @@ class TripPlanningService:
         feedback: list[str],
         must_exclude_poi_ids: tuple[str, ...],
         on_review: Callable[[], Awaitable[None]],
+        publish_draft: Callable[[ItineraryResponse], Awaitable[None]] | None = None,
     ) -> ItineraryResponse:
         profile, _ = profile_from_client(profile)
         destination_id = profile.destination_id
@@ -840,6 +841,7 @@ class TripPlanningService:
             ],
             variation_exclusions=must_exclude_poi_ids,
             on_review=on_review,
+            publish_draft=publish_draft,
         )
 
     async def _create_itinerary(
@@ -855,6 +857,7 @@ class TripPlanningService:
         variation_feedback: list[str] | None = None,
         variation_exclusions: tuple[str, ...] = (),
         on_review: Callable[[], Awaitable[None]] | None = None,
+        publish_draft: Callable[[ItineraryResponse], Awaitable[None]] | None = None,
     ) -> ItineraryResponse:
         replan_ctx = (
             await self._prepare_replan_context(destination_id, trip_state, body)
@@ -1040,7 +1043,15 @@ class TripPlanningService:
                 destination_id=destination_id,
                 **persistence_options,
             )
-            new_version = updated.version
+            response = _build_itinerary_response(
+                trip_id=trip_id,
+                run_id=context.run_id,
+                version=updated.version,
+                plan_status=plan_status,
+                planning=planning,
+                profile=stored.profile,
+                review=review,
+            )
             self._check_session_constraints(user_preferences)
             if atomic_persistence:
                 await self._write_trace_to_session(
@@ -1050,21 +1061,14 @@ class TripPlanningService:
                     suppress_errors=False,
                     preserve_transaction=True,
                     session_preferences=user_preferences,
+                    commit=partial(publish_draft, response) if publish_draft is not None else None,
                 )
         except Exception:
             await self._persist_trace_after_failure(events, user_id)
             raise
         if not atomic_persistence:
             await self._persist_trace(events, user_id)
-        return _build_itinerary_response(
-            trip_id=trip_id,
-            run_id=context.run_id,
-            version=new_version,
-            plan_status=plan_status,
-            planning=planning,
-            profile=stored.profile,
-            review=review,
-        )
+        return response
 
     async def start_itinerary_run(
         self, user_id: str, trip_id: uuid.UUID, body: CreateItineraryRequest
@@ -1486,6 +1490,7 @@ class TripPlanningService:
         suppress_errors: bool,
         preserve_transaction: bool = False,
         session_preferences: UserPreferenceSnapshot | None = None,
+        commit: Callable[[], Awaitable[None]] | None = None,
     ) -> None:
         try:
             if not preserve_transaction:
@@ -1494,7 +1499,7 @@ class TripPlanningService:
             for event in events:
                 await sink(event)
             self._check_session_constraints(session_preferences)
-            await session.commit()
+            await (commit or session.commit)()
         except Exception:
             await session.rollback()
             if not suppress_errors:

@@ -73,13 +73,16 @@ _ROLE_INSTRUCTIONS: dict[ReviewerName, str] = {
         "exceed the limit, include the exact known_overage_vnd in the finding message in VND."
     ),
     "safety_reviewer": (
-        "Check restrictions, age or mobility constraints and weather. Never call a route safe without facts. "
-        "Use age_suitability when a traveler's age conflicts with a documented activity age limit. "
-        "Explain the actual limit and the affected traveler in the message. Age alone is not a hazard. "
-        "Use active_restriction, weather_hazard_rain and weather_hazard_thunderstorm only on slots "
-        "where required_fact_findings verifies that specific rule on the current draft. "
-        "A restriction status of unknown means no active restriction was verified. Keep that uncertainty "
-        "and only add a finding if separate evidence supports a specific concern for the slot."
+        "Check restrictions, age or mobility constraints (use child_safety for young children "
+        "at adventure venues, elderly_safety for elderly travelers at rocky/strenuous venues, "
+        "mobility_unverified when mobility confirmation is required) and weather. Never call a route "
+        "safe without facts. Use age_suitability when a traveler's age conflicts with a documented "
+        "activity age limit. Explain the actual limit and the affected traveler in the message. "
+        "Age alone is not a hazard. Use active_restriction, weather_hazard_rain and "
+        "weather_hazard_thunderstorm only on slots where required_fact_findings verifies that "
+        "specific rule on the current draft. A restriction status of unknown means no active "
+        "restriction was verified. Keep that uncertainty and only add a finding if separate "
+        "evidence supports a specific concern for the slot."
     ),
 }
 
@@ -223,6 +226,8 @@ class LangChainReviewerGenerator:
                     "For each entry in required_fact_findings report its exact rule and slot_ref; "
                     "high=true requires severity high. Missing prices "
                     "and unverified mobility are uncertainty, not invented measurements or diagnoses. "
+                    "Report only findings directly supported by the supplied facts; do not add "
+                    "duplicate or speculative findings for issues not present in the facts. "
                     f"Your role is {reviewer}. {_ROLE_INSTRUCTIONS[reviewer]} "
                     f'For a draft with no supported defects in your remit, return {{"reviewer":"{reviewer}",'
                     '"verdict":"approve","findings":[]}.'

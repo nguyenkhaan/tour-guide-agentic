@@ -250,6 +250,52 @@ class FactGuardTests(unittest.TestCase):
         with self.assertRaises(ReviewFactError):
             validate_fact_verdict(report("safety_reviewer", required), revised)
 
+    def test_local_expert_requires_outside_opening_hours_when_verified_hours_conflict(self):
+        schedule = itinerary()
+        schedule["days"][0]["date"] = "2026-12-15"  # Tuesday
+        schedule["days"][0]["slots"][0]["start_time"] = "12:00:00"
+        schedule["days"][0]["slots"][0]["end_time"] = "13:00:00"
+        facts = {
+            "slots": [
+                {
+                    "slot_id": "s1",
+                    "poi": {
+                        "opening_hours": "Mo-Fr 08:00-11:00,14:00-16:30; Sa-Su off",
+                        "opening_hours_status": "verified",
+                    },
+                }
+            ]
+        }
+        required = required_fact_findings("local_expert", schedule, facts)
+        self.assertEqual(
+            [(item.rule, item.slot_ref) for item in required], [("outside_opening_hours", "s1")]
+        )
+
+    def test_child_and_elderly_safety_require_findings_for_matching_tags(self):
+        schedule = itinerary()
+        child_facts = {
+            "travelers": {"adults": 2, "children": [4]},
+            "slots": [{"slot_id": "s1", "poi": {"tags": ["nature", "waterfall", "adventure"]}}],
+        }
+        self.assertEqual(
+            [
+                (item.rule, item.slot_ref)
+                for item in required_fact_findings("safety_reviewer", schedule, child_facts)
+            ],
+            [("child_safety", "s1")],
+        )
+        elderly_facts = {
+            "travelers": {"adults": 2, "children": [], "elderly": True},
+            "slots": [{"slot_id": "s1", "poi": {"tags": ["nature", "rocks", "photography"]}}],
+        }
+        self.assertEqual(
+            [
+                (item.rule, item.slot_ref)
+                for item in required_fact_findings("safety_reviewer", schedule, elderly_facts)
+            ],
+            [("elderly_safety", "s1")],
+        )
+
 
 class ConfirmationGuardTests(unittest.IsolatedAsyncioTestCase):
     async def test_budget_and_safety_false_approve_are_repaired_before_return(self):

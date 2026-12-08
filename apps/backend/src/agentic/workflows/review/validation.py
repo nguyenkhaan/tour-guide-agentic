@@ -20,6 +20,11 @@ FACT_RULE_OWNERS = {
     "weather_hazard_rain": "safety_reviewer",
     "weather_hazard_thunderstorm": "safety_reviewer",
 }
+_YOUNG_CHILD_MAX_AGE = 6
+_CHILD_UNSAFE_TAGS = frozenset({"adventure", "climbing", "trekking", "canyoning", "rafting"})
+_ELDERLY_UNSAFE_TAGS = frozenset(
+    {"adventure", "climbing", "trekking", "rocks", "waterfall", "canyoning", "rafting"}
+)
 
 
 class ReviewFactError(ToolError):
@@ -57,8 +62,15 @@ def required_fact_findings(
     slots = {slot["slot_id"]: (day, slot) for day in itinerary["days"] for slot in day["slots"]}
     if reviewer == "local_expert":
         for item in facts["slots"]:
-            if item.get("within_verified_opening_hours") is False:
+            within = item.get("within_verified_opening_hours")
+            if within is False:
                 required.append(RequiredFinding("outside_opening_hours", item["slot_id"]))
+                continue
+            if within is not None:
+                continue
+            ref = item["slot_id"]
+            if ref in slots and within_verified_hours(*slots[ref], item.get("poi") or {}) is False:
+                required.append(RequiredFinding("outside_opening_hours", ref))
     elif reviewer == "budget_checker":
         known = []
         for item in facts["slots"]:
@@ -75,6 +87,11 @@ def required_fact_findings(
     elif reviewer == "safety_reviewer":
         validator = ItineraryValidator()
         travelers = facts.get("travelers") or {}
+        children = travelers.get("children") or []
+        has_young_child = any(type(age) is int and age <= _YOUNG_CHILD_MAX_AGE for age in children)
+        has_elderly = bool(travelers.get("elderly") or travelers.get("has_elderly")) or (
+            type(travelers.get("seniors")) is int and travelers["seniors"] > 0
+        )
         for item in facts["slots"]:
             ref = item["slot_id"]
             restriction = item.get("restriction") or {}
@@ -84,6 +101,12 @@ def required_fact_findings(
                 required.append(RequiredFinding(ACTIVE_RESTRICTION_RULE, ref, True))
             if travelers.get("mobility_requires_confirmation"):
                 required.append(RequiredFinding("mobility_unverified", ref))
+            poi = item.get("poi") or {}
+            poi_tags = {tag.lower() for tag in (poi.get("tags") or ()) if isinstance(tag, str)}
+            if has_young_child and (poi_tags & _CHILD_UNSAFE_TAGS):
+                required.append(RequiredFinding("child_safety", ref))
+            if has_elderly and (poi_tags & _ELDERLY_UNSAFE_TAGS):
+                required.append(RequiredFinding("elderly_safety", ref))
             day, raw_slot = slots[ref]
             weather = (facts.get("weather") or {}).get(day["date"], {})
             if weather.get("status") == "unavailable" or not weather.get("hours"):

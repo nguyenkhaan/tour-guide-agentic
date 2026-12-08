@@ -29,7 +29,13 @@ def build_extraction_messages(prompt_input: TripProfilePromptInput) -> list[Base
         f"Resolve relative dates against today's date {today}; dates use ISO format. "
         "Budget amounts are integers in VND. "
         "Set stated_duration_days only when a duration is explicitly stated; do not infer it "
-        "from start/end dates. Trip duration includes both the start and end dates."
+        "from start/end dates. Trip duration includes both the start and end dates. "
+        "Set language to 'en' when the traveller writes in English, or 'vi' when written in Vietnamese. "
+        "Extract each explicit verbal constraint or mobility limitation into hard_constraints "
+        "(and mobility_notes when it is a mobility restriction) as a separate concise phrase in the "
+        "traveller's original language without trailing punctuation or leading modal verbs (such as "
+        "'must', 'need to', 'should'); do not merge multiple constraints into one string or "
+        "translate them into another language."
     )
     messages: list[BaseMessage] = [
         SystemMessage(content=system),

@@ -5,12 +5,11 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from inspect import Parameter, signature
 from time import monotonic, perf_counter
-from typing import Literal
+from typing import Literal, cast
 from uuid import UUID, uuid4
 
 from fastapi import HTTPException
-from pydantic import ValidationError
-from sqlalchemy import or_, select
+from sqlalchemy import or_, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.agentic.memory.contract import UserPreferenceSnapshot
@@ -25,12 +24,14 @@ from src.agentic.trace.events import TraceEvent
 from src.agentic.workflows.narration.graph import ProgressSink
 from src.agentic.workflows.plan_chat.contract import (
     PLAN_APPROVAL_INTERRUPTED,
-    PREFERRED_POI_LIMIT,
-    ChatPlanState,
+    PROPOSAL_TTL,
     PendingProposalStatus,
+    PlanIntakeState,
+    read_plan_state,
 )
-from src.agentic.workflows.plan_chat.graph import run_plan_chat
-from src.agentic.workflows.plan_chat.nodes import proposal_profile
+from src.agentic.workflows.plan_chat.graph import run_plan_intake
+from src.agentic.workflows.plan_chat.merge import draft_is_active, proposal_is_open
+from src.agentic.workflows.plan_chat.nodes import pending_question_for
 from src.db import get_sessionmaker
 from src.middlewares.auth_middleware import AuthenticatedUser
 from src.models.agent_sessions import AgentSessionModel
@@ -40,10 +41,14 @@ from src.modules.memory_proposal.memory_proposal_service import (
     PRIVATE_INPUT_PLACEHOLDER,
     MemoryProposalService,
     PreparedMemoryInput,
+    combine_memory_inputs,
     prepare_memory_input,
 )
+from src.modules.narration.chat_plan_job_manager import CHAT_PLAN_JOBS, ChatPlanCapacityError
 from src.modules.narration.narration_dependency import NarrationConfigurationError, narration_graph
 from src.modules.narration.narration_dto import (
+    ChatPlanJobDTO,
+    ChatPlanJobListResponse,
     NarrationProgress,
     NarrationRequest,
     NarrationResponse,
@@ -53,12 +58,10 @@ from src.modules.narration.narration_dto import (
     PlanBoardCardDTO,
     PlanProgressDTO,
     PlanProposalDTO,
-    plan_board_preview,
 )
-from src.modules.trip.trip_planning_service import TripPlanningService
-from src.modules.trip.trip_service import TripService
 from src.services.destination_registry import DestinationRegistry
 from src.services.narration_context import NarrationTurn, resolve_narration
+from src.shared.memory_dto import MemoryProposalResultResponse
 
 
 @dataclass
@@ -74,9 +77,37 @@ class NarrationRun:
     touched: float = field(default_factory=monotonic)
     task: asyncio.Task | None = None
     proposer_jti: str | None = None
+    plan_capacity_rejected: bool = False
+    prepared: PreparedMemoryInput | None = None
+    defer_suggestion: bool = False
 
 
 NARRATION_RUNS: dict[UUID, NarrationRun] = {}
+RECENT_PLAN_TURNS = 6
+RECENT_TURN_CHARS = 300
+
+
+@dataclass(frozen=True)
+class RouteToKnowledge:
+    """A general-chat turn that the planning intake hands to the RAG path."""
+
+    reminder: str | None
+
+
+@dataclass
+class NarrationTurnInfo:
+    """Internal per-turn signal from narrate() to the run executor (not a public DTO)."""
+
+    route: Literal["plan", "knowledge"] = "knowledge"
+    proposal_issued: bool = False
+    user_message_id: UUID | None = None
+    deferred_prepared: PreparedMemoryInput | None = None
+
+
+def _is_sensitive_input(prepared: PreparedMemoryInput) -> bool:
+    return prepared.redacted or prepared.needs_clarification or prepared.unsupported_destination
+
+
 PlanProgressSink = Callable[[PlanProgressDTO], Awaitable[None]]
 
 _BUDGET_INCLUDE_LABELS: dict[str, tuple[str, str]] = {
@@ -148,7 +179,7 @@ def _proposal_summary(
         if lodging_mode == "selected":
             lodging = poi_names.get(plan.accommodation_poi_id) or lodging
         lines = [
-            f"{plan.plan_index}. {plan.title or plan.destination_name}"
+            f"{plan.title or plan.destination_name}"
             + (f" ({plan.destination_name})" if plan.title else ""),
             f"{'Dates' if english else 'Ngày'}: {plan.start_date:%d/%m/%Y} - {plan.end_date:%d/%m/%Y}",
             f"{'Adults' if english else 'Người lớn'}: {plan.adults}",
@@ -202,7 +233,7 @@ def _proposal_summary(
                 lines.append(f"{label}: {value}")
         blocks.append("\n".join(lines))
     return "\n\n".join(
-        [*blocks, "Create these drafts?" if english else "Bạn có đồng ý tạo kế hoạch nháp không?"]
+        [*blocks, "Create this draft?" if english else "Bạn có đồng ý tạo kế hoạch nháp này không?"]
     )
 
 
@@ -249,6 +280,8 @@ class NarrationService:
             ):
                 if previous.fingerprint != fingerprint:
                     raise HTTPException(409, "Turn identifier already used for another question")
+                if previous.plan_capacity_rejected:
+                    raise ChatPlanCapacityError()
                 return self._run_view(previous)
         active = [
             record for record in NARRATION_RUNS.values() if record.response.status == "running"
@@ -290,9 +323,20 @@ class NarrationService:
         safe_body = body.model_copy(
             update={"question": question or prepared.safe_text or PRIVATE_INPUT_PLACEHOLDER}
         )
-        record.task = asyncio.create_task(self._execute_run(record, safe_body, self._user))
+        if general_chat and trip_id is None:
+            record.prepared = prepared
+            record.defer_suggestion = True
+        if body.action == "approve_plan":
+            try:
+                await self._execute_run(record, safe_body, self._user, propagate_http_error=True)
+            except BaseException:
+                del NARRATION_RUNS[run_id]
+                raise
+        else:
+            record.task = asyncio.create_task(self._execute_run(record, safe_body, self._user))
         if (
-            self._user
+            not record.defer_suggestion
+            and self._user
             and self._user.user_id == subject
             and (prepared.candidates or prepared.needs_clarification)
         ):
@@ -301,6 +345,20 @@ class NarrationService:
             record.proposer_jti = self._user.jti
             record.response = record.response.model_copy(update={"memory_suggestion": suggestion})
         return self._run_view(record)
+
+    async def list_session_plan_jobs(
+        self, session_id: UUID, subject: str
+    ) -> ChatPlanJobListResponse:
+        session = await self._db.scalar(
+            select(AgentSessionModel.agent_session_id).where(
+                AgentSessionModel.agent_session_id == session_id,
+                AgentSessionModel.user_id == subject,
+                AgentSessionModel.kind == "place_qa",
+            )
+        )
+        if session is None:
+            raise HTTPException(404, "Agent session not found")
+        return ChatPlanJobListResponse(items=CHAT_PLAN_JOBS.list_for_session(subject, session_id))
 
     async def get_run(self, run_id: UUID, subject: str, destination: str) -> NarrationRunResponse:
         record = NARRATION_RUNS.get(run_id)
@@ -314,7 +372,39 @@ class NarrationService:
         await self._session(
             record.session_id, subject, destination, general_chat=record.general_chat
         )
+        if record.plan_capacity_rejected:
+            raise ChatPlanCapacityError()
         return self._run_view(record)
+
+    @staticmethod
+    async def _deferred_suggestion(
+        database: AsyncSession,
+        record: NarrationRun,
+        user: AuthenticatedUser | None,
+        turn_info: NarrationTurnInfo,
+    ) -> MemoryProposalResultResponse | None:
+        """Choose the UC-07 suggestion for a deferred general-chat run once its route is known."""
+        prepared = record.prepared
+        if not record.defer_suggestion or user is None or user.user_id != record.owner:
+            return None
+        if prepared is not None and (
+            turn_info.route == "knowledge" or _is_sensitive_input(prepared)
+        ):
+            target: PreparedMemoryInput | None = (
+                prepared if prepared.candidates or prepared.needs_clarification else None
+            )
+        elif turn_info.proposal_issued and turn_info.deferred_prepared is not None:
+            target = turn_info.deferred_prepared if turn_info.deferred_prepared.candidates else None
+        else:
+            target = None
+        if target is None:
+            return None
+        suggestion = await MemoryProposalService(MemoryService(database)).suggest_for_input(
+            user, target, trip_id=None
+        )
+        if suggestion is not None:
+            record.proposer_jti = user.jti
+        return suggestion
 
     def _run_view(self, record: NarrationRun) -> NarrationRunResponse:
         response = record.response
@@ -334,15 +424,16 @@ class NarrationService:
 
     @staticmethod
     async def _execute_run(
-        record: NarrationRun, body: NarrationRequest, user: AuthenticatedUser | None = None
+        record: NarrationRun,
+        body: NarrationRequest,
+        user: AuthenticatedUser | None = None,
+        *,
+        propagate_http_error: bool = False,
     ) -> None:
         deadline = asyncio.timeout(180)
 
         async def progress(stage: NarrationStage) -> None:
             record.touched = monotonic()
-            if stage == "planning_itinerary" and record.ttl != 1200:
-                record.ttl = 1200
-                deadline.reschedule(None)
             if record.response.current_stage != stage or not record.response.progress:
                 record.response = record.response.model_copy(
                     update={
@@ -355,6 +446,8 @@ class NarrationService:
             record.touched = monotonic()
             record.response = record.response.model_copy(update={"plan_progress": update})
 
+        turn_info = NarrationTurnInfo()
+        suggestion: MemoryProposalResultResponse | None = None
         try:
             async with get_sessionmaker()() as database:
                 async with deadline:
@@ -364,24 +457,42 @@ class NarrationService:
                         parameter.kind == Parameter.VAR_KEYWORD for parameter in parameters.values()
                     ):
                         result = await narrate(
-                            body, record.owner, on_progress=progress, on_plan_progress=plan_progress
+                            body,
+                            record.owner,
+                            on_progress=progress,
+                            on_plan_progress=plan_progress,
+                            turn_info=turn_info,
                         )
                     else:
                         result = await narrate(body, record.owner, on_progress=progress)
+                    suggestion = await NarrationService._deferred_suggestion(
+                        database, record, user, turn_info
+                    )
             record.response = record.response.model_copy(
                 update={
+                    **({"memory_suggestion": suggestion} if suggestion is not None else {}),
                     "status": "failed"
                     if result.status in {"generation_failed", "provider_unavailable"}
                     else "completed",
                     "result": result,
                     "plan_proposal": result.plan_proposal,
                     "created_plans": result.created_plans,
+                    "plan_job": result.plan_job,
                     "current_stage": "responding",
                 }
             )
         except asyncio.CancelledError:
             record.response = record.response.model_copy(update={"status": "cancelled"})
             raise
+        except ChatPlanCapacityError:
+            if propagate_http_error:
+                raise
+            record.plan_capacity_rejected = True
+            record.response = record.response.model_copy(update={"status": "failed"})
+        except HTTPException:
+            if propagate_http_error:
+                raise
+            record.response = record.response.model_copy(update={"status": "failed"})
         except Exception:
             record.response = record.response.model_copy(update={"status": "failed"})
         finally:
@@ -394,6 +505,7 @@ class NarrationService:
         *,
         on_progress: ProgressSink | None = None,
         on_plan_progress: PlanProgressSink | None = None,
+        turn_info: NarrationTurnInfo | None = None,
     ) -> NarrationResponse:
         if on_progress is not None:
             await on_progress("resolving")
@@ -407,7 +519,11 @@ class NarrationService:
         if any(not poi.startswith(f"{body.destination_id}:poi:") for poi in scope):
             raise HTTPException(422, "POI does not belong to the destination")
         general_chat = _general_chat(body)
-        if general_chat and (question is not None or body.action is not None):
+        reminder: str | None = None
+        plan_text = question
+        if plan_text is None and prepared.only_preferences and prepared.safe_text:
+            plan_text = prepared.safe_text
+        if general_chat and (plan_text is not None or body.action is not None):
             session = await self._session(
                 body.agent_session_id, subject, body.destination_id, general_chat=True
             )
@@ -419,13 +535,16 @@ class NarrationService:
                 planning = await self._plan_turn(
                     body,
                     subject,
-                    question or PRIVATE_INPUT_PLACEHOLDER,
+                    plan_text or PRIVATE_INPUT_PLACEHOLDER,
                     destinations,
                     on_progress,
                     on_plan_progress,
+                    turn_info=turn_info,
+                    prepared=prepared,
                 )
-                if planning is not None:
+                if isinstance(planning, NarrationResponse):
                     return planning
+                reminder = planning.reminder
         if question is None:
             result = NarrationResponse(
                 run_id=uuid4(),
@@ -550,6 +669,8 @@ class NarrationService:
         except ToolError:
             raise HTTPException(503, "Narration is unavailable") from None
 
+        if reminder and result.answer and result.status in {"completed", "insufficient_evidence"}:
+            result = result.model_copy(update={"answer": f"{result.answer}\n\n{reminder}"})
         try:
             if result.answer is not None:
                 session = await self._session(
@@ -598,14 +719,15 @@ class NarrationService:
 
     @staticmethod
     def _mark_plan_approval_interrupted(
-        row: MessageModel | None, state: ChatPlanState | None
+        row: MessageModel | None, state: PlanIntakeState | None
     ) -> bool:
         if (
             row is not None
             and state is not None
             and state.proposal is not None
             and state.proposal.status in {"awaiting_approval", "approved"}
-            and state.expires_at > datetime.now(UTC)
+            and state.proposal_expires_at is not None
+            and state.proposal_expires_at > datetime.now(UTC)
             and not row.metadata_json.get(PLAN_APPROVAL_INTERRUPTED)
         ):
             row.metadata_json = {**row.metadata_json, PLAN_APPROVAL_INTERRUPTED: True}
@@ -643,6 +765,9 @@ class NarrationService:
             .where(
                 MessageModel.agent_session_id == session_id,
                 MessageModel.user_id == subject,
+                MessageModel.metadata_json.contains({"background_plan_delivery": True}).is_not(
+                    true()
+                ),
             )
             .order_by(MessageModel.created_at.desc(), MessageModel.message_id.desc())
             .limit(1)
@@ -651,7 +776,7 @@ class NarrationService:
 
     async def _latest_plan_state(
         self, session_id: UUID, subject: str
-    ) -> tuple[MessageModel | None, ChatPlanState | None]:
+    ) -> tuple[MessageModel | None, PlanIntakeState | None]:
         row = await self._db.scalar(
             select(MessageModel)
             .where(
@@ -666,10 +791,8 @@ class NarrationService:
         )
         if row is None:
             return None, None
-        try:
-            return row, ChatPlanState.model_validate(row.metadata_json["plan_chat_state"])
-        except ValidationError:
-            return row, None
+        state = read_plan_state(row.metadata_json.get("plan_chat_state"))
+        return row, state if isinstance(state, PlanIntakeState) else None
 
     async def _plan_turn(
         self,
@@ -679,7 +802,10 @@ class NarrationService:
         destinations: DestinationRegistry,
         on_progress: ProgressSink | None,
         on_plan_progress: PlanProgressSink | None,
-    ) -> NarrationResponse | None:
+        *,
+        turn_info: NarrationTurnInfo | None = None,
+        prepared: PreparedMemoryInput | None = None,
+    ) -> NarrationResponse | RouteToKnowledge:
         session_id = body.agent_session_id
         assert session_id is not None
         language = body.preferred_language if body.language == "auto" else body.language
@@ -699,6 +825,7 @@ class NarrationService:
             proposal: PlanProposalDTO | None = None,
             cards: tuple[PlanBoardCardDTO, ...] = (),
             persisted: bool | None = None,
+            plan_job: ChatPlanJobDTO | None = None,
         ) -> NarrationResponse:
             return NarrationResponse(
                 run_id=run_id,
@@ -713,6 +840,7 @@ class NarrationService:
                 persisted=persisted,
                 plan_proposal=proposal,
                 created_plans=cards,
+                plan_job=plan_job,
             )
 
         events: list[TraceEvent] = []
@@ -739,59 +867,68 @@ class NarrationService:
                 and not row.metadata_json.get(PLAN_APPROVAL_INTERRUPTED)
             )
 
+        user_message_id = uuid4()
+
+        def save_turn(
+            session: AgentSessionModel,
+            result: NarrationResponse,
+            assistant_metadata: dict | None = None,
+        ) -> None:
+            message_id = self._save_messages(
+                session,
+                subject,
+                question,
+                result,
+                {"intent": "trip", "request_intent": "auto"},
+                keep_scope=True,
+                assistant_metadata=assistant_metadata,
+                user_message_id=user_message_id,
+            )
+            if turn_info is not None:
+                turn_info.route = "plan"
+                turn_info.user_message_id = message_id
+
         async def finish_action(
             session: AgentSessionModel,
             row: MessageModel,
-            state: ChatPlanState,
+            state: PlanIntakeState,
             proposal: PlanProposalDTO,
             action: Literal["approve_plan", "cancel_plan"],
         ) -> NarrationResponse:
             resolved = proposal.model_copy(
                 update={"status": "approved" if action == "approve_plan" else "cancelled"}
             )
-            self._resolve_proposal(row, state, resolved)
-            await save_events()
             if action == "cancel_plan":
+                self._resolve_proposal(row, state, resolved)
+                await save_events()
                 result = reply(
                     "Plan proposal cancelled." if english else "Đã huỷ đề xuất kế hoạch.",
                     proposal=resolved,
                 )
-                self._save_messages(
-                    session,
-                    subject,
-                    question,
-                    result,
-                    {"intent": "trip", "request_intent": "auto"},
-                    keep_scope=True,
-                )
+                save_turn(session, result)
                 await self._db.commit()
                 return result
-            await self._db.commit()
-            cards, validation_failed = await self._create_chat_plans(
-                subject, resolved, language, progress, on_plan_progress
+            factory = get_sessionmaker()
+            await save_events()
+            job = CHAT_PLAN_JOBS.reserve(subject, session_id, resolved, language)
+            try:
+                self._resolve_proposal(row, state, resolved)
+                result = reply(
+                    "I’ll create your draft plan in the background."
+                    if english
+                    else "Mình sẽ tạo kế hoạch nháp trong nền.",
+                    proposal=resolved,
+                    plan_job=job,
+                    persisted=True,
+                )
+                save_turn(session, result, {"plan_job_id": str(job.job_id)})
+            except Exception:
+                CHAT_PLAN_JOBS.release(job.job_id)
+                raise
+            settled_job = await CHAT_PLAN_JOBS.commit_approval(
+                job.job_id, resolved, run_id, self._db, factory
             )
-            result = reply(
-                self._chat_plan_outcome_answer(
-                    cards, validation_failed, resolved.plan_count, language
-                ),
-                proposal=resolved,
-                cards=cards,
-                status="completed" if cards else "generation_failed",
-            )
-            locked_session = await self._session(
-                session_id, subject, body.destination_id, for_update=True, general_chat=True
-            )
-            assert locked_session is not None
-            self._save_messages(
-                locked_session,
-                subject,
-                question,
-                result,
-                {"intent": "trip", "request_intent": "auto"},
-                keep_scope=True,
-            )
-            await self._db.commit()
-            return result
+            return result.model_copy(update={"plan_job": settled_job})
 
         session = await self._session(
             session_id,
@@ -804,26 +941,21 @@ class NarrationService:
         if session.trip_id is not None or await self._knowledge_only_session(session_id, subject):
             if body.action is not None:
                 raise HTTPException(409, "Plan actions require a general chat session")
-            return None
+            return RouteToKnowledge(None)
         row, state = await self._latest_plan_state(session_id, subject)
         previous_id = row.message_id if row else None
-        previous = (
-            state
-            if state
-            and state.expires_at > datetime.now(UTC)
-            and (state.proposal is None or state.proposal.status == "awaiting_approval")
-            else None
-        )
-        proposal = previous.proposal if previous else None
+        now = datetime.now(UTC)
+        active = state if draft_is_active(state, now) else None
+        proposal = active.proposal if proposal_is_open(active, now) and active else None
         if body.action is not None:
             if (
                 row is None
-                or previous is None
+                or active is None
                 or proposal is None
                 or (body.proposal_id is not None and body.proposal_id != proposal.proposal_id)
             ):
                 return await inactive()
-            return await finish_action(session, row, previous, proposal, body.action)
+            return await finish_action(session, row, active, proposal, body.action)
 
         pending_proposal_status: PendingProposalStatus = "none"
         if row is not None and proposal is not None:
@@ -832,6 +964,7 @@ class NarrationService:
                 if await proposal_is_adjacent(row)
                 else "awaiting_approval_interrupted"
             )
+        recent = await self._recent_turns_for_plan(session_id, subject)
         await self._db.rollback()
         context = AuthenticatedRunContext(
             user_id=subject, agent_session_id=session_id, trip_id=None, run_id=run_id
@@ -859,25 +992,28 @@ class NarrationService:
 
         try:
             runtime = create_agent_runtime(context=context, session=self._db, trace_sink=buffer)
-            intake, plans = await run_plan_chat(
-                runtime,
-                destinations,
-                question,
-                previous.intake if previous else None,
-                language,
-                read_preferences,
-                pending_proposal_status=pending_proposal_status,
+            outcome = await run_plan_intake(
+                runtime, destinations, question, state, recent, language, read_preferences, now
             )
         except (ValueError, ToolError):
-            if previous is None:
-                return None
+            if active is None:
+                return RouteToKnowledge(None)
             return reply(
                 "Planning is temporarily unavailable."
                 if english
                 else "Tính năng lập kế hoạch tạm thời không khả dụng.",
                 status="provider_unavailable",
             )
-        if intake.proposal_action in {"approve", "cancel"} and pending_proposal_status != "none":
+        kind = outcome.kind
+        if kind == "knowledge":
+            pending = pending_question_for(active, destinations, language)
+            return RouteToKnowledge(
+                f"{'Back to your plan' if english else 'Quay lại kế hoạch'}: {pending}"
+                if pending
+                else None
+            )
+
+        if kind in {"approve", "cancel"} and proposal is not None:
             session = await self._session(
                 session_id, subject, body.destination_id, for_update=True, general_chat=True
             )
@@ -890,17 +1026,13 @@ class NarrationService:
                     or current_row.message_id != previous_id
                     or current is None
                     or current_proposal is None
-                    or current_proposal.status != "awaiting_approval"
-                    or proposal is None
+                    or not proposal_is_open(current, datetime.now(UTC))
                     or current_proposal.proposal_id != proposal.proposal_id
                 ):
                     return await inactive()
-                adjacent = await proposal_is_adjacent(current_row)
-                if current.expires_at <= datetime.now(UTC):
-                    return await inactive()
-                if adjacent:
+                if await proposal_is_adjacent(current_row):
                     action: Literal["approve_plan", "cancel_plan"] = (
-                        "approve_plan" if intake.proposal_action == "approve" else "cancel_plan"
+                        "approve_plan" if kind == "approve" else "cancel_plan"
                     )
                     return await finish_action(
                         session, current_row, current, current_proposal, action
@@ -916,80 +1048,66 @@ class NarrationService:
                 status="needs_clarification",
                 persisted=True,
             )
-            self._save_messages(
-                session,
-                subject,
-                question,
-                result,
-                {"intent": "trip", "request_intent": "auto"},
-                keep_scope=True,
-            )
+            save_turn(session, result)
             await save_events()
             await self._db.commit()
             return result
-        if intake.intent == "knowledge":
-            return None
-        updated: ChatPlanState | None = None
-        limit_plan_index = intake.preferred_poi_limit_plan_index
-        if limit_plan_index is not None:
-            await progress("clarifying")
+
+        updated: PlanIntakeState | None = None
+        keep_state = False
+        if kind == "saved_trip":
+            keep_state = True
             result = reply(
-                f"Plan {limit_plan_index} can have at most {PREFERRED_POI_LIMIT} preferred stops. "
-                "Remove at least one stop and try again."
+                "I can't read saved trips here. Open the trip in the Plans tab and tap Ask AI."
                 if english
-                else f"Kế hoạch {limit_plan_index} chỉ có thể có tối đa {PREFERRED_POI_LIMIT} điểm ưu tiên. "
-                "Vui lòng bỏ bớt ít nhất một điểm rồi thử lại.",
-                status="needs_clarification",
-                persisted=False,
+                else "Mình chưa đọc được chuyến đã lưu ở đây. "
+                "Hãy mở chuyến đó trong tab Kế hoạch và bấm Hỏi AI."
             )
-        elif intake.plan_count > 3:
-            await progress("clarifying")
+        elif kind == "cancel":
             result = reply(
-                "Please choose at most 3 plans." if english else "Vui lòng chọn tối đa 3 kế hoạch.",
-                status="needs_clarification",
-                persisted=True,
-            )
-        elif any(plan.profile.route == "unsupported" for plan in plans):
-            names = ", ".join(
-                item.name_en if english else item.name_vi for item in destinations.catalog()
-            )
-            result = reply(
-                f"Supported destinations: {names}."
-                if english
-                else f"Hiện chỉ hỗ trợ các điểm đến: {names}.",
-                status="unsupported",
+                "Cancelled the plan in progress." if english else "Đã huỷ kế hoạch đang lập."
             )
         else:
-            updated = ChatPlanState(
-                intake=intake.model_copy(update={"proposal_action": None}),
-                expires_at=datetime.now(UTC) + timedelta(minutes=30),
-            )
-            specs = tuple(plan.spec for plan in plans if plan.spec)
-            if len(specs) != intake.plan_count:
+            updated = outcome.state
+            assert updated is not None
+            if prepared is not None and prepared.candidates and not _is_sensitive_input(prepared):
+                updated = updated.model_copy(
+                    update={
+                        "preference_message_ids": (
+                            *updated.preference_message_ids,
+                            user_message_id,
+                        )
+                    }
+                )
+            if outcome.spec is None:
                 await progress("clarifying")
-                prompts = [
-                    (
-                        (f"Plan {index}: " if english else f"Kế hoạch {index}: ")
-                        if len(plans) > 1
-                        else ""
-                    )
-                    + " ".join(plan.questions)
-                    for index, plan in enumerate(plans, start=1)
-                    if plan.spec is None
-                ]
-                result = reply("\n\n".join(prompts), status="needs_clarification", persisted=True)
+                result = reply(outcome.question or "", status="needs_clarification", persisted=True)
             else:
                 await progress("proposing_plan")
-                proposal = PlanProposalDTO(
+                new_proposal = PlanProposalDTO(
                     proposal_id=uuid4(),
                     status="awaiting_approval",
-                    plan_count=len(specs),
-                    plans=specs,
+                    plan_count=1,
+                    plans=(outcome.spec,),
                 )
-                updated = updated.model_copy(update={"proposal": proposal})
+                updated = updated.model_copy(
+                    update={
+                        "proposal": new_proposal,
+                        "proposal_expires_at": now + PROPOSAL_TTL,
+                    }
+                )
                 result = reply(
-                    _proposal_summary(proposal, language, destinations), proposal=proposal
+                    _proposal_summary(new_proposal, language, destinations), proposal=new_proposal
                 )
+                if turn_info is not None:
+                    turn_info.proposal_issued = True
+                    turn_info.deferred_prepared = await self._preference_inputs(
+                        session_id,
+                        subject,
+                        updated.preference_message_ids,
+                        prepared if prepared and prepared.candidates else None,
+                        updated.draft.destination_id,
+                    )
 
         session = await self._session(
             session_id, subject, body.destination_id, for_update=True, general_chat=True
@@ -999,42 +1117,83 @@ class NarrationService:
         if (current_row.message_id if current_row else None) != previous_id or current != state:
             await self._db.rollback()
             raise HTTPException(409, "The plan proposal changed; reload the conversation")
-        if limit_plan_index is not None:
-            self._mark_plan_approval_interrupted(current_row, current)
-            await save_events()
-            await self._db.commit()
-            return result
-        if (
-            current_row is not None
-            and current
-            and current.proposal
-            and current.proposal.status == "awaiting_approval"
-        ):
-            self._resolve_proposal(
-                current_row,
-                current,
-                current.proposal.model_copy(
-                    update={"status": "superseded" if previous else "expired"}
-                ),
-            )
-        self._save_messages(
+        if not keep_state and current_row is not None and current and current.proposal:
+            if current.proposal.status == "awaiting_approval":
+                self._resolve_proposal(
+                    current_row,
+                    current,
+                    current.proposal.model_copy(
+                        update={"status": "superseded" if proposal else "expired"}
+                    ),
+                )
+        save_turn(
             session,
-            subject,
-            question,
             result,
-            {"intent": "trip", "request_intent": "auto"},
-            keep_scope=True,
-            assistant_metadata={
-                "plan_chat_state": updated.model_dump(mode="json") if updated else None
-            },
+            None
+            if keep_state
+            else {"plan_chat_state": updated.model_dump(mode="json") if updated else None},
         )
         await save_events()
         await self._db.commit()
         return result
 
+    async def _preference_inputs(
+        self,
+        session_id: UUID,
+        subject: str,
+        message_ids: tuple[UUID, ...],
+        current: PreparedMemoryInput | None,
+        destination_id: str | None,
+    ) -> PreparedMemoryInput | None:
+        """Re-read stored (already redacted) preference turns for a fresh UC-07 proposal."""
+        wanted = set(message_ids)
+        inputs: list[PreparedMemoryInput] = []
+        if wanted:
+            rows = await self._db.execute(
+                select(MessageModel).where(
+                    MessageModel.agent_session_id == session_id,
+                    MessageModel.user_id == subject,
+                    MessageModel.message_id.in_(wanted),
+                )
+            )
+            for row in rows.scalars().all():
+                if isinstance(row, MessageModel) and row.message_id in wanted:
+                    item = prepare_memory_input(row.content, destination_id)
+                    if item.candidates and not _is_sensitive_input(item):
+                        inputs.append(item)
+        if current is not None and not _is_sensitive_input(current):
+            inputs.append(current)
+        return combine_memory_inputs(*inputs) if inputs else None
+
+    async def _recent_turns_for_plan(
+        self, session_id: UUID, subject: str
+    ) -> tuple[tuple[Literal["user", "assistant"], str], ...]:
+        rows = await self._db.execute(
+            select(MessageModel)
+            .where(
+                MessageModel.agent_session_id == session_id,
+                MessageModel.user_id == subject,
+                MessageModel.role.in_(("user", "assistant")),
+                MessageModel.metadata_json.contains({"background_plan_delivery": True}).is_not(
+                    true()
+                ),
+            )
+            .order_by(MessageModel.created_at.desc(), MessageModel.message_id.desc())
+            .limit(RECENT_PLAN_TURNS)
+        )
+        items = [
+            row
+            for row in rows.scalars().all()
+            if isinstance(row, MessageModel) and row.role in ("user", "assistant")
+        ]
+        return tuple(
+            (cast(Literal["user", "assistant"], row.role), row.content[:RECENT_TURN_CHARS])
+            for row in reversed(items)
+        )
+
     @staticmethod
     def _resolve_proposal(
-        row: MessageModel, state: ChatPlanState, proposal: PlanProposalDTO
+        row: MessageModel, state: PlanIntakeState, proposal: PlanProposalDTO
     ) -> None:
         row.metadata_json = {
             **row.metadata_json,
@@ -1043,155 +1202,6 @@ class NarrationService:
             ),
             "plan_proposal": proposal.model_dump(mode="json"),
         }
-
-    async def _create_chat_plans(
-        self,
-        subject: str,
-        proposal: PlanProposalDTO,
-        language: Literal["vi", "en"],
-        progress: ProgressSink,
-        on_plan_progress: PlanProgressSink | None,
-    ) -> tuple[tuple[PlanBoardCardDTO, ...], int]:
-        cards: list[PlanBoardCardDTO] = []
-        validation_failed = 0
-        exclusions: dict[str, set[str]] = {}
-
-        async def reviewing() -> None:
-            await progress("reviewing_itinerary")
-
-        try:
-            async with asyncio.timeout(600):
-                for plan in proposal.plans:
-                    if on_plan_progress:
-                        await on_plan_progress(
-                            PlanProgressDTO(
-                                plan_index=plan.plan_index, plan_count=proposal.plan_count
-                            )
-                        )
-                    await progress("planning_itinerary")
-                    visited = exclusions.setdefault(plan.destination_id, set())
-                    try:
-                        itinerary = await TripPlanningService(self._db).create_draft_plan_for_chat(
-                            subject,
-                            proposal_profile(plan, language),
-                            title=plan.title or plan.destination_name,
-                            feedback=[item for item in (plan.variation_focus, plan.notes) if item],
-                            must_exclude_poi_ids=tuple(sorted(visited)),
-                            on_review=reviewing,
-                        )
-                    except HTTPException as error:
-                        await self._db.rollback()
-                        if error.status_code == 422:
-                            validation_failed += 1
-                            continue
-                        break
-                    except (ToolError, ValueError):
-                        await self._db.rollback()
-                        break
-                    if itinerary.validation_status == "invalid":
-                        validation_failed += 1
-                        await self._db.rollback()
-                        continue
-                    needs_attention = (
-                        not itinerary.review_complete
-                        or itinerary.requires_user_attention
-                        or itinerary.has_high_findings
-                    )
-                    error_message = None
-                    if not itinerary.review_complete:
-                        error_message = (
-                            "The review is incomplete. Check this draft before confirming."
-                            if language == "en"
-                            else "Đánh giá chưa hoàn tất. Hãy kiểm tra bản nháp trước khi xác nhận."
-                        )
-                    elif needs_attention:
-                        error_message = (
-                            "Review findings need your attention before confirmation."
-                            if language == "en"
-                            else "Cần xem xét kết quả đánh giá trước khi xác nhận."
-                        )
-                    visited.update(
-                        slot.poi_id
-                        for day in itinerary.itinerary.days
-                        for slot in day.slots
-                        if slot.poi_id and not (slot.slot_role or "").startswith("lodging_")
-                    )
-                    row = await TripService(self._db).get_trip(subject, itinerary.trip_id)
-                    cards.append(
-                        PlanBoardCardDTO(
-                            trip_id=row.trip_id,
-                            title=row.title,
-                            destination_id=plan.destination_id,
-                            start_date=row.start_date,
-                            end_date=row.end_date,
-                            status="draft",
-                            itinerary_confirmation="draft",
-                            budget_total_vnd=plan.budget_total_vnd,
-                            created_at=row.created_at,
-                            validation_status=itinerary.validation_status,
-                            review_complete=itinerary.review_complete,
-                            requires_user_attention=needs_attention,
-                            error_message=error_message,
-                            **plan_board_preview(itinerary.itinerary),
-                        )
-                    )
-                    await self._db.rollback()
-        except TimeoutError:
-            await self._db.rollback()
-        except asyncio.CancelledError:
-            await self._db.rollback()
-            if not cards:
-                raise
-        return tuple(cards), validation_failed
-
-    @staticmethod
-    def _chat_plan_outcome_answer(
-        cards: tuple[PlanBoardCardDTO, ...],
-        validation_failed: int,
-        total: int,
-        language: Literal["vi", "en"],
-    ) -> str:
-        if not cards and not validation_failed:
-            return (
-                f"Could not create {total}/{total} draft plans. Please try again later."
-                if language == "en"
-                else f"Không thể tạo {total}/{total} kế hoạch nháp. Vui lòng thử lại sau."
-            )
-        attention = sum(card.requires_user_attention is True for card in cards)
-        reviewed = len(cards) - attention
-        failed = total - len(cards)
-        if language == "en":
-            if reviewed == total:
-                return f"Created {reviewed}/{total} draft plans."
-            parts = [f"Created {reviewed}/{total} fully reviewed draft plans."] if cards else []
-            if attention:
-                parts.append(
-                    "1 draft needs your attention before confirmation."
-                    if attention == 1
-                    else f"{attention} drafts need your attention before confirmation."
-                )
-            if failed:
-                parts.append(f"Could not create {failed}/{total} draft plans.")
-            if validation_failed:
-                draft_label = "draft" if validation_failed == 1 else "drafts"
-                parts.append(f"{validation_failed} {draft_label} did not pass validation.")
-        else:
-            if reviewed == total:
-                return f"Đã tạo {reviewed}/{total} kế hoạch nháp."
-            parts = (
-                [f"Đã tạo {reviewed}/{total} kế hoạch nháp đã được đánh giá đầy đủ."]
-                if cards
-                else []
-            )
-            if attention:
-                parts.append(f"{attention} kế hoạch nháp cần bạn xem xét trước khi xác nhận.")
-            if failed:
-                parts.append(f"Không thể tạo {failed}/{total} kế hoạch nháp.")
-            if validation_failed:
-                parts.append(
-                    f"{validation_failed} kế hoạch nháp không vượt qua bước kiểm tra tính hợp lệ."
-                )
-        return " ".join(parts)
 
     async def _recent_turns(
         self, session_id: UUID | None, subject: str, destination_id: str
@@ -1259,16 +1269,18 @@ class NarrationService:
         *,
         keep_scope: bool = False,
         assistant_metadata: dict | None = None,
-    ) -> None:
+        user_message_id: UUID | None = None,
+    ) -> UUID:
         now = datetime.now(UTC)
         if session.updated_at is not None and now <= session.updated_at:
             now = session.updated_at + timedelta(microseconds=1)
         if not keep_scope or session.destination_id is None:
             session.destination_id = result.destination_id
         session.updated_at = now if result.answer is None else now + timedelta(microseconds=1)
+        user_message_id = user_message_id or uuid4()
         messages = [
             MessageModel(
-                message_id=uuid4(),
+                message_id=user_message_id,
                 agent_session_id=session.agent_session_id,
                 user_id=subject,
                 role="user",
@@ -1315,3 +1327,4 @@ class NarrationService:
                 )
             )
         self._db.add_all(messages)
+        return user_message_id

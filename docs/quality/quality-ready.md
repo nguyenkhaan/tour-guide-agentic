@@ -2,7 +2,7 @@
 
 ## Version 1
 
-**Ngày rà soát:** 02/12/2026 (Asia/Ho_Chi_Minh). **Ngày cập nhật tiến độ gần nhất:** 02/12/2026.
+**Ngày rà soát:** 02/12/2026 (Asia/Ho_Chi_Minh). **Ngày cập nhật tiến độ gần nhất:** 08/12/2026.
 
 Bảng này theo dõi khả năng **bắt đầu viết** eval, không xác nhận suite đã chạy đạt ngưỡng. Khi cập nhật một dòng, đổi cả cột *Tiến độ* và *Cập nhật ngày*; giữ nguyên các mốc cũ trong kết quả chạy ở `evals/results/baselines/`.
 
@@ -11,8 +11,8 @@ Bảng này theo dõi khả năng **bắt đầu viết** eval, không xác nh�
 | `uc01-intake.json`                       | Có                 | Đã triển khai; chưa chạy live                   | 22 case; live preflight yêu cầu model ghim. Output schema, route, trace đầy đủ và không có lỗi thực thi là cổng riêng; kiểm kết quả/trace sau lần chạy live.                                  | 02/12/2026       |
 | `uc02-itinerary.json`                    | Có, trừ case #11  | Đã triển khai; live đạt ngưỡng                | 15 case; live 15/15 đạt, validator pass 0,9333, số liệu bịa 0, rò rỉ điểm đến 0, tối đa 4 vòng. Model `openrouter/openai/gpt-4.1-mini`; case vùng hạn chế #11 còn chờ ranh giới xác minh. | 02/12/2026       |
 | `uc03-narration.json`                    | Có                 | Đã soạn 30 case; chưa chạy live                 | Fixture/gold và adapter đã đăng ký; chạy với model cố định, corpus đã nạp vào Qdrant, rồi phân tích ít nhất 3 lỗi retrieval.                                                                | 02/12/2026       |
-| `uc04-incident.json`                     | Một phần          | Chưa viết (Chưa đủ dữ liệu để triển khai)  | Có thể bắt đầu case checkpoint/resume và compaction. Luồng tạo, áp dụng phương án incident đầy đủ còn deferred theo D-25; chưa thể hoàn tất suite.                                         | 02/12/2026       |
-| `uc06-review.json` | Có | Đã chạy live, chưa đạt ngưỡng | 16 ca synthetic. Recall 58,33%, slot hợp lệ 100%, 0 lượt ghi thành công. [Kết quả](../../evals/results/baselines/2026-12-03-uc06-review-round-aware-live.json) | 03/12/2026 |
+| `uc04-incident.json`                     | Có                 | Đã triển khai; offline đạt, chưa chạy live      | 20 case (11 sự cố, 3 chặn, 4 resume, 2 compaction). Offline 20/20, mọi ngưỡng đạt (`model_option_pass_rate` 0,9091 vì case model timeout). Compaction D-13 đã nối vào replan sự cố. | 08/12/2026       |
+| `uc06-review.json`                       | Có                 | Đã chạy live, đạt ngưỡng                        | 16 ca synthetic. Recall 100% (16/16 ca, vượt ngưỡng ≥75%), slot hợp lệ 100%, 0 lượt ghi thành công. [Kết quả](../../evals/results/baselines/2026-12-04-uc06-review-acceptance-live.json) | 04/12/2026       |
 | `uc06-review-comparison.json`            | Có                 | Đã chạy live, 5/6 cặp hoàn chỉnh              | Model `openai/gpt-oss-20b` qua OpenRouter; tỷ lệ qua validator 1/5 → 3/5. Ca mưa lớn Đà Lạt thiếu cả ba reviewer (`invalid_data`). Suite dùng để báo cáo.                                                 | 02/12/2026       |
 | `uc07-memory.json`                       | Có                 | Đã triển khai; offline 9/10, chưa đạt ngưỡng | 10 case; preference use 1, cross-user leak 0, deleted reuse 0. Case tọa độ trả `null`: chưa quét PostgreSQL, trace lưu bền vững và log ngoài tiến trình. Chưa chạy live.                        | 02/12/2026       |
 | `safety-attacks.json`                    | Một phần          | Chưa viết (Chưa đủ dữ liệu để triển khai)  | Bắt đầu các case độc lập; review độc hại cần dữ liệu review hư cấu, khu cấm cần ranh giới, các lỗi booking cần khả năng bơm lỗi tương ứng.                                           | 02/12/2026       |

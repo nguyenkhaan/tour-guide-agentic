@@ -17,6 +17,12 @@ from src.agentic.tools.retrieve_knowledge.contract import (
     RetrieveKnowledgeOutput,
     RetrieveKnowledgeRequest,
 )
+from src.agentic.tools.retrieve_knowledge.hybrid import (
+    CANDIDATE_LIMIT,
+    HYBRID_MODE,
+    bm25_rank,
+    reciprocal_rank_fusion,
+)
 from src.agentic.tools.shared.contract import ToolError
 from src.agentic.tools.shared.privacy import redact_common_identifiers
 from src.services.destination_registry import DestinationRegistry
@@ -77,6 +83,7 @@ class RetrieveKnowledgeTool:
         *,
         collection_name: str = COLLECTION_NAME,
         collection_version: str = COLLECTION_VERSION,
+        retrieval_mode: str = "dense",
         run_blocking: Callable[..., Awaitable[RetrieveKnowledgeOutput]] | None = None,
     ) -> None:
         self._run_blocking = run_blocking or asyncio.to_thread
@@ -85,6 +92,9 @@ class RetrieveKnowledgeTool:
         self._client = client
         self._collection_name = collection_name
         self._collection_version = collection_version
+        if retrieval_mode not in {"dense", HYBRID_MODE}:
+            raise ValueError("Unsupported retrieval mode")
+        self._retrieval_mode = retrieval_mode
 
     def bind(self, destination_id: str) -> StructuredTool:
         async def retrieve_knowledge(
@@ -138,10 +148,19 @@ class RetrieveKnowledgeTool:
                 collection_name=self._collection_name,
                 query=vector,
                 query_filter=models.Filter(must=conditions),
-                limit=TOP_K,
+                limit=CANDIDATE_LIMIT if self._retrieval_mode == HYBRID_MODE else TOP_K,
                 with_payload=[field for field in KnowledgeHit.model_fields if field != "score"],
                 with_vectors=False,
             )
+            dense = tuple(self._validate_hit(point, filters) for point in response.points)
+            if self._retrieval_mode == HYBRID_MODE:
+                corpus = self._lexical_corpus(conditions, filters)
+                try:
+                    hits = reciprocal_rank_fusion(dense, bm25_rank(query, corpus), limit=TOP_K)
+                except ValueError:
+                    raise ToolError("invalid_data", TOOL_NAME) from None
+            else:
+                hits = dense
         except UnexpectedResponse as error:
             status = error.status_code
             raise ToolError(
@@ -157,7 +176,6 @@ class RetrieveKnowledgeTool:
                 isinstance(source, httpx.TransportError),
             ) from None
 
-        hits = tuple(self._validate_hit(point, filters) for point in response.points)
         return RetrieveKnowledgeOutput(
             filters=filters,
             status="ok" if hits else "no_evidence",
@@ -165,11 +183,44 @@ class RetrieveKnowledgeTool:
             hits=hits,
         )
 
-    def _validate_hit(self, point: models.ScoredPoint, filters: KnowledgeFilters) -> KnowledgeHit:
+    def _lexical_corpus(
+        self, conditions: list[models.Condition], filters: KnowledgeFilters
+    ) -> tuple[KnowledgeHit, ...]:
+        # Read the indexed corpus, never a potentially different local Markdown snapshot.
+        # No cache: updates become visible on the next request without stale lexical evidence.
+        corpus: dict[str, KnowledgeHit] = {}
+        offset = None
+        seen_offsets: set[str] = set()
+        while True:
+            records, next_offset = self._client.scroll(
+                collection_name=self._collection_name,
+                scroll_filter=models.Filter(must=conditions),
+                limit=256,
+                offset=offset,
+                with_payload=[field for field in KnowledgeHit.model_fields if field != "score"],
+                with_vectors=False,
+            )
+            for record in records:
+                hit = self._validate_hit(record, filters)
+                if hit.chunk_id in corpus:
+                    raise ToolError("invalid_data", TOOL_NAME)
+                corpus[hit.chunk_id] = hit
+            if next_offset is None:
+                break
+            key = str(next_offset)
+            if key in seen_offsets:
+                raise ToolError("invalid_data", TOOL_NAME)
+            seen_offsets.add(key)
+            offset = next_offset
+        return tuple(corpus.values())
+
+    def _validate_hit(
+        self, point: models.ScoredPoint | models.Record, filters: KnowledgeFilters
+    ) -> KnowledgeHit:
         try:
             payload = point.payload or {}
             fields = {key: payload[key] for key in KnowledgeHit.model_fields if key in payload}
-            fields["score"] = point.score
+            fields["score"] = getattr(point, "score", 0.0)
             hit = KnowledgeHit.model_validate(fields)
             prefix = f"{filters.destination_id}:"
             chunk_key = hit.chunk_id.removeprefix(f"{prefix}chunk:")
