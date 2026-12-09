@@ -794,7 +794,7 @@ class IndependentInfrastructureAndContractTests(unittest.TestCase):
         self.assertTrue(ok_404)
         self.assertIn("does not exist yet", msg_404)
 
-        # boto3 client initialization uses sigv4 and path addressing
+        # boto3 client initialization uses sigv4, path addressing, and R2-compatible checksums
         with patch("src.core.storage.boto3.client") as mock_boto_client:
             S3StorageService(settings=base_settings).ensure_bucket_exists()
             mock_boto_client.assert_called_once()
@@ -803,6 +803,35 @@ class IndependentInfrastructureAndContractTests(unittest.TestCase):
             self.assertEqual(kwargs["region_name"], "us-east-1")
             self.assertEqual(kwargs["config"].signature_version, "s3v4")
             self.assertEqual(kwargs["config"].s3, {"addressing_style": "path"})
+            self.assertEqual(kwargs["config"].request_checksum_calculation, "when_required")
+            self.assertEqual(kwargs["config"].response_checksum_validation, "when_required")
+
+        # Separate presign client also uses R2-compatible checksum settings
+        presign_settings = Settings(
+            access_secret=None,
+            refresh_secret=None,
+            jwt_algorithm="HS256",
+            cors_allowed_origins=(),
+            database_url=None,
+            storage_provider="s3",
+            storage_endpoint_url="https://internal.r2.example.test",
+            storage_access_key=SYNTHETIC_STORAGE_ID,
+            storage_secret_key=SYNTHETIC_STORAGE_CREDENTIAL,
+            storage_bucket_name="tour-guide-media",
+            storage_region="auto",
+            storage_public_url_prefix="https://public.r2.example.test",
+        )
+        with patch("src.core.storage.boto3.client") as mock_presign_client:
+            mock_presign_client.return_value.generate_presigned_url.return_value = (
+                "https://public.r2.example.test/tour-guide-media/u/f.png"
+            )
+            S3StorageService(settings=presign_settings).get_presigned_url("u/f.png")
+            mock_presign_client.assert_called_once()
+            _, presign_kwargs = mock_presign_client.call_args
+            self.assertEqual(presign_kwargs["endpoint_url"], "https://public.r2.example.test")
+            self.assertEqual(presign_kwargs["region_name"], "auto")
+            self.assertEqual(presign_kwargs["config"].request_checksum_calculation, "when_required")
+            self.assertEqual(presign_kwargs["config"].response_checksum_validation, "when_required")
 
         # Unsupported provider raises StorageServiceError and maps to HTTP 503 via dependency
         bad_provider = Settings(
