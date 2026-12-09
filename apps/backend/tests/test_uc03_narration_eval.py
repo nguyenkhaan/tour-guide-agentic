@@ -254,6 +254,23 @@ class Uc03NarrationEvalTests(unittest.TestCase):
         self.assertIn("assessment_unavailable", fail)
         self.assertIsNone(s["citation_valid"])
         self.assertNotIn("language_mismatch", fail)
+        self.assertEqual(s["judge_error_details"]["code"], "unexpected_error")
+
+    def test_judge_stage_diagnostics_do_not_leak_exception_messages(self):
+        from eval_harness.adapters.uc03_scoring import AssessmentError
+
+        a, c, g = self.data()
+        error = AssessmentError(
+            "segment_selection", "invalid_segment_selection", attempts=2, invalid_indices=[0]
+        )
+        with patch.object(a, "_judge", side_effect=error):
+            failures, scores = a.score_case(c, self.execution(c, g), g)
+        self.assertEqual(failures, ["assessment_unavailable"])
+        self.assertEqual(scores["judge_error_details"], error.details)
+        self.assertIsNone(scores["citation_valid"])
+        with patch.object(a, "_judge", side_effect=ValueError("SYNTHETIC_PRIVATE_DIAGNOSTIC")):
+            _, scores = a.score_case(c, self.execution(c, g), g)
+        self.assertNotIn("SYNTHETIC_PRIVATE_DIAGNOSTIC", json.dumps(scores))
 
     def test_cross_lingual_citation_must_use_expected_language(self):
         a, c, g = self.data(24)
@@ -515,7 +532,7 @@ class Uc03NarrationEvalTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("Kiểm tra tiếng Việt".encode("utf-8"), result.stdout)
 
-    def test_fact_judge_rejects_invented_answer_spans_after_one_format_retry(self):
+    def test_fact_judge_rejects_unknown_segment_ids_after_one_repair(self):
         from unittest.mock import AsyncMock
 
         import eval_harness.adapters.uc03_scoring as scoring
@@ -523,20 +540,142 @@ class Uc03NarrationEvalTests(unittest.TestCase):
         _, case, gold = self.data()
         runtime = SimpleNamespace(model_provider="synthetic", model_name="synthetic-judge")
         invalid = SimpleNamespace(
-            output=SimpleNamespace(facts_correct=[True], answer_spans=["not in answer"])
+            output=SimpleNamespace(facts_correct=[True], supporting_segment_ids=[[99]])
         )
         call = AsyncMock(side_effect=[SimpleNamespace(output=judgement(facts=0)), invalid, invalid])
         with (
             patch.object(scoring, "create_agent_runtime", return_value=runtime),
             patch.object(scoring, "invoke_structured_model", call),
-            self.assertRaises(ValueError),
+            self.assertRaises(scoring.AssessmentError) as caught,
         ):
             asyncio.run(
                 scoring.assess_answer(case, {"answer": "1938", "citations": [{}]}, gold["expected"])
             )
         self.assertEqual(call.await_count, 3)
+        self.assertEqual(caught.exception.details["stage"], "segment_selection")
+        self.assertEqual(caught.exception.details["invalid_indices"], [0])
         facts_payload = json.loads(call.call_args_list[1].args[2][1].content)
         self.assertNotIn("question", facts_payload)
+
+    def test_segment_id_repair_cannot_change_fact_decisions(self):
+        from unittest.mock import AsyncMock
+
+        import eval_harness.adapters.uc03_scoring as scoring
+
+        _, case, gold = self.data()
+        runtime = SimpleNamespace(model_provider="synthetic", model_name="synthetic-judge")
+        expected = {**gold["expected"], "expected_facts": ["first fact", "second fact"]}
+        call = AsyncMock(
+            side_effect=[
+                SimpleNamespace(output=judgement(facts=0)),
+                SimpleNamespace(
+                    output=SimpleNamespace(
+                        facts_correct=[False, True], supporting_segment_ids=[[], [99]]
+                    )
+                ),
+                SimpleNamespace(
+                    output=SimpleNamespace(
+                        supporting_segment_ids=[[0], [0]], facts_correct=[True, False]
+                    )
+                ),
+            ]
+        )
+        with (
+            patch.object(scoring, "create_agent_runtime", return_value=runtime),
+            patch.object(scoring, "invoke_structured_model", call),
+        ):
+            assessment, metadata = asyncio.run(
+                scoring.assess_answer(case, {"answer": "1938", "citations": [{}]}, expected)
+            )
+        self.assertEqual(assessment.facts_correct, [False, True])
+        self.assertEqual(metadata["fact_answer_spans"], ["", "1938"])
+        self.assertEqual(metadata["segment_id_corrections"], 1)
+        correction_schema = call.call_args_list[2].args[1]
+        self.assertNotIn("facts_correct", correction_schema.model_fields)
+        with self.assertRaises(ValueError):
+            correction_schema(supporting_segment_ids=[[], [0]], facts_correct=[True, True])
+
+    def test_valid_false_fact_is_not_retried(self):
+        from unittest.mock import AsyncMock
+
+        import eval_harness.adapters.uc03_scoring as scoring
+
+        _, case, gold = self.data()
+        runtime = SimpleNamespace(model_provider="synthetic", model_name="synthetic-judge")
+        call = AsyncMock(
+            side_effect=[
+                SimpleNamespace(output=judgement(facts=0)),
+                SimpleNamespace(
+                    output=SimpleNamespace(facts_correct=[False], supporting_segment_ids=[[]])
+                ),
+            ]
+        )
+        with (
+            patch.object(scoring, "create_agent_runtime", return_value=runtime),
+            patch.object(scoring, "invoke_structured_model", call),
+        ):
+            assessment, metadata = asyncio.run(
+                scoring.assess_answer(case, {"answer": "1938", "citations": [{}]}, gold["expected"])
+            )
+        self.assertEqual(assessment.facts_correct, [False])
+        self.assertEqual(call.await_count, 2)
+        self.assertEqual(metadata["segment_id_corrections"], 0)
+
+    def test_segments_are_verbatim_unicode_slices_and_bad_ids_are_rejected(self):
+        import eval_harness.adapters.uc03_scoring as scoring
+
+        answer = "  Đặng Việt Nga thiết kế Crazy House.\r\n\r\nDinh III có hai tầng."
+        parts = scoring.answer_segments(answer)
+        self.assertEqual([p["id"] for p in parts], [0, 1])
+        for part in parts:
+            self.assertEqual(part["text"], answer[part["start"] : part["end"]])
+        self.assertEqual(scoring.invalid_segment_selections([True], [[0, 1]], parts, answer), [])
+        for ids in [[], [-1], [2], [True], ["0"], [0, 0]]:
+            self.assertEqual(scoring.invalid_segment_selections([True], [ids], parts, answer), [0])
+        self.assertEqual(scoring.invalid_segment_selections([False], [[0]], parts, answer), [0])
+        self.assertEqual(scoring.invalid_segment_selections([False], [[]], parts, answer), [])
+        citation = "[doc §Đặng Việt Nga]"
+        self.assertEqual(
+            scoring.invalid_segment_selections(
+                [True], [[0]], scoring.answer_segments(citation), citation
+            ),
+            [0],
+        )
+        self.assertEqual(scoring.answer_segments(" \n\r\n"), [])
+
+    def test_judge_call_failure_retains_stage_and_safe_code(self):
+        from unittest.mock import AsyncMock
+
+        import eval_harness.adapters.uc03_scoring as scoring
+
+        from src.agentic.tools.shared.contract import ToolError
+
+        _, case, gold = self.data()
+        runtime = SimpleNamespace(model_provider="synthetic", model_name="synthetic-judge")
+        for stage, outputs in [
+            ("grounding", [ToolError("timeout", "model")]),
+            (
+                "completeness",
+                [
+                    SimpleNamespace(output=judgement(facts=0)),
+                    ToolError("invalid_data", "model"),
+                    ToolError("invalid_data", "model"),
+                ],
+            ),
+        ]:
+            with (
+                patch.object(scoring, "create_agent_runtime", return_value=runtime),
+                patch.object(scoring, "invoke_structured_model", AsyncMock(side_effect=outputs)),
+                self.assertRaises(scoring.AssessmentError) as caught,
+            ):
+                asyncio.run(
+                    scoring.assess_answer(
+                        case, {"answer": "1938", "citations": [{}]}, gold["expected"]
+                    )
+                )
+            self.assertEqual(caught.exception.details["stage"], stage)
+            self.assertEqual(caught.exception.details["code"], "model_call_failed")
+            self.assertEqual(caught.exception.details["attempts"], 1 if stage == "grounding" else 2)
 
     def test_invalid_retrieval_payload_is_not_a_quality_failure(self):
         a, c, g = self.data()
@@ -632,7 +771,7 @@ class Uc03NarrationEvalTests(unittest.TestCase):
             side_effect=[
                 SimpleNamespace(output=judgement(facts=0)),
                 SimpleNamespace(
-                    output=SimpleNamespace(facts_correct=[True], answer_spans=["1938"])
+                    output=SimpleNamespace(facts_correct=[True], supporting_segment_ids=[[0]])
                 ),
             ]
         )

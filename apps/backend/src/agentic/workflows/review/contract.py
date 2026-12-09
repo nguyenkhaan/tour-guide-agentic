@@ -1,7 +1,7 @@
 """Input, output and provider-neutral boundary for the UC-06 review graph."""
 
 from dataclasses import dataclass
-from typing import Any, Protocol
+from typing import Any, Generic, Literal, Protocol, TypeVar, cast
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -12,8 +12,64 @@ from src.shared.review_dto import (
     MAX_REVIEW_ROUNDS,
     REVIEWER_NAMES,
     ReviewerName,
+    ReviewFindingResponse,
     ReviewReportResponse,
 )
+
+Category = TypeVar("Category", bound=str)
+
+
+class ModelReviewFinding(ReviewFindingResponse, Generic[Category]):
+    category: Category = Field(
+        default=cast(Category, "other"),
+        description="Select the matching business rule. Use other only for a distinct concern.",
+    )
+
+
+class ModelReviewReport(ReviewReportResponse, Generic[Category]):
+    findings: tuple[ModelReviewFinding[Category], ...] = ()
+
+    def public_report(self) -> ReviewReportResponse:
+        return ReviewReportResponse(
+            reviewer=self.reviewer,
+            verdict=self.verdict,
+            findings=tuple(
+                ReviewFindingResponse.model_validate(
+                    item.model_dump(exclude={"category"})
+                    | {"rule": item.rule if item.category == "other" else item.category}
+                )
+                for item in self.findings
+            ),
+        )
+
+
+class LocalReviewReport(ModelReviewReport[Literal["outside_opening_hours", "other"]]):
+    """Local POI and scheduling concerns with no unverified incoming legs."""
+
+
+class LocalTravelReport(
+    ModelReviewReport[Literal["travel_time_unverified", "outside_opening_hours", "other"]]
+):
+    """Local concerns including at least one unverified leg."""
+
+
+class BudgetReviewReport(ModelReviewReport[Literal["cost_unverified", "budget_exceeded", "other"]]):
+    """Group cost and budget concerns."""
+
+
+class SafetyReviewReport(
+    ModelReviewReport[
+        Literal[
+            "age_suitability",
+            "active_restriction",
+            "mobility_unverified",
+            "weather_hazard_rain",
+            "weather_hazard_thunderstorm",
+            "other",
+        ]
+    ]
+):
+    """Verified hazards, age eligibility and mobility concerns."""
 
 
 class ReviewRequest(BaseModel):

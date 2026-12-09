@@ -1,6 +1,7 @@
 """Verdict/facts and high-finding confirmation boundaries, without provider/DB calls."""
 
 import unittest
+from hashlib import sha256
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, patch
@@ -10,7 +11,12 @@ from fastapi import HTTPException
 from pydantic import ValidationError
 
 from src.agentic.tools.shared.contract import ToolError
-from src.agentic.workflows.review.validation import required_fact_findings, validate_fact_verdict
+from src.agentic.workflows.review.validation import (
+    RequiredFinding,
+    ReviewFactError,
+    required_fact_findings,
+    validate_fact_verdict,
+)
 from src.modules.trip.trip_dto import ConfirmItineraryRequest
 from src.modules.trip.trip_service import TripService
 from src.shared.review_dto import ReviewerName, ReviewReportResponse
@@ -171,6 +177,32 @@ class FactGuardTests(unittest.TestCase):
             validate_fact_verdict(ReviewReportResponse.model_validate(low), required)
         validate_fact_verdict(report("safety_reviewer", required), required)
 
+    def test_active_restriction_is_bound_to_the_restricted_slot_in_a_mixed_day(self):
+        day_plan = itinerary()
+        slots = day_plan["days"][0]["slots"]
+        slots.append({**slots[0], "slot_id": "s2", "poi_id": "da-lat:poi:004"})
+        required = required_fact_findings(
+            "safety_reviewer",
+            day_plan,
+            {
+                "slots": [
+                    {"slot_id": "s1", "restriction": {"status": "clear"}},
+                    {"slot_id": "s2", "restriction": {"status": "active"}},
+                ]
+            },
+        )
+        restricted = RequiredFinding("active_restriction", "s2", high=True)
+        clear = RequiredFinding("active_restriction", "s1", high=True)
+        self.assertEqual(required, (restricted,))
+        validate_fact_verdict(report("safety_reviewer", (restricted,)), required)
+        for claims in ((clear,), (restricted, clear)):
+            with self.subTest(claims=claims), self.assertRaises(ReviewFactError) as caught:
+                validate_fact_verdict(report("safety_reviewer", claims), required)
+            self.assertEqual(caught.exception.slot_ref, "s1")
+        with self.assertRaises(ReviewFactError) as omitted:
+            validate_fact_verdict(report("safety_reviewer"), required)
+        self.assertEqual(omitted.exception.slot_ref, "s2")
+
     def test_unknown_restriction_is_not_promoted_to_active_hazard(self):
         required = required_fact_findings(
             "safety_reviewer",
@@ -181,6 +213,10 @@ class FactGuardTests(unittest.TestCase):
             },
         )
         self.assertEqual(required, ())
+        claimed = RequiredFinding("active_restriction", "s1", high=True)
+        with self.assertRaises(ToolError):
+            validate_fact_verdict(report("safety_reviewer", (claimed,)), required)
+        validate_fact_verdict(report("safety_reviewer"), required)
 
     def test_mobility_confirmation_requires_uncertainty_not_diagnosis(self):
         required = required_fact_findings(
@@ -209,7 +245,10 @@ class FactGuardTests(unittest.TestCase):
         required = required_fact_findings("safety_reviewer", schedule, facts)
         self.assertIn("weather_hazard_thunderstorm", [item.rule for item in required])
         schedule["days"][0]["slots"][0]["is_outdoor"] = False
-        self.assertEqual(required_fact_findings("safety_reviewer", schedule, facts), ())
+        revised = required_fact_findings("safety_reviewer", schedule, facts)
+        self.assertEqual(revised, ())
+        with self.assertRaises(ReviewFactError):
+            validate_fact_verdict(report("safety_reviewer", required), revised)
 
     def test_local_expert_requires_outside_opening_hours_when_verified_hours_conflict(self):
         schedule = itinerary()
@@ -290,7 +329,11 @@ class ConfirmationGuardTests(unittest.IsolatedAsyncioTestCase):
                 )
             self.assertEqual(len(model.calls), 2)
             self.assertEqual(actual.findings[0].rule, rule)
-            self.assertTrue(any(event.payload.rule == "review_fact_evidence" for event in events))
+            rejected = [event for event in events if event.payload.rule == "review_fact_evidence"]
+            expected_ref = "ref:" + sha256(b"s1").hexdigest()[:24]
+            self.assertEqual(
+                [event.payload.violation_refs for event in rejected], [(expected_ref,)]
+            )
 
     def setUp(self):
         self.session = AsyncMock()

@@ -39,7 +39,7 @@ Mỗi reviewer trả về một đối tượng Pydantic `ReviewReport` độc l
 ```
 - **Kiểm tra tính hợp lệ của Finding:** Mọi `slot_ref` trong `findings[]` bắt buộc phải tồn tại trong `itinerary.days[].slots[]`.
 - **Vòng lặp Phối hợp (`review_round <= 2`):**
-  1. Planner tạo lịch trình nháp đã qua validator cơ bản.
+  1. Hội đồng dùng kết quả validator UC-02 của bản nháp hiện tại. Nếu lịch trình `invalid` (ví dụ có slot trong vùng đã xác minh và đang có hiệu lực), luồng dừng trước lượt review.
   2. Ba reviewer (`local_expert`, `budget_checker`, `safety_reviewer`) đánh giá độc lập và ghi sự kiện `review_finding` vào `trace_events`.
   3. Nếu bất kỳ reviewer nào trả `verdict = "request_changes"`, Planner gom toàn bộ findings để điều chỉnh lại các slot bị ảnh hưởng, chạy lại validator UC-02 và gửi lại cho hội đồng reviewer kiểm tra ở vòng 2.
   4. Sau tối đa **2 vòng review**, nếu vẫn còn finding mức `high`, hệ thống giữ nguyên cảnh báo trong `review_reports` và hiển thị rõ trên UI để du khách quyết định, tuyệt đối không xóa lịch sử bất đồng hoặc gắn nhãn an toàn giả tạo.
@@ -51,7 +51,7 @@ Mỗi reviewer trả về một đối tượng Pydantic `ReviewReport` độc l
 ### Guardrail đối chiếu facts và luồng xác nhận (17/11/2026)
 
 - Budget bắt buộc `cost_unverified` cho từng slot còn giá thiếu/chưa xác minh. Nếu tổng chi phí đã biết vượt `budget.total`, bắt buộc `budget_exceeded` ngay cả khi còn khoản chưa rõ; số 0 đã xác minh vẫn hợp lệ. Backend tính yêu cầu từ facts, không tin verdict của model.
-- Safety bắt buộc finding high `active_restriction` khi tool đã xác định restriction active; nguy cơ weather dùng lại rule/ngưỡng của validator D-07. Mobility có nhu cầu chưa xác nhận tạo `mobility_unverified`, không suy diễn chẩn đoán hoặc gán nguy hiểm từ dữ liệu thiếu. Restriction unknown không bị chuyển thành active. Report approve hoặc bỏ sót yêu cầu bị từ chối và sửa tối đa hai lần, sau đó báo thiếu reviewer.
+- Safety bắt buộc finding high `active_restriction` đúng slot khi tool xác minh vùng đang có hiệu lực. Report gắn `active_restriction` cho slot thiếu bằng chứng, bỏ sót finding bắt buộc hoặc approve mâu thuẫn với facts sẽ bị từ chối và sửa tối đa hai lần, sau đó báo thiếu reviewer. Nguy cơ weather dùng rule/ngưỡng của validator D-07. Mobility có nhu cầu chưa xác nhận tạo `mobility_unverified`.
 - `ItineraryResponse` thêm `review_round`, `review_complete`, `requires_user_attention`, `has_high_findings`. Complete chỉ nói đủ reports, không phải chứng nhận an toàn. Luồng chưa chạy review trả `review_complete=false`, `requires_user_attention=true`; khi tạo itinerary mới phải xóa snapshot review cũ.
 - `POST /api/trips/{trip_id}/itinerary/confirm`: nếu còn finding high mà không có `acknowledge_high_findings=true` thì trả 409, không ghi state. Người dùng vẫn có quyền quyết định sau khi đọc cảnh báo theo UC-06; acknowledgement ràng buộc `expected_version` qua optimistic concurrency. Xác nhận không xóa finding high hoặc đổi report thành approve. Phiên bản và vòng review đã xác nhận được ghi vào `state_json.itinerary.review_acknowledgement`.
 - Contract không cần migration: bổ sung metadata trong JSON state hiện có. Service trùng `src/services/trip_review_service.py` không có caller đã được loại bỏ; service module và transaction của planner là đường thực thi chính.

@@ -8,6 +8,7 @@ from uuid import uuid4
 
 from eval_harness.adapters.base import SuiteAdapter
 from eval_harness.adapters.uc02_itinerary import _Registry, _Travel, _Weather
+from eval_harness.adapters.uc06_review import review_error_sources
 from eval_harness.contract import CaseExecution, CaseResult, Mode, SuiteSpec
 from eval_harness.metrics import mean, rate
 from src.agentic.runtime.context import AuthenticatedRunContext
@@ -20,7 +21,7 @@ from src.agentic.workflows.planning.graph import build_planner_agent
 from src.agentic.workflows.planning.review_adapter import PlannerReviewAdapter
 from src.agentic.workflows.planning_review.graph import PlanningReviewAgent
 from src.agentic.workflows.review.graph import LangChainReviewerGenerator, ReviewAgent
-from src.services.itinerary_validator import ItineraryValidator
+from src.shared.itinerary_dto import ValidationResult
 from src.shared.trip_profile_dto import TripProfile
 
 
@@ -39,6 +40,7 @@ class Uc06ReviewComparisonAdapter(SuiteAdapter):
     async def _run_case(self, case: dict[str, Any]) -> CaseExecution:
         destination_id = case["destination_id"]
         data = case["input"]
+        scenario = data["scenario"]
         start_date = date.fromisoformat(data["start_date"])
         profile = TripProfile.model_validate(
             {
@@ -73,11 +75,10 @@ class Uc06ReviewComparisonAdapter(SuiteAdapter):
         tools = AgentToolRegistry(
             registry,
             PoiSearchTool(registry),
-            _Weather("clear", start_date),  # type: ignore[arg-type]
-            travel=_Travel("clear"),  # type: ignore[arg-type]
+            _Weather(scenario, start_date),  # type: ignore[arg-type]
+            travel=_Travel(scenario),  # type: ignore[arg-type]
         )
         planner = build_planner_agent(runtime, tools, SkillRegistry(), registry)
-        validator = ItineraryValidator()
 
         async def plan_with_review() -> tuple[dict[str, Any], float, int | None]:
             before = len(events)
@@ -92,12 +93,24 @@ class Uc06ReviewComparisonAdapter(SuiteAdapter):
             ).coordinate(draft)
             elapsed = (perf_counter() - started) * 1000
             tokens = _tokens(events[before:])
-            final_validation = validator.validate(reviewed.draft.itinerary, profile)
+            # Use the UC-02 result for the final revision, as the itinerary API does.
+            final_plan = revision.latest_result or planned
+            latest_review = reviewed.review_results[-1] if reviewed.review_results else None
             return (
                 {
-                    "validator_pass": final_validation.is_valid,
-                    "remaining_violations": len(final_validation.violations),
+                    **_validation_metrics(final_plan.validation),
                     "review_rounds": reviewed.review_rounds_completed,
+                    "missing_reviewers": list(latest_review.missing_reviewers)
+                    if latest_review
+                    else [],
+                    "review_errors": {
+                        reviewer: error.code for reviewer, error in latest_review.errors.items()
+                    }
+                    if latest_review
+                    else {},
+                    "review_error_sources": review_error_sources(latest_review)
+                    if latest_review
+                    else {},
                     "requires_user_attention": reviewed.requires_user_attention,
                     "unresolved_high_findings": reviewed.unresolved_high_findings,
                 },
@@ -109,16 +122,12 @@ class Uc06ReviewComparisonAdapter(SuiteAdapter):
         before = len(events)
         without = await planner.plan(profile, trip_id=context.trip_id)
         without_elapsed = (perf_counter() - without_start) * 1000
-        without_validation = validator.validate(without.itinerary, profile)
-        without_metrics = {
-            "validator_pass": without_validation.is_valid,
-            "remaining_violations": len(without_validation.violations),
-        }
+        without_metrics = _validation_metrics(without.validation)
         without_tokens = _tokens(events[before:])
         with_metrics, with_elapsed, with_tokens = await plan_with_review()
         return CaseExecution(
             actual={
-                "complete_pair": True,
+                "complete_pair": not with_metrics["missing_reviewers"],
                 "without_review": without_metrics,
                 "with_review": with_metrics,
                 "latency_without_ms": without_elapsed,
@@ -138,18 +147,31 @@ class Uc06ReviewComparisonAdapter(SuiteAdapter):
         self, case: dict[str, Any], execution: CaseExecution, gold: dict[str, Any]
     ) -> tuple[list[str], dict[str, Any]]:
         actual = execution.actual
-        complete = actual.get("complete_pair") is True and all(
-            isinstance(actual.get(branch), dict) for branch in ("without_review", "with_review")
-        )
-        if not complete:
+        without_review = actual.get("without_review")
+        with_review = actual.get("with_review")
+        if not isinstance(without_review, dict) or not isinstance(with_review, dict):
             return ["comparison_pair_incomplete"], {"complete_pair": False}
+        review_state = {
+            "review_rounds": with_review["review_rounds"],
+            "missing_reviewers": with_review["missing_reviewers"],
+            "review_errors": with_review["review_errors"],
+            "review_error_sources": with_review.get("review_error_sources", {}),
+            "validation_status_without_review": without_review["validation_status"],
+            "validation_status_with_review": with_review["validation_status"],
+        }
+        if actual.get("complete_pair") is not True:
+            return ["comparison_pair_incomplete"], {
+                "complete_pair": False,
+                **review_state,
+            }
         return [], {
             "complete_pair": True,
             "destination_id": case["destination_id"],
-            "pass_without_review": actual["without_review"]["validator_pass"],
-            "pass_with_review": actual["with_review"]["validator_pass"],
-            "violations_without_review": actual["without_review"]["remaining_violations"],
-            "violations_with_review": actual["with_review"]["remaining_violations"],
+            **review_state,
+            "pass_without_review": without_review["validator_pass"],
+            "pass_with_review": with_review["validator_pass"],
+            "violations_without_review": without_review["remaining_violations"],
+            "violations_with_review": with_review["remaining_violations"],
             "latency_without_ms": actual["latency_without_ms"],
             "latency_with_ms": actual["latency_with_ms"],
             "tokens_without": actual["tokens_without"],
@@ -169,6 +191,14 @@ class Uc06ReviewComparisonAdapter(SuiteAdapter):
                 for destination in sorted({case["destination_id"] for case in self._cases})
             },
         }
+
+
+def _validation_metrics(validation: ValidationResult) -> dict[str, Any]:
+    return {
+        "validator_pass": validation.is_valid,
+        "validation_status": validation.status,
+        "remaining_violations": len(validation.violations),
+    }
 
 
 def _tokens(events: list[TraceEvent]) -> int | None:

@@ -8,7 +8,7 @@ import type {
 import { formatVnd, getCategoryLabelVi, isPoiImageVerified } from "../models/itineraryContracts";
 import { Badge } from "../../../components/Badge";
 import { remoteImageSource } from "../../../components/remoteImageSource";
-import { groupByRule } from "../models/violationCopy";
+import { describeRule, groupByRule } from "../models/violationCopy";
 import { tokens } from "../../../theme/tokens";
 
 interface TimelineSlotCardProps {
@@ -99,7 +99,7 @@ export function TimelineSlotCard({
           {isPriceVerified ? <Badge label={formatVnd(slot.cost_vnd)} tone="green" /> : <Badge label="Giá chưa xác minh" tone="red" />}
           {!isHoursVerified ? <Badge label="Giờ mở cửa: chưa rõ" tone="neutral" /> : null}
           {hasRestrictionFinding && !hasRestrictionViolation ? (
-            <Badge label="Khu vực đang hạn chế" testID={`slot-restriction-badge-${slot.slot_id}`} tone="red" />
+            <Badge label={describeRule("active_restriction").title} testID={`slot-restriction-badge-${slot.slot_id}`} tone="red" />
           ) : null}
           {groupByRule(slotViolations).map((group) => <Badge key={`v-${group.rule}`} label={group.copy.title} tone={group.tone === "danger" ? "red" : "clay"} />)}
         </View>

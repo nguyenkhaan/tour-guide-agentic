@@ -1,0 +1,108 @@
+{
+  "fixture_version": 1,
+  "date": "2026-12-01",
+  "base_costs_vnd": [
+    50000,
+    75000
+  ],
+  "base_leg_minutes": 15,
+  "base_budget_vnd": 500000,
+  "cases": [
+    {
+      "case_id": "da-lat-clean",
+      "destination_id": "da-lat",
+      "synthetic": true
+    },
+    {
+      "case_id": "da-lat-missing-price",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "costs_vnd": [
+        50000,
+        null
+      ]
+    },
+    {
+      "case_id": "da-lat-missing-price-and-leg",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "costs_vnd": [
+        null,
+        75000
+      ],
+      "leg_minutes": null
+    },
+    {
+      "case_id": "da-lat-over-budget",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "budget_vnd": 100000
+    },
+    {
+      "case_id": "da-lat-active-restriction",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "restricted_stop": 2
+    },
+    {
+      "case_id": "da-lat-thunderstorm",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "thunderstorm": true
+    },
+    {
+      "case_id": "da-lat-foreign-poi",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "foreign_stop": 2
+    },
+    {
+      "case_id": "nha-trang-clean",
+      "destination_id": "nha-trang",
+      "synthetic": true
+    },
+    {
+      "case_id": "nha-trang-missing-price",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "costs_vnd": [
+        50000,
+        null
+      ]
+    },
+    {
+      "case_id": "nha-trang-missing-price-and-leg",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "costs_vnd": [
+        null,
+        75000
+      ],
+      "leg_minutes": null
+    },
+    {
+      "case_id": "nha-trang-over-budget",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "budget_vnd": 100000
+    },
+    {
+      "case_id": "nha-trang-active-restriction",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "restricted_stop": 2
+    },
+    {
+      "case_id": "nha-trang-thunderstorm",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "thunderstorm": true
+    },
+    {
+      "case_id": "nha-trang-foreign-poi",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "foreign_stop": 2
+    }
+  ]
+}

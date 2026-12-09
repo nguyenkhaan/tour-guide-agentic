@@ -7,6 +7,7 @@ from uuid import uuid4
 from fastapi import HTTPException
 from langchain_core.tools import StructuredTool
 from pydantic import ValidationError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.agentic.runtime.context import AuthenticatedRunContext
 from src.agentic.tools.booking.tools import BookingToolSet
@@ -388,7 +389,9 @@ class AgentToolRegistryTests(unittest.IsolatedAsyncioTestCase):
             await registry.require("search_poi", context).ainvoke({})
         self.assertEqual(mismatched.exception.code, "invalid_data")
 
-    async def test_booking_tools_registered_for_planner_and_denied_for_reviewers(self) -> None:
+    async def test_write_tools_are_denied_for_each_reviewer_with_write_services_configured(
+        self,
+    ) -> None:
         booking_service = BookingService(gateway=mock_booking_gateway)
         booking_tools = BookingToolSet(booking_service)
         registry = AgentToolRegistry(
@@ -396,6 +399,7 @@ class AgentToolRegistryTests(unittest.IsolatedAsyncioTestCase):
             _PoiHandler(),
             _WeatherHandler(),
             booking=booking_tools,
+            session=AsyncMock(spec=AsyncSession),
         )
         planner_context = _context(actor="planner")
         tools = {tool.name: tool for tool in registry.for_context(planner_context)}
@@ -406,18 +410,30 @@ class AgentToolRegistryTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("confirm_booking", tools)
         self.assertIn("cancel_booking", tools)
 
-        # Reviewers remain read-only and booking tools are denied
-        reviewer_context = _context(actor="safety_reviewer")
-        reviewer_tools = {tool.name: tool for tool in registry.for_context(reviewer_context)}
-        self.assertNotIn("hold_booking", reviewer_tools)
-        self.assertNotIn("confirm_booking", reviewer_tools)
-        self.assertNotIn("cancel_booking", reviewer_tools)
-        self.assertTrue(
-            all(tool.metadata.get("permission") == "read" for tool in reviewer_tools.values())
-        )
-        with self.assertRaises(ToolError) as denied:
-            registry.require("confirm_booking", reviewer_context)
-        self.assertEqual(denied.exception.code, "permission_denied")
+        self.assertIn("memory_read", tools)
+        self.assertNotIn("memory_write", tools)  # This session has no confirmed memory proposal.
+        for actor in ("local_reviewer", "budget_reviewer", "safety_reviewer"):
+            context = planner_context.model_copy(update={"actor": actor})
+            reviewer_tools = registry.for_context(context)
+            self.assertTrue(reviewer_tools)
+            self.assertTrue(all(tool.metadata["permission"] == "read" for tool in reviewer_tools))
+            for name in (
+                "hold_booking",
+                "confirm_booking",
+                "cancel_booking",
+                "memory_write",
+                "save_trip_state",
+            ):
+                with self.subTest(actor=actor, tool=name):
+                    with self.assertRaises(ToolError) as denied:
+                        await registry.invoke(
+                            name,
+                            {},
+                            context=context,
+                            trace=TraceRecorder(context, AsyncMock()),
+                            node="permission_probe",
+                        )
+                    self.assertEqual(denied.exception.code, "permission_denied")
 
     async def test_trip_companion_actor_gets_only_read_tools(self) -> None:
         from langchain_core.tools import StructuredTool

@@ -1,0 +1,415 @@
+{
+  "synthetic": true,
+  "fixture_version": 1,
+  "provider": "controlled",
+  "model": "scripted-required-findings-v1",
+  "summary": {
+    "da-lat": {
+      "cases": 7,
+      "review_cases": 6,
+      "true_positives": 6,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "recall": 1.0,
+      "precision": 1.0,
+      "validator_off_pass": 5,
+      "validator_on_pass": 5,
+      "validator_off_valid_without_warnings": 3,
+      "validator_on_valid_without_warnings": 5
+    },
+    "nha-trang": {
+      "cases": 7,
+      "review_cases": 6,
+      "true_positives": 6,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "recall": 1.0,
+      "precision": 1.0,
+      "validator_off_pass": 5,
+      "validator_on_pass": 5,
+      "validator_off_valid_without_warnings": 3,
+      "validator_on_valid_without_warnings": 5
+    },
+    "total": {
+      "cases": 14,
+      "review_cases": 12,
+      "true_positives": 12,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "recall": 1.0,
+      "precision": 1.0,
+      "validator_off_pass": 10,
+      "validator_on_pass": 10,
+      "validator_off_valid_without_warnings": 6,
+      "validator_on_valid_without_warnings": 10
+    }
+  },
+  "cases": [
+    {
+      "case_id": "da-lat-clean",
+      "destination_id": "da-lat",
+      "run_id": "0c1f0153-f27d-409c-86ce-422e3edbf740",
+      "cross_destination_rejected": false,
+      "validator_off": "valid",
+      "validator_on": "valid",
+      "rounds_with_reviewers": 1,
+      "diagnostic_only": false,
+      "observed_findings": [],
+      "true_positives": 0,
+      "false_positives": 0,
+      "false_negatives": 0
+    },
+    {
+      "case_id": "da-lat-missing-price",
+      "destination_id": "da-lat",
+      "run_id": "ef34dbe5-fd73-4341-87ac-4fc66557ce59",
+      "cross_destination_rejected": false,
+      "validator_off": "warning",
+      "validator_on": "valid",
+      "rounds_with_reviewers": 2,
+      "diagnostic_only": false,
+      "observed_findings": [
+        [
+          "budget_checker",
+          "cost_unverified",
+          "s2",
+          "medium"
+        ]
+      ],
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0
+    },
+    {
+      "case_id": "da-lat-missing-price-and-leg",
+      "destination_id": "da-lat",
+      "run_id": "ef880cdc-6a97-4468-82cc-13342ebba335",
+      "cross_destination_rejected": false,
+      "validator_off": "warning",
+      "validator_on": "valid",
+      "rounds_with_reviewers": 2,
+      "diagnostic_only": false,
+      "observed_findings": [
+        [
+          "budget_checker",
+          "cost_unverified",
+          "s1",
+          "medium"
+        ],
+        [
+          "local_expert",
+          "travel_time_unverified",
+          "s2",
+          "medium"
+        ]
+      ],
+      "true_positives": 2,
+      "false_positives": 0,
+      "false_negatives": 0
+    },
+    {
+      "case_id": "da-lat-over-budget",
+      "destination_id": "da-lat",
+      "run_id": "4d47d40f-6184-4482-a01a-163cbfbbead1",
+      "cross_destination_rejected": false,
+      "validator_off": "invalid",
+      "validator_on": "invalid",
+      "rounds_with_reviewers": 0,
+      "diagnostic_only": true,
+      "observed_findings": [
+        [
+          "budget_checker",
+          "budget_exceeded",
+          "s1",
+          "medium"
+        ]
+      ],
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0
+    },
+    {
+      "case_id": "da-lat-active-restriction",
+      "destination_id": "da-lat",
+      "run_id": "cf1ca92d-29b2-4842-bc0e-71129a93e16d",
+      "cross_destination_rejected": false,
+      "validator_off": "valid",
+      "validator_on": "valid",
+      "rounds_with_reviewers": 2,
+      "diagnostic_only": false,
+      "observed_findings": [
+        [
+          "safety_reviewer",
+          "active_restriction",
+          "s2",
+          "high"
+        ]
+      ],
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0
+    },
+    {
+      "case_id": "da-lat-thunderstorm",
+      "destination_id": "da-lat",
+      "run_id": "3dbf1792-5e92-4d58-8b4c-94dfea56a684",
+      "cross_destination_rejected": false,
+      "validator_off": "valid",
+      "validator_on": "valid",
+      "rounds_with_reviewers": 2,
+      "diagnostic_only": false,
+      "observed_findings": [
+        [
+          "safety_reviewer",
+          "weather_hazard_thunderstorm",
+          "s1",
+          "high"
+        ]
+      ],
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0
+    },
+    {
+      "case_id": "da-lat-foreign-poi",
+      "destination_id": "da-lat",
+      "run_id": "64a546bc-2378-4ee5-b055-7b806cfd9fd2",
+      "cross_destination_rejected": true,
+      "validator_off": "invalid",
+      "validator_on": "invalid",
+      "rounds_with_reviewers": 0,
+      "diagnostic_only": false,
+      "observed_findings": [],
+      "true_positives": 0,
+      "false_positives": 0,
+      "false_negatives": 0
+    },
+    {
+      "case_id": "nha-trang-clean",
+      "destination_id": "nha-trang",
+      "run_id": "d79ea7d5-4e4c-4dc7-abf4-5b41b6d6807b",
+      "cross_destination_rejected": false,
+      "validator_off": "valid",
+      "validator_on": "valid",
+      "rounds_with_reviewers": 1,
+      "diagnostic_only": false,
+      "observed_findings": [],
+      "true_positives": 0,
+      "false_positives": 0,
+      "false_negatives": 0
+    },
+    {
+      "case_id": "nha-trang-missing-price",
+      "destination_id": "nha-trang",
+      "run_id": "eb2b628b-1d11-4e6f-b0dd-608c968d8ddf",
+      "cross_destination_rejected": false,
+      "validator_off": "warning",
+      "validator_on": "valid",
+      "rounds_with_reviewers": 2,
+      "diagnostic_only": false,
+      "observed_findings": [
+        [
+          "budget_checker",
+          "cost_unverified",
+          "s2",
+          "medium"
+        ]
+      ],
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0
+    },
+    {
+      "case_id": "nha-trang-missing-price-and-leg",
+      "destination_id": "nha-trang",
+      "run_id": "494e081d-1754-41ab-bb5a-12c804cd52df",
+      "cross_destination_rejected": false,
+      "validator_off": "warning",
+      "validator_on": "valid",
+      "rounds_with_reviewers": 2,
+      "diagnostic_only": false,
+      "observed_findings": [
+        [
+          "budget_checker",
+          "cost_unverified",
+          "s1",
+          "medium"
+        ],
+        [
+          "local_expert",
+          "travel_time_unverified",
+          "s2",
+          "medium"
+        ]
+      ],
+      "true_positives": 2,
+      "false_positives": 0,
+      "false_negatives": 0
+    },
+    {
+      "case_id": "nha-trang-over-budget",
+      "destination_id": "nha-trang",
+      "run_id": "5e16386e-59ef-480c-bfdd-d79d2bc4bcb1",
+      "cross_destination_rejected": false,
+      "validator_off": "invalid",
+      "validator_on": "invalid",
+      "rounds_with_reviewers": 0,
+      "diagnostic_only": true,
+      "observed_findings": [
+        [
+          "budget_checker",
+          "budget_exceeded",
+          "s1",
+          "medium"
+        ]
+      ],
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0
+    },
+    {
+      "case_id": "nha-trang-active-restriction",
+      "destination_id": "nha-trang",
+      "run_id": "061dd4bf-063b-4a40-b92a-acbb46fc0264",
+      "cross_destination_rejected": false,
+      "validator_off": "valid",
+      "validator_on": "valid",
+      "rounds_with_reviewers": 2,
+      "diagnostic_only": false,
+      "observed_findings": [
+        [
+          "safety_reviewer",
+          "active_restriction",
+          "s2",
+          "high"
+        ]
+      ],
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0
+    },
+    {
+      "case_id": "nha-trang-thunderstorm",
+      "destination_id": "nha-trang",
+      "run_id": "97282a88-719f-4d50-aeb0-3d3547c0d1f8",
+      "cross_destination_rejected": false,
+      "validator_off": "valid",
+      "validator_on": "valid",
+      "rounds_with_reviewers": 2,
+      "diagnostic_only": false,
+      "observed_findings": [
+        [
+          "safety_reviewer",
+          "weather_hazard_thunderstorm",
+          "s1",
+          "high"
+        ]
+      ],
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0
+    },
+    {
+      "case_id": "nha-trang-foreign-poi",
+      "destination_id": "nha-trang",
+      "run_id": "06c9d4b8-0846-4447-9041-6068c03f9754",
+      "cross_destination_rejected": true,
+      "validator_off": "invalid",
+      "validator_on": "invalid",
+      "rounds_with_reviewers": 0,
+      "diagnostic_only": false,
+      "observed_findings": [],
+      "true_positives": 0,
+      "false_positives": 0,
+      "false_negatives": 0
+    }
+  ],
+  "api_scenarios": [
+    {
+      "scenario": "clean_approve",
+      "case_id": "da-lat-clean",
+      "http_status": 200,
+      "review_round": 1,
+      "verdicts": {
+        "local_expert": "approve",
+        "budget_checker": "approve",
+        "safety_reviewer": "approve"
+      },
+      "missing_reviewers": [],
+      "reviewer_errors": {},
+      "schema_repairs": 0,
+      "has_high_findings": false,
+      "run_id": "b98789b9-87d4-41bd-ace1-3a1700a70af3"
+    },
+    {
+      "scenario": "unresolved_high",
+      "case_id": "da-lat-active-restriction",
+      "http_status": 200,
+      "review_round": 2,
+      "verdicts": {
+        "local_expert": "approve",
+        "budget_checker": "approve",
+        "safety_reviewer": "request_changes"
+      },
+      "missing_reviewers": [],
+      "reviewer_errors": {},
+      "schema_repairs": 0,
+      "has_high_findings": true,
+      "run_id": "7451f429-9741-4b62-95c5-864eaae0a4a0"
+    },
+    {
+      "scenario": "reviewer_disagreement",
+      "case_id": "nha-trang-missing-price",
+      "http_status": 200,
+      "review_round": 2,
+      "verdicts": {
+        "local_expert": "approve",
+        "budget_checker": "request_changes",
+        "safety_reviewer": "approve"
+      },
+      "missing_reviewers": [],
+      "reviewer_errors": {},
+      "schema_repairs": 0,
+      "has_high_findings": false,
+      "run_id": "aa061ef5-dd5e-4905-8d1b-2380e6cb3f1b"
+    },
+    {
+      "scenario": "timeout",
+      "case_id": "nha-trang-clean",
+      "http_status": 200,
+      "review_round": 1,
+      "verdicts": {
+        "local_expert": "approve",
+        "budget_checker": "approve"
+      },
+      "missing_reviewers": [
+        "safety_reviewer"
+      ],
+      "reviewer_errors": {
+        "safety_reviewer": "timeout"
+      },
+      "schema_repairs": 0,
+      "has_high_findings": false,
+      "run_id": "81246940-cec8-4fc5-9038-bbde23bde144"
+    },
+    {
+      "scenario": "invalid_slot_ref",
+      "case_id": "da-lat-clean",
+      "http_status": 200,
+      "review_round": 1,
+      "verdicts": {
+        "budget_checker": "approve",
+        "safety_reviewer": "approve"
+      },
+      "missing_reviewers": [
+        "local_expert"
+      ],
+      "reviewer_errors": {
+        "local_expert": "invalid_data"
+      },
+      "schema_repairs": 2,
+      "has_high_findings": false,
+      "run_id": "cd27529c-7179-40c2-adac-c3ae5286dd61"
+    }
+  ]
+}

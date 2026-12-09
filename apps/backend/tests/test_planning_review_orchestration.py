@@ -19,6 +19,7 @@ from src.shared.itinerary_dto import (
     SlotDTO,
     ValidationResult,
     ValidationSummary,
+    Violation,
 )
 from src.shared.review_dto import ReviewReportResponse
 
@@ -143,6 +144,40 @@ class _Validator:
 
 
 class PlanningReviewOrchestrationTests(unittest.IsolatedAsyncioTestCase):
+    async def test_invalid_planner_revision_stops_before_second_review(self) -> None:
+        initial = PlanningResult(
+            itinerary=_draft("slot-1").itinerary,
+            validation=_validation(),
+            planner_rounds=1,
+            weather_status={},
+            skill_version="1.1.0",
+        )
+        violation = Violation(
+            rule="restricted_area_active",
+            severity="error",
+            slot_ref="slot-2",
+            message="Synthetic active restriction",
+        )
+        invalid = initial.validation.model_copy(
+            update={"is_valid": False, "status": "invalid", "violations": (violation,)}
+        )
+        revised = initial.model_copy(
+            update={"itinerary": _draft("slot-2").itinerary, "validation": invalid}
+        )
+        planner = _SnapshotPlanner(revised)
+        adapter = PlannerReviewAdapter(planner, object(), uuid4())
+        reviewer = _Reviewer()
+        result = await PlanningReviewAgent(adapter, reviewer, _Validator()).coordinate(
+            adapter.initial(initial)
+        )
+
+        self.assertEqual(len(planner.feedback), 1)
+        self.assertEqual(result.draft.itinerary, revised.itinerary)
+        self.assertEqual(result.validation, invalid)
+        self.assertEqual(reviewer.calls, 1)
+        self.assertEqual(result.review_rounds_completed, 1)
+        self.assertTrue(result.requires_user_attention)
+
     async def test_coordinator_traces_invalid_validation_and_revision_errors_safely(self) -> None:
         context = AuthenticatedRunContext(
             user_id="synthetic-owner", trip_id=uuid4(), destination_id="da-lat"

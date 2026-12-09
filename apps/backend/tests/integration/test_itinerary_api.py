@@ -104,7 +104,7 @@ class ScriptedPlannerModel:
 
     def structured(self, schema: type[Any]) -> StructuredRunnable:
         async def invoke(_messages: Any) -> dict[str, Any]:
-            if schema is ReviewReportResponse:
+            if issubclass(schema, ReviewReportResponse):
                 reviewer = next(
                     name
                     for name in REVIEWER_NAMES

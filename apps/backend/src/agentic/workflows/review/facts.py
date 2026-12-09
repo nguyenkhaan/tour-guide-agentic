@@ -13,6 +13,7 @@ from src.agentic.runtime.dependencies import AgentRuntime
 from src.agentic.tools.registry import AgentToolRegistry
 from src.agentic.tools.retrieve_knowledge.tool import RetrieveKnowledgeTool
 from src.agentic.tools.shared.contract import ToolError
+from src.agentic.workflows.review.validation import within_verified_hours
 from src.core.qdrant import get_qdrant_client
 from src.core.setting import get_settings
 from src.services.rag_embedding import GeminiEmbedder
@@ -31,7 +32,8 @@ MAX_EXCERPT_CHARS = 600
 def compact_knowledge(value: dict[str, Any], remaining: int) -> tuple[dict[str, Any], int]:
     """Keep bounded public excerpts and source refs; mark every omission explicitly."""
     if value.get("status") == "unavailable":
-        return value, 0
+        # Keep provider/permission diagnostics in the tool trace. They are not POI evidence.
+        return {"status": "unavailable", "excerpts": []}, 0
     excerpts = []
     used = 0
     for hit in value.get("hits", [])[:2]:
@@ -56,8 +58,12 @@ def compact_facts(facts: dict[str, Any]) -> dict[str, Any]:
     for original in facts["slots"]:
         slot = dict(original)
         if "knowledge" in slot:
-            slot["knowledge"], used = compact_knowledge(slot["knowledge"], remaining)
-            remaining -= used
+            knowledge = slot.pop("knowledge")
+            # The model consumes supplemental public excerpts. Operational availability stays
+            # in the tool trace; primary POI facts carry their own verification status.
+            if knowledge.get("hits"):
+                slot["knowledge"], used = compact_knowledge(knowledge, remaining)
+                remaining -= used
         slots.append(slot)
     return {**facts, "slots": slots}
 
@@ -158,7 +164,20 @@ async def collect_facts(
             poi = await read("get_poi", poi_id=poi_id)
             item: dict[str, Any] = {"slot_id": slot["slot_id"], "poi_id": poi_id}
             if reviewer == "local_expert":
-                item["poi"] = poi
+                item["within_verified_opening_hours"] = within_verified_hours(day, slot, poi)
+                item["poi"] = {
+                    key: poi.get(key)
+                    for key in (
+                        "name_vi",
+                        "category",
+                        "opening_hours",
+                        "opening_hours_status",
+                        "opening_hours_scope",
+                        "last_entry_time",
+                        "avg_visit_minutes",
+                        "source_url",
+                    )
+                }
                 item["knowledge"] = await read(
                     "retrieve_knowledge",
                     poi_id=poi_id,
@@ -171,6 +190,8 @@ async def collect_facts(
                         to_poi_id=poi_id,
                         mode="walking" if slot.get("travel_mode") == "foot-walking" else "driving",
                     )
+                else:
+                    item["travel"] = {"status": "not_applicable", "reason": "first_stop_of_day"}
             elif reviewer == "budget_checker":
                 known = slot.get("cost_vnd") is not None and slot.get("price_status") == "verified"
                 item.update(
@@ -181,7 +202,17 @@ async def collect_facts(
                     source_url=poi.get("source_url"),
                 )
             else:
-                item["poi"] = poi
+                item["poi"] = {
+                    key: poi.get(key)
+                    for key in (
+                        "name_vi",
+                        "category",
+                        "access_status",
+                        "operating_rule_note",
+                        "tags",
+                        "source_url",
+                    )
+                }
                 item["restriction"] = await read("check_restricted_area", poi_id=poi_id)
             facts["slots"].append(item)
             previous = poi_id
@@ -200,6 +231,9 @@ async def collect_facts(
             budget=budget,
             total_cost_vnd=sum(costs) if complete else None,
             known_subtotal_vnd=known_subtotal,
+            known_overage_vnd=max(0, known_subtotal - budget_total)
+            if type(budget_total) is int
+            else None,
             overage_vnd=overage_vnd,
             cost_status="verified" if complete else "unverified",
             null_cost_semantics="unverified_not_zero",

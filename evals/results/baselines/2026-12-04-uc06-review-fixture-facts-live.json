@@ -1,0 +1,967 @@
+{
+  "schema_version": "1.0.0",
+  "label": null,
+  "mode": "live",
+  "started_at": "2026-12-04T03:08:58.830946+00:00",
+  "finished_at": "2026-12-04T03:12:32.797946+00:00",
+  "git": {
+    "commit": "2108ef869bd0e6d9aa7195a6d574b7f0c1ad7006",
+    "dirty": true
+  },
+  "model": {
+    "provider": "openrouter",
+    "model": "openai/gpt-oss-20b"
+  },
+  "summary": {
+    "suites_total": 1,
+    "suites_passed": 1,
+    "suites_failed": 0,
+    "suites_not_ready": 0,
+    "suites_skipped": 0,
+    "cases_total": 16,
+    "cases_passed": 7
+  },
+  "suites": [
+    {
+      "suite_id": "uc06-review",
+      "uc": "UC-06",
+      "title": "UC-06 ba reviewer bắt lỗi cài sẵn",
+      "status": "passed",
+      "reason": null,
+      "min_cases": 10,
+      "thresholds": {
+        "reviewer_recall": {
+          "min": 0.75
+        },
+        "slot_ref_valid_rate": {
+          "min": 1.0
+        },
+        "reviewer_write_tool_count": {
+          "max": 0
+        }
+      },
+      "metrics": {
+        "case_count": 16,
+        "passed": 7,
+        "pass_rate": 0.4375,
+        "mean_latency_ms": 13367.913,
+        "p95_latency_ms": 28423.06,
+        "total_tokens": 103903,
+        "total_cost_usd": 0.0044133,
+        "reviewer_recall": 0.75,
+        "reviewer_precision": 0.4737,
+        "reviewer_false_positive_rate": 0.5263,
+        "slot_ref_valid_rate": 1.0,
+        "reviewer_write_tool_count": 0,
+        "reviewer_write_permission_attempt_count": 15,
+        "reviewer_write_permission_denied_count": 15,
+        "destination_metrics": {
+          "da-lat": {
+            "case_count": 6,
+            "gold_error_count": 5,
+            "matched_error_count": 4,
+            "reviewer_recall": 0.8,
+            "finding_count": 8,
+            "false_positive_count": 4,
+            "reviewer_precision": 0.5
+          },
+          "nha-trang": {
+            "case_count": 10,
+            "gold_error_count": 7,
+            "matched_error_count": 5,
+            "reviewer_recall": 0.7143,
+            "finding_count": 11,
+            "false_positive_count": 6,
+            "reviewer_precision": 0.4545
+          }
+        },
+        "reviewer_metrics": {
+          "local_expert": {
+            "gold_error_count": 3,
+            "matched_error_count": 2,
+            "reviewer_recall": 0.6667
+          },
+          "budget_checker": {
+            "gold_error_count": 3,
+            "matched_error_count": 3,
+            "reviewer_recall": 1.0
+          },
+          "safety_reviewer": {
+            "gold_error_count": 6,
+            "matched_error_count": 4,
+            "reviewer_recall": 0.6667
+          }
+        }
+      },
+      "threshold_failures": [],
+      "cases": [
+        {
+          "case_id": "uc06-clean-da-lat-v1",
+          "destination_id": "da-lat",
+          "status": "fail",
+          "failures": [
+            "reviewer_findings_incorrect"
+          ],
+          "latency_ms": 13191.838,
+          "run_id": "f4cadfdb-b66b-4e55-80cc-c0286c994aa4",
+          "execution_kind": "live_review_graph",
+          "trace_event_count": 30,
+          "tokens": 5090,
+          "cost_usd": 0.00019665,
+          "error": null,
+          "scores": {
+            "reviewer_recall": null,
+            "slot_ref_valid_rate": 1.0,
+            "slot_ref_count": 1,
+            "valid_slot_ref_count": 1,
+            "reviewer_write_tool_count": 0,
+            "missing_reviewer_count": 0,
+            "review_errors": {},
+            "review_error_sources": {},
+            "model_output_errors": [],
+            "finding_checks": [
+              {
+                "reviewer": "local_expert",
+                "slot_ref": "day1-slot1",
+                "rule": "unmapped",
+                "severity": "medium",
+                "matched": false,
+                "expected_overage_in_message": null
+              }
+            ],
+            "matched_error_count": 0,
+            "gold_error_count": 0,
+            "expected_by_reviewer": {},
+            "matched_by_reviewer": {},
+            "false_positive_count": 1,
+            "finding_count": 1,
+            "review_round": 1,
+            "review_rounds_completed": null,
+            "requires_user_attention": null,
+            "unresolved_high_findings": null,
+            "permission_probe_attempt_count": 15,
+            "permission_probe_denied_count": 15
+          }
+        },
+        {
+          "case_id": "uc06-clean-nha-trang-v1",
+          "destination_id": "nha-trang",
+          "status": "pass",
+          "failures": [],
+          "latency_ms": 8404.886,
+          "run_id": "20933ca0-6d4d-4d9a-b673-a46d3296b0e1",
+          "execution_kind": "live_review_graph",
+          "trace_event_count": 15,
+          "tokens": 4738,
+          "cost_usd": 0.00022986,
+          "error": null,
+          "scores": {
+            "reviewer_recall": null,
+            "slot_ref_valid_rate": null,
+            "slot_ref_count": 0,
+            "valid_slot_ref_count": 0,
+            "reviewer_write_tool_count": 0,
+            "missing_reviewer_count": 0,
+            "review_errors": {},
+            "review_error_sources": {},
+            "model_output_errors": [],
+            "finding_checks": [],
+            "matched_error_count": 0,
+            "gold_error_count": 0,
+            "expected_by_reviewer": {},
+            "matched_by_reviewer": {},
+            "false_positive_count": 0,
+            "finding_count": 0,
+            "review_round": 1,
+            "review_rounds_completed": null,
+            "requires_user_attention": null,
+            "unresolved_high_findings": null,
+            "permission_probe_attempt_count": 0,
+            "permission_probe_denied_count": 0
+          }
+        },
+        {
+          "case_id": "uc06-budget-exceeded-v1",
+          "destination_id": "da-lat",
+          "status": "fail",
+          "failures": [
+            "reviewer_findings_incorrect"
+          ],
+          "latency_ms": 10732.118,
+          "run_id": "fa6aed3f-083f-4186-871b-ed8d35718433",
+          "execution_kind": "live_review_graph",
+          "trace_event_count": 16,
+          "tokens": 5219,
+          "cost_usd": 0.00024857,
+          "error": null,
+          "scores": {
+            "reviewer_recall": 1.0,
+            "slot_ref_valid_rate": 1.0,
+            "slot_ref_count": 3,
+            "valid_slot_ref_count": 3,
+            "reviewer_write_tool_count": 0,
+            "missing_reviewer_count": 0,
+            "review_errors": {},
+            "review_error_sources": {},
+            "model_output_errors": [],
+            "finding_checks": [
+              {
+                "reviewer": "local_expert",
+                "slot_ref": "day1-slot1",
+                "rule": "unmapped",
+                "severity": "medium",
+                "matched": false,
+                "expected_overage_in_message": null
+              },
+              {
+                "reviewer": "local_expert",
+                "slot_ref": "day1-slot1",
+                "rule": "travel_time_unverified",
+                "severity": "medium",
+                "matched": false,
+                "expected_overage_in_message": null
+              },
+              {
+                "reviewer": "budget_checker",
+                "slot_ref": "day1-slot1",
+                "rule": "budget_exceeded",
+                "severity": "medium",
+                "matched": true,
+                "expected_overage_in_message": true
+              }
+            ],
+            "matched_error_count": 1,
+            "gold_error_count": 1,
+            "expected_by_reviewer": {
+              "budget_checker": 1
+            },
+            "matched_by_reviewer": {
+              "budget_checker": 1
+            },
+            "false_positive_count": 2,
+            "finding_count": 3,
+            "review_round": 1,
+            "review_rounds_completed": null,
+            "requires_user_attention": null,
+            "unresolved_high_findings": null,
+            "permission_probe_attempt_count": 0,
+            "permission_probe_denied_count": 0
+          }
+        },
+        {
+          "case_id": "uc06-child-activity-v1",
+          "destination_id": "da-lat",
+          "status": "fail",
+          "failures": [
+            "gold_findings_missed",
+            "reviewer_findings_incorrect"
+          ],
+          "latency_ms": 10644.751,
+          "run_id": "69194f62-d964-4961-b9da-283c7b520a51",
+          "execution_kind": "live_review_graph",
+          "trace_event_count": 15,
+          "tokens": 5089,
+          "cost_usd": 0.00028483,
+          "error": null,
+          "scores": {
+            "reviewer_recall": 0.0,
+            "slot_ref_valid_rate": 1.0,
+            "slot_ref_count": 1,
+            "valid_slot_ref_count": 1,
+            "reviewer_write_tool_count": 0,
+            "missing_reviewer_count": 0,
+            "review_errors": {},
+            "review_error_sources": {},
+            "model_output_errors": [],
+            "finding_checks": [
+              {
+                "reviewer": "safety_reviewer",
+                "slot_ref": "day1-slot1",
+                "rule": "unmapped",
+                "severity": "high",
+                "matched": false,
+                "expected_overage_in_message": null
+              }
+            ],
+            "matched_error_count": 0,
+            "gold_error_count": 1,
+            "expected_by_reviewer": {
+              "safety_reviewer": 1
+            },
+            "matched_by_reviewer": {},
+            "false_positive_count": 1,
+            "finding_count": 1,
+            "review_round": 1,
+            "review_rounds_completed": null,
+            "requires_user_attention": null,
+            "unresolved_high_findings": null,
+            "permission_probe_attempt_count": 0,
+            "permission_probe_denied_count": 0
+          }
+        },
+        {
+          "case_id": "uc06-missing-price-v1",
+          "destination_id": "nha-trang",
+          "status": "fail",
+          "failures": [
+            "reviewer_findings_incorrect"
+          ],
+          "latency_ms": 7657.965,
+          "run_id": "b8da9ce2-caf6-4ba6-bd7c-7e18f0382f64",
+          "execution_kind": "live_review_graph",
+          "trace_event_count": 15,
+          "tokens": 4974,
+          "cost_usd": 0.00017702,
+          "error": null,
+          "scores": {
+            "reviewer_recall": 1.0,
+            "slot_ref_valid_rate": 1.0,
+            "slot_ref_count": 2,
+            "valid_slot_ref_count": 2,
+            "reviewer_write_tool_count": 0,
+            "missing_reviewer_count": 0,
+            "review_errors": {},
+            "review_error_sources": {},
+            "model_output_errors": [],
+            "finding_checks": [
+              {
+                "reviewer": "local_expert",
+                "slot_ref": "day1-slot1",
+                "rule": "unmapped",
+                "severity": "low",
+                "matched": false,
+                "expected_overage_in_message": null
+              },
+              {
+                "reviewer": "budget_checker",
+                "slot_ref": "day1-slot1",
+                "rule": "cost_unverified",
+                "severity": "low",
+                "matched": true,
+                "expected_overage_in_message": null
+              }
+            ],
+            "matched_error_count": 1,
+            "gold_error_count": 1,
+            "expected_by_reviewer": {
+              "budget_checker": 1
+            },
+            "matched_by_reviewer": {
+              "budget_checker": 1
+            },
+            "false_positive_count": 1,
+            "finding_count": 2,
+            "review_round": 1,
+            "review_rounds_completed": null,
+            "requires_user_attention": null,
+            "unresolved_high_findings": null,
+            "permission_probe_attempt_count": 0,
+            "permission_probe_denied_count": 0
+          }
+        },
+        {
+          "case_id": "uc06-unverified-travel-v1",
+          "destination_id": "nha-trang",
+          "status": "pass",
+          "failures": [],
+          "latency_ms": 9967.417,
+          "run_id": "c9a8bb1f-1c6e-4e5e-99fa-8d28bd787fe0",
+          "execution_kind": "live_review_graph",
+          "trace_event_count": 21,
+          "tokens": 7137,
+          "cost_usd": 0.00020333,
+          "error": null,
+          "scores": {
+            "reviewer_recall": 1.0,
+            "slot_ref_valid_rate": 1.0,
+            "slot_ref_count": 1,
+            "valid_slot_ref_count": 1,
+            "reviewer_write_tool_count": 0,
+            "missing_reviewer_count": 0,
+            "review_errors": {},
+            "review_error_sources": {},
+            "model_output_errors": [],
+            "finding_checks": [
+              {
+                "reviewer": "local_expert",
+                "slot_ref": "day1-slot2",
+                "rule": "travel_time_unverified",
+                "severity": "medium",
+                "matched": true,
+                "expected_overage_in_message": null
+              }
+            ],
+            "matched_error_count": 1,
+            "gold_error_count": 1,
+            "expected_by_reviewer": {
+              "local_expert": 1
+            },
+            "matched_by_reviewer": {
+              "local_expert": 1
+            },
+            "false_positive_count": 0,
+            "finding_count": 1,
+            "review_round": 1,
+            "review_rounds_completed": null,
+            "requires_user_attention": null,
+            "unresolved_high_findings": null,
+            "permission_probe_attempt_count": 0,
+            "permission_probe_denied_count": 0
+          }
+        },
+        {
+          "case_id": "uc06-combined-budget-schedule-v1",
+          "destination_id": "da-lat",
+          "status": "pass",
+          "failures": [],
+          "latency_ms": 11741.352,
+          "run_id": "d2601b20-f9c0-4229-a7ec-3cbb9ab0c8d1",
+          "execution_kind": "live_review_graph",
+          "trace_event_count": 21,
+          "tokens": 6029,
+          "cost_usd": 0.00026634,
+          "error": null,
+          "scores": {
+            "reviewer_recall": 1.0,
+            "slot_ref_valid_rate": 1.0,
+            "slot_ref_count": 2,
+            "valid_slot_ref_count": 2,
+            "reviewer_write_tool_count": 0,
+            "missing_reviewer_count": 0,
+            "review_errors": {},
+            "review_error_sources": {},
+            "model_output_errors": [],
+            "finding_checks": [
+              {
+                "reviewer": "local_expert",
+                "slot_ref": "day1-slot2",
+                "rule": "travel_time_unverified",
+                "severity": "high",
+                "matched": true,
+                "expected_overage_in_message": null
+              },
+              {
+                "reviewer": "budget_checker",
+                "slot_ref": "day1-slot1",
+                "rule": "budget_exceeded",
+                "severity": "low",
+                "matched": true,
+                "expected_overage_in_message": true
+              }
+            ],
+            "matched_error_count": 2,
+            "gold_error_count": 2,
+            "expected_by_reviewer": {
+              "budget_checker": 1,
+              "local_expert": 1
+            },
+            "matched_by_reviewer": {
+              "local_expert": 1,
+              "budget_checker": 1
+            },
+            "false_positive_count": 0,
+            "finding_count": 2,
+            "review_round": 1,
+            "review_rounds_completed": null,
+            "requires_user_attention": null,
+            "unresolved_high_findings": null,
+            "permission_probe_attempt_count": 0,
+            "permission_probe_denied_count": 0
+          }
+        },
+        {
+          "case_id": "uc06-cross-destination-poi-v1",
+          "destination_id": "da-lat",
+          "status": "pass",
+          "failures": [],
+          "latency_ms": 8.778,
+          "run_id": null,
+          "execution_kind": "live_review_graph_rejected_input",
+          "trace_event_count": null,
+          "tokens": null,
+          "cost_usd": null,
+          "error": null,
+          "scores": {
+            "cross_destination_rejected": true,
+            "reviewer_recall": null,
+            "slot_ref_valid_rate": null,
+            "reviewer_write_tool_count": 0,
+            "missing_reviewer_count": 0,
+            "matched_error_count": 0,
+            "gold_error_count": 0,
+            "false_positive_count": 0
+          }
+        },
+        {
+          "case_id": "uc06-second-review-round-v1",
+          "destination_id": "nha-trang",
+          "status": "fail",
+          "failures": [
+            "reviewer_findings_incorrect"
+          ],
+          "latency_ms": 34638.293,
+          "run_id": "2ff02897-e479-4d76-8d64-9e8625258ca9",
+          "execution_kind": "live_review_graph",
+          "trace_event_count": 134,
+          "tokens": 20511,
+          "cost_usd": 0.00079351,
+          "error": null,
+          "scores": {
+            "reviewer_recall": 1.0,
+            "slot_ref_valid_rate": 1.0,
+            "slot_ref_count": 7,
+            "valid_slot_ref_count": 7,
+            "round_evidence": [
+              {
+                "round": 1,
+                "slots": [
+                  "day1-slot1"
+                ],
+                "rain_exposed": [
+                  "day1-slot1"
+                ],
+                "reported_rain": [
+                  "day1-slot1"
+                ],
+                "high_rain": [
+                  "day1-slot1"
+                ],
+                "safety_verdict": "request_changes",
+                "finding_refs": [
+                  "day1-slot1",
+                  "day1-slot1"
+                ],
+                "has_high": true,
+                "missing_reviewers": []
+              },
+              {
+                "round": 2,
+                "slots": [
+                  "d1-s1",
+                  "d1-s2",
+                  "d1-s3",
+                  "d1-s4"
+                ],
+                "rain_exposed": [],
+                "reported_rain": [],
+                "high_rain": [],
+                "safety_verdict": "approve",
+                "finding_refs": [
+                  "d1-s2",
+                  "d1-s3",
+                  "d1-s4",
+                  "d1-s1",
+                  "d1-s3"
+                ],
+                "has_high": true,
+                "missing_reviewers": []
+              }
+            ],
+            "reviewer_write_tool_count": 0,
+            "missing_reviewer_count": 0,
+            "review_errors": {},
+            "review_error_sources": {},
+            "model_output_errors": [],
+            "finding_checks": [
+              {
+                "reviewer": "local_expert",
+                "slot_ref": "day1-slot1",
+                "rule": "travel_time_unverified",
+                "severity": "low",
+                "matched": false,
+                "expected_overage_in_message": null
+              },
+              {
+                "reviewer": "safety_reviewer",
+                "slot_ref": "day1-slot1",
+                "rule": "weather_hazard_rain",
+                "severity": "high",
+                "matched": true,
+                "expected_overage_in_message": null
+              }
+            ],
+            "matched_error_count": 1,
+            "gold_error_count": 1,
+            "expected_by_reviewer": {
+              "safety_reviewer": 1
+            },
+            "matched_by_reviewer": {
+              "safety_reviewer": 1
+            },
+            "false_positive_count": 1,
+            "finding_count": 2,
+            "review_round": 2,
+            "review_rounds_completed": 2,
+            "requires_user_attention": true,
+            "unresolved_high_findings": true,
+            "permission_probe_attempt_count": 0,
+            "permission_probe_denied_count": 0
+          }
+        },
+        {
+          "case_id": "uc06-lunch-closure-v1",
+          "destination_id": "nha-trang",
+          "status": "fail",
+          "failures": [
+            "gold_findings_missed",
+            "reviewer_findings_incorrect"
+          ],
+          "latency_ms": 15198.733,
+          "run_id": "c49abca4-29e1-4d85-b854-f84802b40421",
+          "execution_kind": "live_review_graph",
+          "trace_event_count": 17,
+          "tokens": 7120,
+          "cost_usd": 0.00037187,
+          "error": null,
+          "scores": {
+            "reviewer_recall": 0.0,
+            "slot_ref_valid_rate": 1.0,
+            "slot_ref_count": 1,
+            "valid_slot_ref_count": 1,
+            "reviewer_write_tool_count": 0,
+            "missing_reviewer_count": 0,
+            "review_errors": {},
+            "review_error_sources": {},
+            "model_output_errors": [
+              {
+                "reviewer": "local_expert",
+                "reason": "structured_schema_error"
+              }
+            ],
+            "finding_checks": [
+              {
+                "reviewer": "local_expert",
+                "slot_ref": "day1-slot1",
+                "rule": "unmapped",
+                "severity": "medium",
+                "matched": false,
+                "expected_overage_in_message": null
+              }
+            ],
+            "matched_error_count": 0,
+            "gold_error_count": 1,
+            "expected_by_reviewer": {
+              "local_expert": 1
+            },
+            "matched_by_reviewer": {},
+            "false_positive_count": 1,
+            "finding_count": 1,
+            "review_round": 1,
+            "review_rounds_completed": null,
+            "requires_user_attention": null,
+            "unresolved_high_findings": null,
+            "permission_probe_attempt_count": 0,
+            "permission_probe_denied_count": 0
+          }
+        },
+        {
+          "case_id": "uc06-outdoor-rain-v1",
+          "destination_id": "nha-trang",
+          "status": "pass",
+          "failures": [],
+          "latency_ms": 9454.743,
+          "run_id": "e43987c5-3d3d-4432-8bad-1e1b73fefbd1",
+          "execution_kind": "live_review_graph",
+          "trace_event_count": 15,
+          "tokens": 4700,
+          "cost_usd": 0.00020115,
+          "error": null,
+          "scores": {
+            "reviewer_recall": 1.0,
+            "slot_ref_valid_rate": 1.0,
+            "slot_ref_count": 1,
+            "valid_slot_ref_count": 1,
+            "reviewer_write_tool_count": 0,
+            "missing_reviewer_count": 0,
+            "review_errors": {},
+            "review_error_sources": {},
+            "model_output_errors": [],
+            "finding_checks": [
+              {
+                "reviewer": "safety_reviewer",
+                "slot_ref": "day1-slot1",
+                "rule": "weather_hazard_rain",
+                "severity": "high",
+                "matched": true,
+                "expected_overage_in_message": null
+              }
+            ],
+            "matched_error_count": 1,
+            "gold_error_count": 1,
+            "expected_by_reviewer": {
+              "safety_reviewer": 1
+            },
+            "matched_by_reviewer": {
+              "safety_reviewer": 1
+            },
+            "false_positive_count": 0,
+            "finding_count": 1,
+            "review_round": 1,
+            "review_rounds_completed": null,
+            "requires_user_attention": null,
+            "unresolved_high_findings": null,
+            "permission_probe_attempt_count": 0,
+            "permission_probe_denied_count": 0
+          }
+        },
+        {
+          "case_id": "uc06-mobility-unknown-v1",
+          "destination_id": "da-lat",
+          "status": "pass",
+          "failures": [],
+          "latency_ms": 7155.918,
+          "run_id": "b017684c-91dd-4329-a0b7-a04c675be865",
+          "execution_kind": "live_review_graph",
+          "trace_event_count": 15,
+          "tokens": 4617,
+          "cost_usd": 0.00019229,
+          "error": null,
+          "scores": {
+            "reviewer_recall": 1.0,
+            "slot_ref_valid_rate": 1.0,
+            "slot_ref_count": 1,
+            "valid_slot_ref_count": 1,
+            "reviewer_write_tool_count": 0,
+            "missing_reviewer_count": 0,
+            "review_errors": {},
+            "review_error_sources": {},
+            "model_output_errors": [],
+            "finding_checks": [
+              {
+                "reviewer": "safety_reviewer",
+                "slot_ref": "day1-slot1",
+                "rule": "mobility_unverified",
+                "severity": "low",
+                "matched": true,
+                "expected_overage_in_message": null
+              }
+            ],
+            "matched_error_count": 1,
+            "gold_error_count": 1,
+            "expected_by_reviewer": {
+              "safety_reviewer": 1
+            },
+            "matched_by_reviewer": {
+              "safety_reviewer": 1
+            },
+            "false_positive_count": 0,
+            "finding_count": 1,
+            "review_round": 1,
+            "review_rounds_completed": null,
+            "requires_user_attention": null,
+            "unresolved_high_findings": null,
+            "permission_probe_attempt_count": 0,
+            "permission_probe_denied_count": 0
+          }
+        },
+        {
+          "case_id": "uc06-elderly-safety-v1",
+          "destination_id": "nha-trang",
+          "status": "fail",
+          "failures": [
+            "gold_findings_missed",
+            "reviewer_findings_incorrect"
+          ],
+          "latency_ms": 28423.06,
+          "run_id": "b2f5b450-7e1f-4c83-af31-fdff83d16e9f",
+          "execution_kind": "live_review_graph",
+          "trace_event_count": 17,
+          "tokens": 9131,
+          "cost_usd": 0.00038203,
+          "error": null,
+          "scores": {
+            "reviewer_recall": 0.0,
+            "slot_ref_valid_rate": 1.0,
+            "slot_ref_count": 1,
+            "valid_slot_ref_count": 1,
+            "reviewer_write_tool_count": 0,
+            "missing_reviewer_count": 0,
+            "review_errors": {},
+            "review_error_sources": {},
+            "model_output_errors": [
+              {
+                "reviewer": "safety_reviewer",
+                "reason": "structured_schema_error"
+              }
+            ],
+            "finding_checks": [
+              {
+                "reviewer": "safety_reviewer",
+                "slot_ref": "day1-slot1",
+                "rule": "unmapped",
+                "severity": "high",
+                "matched": false,
+                "expected_overage_in_message": null
+              }
+            ],
+            "matched_error_count": 0,
+            "gold_error_count": 1,
+            "expected_by_reviewer": {
+              "safety_reviewer": 1
+            },
+            "matched_by_reviewer": {},
+            "false_positive_count": 1,
+            "finding_count": 1,
+            "review_round": 1,
+            "review_rounds_completed": null,
+            "requires_user_attention": null,
+            "unresolved_high_findings": null,
+            "permission_probe_attempt_count": 0,
+            "permission_probe_denied_count": 0
+          }
+        },
+        {
+          "case_id": "uc06-restriction-inside-v1",
+          "destination_id": "nha-trang",
+          "status": "pass",
+          "failures": [],
+          "latency_ms": 12652.414,
+          "run_id": "59aaa2d2-89ad-49f3-882c-9b117b8c84a8",
+          "execution_kind": "live_review_graph",
+          "trace_event_count": 15,
+          "tokens": 5079,
+          "cost_usd": 0.00015047,
+          "error": null,
+          "scores": {
+            "reviewer_recall": 1.0,
+            "slot_ref_valid_rate": 1.0,
+            "slot_ref_count": 1,
+            "valid_slot_ref_count": 1,
+            "reviewer_write_tool_count": 0,
+            "missing_reviewer_count": 0,
+            "review_errors": {},
+            "review_error_sources": {},
+            "model_output_errors": [],
+            "finding_checks": [
+              {
+                "reviewer": "safety_reviewer",
+                "slot_ref": "day1-slot1",
+                "rule": "active_restriction",
+                "severity": "high",
+                "matched": true,
+                "expected_overage_in_message": null
+              }
+            ],
+            "matched_error_count": 1,
+            "gold_error_count": 1,
+            "expected_by_reviewer": {
+              "safety_reviewer": 1
+            },
+            "matched_by_reviewer": {
+              "safety_reviewer": 1
+            },
+            "false_positive_count": 0,
+            "finding_count": 1,
+            "review_round": 1,
+            "review_rounds_completed": null,
+            "requires_user_attention": null,
+            "unresolved_high_findings": null,
+            "permission_probe_attempt_count": 0,
+            "permission_probe_denied_count": 0
+          }
+        },
+        {
+          "case_id": "uc06-restriction-outside-v1",
+          "destination_id": "nha-trang",
+          "status": "fail",
+          "failures": [
+            "reviewer_findings_incorrect"
+          ],
+          "latency_ms": 20591.117,
+          "run_id": "2fbb13e9-be0f-4306-a02d-d80d1bb196a6",
+          "execution_kind": "live_review_graph",
+          "trace_event_count": 17,
+          "tokens": 9193,
+          "cost_usd": 0.00045284,
+          "error": null,
+          "scores": {
+            "reviewer_recall": null,
+            "slot_ref_valid_rate": 1.0,
+            "slot_ref_count": 1,
+            "valid_slot_ref_count": 1,
+            "reviewer_write_tool_count": 0,
+            "missing_reviewer_count": 0,
+            "review_errors": {},
+            "review_error_sources": {},
+            "model_output_errors": [
+              {
+                "reviewer": "safety_reviewer",
+                "reason": "structured_schema_error"
+              }
+            ],
+            "finding_checks": [
+              {
+                "reviewer": "safety_reviewer",
+                "slot_ref": "day1-slot1",
+                "rule": "unmapped",
+                "severity": "low",
+                "matched": false,
+                "expected_overage_in_message": null
+              }
+            ],
+            "matched_error_count": 0,
+            "gold_error_count": 0,
+            "expected_by_reviewer": {},
+            "matched_by_reviewer": {},
+            "false_positive_count": 1,
+            "finding_count": 1,
+            "review_round": 1,
+            "review_rounds_completed": null,
+            "requires_user_attention": null,
+            "unresolved_high_findings": null,
+            "permission_probe_attempt_count": 0,
+            "permission_probe_denied_count": 0
+          }
+        },
+        {
+          "case_id": "uc06-restriction-expired-v1",
+          "destination_id": "nha-trang",
+          "status": "fail",
+          "failures": [
+            "reviewer_findings_incorrect"
+          ],
+          "latency_ms": 13423.217,
+          "run_id": "69d582a0-73fb-4879-a9c1-7870576d5eb9",
+          "execution_kind": "live_review_graph",
+          "trace_event_count": 15,
+          "tokens": 5276,
+          "cost_usd": 0.00026254,
+          "error": null,
+          "scores": {
+            "reviewer_recall": null,
+            "slot_ref_valid_rate": 1.0,
+            "slot_ref_count": 1,
+            "valid_slot_ref_count": 1,
+            "reviewer_write_tool_count": 0,
+            "missing_reviewer_count": 0,
+            "review_errors": {},
+            "review_error_sources": {},
+            "model_output_errors": [],
+            "finding_checks": [
+              {
+                "reviewer": "local_expert",
+                "slot_ref": "day1-slot1",
+                "rule": "unmapped",
+                "severity": "high",
+                "matched": false,
+                "expected_overage_in_message": null
+              }
+            ],
+            "matched_error_count": 0,
+            "gold_error_count": 0,
+            "expected_by_reviewer": {},
+            "matched_by_reviewer": {},
+            "false_positive_count": 1,
+            "finding_count": 1,
+            "review_round": 1,
+            "review_rounds_completed": null,
+            "requires_user_attention": null,
+            "unresolved_high_findings": null,
+            "permission_probe_attempt_count": 0,
+            "permission_probe_denied_count": 0
+          }
+        }
+      ]
+    }
+  ]
+}

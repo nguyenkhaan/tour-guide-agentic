@@ -126,29 +126,29 @@ restrictions:
 
   - area_id: "nha-trang:hazard:vinh-nha-trang"
     destination_id: "nha-trang"
-    area_kind: "active_restriction"
-    name: "Bãi biển Trần Phú – Phạm Văn Đồng — cảnh báo biển động"
+    area_kind: "candidate_hazard_fixture"
+    name: "Bãi biển Trần Phú — cảnh báo khi biển động"
     type: "rough_sea_risk"
-    status: "active"
-    warning_level: "high"
-    published_at: "2025-11-06T18:23:00+07:00"
-    effective_from: "2026-11-01T00:00:00+07:00"
-    effective_until: "2027-12-31T23:59:59+07:00"
+    status: "unknown"
+    warning_level: null
+    published_at: null
+    effective_from: null
+    effective_until: null
     location_source_url: "https://vi.wikipedia.org/wiki/V%E1%BB%8Bnh_Nha_Trang"
     location_description: "Vịnh ven biển Khánh Hòa gắn với đô thị Nha Trang và hệ thống đảo như Hòn Mun, Hòn Miễu. Wikipedia trình bày địa lý, hệ sinh thái, bảo tồn và các điểm tham quan của vịnh."
-    geometry_type: "circle"
-    geometry_scope: "hazard_boundary"
+    geometry_type: "point"
+    geometry_scope: "landmark_pin"
     geometry_source: "https://vi.wikipedia.org/wiki/V%E1%BB%8Bnh_Nha_Trang"
     center:
       lat: 12.2388
-      lon: 109.1972
-    radius_meters: 30
-    source_url: "https://www.sggp.org.vn/khanh-hoa-bat-chap-mua-bao-mot-so-nguoi-van-tam-bien-post822137.html"
-    source_publisher: "Báo Sài Gòn Giải Phóng"
+      lon: 109.1967
+    radius_meters: null
+    source_url: "https://nhatrang.khanhhoa.gov.vn/tin-bai/thong-bao/thong-bao-ve-viec-canh-bao-nguy-hiem-va-nghiem-cam-tam-bien-trong-dieu-kien-song-lon-2790"
+    source_publisher: "UBND phường Nha Trang"
     source_evidence_type: "official_warning"
-    warning_description: "Ban Quản lý vịnh cảnh báo khẩn không tắm và vui chơi trên biển dọc tuyến Trần Phú – Phạm Văn Đồng khi có sóng lớn/biển động."
+    warning_description: "Thông báo nêu cảnh báo tắm biển và vui chơi dưới nước dọc đường Trần Phú khi có sóng lớn, gió mạnh."
     license: "CC BY-SA 4.0 (thông tin địa danh từ Wikipedia; ghi công Wikipedia contributors, mô tả được biên soạn lại; không áp dụng cho bài báo hoặc ảnh)"
-    source_license: "Báo Sài Gòn Giải Phóng; chỉ lưu liên kết tham khảo và phần diễn giải ngắn do nhóm biên soạn; chưa xác minh quyền sao chép toàn văn, hình ảnh hoặc ingest bài báo"
-    source_review_status: "approved"
-    verified_at: "2026-12-03"
-    note: "Vùng tròn bán kính 120m tại bãi tắm Trần Phú (12.2388, 109.1967) khoanh vùng cảnh báo biển động phục vụ kiểm tra geofence và demo, không ảnh hưởng các điểm trên phố cách bờ biển."
+    source_license: "Cổng thông tin UBND phường Nha Trang. Chỉ lưu liên kết và diễn giải dữ kiện công khai. Quyền tái sử dụng nội dung chưa được xác minh."
+    source_review_status: "needs_review"
+    verified_at: "2026-12-02"
+    note: "Cổng thông tin hiển thị ngày đăng 20/11/2026 và giờ 10:47:47, chưa ghi múi giờ. Thông báo chưa nêu tọa độ ranh giới vùng nước hoặc thời điểm bắt đầu và kết thúc hiệu lực cụ thể. Mốc địa danh dùng để đối chiếu POI nha-trang:poi:011. Cần xác minh vị trí hoạt động dưới nước và khoảng hiệu lực trước khi áp dụng cảnh báo theo slot."

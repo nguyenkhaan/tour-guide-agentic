@@ -14,6 +14,7 @@
    - Xác định `poi_id` thông qua lựa chọn của người dùng trên màn hình hoặc vị trí tạm thời đã được cấp quyền trong phiên (nếu người dùng từ chối quyền vị trí, cho phép chọn POI thủ công từ danh sách của điểm đến).
    - Resolver đọc tên POI từ catalog và metadata/câu hỏi user trong đúng session để xử lý hỏi tiếp; không dùng câu trả lời trước làm bằng chứng. Mơ hồ yêu cầu xác nhận; tên POI mới thay phạm vi cũ. So sánh tối đa ba POI truy xuất riêng từng POI. `auto` nhận dấu hiệu Việt/Anh với override, không suy ngôn ngữ chỉ từ tên riêng.
 2. **Nhúng Truy vấn & Truy xuất Qdrant Cloud (`retrieve_knowledge`):**
+   - Cấu hình 1 mặc định `RAG_RETRIEVAL_MODE=dense`; cấu hình 2 chọn `hybrid_bm25_rrf` để kết hợp dense/BM25 bằng RRF; cấu hình 3 `hybrid_bm25_rrf_rerank` thêm cross-encoder CUDA/FP16 trên RRF top 20. Cùng filter và trả top 5 mỗi POI. Không thay các bước generation/kiểm chứng hoặc bộ eval. Xem [ba cấu hình retrieval](../design/rag.md#ba-cấu-hình-retrieval-uc-03).
    - FastAPI lọc bỏ toàn bộ PII, tọa độ chính xác của du khách và token trước khi gọi `gemini-embedding-2` (768 chiều).
    - Truy vấn Qdrant Cloud (`top_k = 5`) với **bộ lọc payload bắt buộc `destination_id == context.destination_id`** (và bổ sung `poi_id` khi câu hỏi gắn với một địa danh cụ thể).
    - Không khóa cứng bộ lọc `lang` ở bước tìm kiếm vector để hỗ trợ truy xuất chéo ngôn ngữ (`vi → en` và `en → vi`), giúp câu hỏi tiếng Anh vẫn khai thác được nguồn tư liệu tiếng Việt chất lượng cao trong `corpus/` và ngược lại.

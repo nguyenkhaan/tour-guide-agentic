@@ -4,6 +4,7 @@ import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import { Check, ChevronLeft, Clock, Layers, Navigation } from "lucide-react-native";
 
 import { MonoLabel } from "../../../components/MonoLabel";
+import { GOOGLE_MAPS_API_KEY } from "../../../config/environment";
 import { tokens } from "../../../theme/tokens";
 import type { MapLayerFilter, MapViewModel } from "../models/mapViewModel";
 import { TripMapCanvas } from "./TripMapCanvas";
@@ -30,7 +31,7 @@ const LAYERS: Array<{ id: MapLayerFilter; label: string }> = [
   { id: "standard", label: "Tiêu chuẩn" },
   { id: "satellite", label: "Vệ tinh" },
   { id: "traffic", label: "Giao thông" }
-];
+].filter((layer) => layer.id !== "traffic" || Boolean(GOOGLE_MAPS_API_KEY.trim()));
 
 /** Full-screen itinerary map (14-ban-do-lich-trinh): thin map, square numbered pins, "Điểm dừng hôm nay" sheet. */
 export function TripMapScreen({ visible, onClose, model, dayNumber, stops, summary, selectedSlotId, onSelectSlot, onOpenDetail, onOptimize }: TripMapScreenProps) {
