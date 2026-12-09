@@ -466,9 +466,30 @@ citation khi gold không có expected facts; không nhờ LLM đếm câu từ c
 assessment_error, không gắn lỗi chất lượng cho baseline. Không thử lại điểm False
 để chọn kết quả thuận lợi. Điều kiện không trộn truyền thống được hiểu là quy đúng
 truyền thống cho từng POI, không yêu cầu câu trả lời tự tuyên bố 'không trộn'.
-- **Cấu hình retrieval UC-03 (07/12/2026):** `RAG_RETRIEVAL_MODE=dense` (mặc định, cấu hình 1) hoặc `hybrid_bm25_rrf` (cấu hình 2). Chọn trong môi trường của tiến trình chạy eval, không cần sửa `.env`. Report ghi tham số tại `suites[].metrics.retrieval_configuration`; fixture/gold/scorer và các ngưỡng không đổi. `--output` đặt tên file gồm UC, cấu hình và ngày chạy; `--baseline` dùng report cấu hình 1 có cùng protocol. Không ghi đè hoặc chấm lại baseline chỉ để đạt điểm cao hơn. BM25 đọc payload từ Qdrant, không embedding lại; thêm latency đọc/index trong lượt chạy. Tham số và giới hạn được mô tả tại `docs/design/rag.md`.
+- **Cấu hình retrieval UC-03 (07/12/2026):** `RAG_RETRIEVAL_MODE=dense` (mặc định, cấu hình 1), `hybrid_bm25_rrf` (cấu hình 2), hoặc `hybrid_bm25_rrf_rerank` (cấu hình 3, BGE cross-encoder CUDA/FP16 trên RRF top 20 → top 5 mỗi POI). Chọn trong môi trường của tiến trình chạy eval, không cần sửa `.env`. Report ghi tham số tại `suites[].metrics.retrieval_configuration`; fixture/gold/scorer và các ngưỡng không đổi. `--output` đặt tên file gồm UC, cấu hình và ngày chạy, ví dụ `UC03-config3-bm25-rrf-rerank-YYYY-MM-DD-live.json`; `--baseline` dùng report cấu hình 1 có cùng protocol. Không ghi đè hoặc chấm lại baseline chỉ để đạt điểm cao hơn. BM25 đọc payload từ Qdrant, không embedding lại; thêm latency đọc/index trong lượt chạy. Cấu hình 3 ghi `scores.reranking` với candidate IDs/scores, selected IDs, cold_start/load_ms/inference_ms/latency_ms, truncated_pairs và GPU/model revision. Lần đầu load model trong process vẫn tính vào latency graph; không gọi thêm retrieval để quan sát. Hai fixture injection giữ synthetic retrieval nên không đo reranker. GPU/cache/dependency lỗi là execution_error, không coi là chất lượng baseline. Tham số và giới hạn được mô tả tại `docs/design/rag.md`.
+
 
 Scorer 2.3.1 giữ Recall@5, Precision@5 và MRR@5 ở mức case khi retrieval đã
 được quan sát thành công nhưng generation hoặc checker thất bại. Case vẫn là
 `execution_error`, các chỉ số câu trả lời chưa đo vẫn là null và benchmark chưa
 hoàn tất; không so baseline khác phiên bản scorer.
+
+### Scorer 2.4.0 — Chẩn đoán và sửa excerpt (lịch sử)
+
+Phiên bản `uc03-2.4.0` giữ fixture/gold/ngưỡng, retrieval và production graph. Grounding không chấm expected facts; completeness đọc đầy đủ attribution/contrast và chấp nhận diễn đạt tương đương, nhưng không suy ra ý phủ định từ việc không đề cập. Không có ngoại lệ dành riêng cho case 10.
+
+- `judge_error_details` ghi `stage` (`grounding`, `completeness`, `excerpts`), `code`, `attempts`, `invalid_indices` (zero-based), `model_error_code`; lỗi bất ngờ chỉ ghi `assessment/unexpected_error`. Không lưu message gốc hoặc payload provider.
+- Quyết định fact hợp lệ được khóa. Excerpt của item True không nằm trong answer có tối đa một lượt sửa chỉ trả `answer_spans`, không có boolean và không đọc gold. Chỉ thay excerpt lỗi; giữ excerpt hợp lệ và item False. Vẫn lỗi sau sửa → `assessment_error`, không đổi thành False hoặc PASS. Lỗi schema `invalid_data` của completeness được thử lại tối đa một lần trước khi có quyết định hợp lệ.
+- `attempts` ở completeness là số lượt gọi chấm fact; ở excerpts, 2 nghĩa là excerpt ban đầu và một lượt sửa. `excerpt_format_corrections` ghi số lượt sửa đã thực hiện ở kết quả chấm thành công. Không thay retry/timeout của model production.
+- Report 2.3.1 được giữ nguyên. Kiểm tra nhất quán bằng answer/evidence đã lưu, ghi source report, run_id và hash input cố định; cùng scorer 2.4.0 cho ba cấu hình. Review tập con không phải benchmark PASS 36/36. Không trộn case chấm bằng hai protocol để công bố kết quả mới.
+
+JSON trong `evals/results/` là artifact local trừ `baselines/`; dùng đường dẫn dạng chữ thay cho link GitHub tới file không commit. Cấu hình 3 đang thử nghiệm: 35/36 không đồng nghĩa suite PASS hoặc hoàn thành release gate.
+
+### Scorer 2.5.0 — Chọn đoạn nguyên văn bằng ID (hiện hành)
+
+Giữ nguyên rubric nội dung của 2.4.0, fixture/gold/ngưỡng và pipeline production. Eval đánh số các dòng không rỗng của answer, lưu offsets Unicode (start/end) vào bản gốc và đưa `answer_segments` cho judge completeness. Model trả `facts_correct` và `supporting_segment_ids`, không tự chép excerpt. Code lấy nguyên văn từ answer theo offsets để tạo `fact_answer_spans`.
+
+- True phải có ID hỗ trợ; False có danh sách rỗng. ID là số nguyên strict, nằm trong phạm vi và không trùng; chỉ trỏ tới citation không được tính là phát biểu thực tế. Nhiều đoạn có thể hỗ trợ một fact ghép. ID chỉ bảo đảm nguồn trích, không chứng minh fact đúng về ngữ nghĩa.
+- ID không hợp lệ có tối đa một lượt sửa ID, schema không có boolean, không đọc gold; giữ các quyết định fact và lựa chọn hợp lệ. Vẫn sai → `segment_selection/invalid_segment_selection`, không tự cho PASS. False hợp lệ không được chấm lại để tìm True.
+- Metadata thêm `fact_segment_ids`, `answer_segment_offsets` và `segment_id_corrections`. Không thay generation, checker production hoặc retry dịch vụ production.
+- Chấm lại toàn bộ output của ba report thực thi đầy đủ bằng cùng scorer; giữ nguyên answer, citation, evidence, rank và report nguồn. JSON mới có `mode=frozen_regrade`, provenance source/hash/run_id và ghi rõ latency/token/cost production được lấy từ lần chạy nguồn. Không gọi lại retrieval/generation; chi phí judge mới nằm trong `scores.judge`. Đây là đánh giá lại output cố định, không phải một lượt chạy live mới.

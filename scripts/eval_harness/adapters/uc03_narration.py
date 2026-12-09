@@ -12,7 +12,9 @@ from pydantic import HttpUrl
 from eval_harness.adapters.base import SuiteAdapter
 from eval_harness.adapters.uc03_observation import ObservedNarrationGraph
 from eval_harness.adapters.uc03_scoring import (
+    SCORER_VERSION,
     Assessment,
+    AssessmentError,
     assess_answer,
     corpus_fingerprint,
     matches,
@@ -29,6 +31,7 @@ from src.agentic.tools.retrieve_knowledge.contract import (
     RetrieveKnowledgeOutput,
 )
 from src.agentic.tools.retrieve_knowledge.hybrid import get_retrieval_mode, retrieval_configuration
+from src.agentic.tools.retrieve_knowledge.reranker import capture_reranking
 from src.agentic.trace.events import TraceEvent
 from src.agentic.workflows.narration.graph import NO_ANSWER, NarrationGraph
 from src.modules.narration.narration_dependency import narration_graph
@@ -130,7 +133,8 @@ class Uc03NarrationAdapter(SuiteAdapter):
                 else production._retrieval
             )
             graph = ObservedNarrationGraph(runtime, retrieval, destinations)
-            result = await self._run_graph(graph, case)
+            with capture_reranking() as reranking:
+                result = await self._run_graph(graph, case)
 
         graph_latency_ms = round((perf_counter() - started) * 1000, 3)
         token_values = [
@@ -151,6 +155,7 @@ class Uc03NarrationAdapter(SuiteAdapter):
                 "retrievals": graph.filtered_retrievals,
                 "raw_retrievals": graph.raw_retrievals,
                 "generation_context": graph.generation_context,
+                "reranking": reranking,
                 "diagnostics": [
                     {
                         "node": event.node,
@@ -213,6 +218,14 @@ class Uc03NarrationAdapter(SuiteAdapter):
         return asyncio.run(assess_answer(case, actual, expected))
 
     def score_case(
+        self, case: dict[str, Any], execution: CaseExecution, gold: dict[str, Any]
+    ) -> tuple[list[str], dict[str, Any]]:
+        failures, scores = self._score_case(case, execution, gold)
+        # Export observation on every outcome without changing scoring or thresholds.
+        scores["reranking"] = execution.actual.get("reranking", [])
+        return failures, scores
+
+    def _score_case(
         self, case: dict[str, Any], execution: CaseExecution, gold: dict[str, Any]
     ) -> tuple[list[str], dict[str, Any]]:
         expected = gold["expected"]
@@ -306,11 +319,17 @@ class Uc03NarrationAdapter(SuiteAdapter):
         assessment = None
         judge_metadata: dict[str, Any] = {}
         judge_error = None
+        judge_error_details = None
         if runnable:
             try:
                 assessment, judge_metadata = self._judge(case, actual, expected)
             except Exception as error:
                 judge_error = type(error).__name__
+                judge_error_details = (
+                    error.details
+                    if isinstance(error, AssessmentError)
+                    else {"stage": "assessment", "code": "unexpected_error"}
+                )
         if judge_error:
             return ["assessment_unavailable"], {
                 "answerable": answerable,
@@ -323,6 +342,7 @@ class Uc03NarrationAdapter(SuiteAdapter):
                 "raw_retrievals": actual.get("raw_retrievals", []),
                 "generation_context": actual.get("generation_context", hits),
                 "judge_error": judge_error,
+                "judge_error_details": judge_error_details,
                 "recall_at_5": recall5,
                 "precision_at_5": precision,
                 "mrr_at_5": mrr,
@@ -563,7 +583,7 @@ class Uc03NarrationAdapter(SuiteAdapter):
             else None
         )
         metrics["evaluation_protocol"] = {
-            "scorer_version": "uc03-2.3.1",
+            "scorer_version": SCORER_VERSION,
             "recall_definition": "any annotated hit in filtered top5 per POI; unchanged",
             "fixture_version": "2.0.0",
             "fixture_sha256": hashlib.sha256(self.spec.fixture.read_bytes()).hexdigest(),
