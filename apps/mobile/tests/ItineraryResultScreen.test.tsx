@@ -651,7 +651,7 @@ describe("Itinerary save navigation", () => {
   it("blocks acknowledgement after 409 until a retry shows the current high findings", async () => {
     const unavailable = new ApiClientError("unavailable", "Synthetic outage", 503);
     const getTripReviews = jest.fn().mockResolvedValueOnce(reviewedWithoutHigh).mockRejectedValueOnce(unavailable)
-      .mockResolvedValueOnce(highReview);
+      .mockResolvedValue(highReview);
     const confirmItinerary = jest.fn()
       .mockRejectedValueOnce(new ApiClientError("conflict", "High review findings require explicit acknowledgement", 409))
       .mockResolvedValueOnce({ trip_id: "trip-1", destination_id: "da-lat", version: 3, status: "planned",
