@@ -52,6 +52,24 @@ export const styles = StyleSheet.create({
     paddingTop: 10,
     width: "100%"
   },
+  demoAccountBox: {
+    alignItems: "center",
+    backgroundColor: "rgba(255,255,255,0.12)",
+    borderColor: tokens.color.glassDivider,
+    borderRadius: 12,
+    borderWidth: 1,
+    gap: 2,
+    marginTop: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 10
+  },
+  demoAccountText: {
+    color: "rgba(255,255,255,0.92)",
+    fontFamily: tokens.font.medium,
+    fontSize: 12,
+    lineHeight: 18,
+    textAlign: "center"
+  },
   dividerLine: {
     backgroundColor: tokens.color.glassDivider,
     flex: 1,

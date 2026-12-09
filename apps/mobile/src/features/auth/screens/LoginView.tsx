@@ -11,9 +11,9 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import appleLogo from "../../../../assets/auth/Apple_logo.webp";
-import facebookLogo from "../../../../assets/auth/Facebook_logo.webp";
-import googleLogo from "../../../../assets/auth/Google_logo.webp";
+// import appleLogo from "../../../../assets/auth/Apple_logo.webp";
+// import facebookLogo from "../../../../assets/auth/Facebook_logo.webp";
+// import googleLogo from "../../../../assets/auth/Google_logo.webp";
 import langbiangLogin from "../../../../assets/auth/langbiang-login.jpg";
 import { AppButton } from "../../../components/AppButton";
 import { TextField } from "../../../components/FormControls";
@@ -189,6 +189,16 @@ export function LoginView({
                   variant="lime"
                 />
 
+                <View style={styles.demoAccountBox}>
+                  <Text selectable style={styles.demoAccountText}>
+                    Account demo: nguyenkhaan@gmail.com
+                  </Text>
+                  <Text selectable style={styles.demoAccountText}>
+                    Password: cloudian123
+                  </Text>
+                </View>
+
+                {/* 
                 <View style={styles.dividerRow}>
                   <View style={styles.dividerLine} />
                   <Text style={styles.dividerText}>Hoặc tiếp tục với</Text>
@@ -231,6 +241,7 @@ export function LoginView({
                     </FrostedSurface>
                   </Pressable>
                 </View>
+                */}
               </FrostedSurface>
             </View>
           </ScrollView>
