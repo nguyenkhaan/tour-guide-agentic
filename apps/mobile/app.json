@@ -5,7 +5,31 @@
     "version": "0.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
-    "assetBundlePatterns": ["**/*"],
-    "plugins": [["expo-speech-recognition", {"microphonePermission": "Cho phép dùng micro khi bạn bấm nhập bằng giọng nói.", "speechRecognitionPermission": "Cho phép chuyển lời nói thành chữ trong ô nhập tin nhắn."}], ["expo-location", {"locationWhenInUsePermission": "Cho phép dùng vị trí trong phiên để gợi ý địa điểm gần bạn. Bạn vẫn có thể chọn địa điểm thủ công."}]]
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "plugins": [
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Cho phép dùng micro khi bạn bấm nhập bằng giọng nói.",
+          "speechRecognitionPermission": "Cho phép chuyển lời nói thành chữ trong ô nhập tin nhắn."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Cho phép dùng vị trí trong phiên để gợi ý địa điểm gần bạn. Bạn vẫn có thể chọn địa điểm thủ công."
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "442514e8-33d9-402f-8d77-18f47c45045a"
+      }
+    },
+    "android": {
+      "package": "com.nguyenkhanh23.tourguideagent"
+    }
   }
 }
