@@ -29,7 +29,8 @@
       }
     },
     "android": {
-      "package": "com.nguyenkhanh23.tourguideagent"
+      "package": "com.nguyenkhanh23.tourguideagent",
+      "versionCode": 1
     }
   }
 }

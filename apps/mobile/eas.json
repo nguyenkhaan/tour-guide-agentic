@@ -9,7 +9,14 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_BASE_URL": "https://tour-guide-agentic.onrender.com"
+        "EXPO_PUBLIC_API_BASE_URL": "https://tour-guide-agentic-backend.onrender.com"
+      }
+    },
+    "production-apk": {
+      "distribution": "internal",
+      "environment": "production",
+      "android": {
+        "buildType": "apk"
       }
     }
   }
