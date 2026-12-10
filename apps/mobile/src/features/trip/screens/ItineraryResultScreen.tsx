@@ -1103,8 +1103,13 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
 
   const canEdit = Boolean(tripId && !selectedScenario);
   const dayStops = activeDayPlan?.slots ?? [];
-  const dayDistanceM = validationSummary.total_walking_distance_m[resolvedDayNumber];
-  const routeSummary = `${dayStops.length} điểm${validationSummary.unverified_walking_legs > 0 || dayDistanceM === undefined ? "" : ` · ${formatKm(dayDistanceM)}`}`;
+  const dayDistanceM = computeDayDistanceMeters(
+    dayStops,
+    routePathsByKey,
+    validationSummary.total_walking_distance_m[resolvedDayNumber],
+    validationSummary.unverified_walking_legs
+  );
+  const routeSummary = `${dayStops.length} điểm${dayDistanceM === null ? "" : ` · ${formatKm(dayDistanceM)}`}`;
   const weatherTemp = resolvedDayWeather?.status === "available" ? resolvedDayWeather.temp_max_c ?? resolvedDayWeather.temp_min_c ?? null : null;
   const weatherBadge = weatherTemp !== null && weatherTemp !== undefined ? `${Math.round(weatherTemp)}°C · ${resolvedDayWeather?.source ?? "Open-Meteo"}` : "Chưa có dự báo";
   const costBadge = validationSummary.has_incomplete_budget || !validationSummary.total_cost_vnd ? "Chi phí: chưa đủ dữ liệu" : `Chi phí ${validationSummary.total_cost_vnd.toLocaleString("vi-VN")} ₫`;
@@ -1546,6 +1551,47 @@ function ActionCell({ Icon, label, onPress, tone, testID }: { Icon: LucideIcon; 
       <Text numberOfLines={2} style={styles.actionLabel}>{label}</Text>
     </Pressable>
   );
+}
+
+function computeDayDistanceMeters(
+  dayStops: NonNullable<ItineraryResponse["itinerary"]>["days"][number]["slots"],
+  routePathsByKey: RoutePathsOverride,
+  walkingDistanceM: number | undefined,
+  unverifiedWalkingLegs: number
+): number | null {
+  if (dayStops.length <= 1) return null;
+
+  let slotTotal = 0;
+  let allLegsVerified = true;
+  for (let index = 1; index < dayStops.length; index += 1) {
+    const prevSlot = dayStops[index - 1];
+    const slot = dayStops[index];
+    const rawOverride = routePathsByKey[`${prevSlot.poi_id}->${slot.poi_id}`];
+    const hydratedDistance =
+      rawOverride && !Array.isArray(rawOverride) && typeof rawOverride.distanceMeters === "number"
+        ? rawOverride.distanceMeters
+        : null;
+    const slotDistance =
+      slot.travel_status !== "unverified" && typeof slot.travel_distance_m_from_prev === "number"
+        ? slot.travel_distance_m_from_prev
+        : slot.travel_status !== "unverified" && typeof slot.walking_distance_m_from_prev === "number"
+          ? slot.walking_distance_m_from_prev
+          : hydratedDistance;
+
+    if (slotDistance === null || !Number.isFinite(slotDistance) || slotDistance < 0) {
+      allLegsVerified = false;
+      break;
+    }
+    slotTotal += slotDistance;
+  }
+
+  if (allLegsVerified && slotTotal > 0) {
+    return Math.round(slotTotal);
+  }
+  if (unverifiedWalkingLegs === 0 && typeof walkingDistanceM === "number" && walkingDistanceM > 0) {
+    return Math.round(walkingDistanceM);
+  }
+  return null;
 }
 
 function formatKm(meters: number): string {

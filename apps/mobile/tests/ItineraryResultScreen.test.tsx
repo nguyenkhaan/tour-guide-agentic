@@ -3,7 +3,7 @@ import { Dimensions, Image, Pressable, RefreshControl, StyleSheet, Text, type St
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 
 import { ApiClientError } from "../src/api/client/errors";
-import type { DestinationSummary, TripApi, TripProfileResponse, TripResponse, TripReviews } from "../src/api/client/tourGuideApi";
+import type { DestinationSummary, ItineraryResponse, TripApi, TripProfileResponse, TripResponse, TripReviews } from "../src/api/client/tourGuideApi";
 import { AuthProvider } from "../src/features/auth/AuthContext";
 import { ItineraryResultScreen } from "../src/features/trip/screens/ItineraryResultScreen";
 import { emptyDraft, TripDraftProvider, useTripDraft, type TripDraft } from "../src/features/trip/TripDraftContext";
@@ -1968,5 +1968,125 @@ describe("AC 5: Tablet 768x1024 & Mobile 390x844 Hỏi AI Entrypoint", () => {
         Dimensions.set({ window: originalWindow });
       });
     }
+  });
+
+  it("sums travel_distance_m_from_prev for non-walking itineraries instead of showing 0 m", () => {
+    const validFixture = getItineraryFixture("valid", "da-lat");
+    const day1 = validFixture.itinerary!.days[0];
+    const drivingItinerary: ItineraryResponse = {
+      ...validFixture,
+      trip_id: "trip-driving",
+      itinerary: {
+        ...validFixture.itinerary!,
+        days: [
+          {
+            ...day1,
+            slots: day1.slots.slice(0, 3).map((slot, index) => ({
+              ...slot,
+              travel_mode: index === 0 ? null : "driving-car",
+              travel_status: "verified",
+              walking_distance_m_from_prev: null,
+              travel_distance_m_from_prev: index === 0 ? null : index === 1 ? 2400 : 3100
+            }))
+          }
+        ]
+      },
+      validation: {
+        ...validFixture.validation,
+        summary: {
+          ...validFixture.validation.summary,
+          total_walking_distance_m: { 1: 0 },
+          unverified_walking_legs: 0
+        }
+      }
+    };
+    const mockNavigation = {
+      navigate: jest.fn(),
+      replace: jest.fn(),
+      goBack: jest.fn(),
+      setOptions: jest.fn(),
+      addListener: jest.fn()
+    };
+
+    render(
+      <AuthProvider tripApi={createMockTripApi()}>
+        <TripDraftProvider
+          initialDraft={{
+            ...emptyDraft,
+            destination: mockDestinationCatalog[0],
+            trip: { trip_id: "trip-driving", version: 2, destination_id: "da-lat", status: "planned" } as TripProfileResponse,
+            itinerary: drivingItinerary
+          }}
+        >
+          <ItineraryResultScreen
+            navigation={mockNavigation as never}
+            route={{ key: "itinerary-driving", name: "ItineraryResult", params: { tripId: "trip-driving" } } as never}
+          />
+        </TripDraftProvider>
+      </AuthProvider>
+    );
+
+    expect(screen.getByText("3 điểm · 5,5 km")).toBeTruthy();
+    expect(screen.queryByText(/0 m/)).toBeNull();
+  });
+
+  it("hides distance in the route chip when non-walking legs are unverified and walking distance is 0", () => {
+    const validFixture = getItineraryFixture("valid", "da-lat");
+    const day1 = validFixture.itinerary!.days[0];
+    const unverifiedDrivingItinerary: ItineraryResponse = {
+      ...validFixture,
+      trip_id: "trip-driving-unverified",
+      itinerary: {
+        ...validFixture.itinerary!,
+        days: [
+          {
+            ...day1,
+            slots: day1.slots.slice(0, 3).map((slot, index) => ({
+              ...slot,
+              travel_mode: index === 0 ? null : "driving-car",
+              travel_status: index === 0 ? "verified" : "unverified",
+              walking_distance_m_from_prev: null,
+              travel_distance_m_from_prev: null
+            }))
+          }
+        ]
+      },
+      validation: {
+        ...validFixture.validation,
+        summary: {
+          ...validFixture.validation.summary,
+          total_walking_distance_m: { 1: 0 },
+          unverified_walking_legs: 0
+        }
+      }
+    };
+    const mockNavigation = {
+      navigate: jest.fn(),
+      replace: jest.fn(),
+      goBack: jest.fn(),
+      setOptions: jest.fn(),
+      addListener: jest.fn()
+    };
+
+    render(
+      <AuthProvider tripApi={createMockTripApi()}>
+        <TripDraftProvider
+          initialDraft={{
+            ...emptyDraft,
+            destination: mockDestinationCatalog[0],
+            trip: { trip_id: "trip-driving-unverified", version: 2, destination_id: "da-lat", status: "planned" } as TripProfileResponse,
+            itinerary: unverifiedDrivingItinerary
+          }}
+        >
+          <ItineraryResultScreen
+            navigation={mockNavigation as never}
+            route={{ key: "itinerary-driving-unverified", name: "ItineraryResult", params: { tripId: "trip-driving-unverified" } } as never}
+          />
+        </TripDraftProvider>
+      </AuthProvider>
+    );
+
+    expect(screen.getByText("3 điểm")).toBeTruthy();
+    expect(screen.queryByText(/0 m/)).toBeNull();
   });
 });
