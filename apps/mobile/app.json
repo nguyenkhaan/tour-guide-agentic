@@ -1,8 +1,9 @@
 {
   "expo": {
-    "name": "Tour Guide Agent",
+    "name": "TGA - Lang thang",
     "slug": "tour-guide-agent",
     "version": "0.1.0",
+    "icon": "./assets/icon.png",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "assetBundlePatterns": [
@@ -31,7 +32,11 @@
     "android": {
       "package": "com.nguyenkhanh23.tourguideagent",
       "versionCode": 1,
-      "softwareKeyboardLayoutMode": "resize"
+      "softwareKeyboardLayoutMode": "resize",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#000000"
+      }
     }
   }
 }
