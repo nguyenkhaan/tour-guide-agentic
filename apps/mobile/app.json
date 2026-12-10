@@ -30,7 +30,8 @@
     },
     "android": {
       "package": "com.nguyenkhanh23.tourguideagent",
-      "versionCode": 1
+      "versionCode": 1,
+      "softwareKeyboardLayoutMode": "resize"
     }
   }
 }

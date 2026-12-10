@@ -1,4 +1,4 @@
-import { ArrowLeft, CalendarRange, Check, CircleAlert, Lightbulb, RefreshCw, Route, Search, ShieldCheck, Sparkles, X, type LucideIcon } from "lucide-react-native";
+import { ArrowLeft, BadgeCheck, CalendarRange, Check, CircleAlert, Lightbulb, RefreshCw, Route, Search, ShieldCheck, Sparkles, X, type LucideIcon } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
@@ -16,14 +16,25 @@ import { useTripDraft } from "../TripDraftContext";
 import { styles } from "./PlanGeneratingScreen.styles";
 
 export const PLAN_GENERATING_STEP_LABELS: ReadonlyArray<{
-  step: "gather_facts" | "draft_itinerary" | "enrich_slots" | "validate_draft";
+  step: ItineraryRunStepStatus["step"];
   label: string;
 }> = [
   { step: "gather_facts", label: "Tìm điểm tham quan, lưu trú & thời tiết" },
   { step: "draft_itinerary", label: "Sắp xếp lịch trình tham quan & nghỉ ngơi" },
   { step: "enrich_slots", label: "Tính đường đi, giờ mở cửa & chi phí dự kiến" },
-  { step: "validate_draft", label: "Kiểm tra tính khả thi & hoàn thiện hành trình" }
+  { step: "validate_draft", label: "Kiểm tra tính khả thi & hoàn thiện hành trình" },
+  { step: "review_draft", label: "Chuyên gia rà soát trải nghiệm, chi phí & an toàn" }
 ];
+
+export const PLAN_GENERATING_WAITING_MESSAGES: ReadonlyArray<string> = [
+  "Đang chọn những điểm đến hợp với bạn nhất",
+  "Một hành trình đẹp cần thêm chút thời gian",
+  "Các chuyên gia đang rà soát từng chặng đi",
+  "Sắp xong rồi, đợi thêm chút nhé",
+  "Còn một chút thôi, cố lên nào"
+];
+
+const WAITING_MESSAGE_INTERVAL_SECONDS = 20;
 
 type Props = NativeStackScreenProps<RootStackParamList, "PlanGenerating"> & {
   pollIntervalMs?: number;
@@ -46,13 +57,26 @@ const DESTINATION_TIPS: Record<string, string> = {
 };
 
 const MAX_VALIDATION_ROUNDS = 4;
+const MAX_REVIEW_ROUNDS = 2;
 
-const STEP_ICONS: Record<(typeof PLAN_GENERATING_STEP_LABELS)[number]["step"], LucideIcon> = {
+const STEP_ICONS: Record<ItineraryRunStepStatus["step"], LucideIcon> = {
   gather_facts: Search,
   draft_itinerary: CalendarRange,
   enrich_slots: Route,
-  validate_draft: ShieldCheck
+  validate_draft: ShieldCheck,
+  review_draft: BadgeCheck
 };
+
+function phaseBadgeLabel(runStatus: ItineraryRunStatusResponse | null): string {
+  const reviewRound = Math.max(0, Math.min(MAX_REVIEW_ROUNDS, runStatus?.review_round ?? 0));
+  if (runStatus?.current_step === "review_draft" && reviewRound > 0) {
+    return `Kiểm duyệt ${reviewRound}/${MAX_REVIEW_ROUNDS}`;
+  }
+  // Reviewers asked for changes: the planner is re-running on their findings.
+  if (reviewRound > 0) return "Chỉnh theo góp ý";
+  const plannerRound = Math.max(1, Math.min(MAX_VALIDATION_ROUNDS, runStatus?.round ?? 1));
+  return `Vòng ${plannerRound}/${MAX_VALIDATION_ROUNDS}`;
+}
 
 function errorMessage(error: unknown, isReplan: boolean): string {
   if (error instanceof ApiClientError) {
@@ -344,7 +368,8 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
     return map;
   }, [runStatus]);
 
-  const currentRound = Math.max(1, Math.min(MAX_VALIDATION_ROUNDS, runStatus?.round ?? 1));
+  const waitingMessage =
+    PLAN_GENERATING_WAITING_MESSAGES[Math.floor(elapsed / WAITING_MESSAGE_INTERVAL_SECONDS) % PLAN_GENERATING_WAITING_MESSAGES.length];
   const hasActiveTripNotes = activeTripId ? readTripOnlyMemory(activeTripId).ids.length > 0 : false;
   const continueLabel = isReplan
     ? "Bỏ lưu ý hết hiệu lực"
@@ -405,9 +430,7 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
             <View style={styles.heroCenter}>
               <View style={styles.roundBadge} testID="generating-round-badge">
                 <View style={styles.roundDot} />
-                <Text style={styles.roundBadgeText}>
-                  Vòng {currentRound}/{MAX_VALIDATION_ROUNDS}
-                </Text>
+                <Text style={styles.roundBadgeText}>{phaseBadgeLabel(runStatus)}</Text>
               </View>
 
               <View importantForAccessibility="no" style={styles.ringOuter}>
@@ -427,6 +450,9 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
                 {isReplan
                   ? "Hệ thống đang điều chỉnh lịch trình theo ưu tiên mới và giữ nguyên các điểm đã hoàn tất."
                   : "Hệ thống đang chọn điểm tham quan, kiểm tra thời tiết, đường đi và giờ mở cửa."}
+              </Text>
+              <Text accessibilityLiveRegion="polite" style={styles.waitingMessage} testID="generating-waiting-message">
+                {waitingMessage}
               </Text>
             </View>
 

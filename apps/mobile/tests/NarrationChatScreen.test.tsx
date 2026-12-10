@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
-import { Linking } from "react-native";
+import { Keyboard, KeyboardAvoidingView, Linking, Platform } from "react-native";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { ApiClientError } from "../src/api/client/errors";
 import type { AgentSession, DestinationPoiSummary, Message, NarrationResponse, NarrationRunResponse } from "../src/api/client/tourGuideApi";
@@ -10,6 +11,10 @@ import { NarrationConversation } from "../src/features/guide/screens/NarrationCh
 import { memoryProposal, memorySuggestion } from "./fixtures/memorySuggestion";
 
 jest.mock("../src/features/guide/narrationLocation", () => ({ nearbyPoiIds: jest.fn() }));
+jest.mock("react-native-safe-area-context", () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  return require("react-native-safe-area-context/jest/mock").default;
+});
 afterEach(() => { cleanup(); jest.clearAllMocks(); });
 
 const session: AgentSession = { agent_session_id: "session-1", destination_id: "da-lat", trip_id: null, kind: "place_qa", title: "Hỏi đáp", summary: null, status: "active", created_at: "2026-11-22T00:00:00Z", updated_at: "2026-11-22T00:00:00Z", archived_at: null };
@@ -297,4 +302,46 @@ it("blocks non-HTTP links and drops legacy trip evidence", () => {
   expect(screen.queryByText(/Thông tin từ lịch trình đã lưu/)).toBeNull();
   expect(screen.queryByLabelText("Mở nguồn 2: Lịch sử")).toBeNull();
   open.mockRestore();
+});
+
+it("avoids keyboard with padding and top inset offset on both android and ios", async () => {
+  let listeners: Record<string, () => void> = {};
+  const addListenerSpy = jest.spyOn(Keyboard, "addListener").mockImplementation((event, handler) => {
+    listeners[event] = handler as () => void;
+    return { remove: jest.fn() } as never;
+  });
+  try {
+    for (const os of ["android", "ios"] as const) {
+      listeners = {};
+      const original = Platform.OS;
+      Object.defineProperty(Platform, "OS", { configurable: true, get: () => os });
+      try {
+        const api = apiFixture();
+        const view = render(
+          <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 40, right: 0, bottom: 34, left: 0 } }}>
+            <AuthProvider api={api as never}>
+              <NarrationConversation options={{ destinationId: "da-lat" }} onBack={jest.fn()} />
+            </AuthProvider>
+          </SafeAreaProvider>
+        );
+        await view.findByTestId("narration-composer");
+        const avoiding = view.UNSAFE_getByType(KeyboardAvoidingView);
+        expect(avoiding.props.behavior).toBe("padding");
+        expect(avoiding.props.keyboardVerticalOffset).toBe(40);
+        expect(avoiding.findAllByProps({ testID: "narration-composer" }).length).toBeGreaterThan(0);
+
+        const bottom = () => Object.assign({}, ...[view.getByTestId("narration-composer").props.style].flat(3)).paddingBottom;
+        expect(bottom()).toBe(34);
+        act(() => { (listeners.keyboardWillShow ?? listeners.keyboardDidShow)(); });
+        expect(bottom()).toBe(8);
+        act(() => { (listeners.keyboardWillHide ?? listeners.keyboardDidHide)(); });
+        expect(bottom()).toBe(34);
+        view.unmount();
+      } finally {
+        Object.defineProperty(Platform, "OS", { configurable: true, get: () => original });
+      }
+    }
+  } finally {
+    addListenerSpy.mockRestore();
+  }
 });

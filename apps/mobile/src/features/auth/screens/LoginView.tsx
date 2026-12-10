@@ -11,9 +11,6 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import appleLogo from "../../../../assets/auth/Apple_logo.webp";
-import facebookLogo from "../../../../assets/auth/Facebook_logo.webp";
-import googleLogo from "../../../../assets/auth/Google_logo.webp";
 import langbiangLogin from "../../../../assets/auth/langbiang-login.jpg";
 import { AppButton } from "../../../components/AppButton";
 import { TextField } from "../../../components/FormControls";
@@ -28,6 +25,7 @@ type LoginViewProps = {
   passwordError?: string;
   errorMessage?: string;
   passwordResetSuccess?: boolean;
+  registerSuccess?: boolean;
   submitting: boolean;
   onEmailChange: (value: string) => void;
   onPasswordChange: (value: string) => void;
@@ -43,6 +41,7 @@ export function LoginView({
   passwordError,
   errorMessage,
   passwordResetSuccess,
+  registerSuccess,
   submitting,
   onEmailChange,
   onPasswordChange,
@@ -50,6 +49,12 @@ export function LoginView({
   onSwitchMode,
   onForgotPassword
 }: LoginViewProps) {
+  const successMessage = registerSuccess
+    ? "Đăng ký thành công. Hãy đăng nhập để tiếp tục."
+    : passwordResetSuccess
+      ? "Đổi mật khẩu thành công. Hãy đăng nhập bằng mật khẩu mới."
+      : undefined;
+
   return (
     <View style={styles.root}>
       <StatusBar style="light" />
@@ -101,11 +106,9 @@ export function LoginView({
                   Tiếp tục hành trình Đà Lạt, Nha Trang
                 </Text>
 
-                {passwordResetSuccess ? (
+                {successMessage ? (
                   <View accessibilityRole="alert" style={styles.successBanner}>
-                    <Text style={styles.successText}>
-                      Đổi mật khẩu thành công. Hãy đăng nhập bằng mật khẩu mới.
-                    </Text>
+                    <Text style={styles.successText}>{successMessage}</Text>
                   </View>
                 ) : null}
 
@@ -189,48 +192,9 @@ export function LoginView({
                   variant="lime"
                 />
 
-                <View style={styles.dividerRow}>
-                  <View style={styles.dividerLine} />
-                  <Text style={styles.dividerText}>Hoặc tiếp tục với</Text>
-                  <View style={styles.dividerLine} />
-                </View>
-
-                <View style={styles.socialRow}>
-                  <Pressable
-                    accessibilityLabel="Đăng nhập với Google"
-                    accessibilityRole="button"
-                    onPress={() => undefined}
-                    style={({ pressed }) => [styles.socialPress, pressed && styles.socialPressed]}
-                  >
-                    <FrostedSurface intensity="button" style={styles.socialButton}>
-                      <Image resizeMode="contain" source={googleLogo} style={styles.socialLogo} />
-                    </FrostedSurface>
-                  </Pressable>
-                  <Pressable
-                    accessibilityLabel="Đăng nhập với Facebook"
-                    accessibilityRole="button"
-                    onPress={() => undefined}
-                    style={({ pressed }) => [styles.socialPress, pressed && styles.socialPressed]}
-                  >
-                    <FrostedSurface intensity="button" style={styles.socialButton}>
-                      <Image resizeMode="contain" source={facebookLogo} style={styles.socialLogo} />
-                    </FrostedSurface>
-                  </Pressable>
-                  <Pressable
-                    accessibilityLabel="Đăng nhập với Apple"
-                    accessibilityRole="button"
-                    onPress={() => undefined}
-                    style={({ pressed }) => [styles.socialPress, pressed && styles.socialPressed]}
-                  >
-                    <FrostedSurface intensity="button" style={styles.socialButton}>
-                      <Image
-                        resizeMode="contain"
-                        source={appleLogo}
-                        style={[styles.socialLogo, styles.appleLogo]}
-                      />
-                    </FrostedSurface>
-                  </Pressable>
-                </View>
+                <Text selectable style={styles.demoAccountText}>
+                  Tài khoản Demo: 24520059@gm.uit.edu.vn | cloudian123!
+                </Text>
               </FrostedSurface>
             </View>
           </ScrollView>

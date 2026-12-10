@@ -8,7 +8,7 @@ import { RegisterScreen } from "./screens/RegisterScreen";
 import { PasswordResetScreen } from "./screens/PasswordResetScreen";
 
 export type AuthStackParamList = {
-  Login: { passwordResetSuccess?: boolean } | undefined;
+  Login: { passwordResetSuccess?: boolean; registerSuccess?: boolean } | undefined;
   Register: undefined;
   PasswordReset: undefined;
 };

@@ -52,11 +52,13 @@ function makeRunStatus(
     status: "running",
     current_step: "gather_facts",
     round: 1,
+    review_round: 0,
     steps: [
       { step: "gather_facts", status: "running", round: 1, updated_at: "2026-11-16T10:00:00Z" },
       { step: "draft_itinerary", status: "pending", round: 1, updated_at: "2026-11-16T10:00:00Z" },
       { step: "enrich_slots", status: "pending", round: 1, updated_at: "2026-11-16T10:00:00Z" },
-      { step: "validate_draft", status: "pending", round: 1, updated_at: "2026-11-16T10:00:00Z" }
+      { step: "validate_draft", status: "pending", round: 1, updated_at: "2026-11-16T10:00:00Z" },
+      { step: "review_draft", status: "pending", round: 0, updated_at: "2026-11-16T10:00:00Z" }
     ],
     result: null,
     error_detail: null,

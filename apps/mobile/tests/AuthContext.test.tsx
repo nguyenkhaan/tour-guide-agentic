@@ -45,6 +45,7 @@ function Consumer() {
       <Text testID="temporary-selection">{temporary.ids.join(",") || "none"}</Text>
       <Text testID="temporary-renewal">{temporary.needsRenewal ? "renew" : "ready"}</Text>
       <Text testID="other-renewal">{auth.readTripOnlyMemory("trip-2").needsRenewal ? "renew" : "ready"}</Text>
+      <Button title="register" onPress={() => void auth.register({ email: "new@example.com", password: "safe-password" })} />
       <Button title="login" onPress={() => void auth.login({ email: "traveler@example.com", password: "safe-password" })} />
       <Button title="refresh" onPress={() => void auth.refreshAccessToken()} />
       <Button title="logout" onPress={() => void auth.logout().catch(() => undefined)} />
@@ -58,6 +59,17 @@ function Consumer() {
 }
 
 describe("AuthContext", () => {
+  it("keeps the session anonymous after register so the user logs in explicitly", async () => {
+    const api = createApi();
+    render(<AuthProvider api={api}><Consumer /></AuthProvider>);
+
+    fireEvent.press(screen.getByText("register"));
+
+    await waitFor(() => expect(api.register).toHaveBeenCalledWith({ email: "new@example.com", password: "safe-password" }));
+    expect(screen.getByText("anonymous")).toBeTruthy();
+    expect(screen.getByText("no-identity")).toBeTruthy();
+  });
+
   it("keeps tokens in memory and exposes only identity after login", async () => {
     const api = createApi();
     render(<AuthProvider api={api}><Consumer /></AuthProvider>);

@@ -1,5 +1,5 @@
 import React from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 
 import { ApiClientError } from "../src/api/client/errors";
 import type {
@@ -12,6 +12,7 @@ import type {
 import { AuthProvider } from "../src/features/auth/AuthContext";
 import {
   PLAN_GENERATING_STEP_LABELS,
+  PLAN_GENERATING_WAITING_MESSAGES,
   PlanGeneratingScreen
 } from "../src/features/trip/screens/PlanGeneratingScreen";
 import { emptyDraft, TripDraftProvider } from "../src/features/trip/TripDraftContext";
@@ -46,11 +47,13 @@ function makeRunStatus(
     status: "running",
     current_step: "gather_facts",
     round: 1,
+    review_round: 0,
     steps: [
       { step: "gather_facts", status: "running", round: 1, updated_at: "2026-11-13T10:00:00Z" },
       { step: "draft_itinerary", status: "pending", round: 1, updated_at: "2026-11-13T10:00:00Z" },
       { step: "enrich_slots", status: "pending", round: 1, updated_at: "2026-11-13T10:00:00Z" },
-      { step: "validate_draft", status: "pending", round: 1, updated_at: "2026-11-13T10:00:00Z" }
+      { step: "validate_draft", status: "pending", round: 1, updated_at: "2026-11-13T10:00:00Z" },
+      { step: "review_draft", status: "pending", round: 0, updated_at: "2026-11-13T10:00:00Z" }
     ],
     result: null,
     error_detail: null,
@@ -152,8 +155,99 @@ describe("PlanGeneratingScreen live polling progress", () => {
       { step: "gather_facts", label: "Tìm điểm tham quan, lưu trú & thời tiết" },
       { step: "draft_itinerary", label: "Sắp xếp lịch trình tham quan & nghỉ ngơi" },
       { step: "enrich_slots", label: "Tính đường đi, giờ mở cửa & chi phí dự kiến" },
-      { step: "validate_draft", label: "Kiểm tra tính khả thi & hoàn thiện hành trình" }
+      { step: "validate_draft", label: "Kiểm tra tính khả thi & hoàn thiện hành trình" },
+      { step: "review_draft", label: "Chuyên gia rà soát trải nghiệm, chi phí & an toàn" }
     ]);
+  });
+
+  it("shows the reviewer phase after planner steps finish, then the revision phase", async () => {
+    const plannerDone = [
+      { step: "gather_facts", status: "completed", round: 1, updated_at: "2026-11-13T10:00:01Z" },
+      { step: "draft_itinerary", status: "completed", round: 1, updated_at: "2026-11-13T10:00:02Z" },
+      { step: "enrich_slots", status: "completed", round: 1, updated_at: "2026-11-13T10:00:03Z" },
+      { step: "validate_draft", status: "completed", round: 1, updated_at: "2026-11-13T10:00:04Z" }
+    ] as const;
+    let releaseReview: () => void = () => undefined;
+    const reviewGate = new Promise<void>((resolve) => {
+      releaseReview = resolve;
+    });
+    let releaseRevision: () => void = () => undefined;
+    const revisionGate = new Promise<void>((resolve) => {
+      releaseRevision = resolve;
+    });
+    const getItineraryRunStatus = jest
+      .fn()
+      .mockResolvedValueOnce(
+        makeRunStatus({
+          current_step: "review_draft",
+          review_round: 1,
+          steps: [...plannerDone, { step: "review_draft", status: "running", round: 1, updated_at: "2026-11-13T10:00:05Z" }]
+        })
+      )
+      .mockImplementationOnce(async () => {
+        await reviewGate;
+        return makeRunStatus({
+          current_step: "draft_itinerary",
+          review_round: 1,
+          steps: [
+            plannerDone[0],
+            { step: "draft_itinerary", status: "running", round: 1, updated_at: "2026-11-13T10:00:06Z" },
+            { step: "enrich_slots", status: "pending", round: 1, updated_at: "2026-11-13T10:00:06Z" },
+            { step: "validate_draft", status: "pending", round: 1, updated_at: "2026-11-13T10:00:06Z" },
+            { step: "review_draft", status: "pending", round: 1, updated_at: "2026-11-13T10:00:06Z" }
+          ]
+        });
+      })
+      .mockImplementationOnce(async () => {
+        await revisionGate;
+        return makeRunStatus({ status: "completed", review_round: 2, result: completedItinerary });
+      });
+
+    const api = createRunTripApi({ getItineraryRunStatus });
+    const { navigation } = renderLiveScreen(api, 15);
+
+    expect(await screen.findByText("Kiểm duyệt 1/2")).toBeTruthy();
+    expect(screen.getByTestId("generating-step-review_draft")).toBeTruthy();
+    expect(screen.queryByText(/review_draft/)).toBeNull();
+
+    releaseReview();
+    expect(await screen.findByText("Chỉnh theo góp ý")).toBeTruthy();
+    expect(navigation.replace).not.toHaveBeenCalled();
+
+    releaseRevision();
+    await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("ItineraryResult", { tripId: "trip-1" }));
+  });
+
+  it("rotates a centered waiting message every 20 seconds while the run is still going", () => {
+    jest.useFakeTimers();
+    try {
+      const api = createRunTripApi({ getItineraryRunStatus: jest.fn(() => new Promise<ItineraryRunStatusResponse>(() => undefined)) });
+      renderLiveScreen(api, 15);
+
+      expect(PLAN_GENERATING_WAITING_MESSAGES).toHaveLength(5);
+      expect(PLAN_GENERATING_WAITING_MESSAGES).toEqual(
+        expect.arrayContaining(["Sắp xong rồi, đợi thêm chút nhé", "Còn một chút thôi, cố lên nào"])
+      );
+      const message = () => screen.getByTestId("generating-waiting-message");
+      expect(message()).toHaveTextContent(PLAN_GENERATING_WAITING_MESSAGES[0]);
+
+      act(() => {
+        jest.advanceTimersByTime(19_000);
+      });
+      expect(message()).toHaveTextContent(PLAN_GENERATING_WAITING_MESSAGES[0]);
+
+      act(() => {
+        jest.advanceTimersByTime(1_000);
+      });
+      expect(message()).toHaveTextContent(PLAN_GENERATING_WAITING_MESSAGES[1]);
+
+      act(() => {
+        jest.advanceTimersByTime(80_000);
+      });
+      expect(message()).toHaveTextContent(PLAN_GENERATING_WAITING_MESSAGES[0]);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it("renders clean Vietnamese labels, zero raw node identifiers, polls steps & rounds, and opens ItineraryResult with { tripId }", async () => {

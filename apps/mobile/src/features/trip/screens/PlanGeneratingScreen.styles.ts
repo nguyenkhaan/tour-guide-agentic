@@ -197,5 +197,12 @@ export const styles = StyleSheet.create({
     alignItems: "center",
     flex: 1,
     gap: 2
+  },
+  waitingMessage: {
+    color: tokens.color.green,
+    fontFamily: tokens.font.semibold,
+    fontSize: 14,
+    lineHeight: 20,
+    textAlign: "center"
   }
 });

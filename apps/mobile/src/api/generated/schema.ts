@@ -3211,12 +3211,17 @@ export interface components {
              */
             clarification_questions: components["schemas"]["ClarificationQuestion"][];
             /** Current Step */
-            current_step?: ("gather_facts" | "draft_itinerary" | "enrich_slots" | "validate_draft") | null;
+            current_step?: ("gather_facts" | "draft_itinerary" | "enrich_slots" | "validate_draft" | "review_draft") | null;
             /** Destination Id */
             destination_id: string;
             /** Error Detail */
             error_detail?: string | null;
             result?: components["schemas"]["ItineraryResponse"] | null;
+            /**
+             * Review Round
+             * @default 0
+             */
+            review_round: number;
             /**
              * Round
              * @default 1
@@ -3260,7 +3265,7 @@ export interface components {
              * Step
              * @enum {string}
              */
-            step: "gather_facts" | "draft_itinerary" | "enrich_slots" | "validate_draft";
+            step: "gather_facts" | "draft_itinerary" | "enrich_slots" | "validate_draft" | "review_draft";
             /**
              * Updated At
              * Format: date-time

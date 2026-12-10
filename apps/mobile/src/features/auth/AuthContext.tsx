@@ -163,7 +163,9 @@ export function AuthProvider({ children, api, tripApi, memoryApi, bookingApi }: 
       else next.delete(tripId);
       return next;
     }),
-    register: (body) => authenticate(() => authApi.register(body)),
+    register: async (body) => {
+      await authApi.register(body);
+    },
     login: (body) => authenticate(() => authApi.login(body)),
     refreshAccessToken: () => sessionRef.current === sessionVersion ? refreshAccessToken() : Promise.resolve(false),
     logout: async () => {

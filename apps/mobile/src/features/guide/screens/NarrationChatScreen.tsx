@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { useCallback, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
+import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { Archive, History, LocateFixed, MapPin, MoreHorizontal, RefreshCw, Search, Send, SquarePen } from "lucide-react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
+import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 
 import { asApiClientError } from "../../../api/client/errors";
 import type { MemoryProposal } from "../../../api/client/memoryApi";
@@ -102,6 +103,8 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
   const [historyKnowledgeOnly, setHistoryKnowledgeOnly] = useState(false);
   const chatIntent = options.poiId || options.tripId || historyKnowledgeOnly ? "knowledge" : (options.chatIntent ?? "knowledge");
   const { api, memoryApi } = useAuth();
+  const insets = useContext(SafeAreaInsetsContext) ?? { top: 0, right: 0, bottom: 0, left: 0 };
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
   const { offer, dialog } = useMemorySuggestion();
   const [planMemory, setPlanMemory] = useState<Readonly<Record<string, MemoryProposal[]>>>({});
   const { messages: decisions, record } = useMemoryDecisionMessages();
@@ -161,6 +164,16 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
     job.status === "cancelled" && job.completed_count === 0 && Boolean(job.summary_answer) && !dismissedApprovalJobs.has(job.job_id));
   const displayedJob = background.active ?? pendingDelivery ?? interruptedApproval;
   useEffect(() => { alive.current = true; return () => { alive.current = false; historyEpoch.current++; locationEpoch.current++; }; }, []);
+  useEffect(() => {
+    const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+    const hideEvent = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
+    const show = Keyboard.addListener(showEvent, () => {
+      setKeyboardOpen(true);
+      if (followBottom.current) transcript.current?.scrollToEnd({ animated: true });
+    });
+    const hide = Keyboard.addListener(hideEvent, () => setKeyboardOpen(false));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
 
   const beginHistoryScope = useCallback(() => {
     if (historyRetryEpoch.current !== null) {
@@ -467,14 +480,14 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
   const clarification = lastTurn?.result.status === "needs_clarification" ? lastTurn.result : null;
   const suggestedDestination = onNew ? clarification?.suggested_destination_id : null;
   const sendDisabled = voice.active || locked || loading || initializationFailed || !question.trim() || !destination || !destinations.length;
-  return <AppScreen scroll={false} footer={footer}>{dialog}<KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.chatLayout}>
+  return <AppScreen edges={footer ? ["top", "bottom"] : ["top"]} scroll={false} footer={footer}>{dialog}<KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={insets.top} style={styles.chatLayout}>
     <ScreenHeader title={chatIntent === "auto" ? "Trợ lý du lịch" : "Hỏi đáp địa điểm"} subtitle={chatIntent === "auto" ? "Hỏi đáp · Lên kế hoạch" : destinations.length ? destinationName : undefined} onBack={onBack} variant="centered" right={<Pressable accessibilityRole="button" accessibilityLabel="Tùy chọn" testID="narration-more" onPress={() => setSheet("settings")} style={styles.headerAction}><MoreHorizontal size={22} strokeWidth={1.9} color={tokens.color.ink} /></Pressable>} />
     <Pressable accessibilityRole="button" accessibilityLabel={`Đổi ngữ cảnh: ${contextLabel}`} disabled={locked} onPress={() => setSheet("scope")} style={styles.context}>
       <View style={styles.contextPhoto}>{contextPhoto ? <VerifiedImage category={selected[0]?.category} compact fallbackLabel={selected[0]?.name_vi ?? destinationName} fill image={contextPhoto} /> : <MapPin color={tokens.color.green} size={20} strokeWidth={1.9} />}</View>
       <View style={styles.contextCopy}><MonoLabel style={styles.contextEyebrow}>Bạn muốn hỏi về đâu?</MonoLabel><Text numberOfLines={1} style={styles.contextText}>{selected.length ? selected.map((item) => item.name_vi).join(" và ") : `Toàn điểm đến · ${destinationName}`}</Text></View>
       <Badge label="Đổi" tone="neutral" />
     </Pressable>
-    <ScrollView ref={transcript} style={styles.fill} contentContainerStyle={styles.transcript} keyboardShouldPersistTaps="handled" onScroll={(event) => { const n = event.nativeEvent; followBottom.current = n.contentOffset.y + n.layoutMeasurement.height >= n.contentSize.height - 90; }} scrollEventThrottle={100} onContentSizeChange={() => { if (followBottom.current) transcript.current?.scrollToEnd({ animated: true }); }}>
+    <ScrollView ref={transcript} style={styles.fill} contentContainerStyle={styles.transcript} keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"} keyboardShouldPersistTaps="handled" onScroll={(event) => { const n = event.nativeEvent; followBottom.current = n.contentOffset.y + n.layoutMeasurement.height >= n.contentSize.height - 90; }} scrollEventThrottle={100} onContentSizeChange={() => { if (followBottom.current) transcript.current?.scrollToEnd({ animated: true }); }}>
       {loading ? <ActivityIndicator accessibilityLabel="Đang tải hội thoại" color={tokens.color.ink} /> : null}
       {archived ? <View style={styles.archived}><Archive color={tokens.color.clayDark} size={22} strokeWidth={1.9} /><View style={styles.archivedCopy}><Text style={styles.archivedTitle}>Hội thoại đã lưu trữ</Text><Text style={styles.archivedText}>Khôi phục hội thoại để mở lại.</Text></View></View> : null}
       {!loading && !initializationFailed && !messages.length && !lastTurn ? <View style={styles.welcome}><Text style={styles.title}>{selected.length ? `Bạn muốn biết gì về ${selected.map((item) => item.name_vi).join(" và ")}?` : "Bạn muốn khám phá điều gì?"}</Text><Text style={styles.caption}>{chatIntent === "auto"
@@ -491,7 +504,7 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
       {historyError ? <View style={styles.panel}><Text style={styles.error}>Chưa tải lại được lịch sử. Không cần gửi lại câu hỏi đã trả lời.</Text><AppButton label="Tải lại lịch sử" variant="outline" disabled={locked || loading || historyRetrying} onPress={() => void retryHistory()} /></View> : null}
       {error ? <View accessibilityRole="alert" style={styles.panel}><Text style={styles.error}>{error}</Text><AppButton label={initializationFailed ? "Thử kết nối lại" : activeRun.current ? "Kiểm tra lượt đang xử lý" : "Thử lại câu hỏi"} disabled={busy} variant="outline" onPress={() => initializationFailed ? setAttempt((value) => value + 1) : void send()} /></View> : null}
     </ScrollView>
-    {archived ? <AppButton icon={RefreshCw} label="Khôi phục hội thoại" loading={restoring} onPress={() => void restore()} style={styles.restore} /> : <View style={styles.composerWrap}>
+    {archived ? <AppButton icon={RefreshCw} label="Khôi phục hội thoại" loading={restoring} onPress={() => void restore()} style={[styles.restore, !footer && { marginBottom: Math.max(insets.bottom, 14) }]} /> : <View style={[styles.composerWrap, !footer && { paddingBottom: keyboardOpen ? 8 : Math.max(insets.bottom, 14) }]} testID="narration-composer">
       {background.interrupted && <ChatPlanInterruption onDismiss={background.dismissInterruption} />}
       {displayedJob && <ChatPlanProgressBanner
         job={displayedJob} cancelling={background.cancelling} cancelFailed={background.cancelFailed}

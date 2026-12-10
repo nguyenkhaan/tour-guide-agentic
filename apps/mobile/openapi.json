@@ -4981,7 +4981,8 @@
                   "gather_facts",
                   "draft_itinerary",
                   "enrich_slots",
-                  "validate_draft"
+                  "validate_draft",
+                  "review_draft"
                 ],
                 "type": "string"
               },
@@ -5018,6 +5019,13 @@
                 "type": "null"
               }
             ]
+          },
+          "review_round": {
+            "default": 0,
+            "maximum": 2.0,
+            "minimum": 0.0,
+            "title": "Review Round",
+            "type": "integer"
           },
           "round": {
             "default": 1,
@@ -5107,7 +5115,8 @@
               "gather_facts",
               "draft_itinerary",
               "enrich_slots",
-              "validate_draft"
+              "validate_draft",
+              "review_draft"
             ],
             "title": "Step",
             "type": "string"

@@ -107,6 +107,11 @@ describe("AuthScreen", () => {
     expect(screen.getByText("bắt đầu từ đây")).toBeTruthy();
     expect(screen.getByText("Tiếp tục hành trình Đà Lạt, Nha Trang")).toBeTruthy();
     expect(screen.getByText("Đổi mật khẩu thành công. Hãy đăng nhập bằng mật khẩu mới.")).toBeTruthy();
+    expect(screen.getByText("Tài khoản Demo: 24520059@gm.uit.edu.vn | cloudian123!")).toBeTruthy();
+    expect(screen.queryByText("Hoặc tiếp tục với")).toBeNull();
+    expect(screen.queryByLabelText("Đăng nhập với Google")).toBeNull();
+    expect(screen.queryByLabelText("Đăng nhập với Facebook")).toBeNull();
+    expect(screen.queryByLabelText("Đăng nhập với Apple")).toBeNull();
 
     fireEvent.press(screen.getByText(/Chưa có tài khoản\?/));
     expect(onSwitchMode).toHaveBeenCalledTimes(1);
@@ -149,6 +154,27 @@ describe("AuthScreen", () => {
     fireEvent.press(screen.getByRole("button", { name: "Đăng ký" }));
 
     await waitFor(() => expect(screen.getByText("Email này đã được đăng ký. Hãy đăng nhập thay vì tạo tài khoản mới.")).toBeTruthy());
+  });
+
+  it("shows registration success and routes back to LoginScreen without auto-logging in", async () => {
+    const api = createApi();
+    render(<AuthProvider api={api}><AuthNavigator /></AuthProvider>);
+
+    fireEvent.press(screen.getByText(/Chưa có tài khoản\?/));
+    fireEvent.changeText(await screen.findByTestId("display-name-input"), "Nguyen Van A");
+    fireEvent.changeText(screen.getByTestId("email-input"), "NEWUSER@EXAMPLE.COM");
+    fireEvent.changeText(screen.getByTestId("password-input"), "safe-password");
+    fireEvent.changeText(screen.getByTestId("confirm-password-input"), "safe-password");
+    fireEvent.press(screen.getByTestId("terms-checkbox"));
+    fireEvent.press(screen.getByRole("button", { name: "Đăng ký" }));
+
+    await screen.findByText("Đăng ký thành công. Hãy đăng nhập để tiếp tục.");
+    expect(api.register).toHaveBeenCalledWith({
+      email: "newuser@example.com",
+      password: "safe-password",
+      display_name: "Nguyen Van A"
+    });
+    expect(screen.getByRole("button", { name: "Đăng nhập" })).toBeTruthy();
   });
 
   it("lets the user reveal and hide a password", () => {

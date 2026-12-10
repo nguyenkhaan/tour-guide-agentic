@@ -438,6 +438,87 @@ class AsyncItineraryRunServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(trips.update_calls), 1)
         self.assertEqual(trips.update_calls[0]["status"], "draft")
 
+    async def test_review_progress_is_visible_and_revision_resets_planner_steps(self) -> None:
+        service, trips, _ = self._service()
+        reviewing = asyncio.Event()
+        revising = asyncio.Event()
+        release_review = asyncio.Event()
+        release_revision = asyncio.Event()
+        captured: dict[str, Any] = {}
+
+        def review_agent(_runtime, adapter, *, progress_callback):
+            captured["adapter"] = adapter
+
+            async def coordinate(draft):
+                await progress_callback("review_started", 1)
+                reviewing.set()
+                await release_review.wait()
+                await progress_callback("review_finished", 1)
+                await progress_callback("revision_started", 1)
+                revising.set()
+                await release_revision.wait()
+                return approved_review(draft)
+
+            return SimpleNamespace(coordinate=coordinate)
+
+        with (
+            patch(f"{SERVICE}.create_agent_runtime", return_value=SimpleNamespace()),
+            patch(
+                f"{SERVICE}.create_planner_agent",
+                return_value=SimpleNamespace(
+                    plan=AsyncMock(return_value=_planning_result(trips.row.trip_id))
+                ),
+            ),
+            patch(f"{SERVICE}.create_planning_review_agent", side_effect=review_agent),
+            patch(f"{SERVICE}.DatabaseTraceSink", return_value=AsyncMock()),
+        ):
+            started = await service.start_itinerary_run(
+                "user-a", trips.row.trip_id, CreateItineraryRequest(expected_version=5)
+            )
+            self.assertEqual([step.step for step in started.steps][-1], "review_draft")
+            self.assertEqual(started.review_round, 0)
+
+            await asyncio.wait_for(reviewing.wait(), timeout=2)
+            snapshot = await service.get_itinerary_run("user-a", trips.row.trip_id, started.run_id)
+            steps = {step.step: step for step in snapshot.steps}
+            self.assertEqual(snapshot.status, "running")
+            self.assertEqual(snapshot.current_step, "review_draft")
+            self.assertEqual(snapshot.review_round, 1)
+            self.assertEqual(steps["review_draft"].status, "running")
+            self.assertIsNotNone(captured["adapter"]._progress_callback)
+
+            release_review.set()
+            await asyncio.wait_for(revising.wait(), timeout=2)
+            snapshot = await service.get_itinerary_run("user-a", trips.row.trip_id, started.run_id)
+            steps = {step.step: step for step in snapshot.steps}
+            self.assertEqual(snapshot.current_step, "draft_itinerary")
+            self.assertEqual(snapshot.review_round, 1)
+            for name in ("draft_itinerary", "enrich_slots", "validate_draft", "review_draft"):
+                self.assertEqual(steps[name].status, "pending")
+
+            release_revision.set()
+            final = snapshot
+            for _ in range(40):
+                final = await service.get_itinerary_run("user-a", trips.row.trip_id, started.run_id)
+                if final.status != "running":
+                    break
+                await asyncio.sleep(0.02)
+        self.assertEqual(final.status, "completed")
+
+    def test_review_progress_is_ignored_after_the_run_stops(self) -> None:
+        from src.modules.trip.trip_planning_service import _ItineraryRunRecord
+
+        record = _ItineraryRunRecord.create(
+            run_id=uuid4(), trip_id=uuid4(), user_id="user-a", destination_id="da-lat"
+        )
+        record.mark_cancelled()
+        record.apply_review_progress("review_started", 1)
+        response = record.to_response()
+        self.assertEqual(response.review_round, 0)
+        self.assertEqual(
+            {step.step: step for step in response.steps}["review_draft"].status, "pending"
+        )
+
     async def test_start_rejects_stale_version_and_non_plan_profile_with_409(self) -> None:
         service_stale, trips_stale, _ = self._service()
         with self.assertRaises(HTTPException) as stale_err:

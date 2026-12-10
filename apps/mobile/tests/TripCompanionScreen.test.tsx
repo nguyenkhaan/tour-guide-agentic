@@ -229,6 +229,7 @@ it("keyboard avoiding view uses padding on android and ios", async () => {
     await screen.findByTestId("companion-composer");
     const avoiding = screen.UNSAFE_getByType(KeyboardAvoidingView);
     expect(avoiding.props.behavior).toBe("padding");
+    expect(avoiding.props.keyboardVerticalOffset).toBe(0);
     expect(avoiding.findAllByProps({ testID: "companion-composer" }).length).toBeGreaterThan(0);
     Object.defineProperty(Platform, "OS", { configurable: true, get: () => original });
     screen.unmount();

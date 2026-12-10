@@ -12,7 +12,9 @@ type AuthScreenProps = {
   onSwitchMode: () => void;
   onBack?: () => void;
   onForgotPassword?: () => void;
+  onRegisterSuccess?: () => void;
   passwordResetSuccess?: boolean;
+  registerSuccess?: boolean;
 };
 
 const messages: Record<ApiErrorKind, string> = {
@@ -29,7 +31,7 @@ function isValidEmail(value: string): boolean {
   return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value);
 }
 
-export function AuthScreen({ mode, onSwitchMode, onForgotPassword, passwordResetSuccess }: AuthScreenProps) {
+export function AuthScreen({ mode, onSwitchMode, onForgotPassword, onRegisterSuccess, passwordResetSuccess, registerSuccess }: AuthScreenProps) {
   const { login, register } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -63,6 +65,7 @@ export function AuthScreen({ mode, onSwitchMode, onForgotPassword, passwordReset
           password,
           ...(displayName.trim() ? { display_name: displayName.trim() } : {})
         });
+        (onRegisterSuccess ?? onSwitchMode)();
       } else {
         await login({ email: normalizedEmail, password });
       }
@@ -87,6 +90,7 @@ export function AuthScreen({ mode, onSwitchMode, onForgotPassword, passwordReset
         password={password}
         passwordError={passwordError}
         passwordResetSuccess={passwordResetSuccess}
+        registerSuccess={registerSuccess}
         submitting={submitting}
       />
     );

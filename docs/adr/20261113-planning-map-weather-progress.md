@@ -19,7 +19,7 @@ The handed-over `feat-ps2-1-5-frontend-timeline-map` implementation exhibits thr
 
 - **Route & Distance Completeness:** Every consecutive POI leg on a day itinerary must reliably display road-following polylines, travel time, and distance across walking, motorbike, car, and bus modes (or explicit `unavailable` only on genuine provider outage).
 - **Cross-Platform Mobile + Web Verification:** Must run cleanly on Expo Go / iOS / Android AND Web Preview / Playwright Mobile (`390x844`) & Tablet (`768x1024`) viewports without requiring native binary rebuilds.
-- **Real-Time AI Transparency:** Mobile waiting screen must reflect actual backend LangGraph node execution (`gather_facts` → `draft_itinerary` → `enrich_slots` → `validate_draft`, rounds `1..4`) without exposing internal code identifiers.
+- **Real-Time AI Transparency:** Mobile waiting screen must reflect actual backend LangGraph node execution (`gather_facts` → `draft_itinerary` → `enrich_slots` → `validate_draft`, rounds `1..4`, then the UC-06 reviewer step `review_draft` with `review_round` `1..2`; a reviewer-requested revision resets the planner steps to `pending` and re-runs them with live progress) without exposing internal code identifiers.
 - **Security & Secret Hygiene:** Server API keys (`GOOGLE_MAPS_API_KEY`, `ORS_API_KEY`) must remain on FastAPI; `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY` is used strictly for the client Maps JS embed and never committed.
 
 ## 3. Considered Options
@@ -63,5 +63,5 @@ Chosen options after the user-approved amendment: **Leaflet + OSM when `EXPO_PUB
 
 - All routing calculations (polylines, duration, distance) MUST pass through FastAPI (`GOOGLE_MAPS_API_KEY` / `ORS_API_KEY` / `travel_matrix.json`); server keys MUST NEVER be exposed to mobile.
 - Every `SlotDTO` MUST support `travel_distance_m_from_prev: int | None` across all transport modes (`foot-walking`, `driving-car`), never coercing unverified distances or costs to `0`.
-- `PlanGeneratingScreen` MUST NOT display internal LangGraph node identifiers (`gather_facts`, `draft_itinerary`, `enrich_slots`, `validate_draft`) in user-facing text and MUST update steps from backend run polling.
+- `PlanGeneratingScreen` MUST NOT display internal LangGraph node identifiers (`gather_facts`, `draft_itinerary`, `enrich_slots`, `validate_draft`, `review_draft`) in user-facing text and MUST update steps from backend run polling, including the reviewer and revision phases after the planner finishes.
 - Tapping any map pin MUST open `PoiDetailSheet`; its external Google Maps link remains a normal URL and does not require an API key. `ViolationBanner` stays at the bottom of `ItineraryResultScreen` and defaults to collapsed. OSM and imagery attribution MUST be visible on their maps; route source and verification time come from backend metadata rather than a hard-coded Google label.

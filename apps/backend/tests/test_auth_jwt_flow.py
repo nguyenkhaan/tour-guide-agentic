@@ -27,7 +27,10 @@ from src.modules.auth.auth_service import (
     _verify_password,
     decode_access_token,
 )
-from src.modules.auth.password_reset_service import PasswordResetService
+from src.modules.auth.password_reset_service import (
+    PasswordResetService,
+    build_password_reset_message,
+)
 from tests.auth_helpers import (
     SYNTHETIC_ACCESS_MATERIAL,
     SYNTHETIC_REFRESH_MATERIAL,
@@ -151,6 +154,31 @@ class AuthJwtFlowTests(unittest.IsolatedAsyncioTestCase):
             await service.verify(PasswordResetVerifyRequest(email=user.email, otp=delivery[1]))
         db.execute.return_value = _ScalarResult(None)
         self.assertIsNone(await service.request("missing@example.test"))
+
+    def test_password_reset_email_template_has_themed_html_and_plain_fallback(self):
+        message = build_password_reset_message(
+            "no-reply@tourguide.test", "traveler@example.test", "482910"
+        )
+        self.assertEqual(message["From"], "no-reply@tourguide.test")
+        self.assertEqual(message["To"], "traveler@example.test")
+        self.assertIn("Tour Guide", message["Subject"])
+        self.assertTrue(message.is_multipart())
+
+        plain_part = message.get_body(preferencelist=("plain",))
+        html_part = message.get_body(preferencelist=("html",))
+        self.assertIsNotNone(plain_part)
+        self.assertIsNotNone(html_part)
+        assert plain_part is not None and html_part is not None
+
+        plain_text = plain_part.get_content()
+        html_text = html_part.get_content()
+        self.assertIn("482910", plain_text)
+        self.assertIn("10 phút", plain_text)
+        self.assertIn("482910", html_text)
+        self.assertIn("#F4F2EC", html_text)
+        self.assertIn("#16201B", html_text)
+        self.assertIn("#C8DC3C", html_text)
+        self.assertIn("Khôi phục tài khoản", html_text)
 
     async def test_login_rejects_wrong_password_and_inactive_user(self):
         now = datetime.now(UTC)

@@ -40,6 +40,7 @@ from src.agentic.workflows.planning.graph import create_planner_agent
 from src.agentic.workflows.planning.review_adapter import PlannerReviewAdapter
 from src.agentic.workflows.planning_review.graph import (
     PlanningReviewResult,
+    ReviewProgressPhase,
     create_planning_review_agent,
 )
 from src.agentic.workflows.trip.contract import TripWorkflowDeps
@@ -91,6 +92,13 @@ _RUN_STEP_ORDER: tuple[RunStepName, ...] = (
     "draft_itinerary",
     "enrich_slots",
     "validate_draft",
+    "review_draft",
+)
+_REVISION_RESET_STEPS: tuple[RunStepName, ...] = (
+    "draft_itinerary",
+    "enrich_slots",
+    "validate_draft",
+    "review_draft",
 )
 _RUN_STEP_MAP: dict[str, RunStepName] = {step: step for step in _RUN_STEP_ORDER}
 _MAX_COMPLETED_RUNS = 200
@@ -133,6 +141,7 @@ class _ItineraryRunRecord:
     status: ItineraryRunState = "running"
     current_step: RunStepName | None = "gather_facts"
     round: int = 0
+    review_round: int = 0
     steps: dict[RunStepName, ItineraryRunStepStatus] = field(default_factory=dict)
     result: ItineraryResponse | None = None
     error_detail: str | None = None
@@ -184,6 +193,28 @@ class _ItineraryRunRecord:
         )
         self.updated_at = now
 
+    def apply_review_progress(self, phase: ReviewProgressPhase, review_round: int) -> None:
+        if self.status != "running":
+            return
+        now = datetime.now(UTC)
+        self.review_round = review_round
+        if phase == "revision_started":
+            # The planner re-runs to address reviewer findings; facts are reused.
+            for step in _REVISION_RESET_STEPS:
+                self.steps[step] = ItineraryRunStepStatus(
+                    step=step, status="pending", round=review_round, updated_at=now
+                )
+            self.current_step = "draft_itinerary"
+        else:
+            self.current_step = "review_draft"
+            self.steps["review_draft"] = ItineraryRunStepStatus(
+                step="review_draft",
+                status="running" if phase == "review_started" else "completed",
+                round=review_round,
+                updated_at=now,
+            )
+        self.updated_at = now
+
     def mark_completed(self, result: ItineraryResponse) -> None:
         now = datetime.now(UTC)
         self.status = "completed"
@@ -216,6 +247,7 @@ class _ItineraryRunRecord:
             status=self.status,
             current_step=self.current_step,
             round=self.round,
+            review_round=self.review_round,
             steps=tuple(self.steps[step] for step in _RUN_STEP_ORDER),
             result=self.result,
             error_detail=self.error_detail,
@@ -1247,6 +1279,9 @@ class TripPlanningService:
         async def on_progress(event: ItineraryProgressEvent) -> None:
             record.apply_progress(event)
 
+        async def on_review_progress(phase: ReviewProgressPhase, review_round: int) -> None:
+            record.apply_review_progress(phase, review_round)
+
         try:
             params = inspect.signature(planner.plan).parameters
             has_var_kw = any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values())
@@ -1284,8 +1319,11 @@ class TripPlanningService:
                     if replan_ctx
                     else None,
                     locked_slots=replan_ctx.sanitized_locked_slots or None if replan_ctx else None,
+                    progress_callback=on_progress,
                 )
-                review = await create_planning_review_agent(runtime, review_adapter).coordinate(
+                review = await create_planning_review_agent(
+                    runtime, review_adapter, progress_callback=on_review_progress
+                ).coordinate(
                     review_adapter.initial(
                         planning,
                         preference_feedback=replan_ctx.replan_feedback if replan_ctx else None,
