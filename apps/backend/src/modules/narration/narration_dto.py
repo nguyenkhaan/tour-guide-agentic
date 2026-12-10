@@ -226,6 +226,7 @@ class NarrationResponse(BaseModel):
     citations: tuple[CitationResponse, ...]
     insufficient_evidence: bool
     retryable: bool
+    error_code: Literal["timeout"] | None = None
     progress: tuple[NarrationProgress, ...]
     persisted: bool | None = None
     poi_ids: tuple[PoiId, ...] = ()

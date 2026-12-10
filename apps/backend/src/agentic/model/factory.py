@@ -2,6 +2,7 @@
 import asyncio
 from collections.abc import Awaitable, Callable
 from contextvars import ContextVar
+from dataclasses import replace
 from time import perf_counter
 from typing import Any, cast
 
@@ -85,6 +86,14 @@ class LangChainModelFactory:
             "retry_limit": self._config.max_retries,
             "output_token_limit": self._config.max_output_tokens,
         }
+
+    def with_minimum_timeout(self, timeout_ms: int) -> "LangChainModelFactory":
+        """Copy only the attempt timeout; preserve model, tokens and retry policy."""
+        if timeout_ms <= 0:
+            raise ValueError("Timeout must be positive")
+        return LangChainModelFactory(
+            replace(self._config, timeout_ms=max(self._config.timeout_ms, timeout_ms))
+        )
 
     def _timeout_option(self) -> float | int:
         if self._config.provider in MILLISECOND_TIMEOUT_PROVIDERS:

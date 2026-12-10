@@ -80,7 +80,7 @@ function Reader({ route, navigation }: Props) {
       if (!job.result) { pending.current = null; throw new Error("No narration result"); }
       pending.current = null;
       if (job.result.status === "provider_unavailable" || job.result.status === "generation_failed") {
-        setError(job.result.status === "provider_unavailable" ? "Dịch vụ thuyết minh tạm thời gián đoạn hoặc đang giới hạn lượt gọi. Bạn có thể thử lại." : "Chưa tạo được nội dung hợp lệ. Bạn có thể thử lại; đây không phải kết luận kho thiếu bằng chứng.");
+        setError(job.result.error_code === "timeout" ? "Tạo thuyết minh quá thời gian chờ. Bạn có thể thử lại." : job.result.status === "provider_unavailable" ? "Dịch vụ thuyết minh tạm thời gián đoạn hoặc đang giới hạn lượt gọi. Bạn có thể thử lại." : "Chưa tạo được nội dung hợp lệ. Bạn có thể thử lại; đây không phải kết luận kho thiếu bằng chứng.");
       } else {
         cache.current.set(`${language}:${mode}`, job.result);
         setAutoRead(job.result.status === "completed");

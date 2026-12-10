@@ -3661,6 +3661,8 @@ export interface components {
             created_plans?: components["schemas"]["PlanBoardCardDTO"][];
             /** Destination Id */
             destination_id: string;
+            /** Error Code */
+            error_code?: "timeout" | null;
             /** Insufficient Evidence */
             insufficient_evidence: boolean;
             /**
