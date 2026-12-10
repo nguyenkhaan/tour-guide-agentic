@@ -419,9 +419,7 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
             <MonoLabel>{destinationName}</MonoLabel>
             <Text style={styles.navTitle}>{isReplan ? "Đang tối ưu lịch" : "Đang lập kế hoạch"}</Text>
           </View>
-          <View importantForAccessibility="no" style={styles.roundBtn}>
-            <Sparkles color={tokens.color.green} size={18} />
-          </View>
+          <View importantForAccessibility="no" style={styles.topBarSpacer} />
         </View>
 
         {error ? (

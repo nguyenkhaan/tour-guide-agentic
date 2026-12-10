@@ -193,6 +193,10 @@ export const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 12
   },
+  topBarSpacer: {
+    height: 44,
+    width: 44
+  },
   topTitleWrap: {
     alignItems: "center",
     flex: 1,
