@@ -102,6 +102,9 @@ _REVISION_RESET_STEPS: tuple[RunStepName, ...] = (
 )
 _RUN_STEP_MAP: dict[str, RunStepName] = {step: step for step in _RUN_STEP_ORDER}
 _MAX_COMPLETED_RUNS = 200
+_MAX_ACTIVE_RUNS_PER_USER = 2
+_MAX_ACTIVE_RUNS_TOTAL = 32
+RUN_IN_PROGRESS_DETAIL = "An itinerary run is already in progress for this trip"
 
 
 def _planning_memory_label(item: UserPreferenceMemoryItem, poi_names: dict[str, str]) -> str:
@@ -215,6 +218,9 @@ class _ItineraryRunRecord:
             )
         self.updated_at = now
 
+    def is_active(self) -> bool:
+        return self.status == "running" and not (self.task is not None and self.task.done())
+
     def mark_completed(self, result: ItineraryResponse) -> None:
         now = datetime.now(UTC)
         self.status = "completed"
@@ -259,7 +265,22 @@ class ItineraryRunStore:
     def __init__(self) -> None:
         self._runs: dict[uuid.UUID, _ItineraryRunRecord] = {}
 
+    def ensure_can_start(self, user_id: str, trip_id: uuid.UUID) -> None:
+        active = [run for run in self._runs.values() if run.is_active()]
+        if any(run.user_id == user_id and run.trip_id == trip_id for run in active):
+            raise HTTPException(http_status.HTTP_409_CONFLICT, RUN_IN_PROGRESS_DETAIL)
+        if (
+            sum(run.user_id == user_id for run in active) >= _MAX_ACTIVE_RUNS_PER_USER
+            or len(active) >= _MAX_ACTIVE_RUNS_TOTAL
+        ):
+            raise HTTPException(
+                http_status.HTTP_503_SERVICE_UNAVAILABLE,
+                "Itinerary planning capacity is temporarily unavailable",
+            )
+
     def register(self, record: _ItineraryRunRecord) -> None:
+        # Re-check with no await before the insert so concurrent starts cannot both pass.
+        self.ensure_can_start(record.user_id, record.trip_id)
         self._evict_finished_if_needed()
         self._runs[record.run_id] = record
 
@@ -1108,6 +1129,8 @@ class TripPlanningService:
         destination_id, trip_state, version = await self._validate_plan_preconditions(
             user_id, trip_id, body.expected_version
         )
+        # Fail fast, before memory reads or the clarification write below touch the trip.
+        self._run_store.ensure_can_start(user_id, trip_id)
         profile = trip_state.profile
         assert profile is not None
         context = AuthenticatedRunContext(
@@ -1196,6 +1219,7 @@ class TripPlanningService:
             body.expected_version,
             allow_completed_slots=allow_completed,
         )
+        self._run_store.ensure_can_start(user_id, trip_id)
         replan_ctx = await self._prepare_replan_context(destination_id, trip_state, body)
         profile = replan_ctx.profile
         trip_state = trip_state.model_copy(update={"profile": profile})

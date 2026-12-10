@@ -505,6 +505,87 @@ class AsyncItineraryRunServiceTests(unittest.IsolatedAsyncioTestCase):
                 await asyncio.sleep(0.02)
         self.assertEqual(final.status, "completed")
 
+    async def test_second_start_for_a_running_trip_is_rejected_until_cancelled(self) -> None:
+        from src.modules.trip.trip_planning_service import (
+            RUN_IN_PROGRESS_DETAIL,
+            ItineraryRunStore,
+        )
+
+        log: list[str] = []
+        trips = FakeTripService(log, {"profile": _profile_dict()})
+        service = TripPlanningService(
+            FakeSession(log),  # type: ignore[arg-type]
+            trips,  # type: ignore[arg-type]
+            run_store=ItineraryRunStore(),
+        )
+        planning = asyncio.Event()
+        planner_calls = 0
+
+        async def plan(*_args: Any, **_kwargs: Any) -> PlanningResult:
+            nonlocal planner_calls
+            planner_calls += 1
+            planning.set()
+            await asyncio.Event().wait()
+            raise AssertionError("unreachable")
+
+        with (
+            patch(f"{SERVICE}.create_agent_runtime", return_value=SimpleNamespace()),
+            patch(f"{SERVICE}.create_planner_agent", return_value=SimpleNamespace(plan=plan)),
+            patch(f"{SERVICE}.DatabaseTraceSink", return_value=AsyncMock()),
+        ):
+            first = await service.start_itinerary_run(
+                "user-a", trips.row.trip_id, CreateItineraryRequest(expected_version=5)
+            )
+            await asyncio.wait_for(planning.wait(), timeout=2)
+            with self.assertRaises(HTTPException) as duplicate:
+                await service.start_itinerary_run(
+                    "user-a", trips.row.trip_id, CreateItineraryRequest(expected_version=5)
+                )
+            self.assertEqual(duplicate.exception.status_code, 409)
+            self.assertEqual(duplicate.exception.detail, RUN_IN_PROGRESS_DETAIL)
+            self.assertEqual(planner_calls, 1)
+            self.assertEqual(trips.update_calls, [])
+
+            await service.cancel_itinerary_run("user-a", trips.row.trip_id, first.run_id)
+            second = await service.start_itinerary_run(
+                "user-a", trips.row.trip_id, CreateItineraryRequest(expected_version=5)
+            )
+            self.assertEqual(second.status, "running")
+            self.assertNotEqual(second.run_id, first.run_id)
+            await service.cancel_itinerary_run("user-a", trips.row.trip_id, second.run_id)
+
+    async def test_run_store_caps_active_runs_per_user_and_ignores_finished_runs(self) -> None:
+        from src.modules.trip.trip_planning_service import ItineraryRunStore, _ItineraryRunRecord
+
+        store = ItineraryRunStore()
+
+        def record(user_id: str, trip_id: UUID | None = None) -> _ItineraryRunRecord:
+            return _ItineraryRunRecord.create(
+                run_id=uuid4(),
+                trip_id=trip_id or uuid4(),
+                user_id=user_id,
+                destination_id="da-lat",
+            )
+
+        store.register(record("user-a"))
+        store.register(record("user-a"))
+        with self.assertRaises(HTTPException) as capacity:
+            store.register(record("user-a"))
+        self.assertEqual(capacity.exception.status_code, 503)
+        # The cap is per owner: another user is not blocked by user-a's runs.
+        store.register(record("user-b"))
+
+        cancelled = record("user-c")
+        store.register(cancelled)
+        cancelled.mark_cancelled()
+        crashed = record("user-c")
+        store.register(crashed)
+        finished_task = asyncio.create_task(asyncio.sleep(0))
+        await finished_task
+        crashed.task = finished_task
+        store.register(record("user-c", cancelled.trip_id))
+        store.register(record("user-c", crashed.trip_id))
+
     def test_review_progress_is_ignored_after_the_run_stops(self) -> None:
         from src.modules.trip.trip_planning_service import _ItineraryRunRecord
 

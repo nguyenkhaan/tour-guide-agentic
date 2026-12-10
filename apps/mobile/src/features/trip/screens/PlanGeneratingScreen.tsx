@@ -47,6 +47,9 @@ const tripOnlyUnavailable: PlanError = {
   tripOnlyUnavailable: true
 };
 
+// Backend detail for a second run on a trip that is still being planned (409).
+const RUN_IN_PROGRESS_DETAIL = "An itinerary run is already in progress for this trip";
+
 function isTripOnlyError(detail: string | null | undefined): boolean {
   return Boolean(detail?.startsWith("Trip-only constraint") || detail === "Trip profile changed; request a new proposal");
 }
@@ -195,7 +198,10 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
           : ([] as const);
       const replanBody = replanRequest && (constraintIds.length ? { ...replanRequest, session_constraint_ids: constraintIds } : replanRequest);
       const handleRunError = (caught: unknown) => {
-        if (caught instanceof ApiClientError && caught.status === 409 && caught.message === "Planning memories changed; refresh the selection") {
+        if (caught instanceof ApiClientError && caught.status === 409 && caught.message === RUN_IN_PROGRESS_DETAIL) {
+          // Not a profile conflict: offer a plain retry instead of "recreate profile".
+          setError({ message: "Chuyến đi này đang được AI lập lịch ở một phiên khác. Hãy đợi ít phút rồi thử lại." });
+        } else if (caught instanceof ApiClientError && caught.status === 409 && caught.message === "Planning memories changed; refresh the selection") {
           setError({ message: "Danh sách sở thích đã thay đổi. Hãy xem lại lựa chọn trước khi tạo lịch trình.", planningMemoriesChanged: true });
         } else if (caught instanceof ApiClientError && ((constraintIds.length > 0 && caught.status === 404) || isTripOnlyError(caught.message))) {
           invalidateTripOnlyMemory(activeTripId);

@@ -424,6 +424,23 @@ describe("PlanGeneratingScreen live polling progress", () => {
     expect(retryApi.startItineraryRun).toHaveBeenCalledTimes(2);
   });
 
+  it("treats a 409 for a run already in progress as retryable, not as a profile conflict", async () => {
+    const startItineraryRun = jest
+      .fn()
+      .mockRejectedValueOnce(new ApiClientError("conflict", "An itinerary run is already in progress for this trip", 409))
+      .mockResolvedValueOnce(makeRunStatus());
+    const api = createRunTripApi({ startItineraryRun });
+    const { navigation } = renderLiveScreen(api, 15);
+
+    expect(await screen.findByText("Chuyến đi này đang được AI lập lịch ở một phiên khác. Hãy đợi ít phút rồi thử lại.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Tạo lại hồ sơ" })).toBeNull();
+
+    fireEvent.press(screen.getByRole("button", { name: "Thử lại" }));
+    await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("ItineraryResult", { tripId: "trip-1" }));
+    expect(startItineraryRun).toHaveBeenCalledTimes(2);
+    expect(navigation.navigate).not.toHaveBeenCalledWith("TripBasic");
+  });
+
   it("calls cancelItineraryRun and returns via goBack when Hủy is pressed", async () => {
     const getItineraryRunStatus = jest.fn().mockResolvedValue(makeRunStatus());
     const cancelItineraryRun = jest
