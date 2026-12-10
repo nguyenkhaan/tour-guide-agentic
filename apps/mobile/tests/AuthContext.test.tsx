@@ -1,9 +1,11 @@
+import { useState } from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { Button, Text } from "react-native";
 
 import { ApiClientError } from "../src/api/client/errors";
 import type { AuthApi, AuthTokens } from "../src/api/client/tourGuideApi";
 import { AuthProvider, useAuth } from "../src/features/auth/AuthContext";
+import { TripDraftProvider, useTripDraft } from "../src/features/trip/TripDraftContext";
 
 const tokens: AuthTokens = {
   access_token: "mock_at",
@@ -189,5 +191,36 @@ describe("AuthContext", () => {
     });
     expect(screen.getByText("second@example.test")).toBeTruthy();
     expect(screen.getByText("2026-11-12T12:00:00Z")).toBeTruthy();
+  });
+
+  it("memoizes AuthContext and TripDraftContext values across unrelated parent re-renders", () => {
+    const api = createApi();
+    const authValues: Array<ReturnType<typeof useAuth>> = [];
+    const draftValues: Array<ReturnType<typeof useTripDraft>> = [];
+
+    function Probe() {
+      authValues.push(useAuth());
+      draftValues.push(useTripDraft());
+      return null;
+    }
+
+    function Harness() {
+      const [tick, setTick] = useState(0);
+      return (
+        <AuthProvider api={api}>
+          <TripDraftProvider>
+            <Button title={`tick-${tick}`} onPress={() => setTick((n) => n + 1)} />
+            <Probe />
+          </TripDraftProvider>
+        </AuthProvider>
+      );
+    }
+
+    render(<Harness />);
+    fireEvent.press(screen.getByText("tick-0"));
+
+    expect(authValues.length).toBeGreaterThanOrEqual(2);
+    expect(authValues[0]).toBe(authValues[authValues.length - 1]);
+    expect(draftValues[0]).toBe(draftValues[draftValues.length - 1]);
   });
 });

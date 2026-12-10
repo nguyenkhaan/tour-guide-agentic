@@ -66,14 +66,14 @@ export function AuthProvider({ children, api, tripApi, memoryApi, bookingApi }: 
     setIdentity(null);
   }, []);
 
-  const setTokens = (tokens: AuthTokens) => {
+  const setTokens = useCallback((tokens: AuthTokens) => {
     sessionRef.current += 1;
     accessTokenRef.current = tokens.access_token;
     refreshTokenRef.current = tokens.refresh_token;
     setTripOnlyMemory(new Map());
     setSessionVersion(sessionRef.current);
     setIdentity(identityFrom(tokens));
-  };
+  }, []);
 
   const refreshAccessToken = useCallback(async (): Promise<boolean> => {
     if (refreshRequestRef.current) return refreshRequestRef.current;
@@ -117,65 +117,95 @@ export function AuthProvider({ children, api, tripApi, memoryApi, bookingApi }: 
     };
   }, [api, tripApi, memoryApi, bookingApi, refreshAccessToken, sessionVersion]);
 
-  const authenticate = async (request: () => Promise<AuthTokens>) => {
+  const authenticate = useCallback(async (request: () => Promise<AuthTokens>) => {
     clearTokens();
     const version = sessionRef.current;
     const tokens = await request();
     if (sessionRef.current !== version) throw new ApiClientError("cancelled", "Phiên đăng nhập đã thay đổi");
     setTokens(tokens);
-  };
+  }, [clearTokens, setTokens]);
 
   const accessToken = accessTokenRef.current;
-  const value: AuthContextValue = {
+  const rememberTripOnlyMemory = useCallback((receipt: TripOnlyMemory) => {
+    const now = Date.now();
+    if (sessionRef.current !== sessionVersion || accessTokenRef.current !== accessToken || !(Date.parse(receipt.expires_at) > now)) return false;
+    setTripOnlyMemory((current) => {
+      const previous = current.get(receipt.trip_id);
+      const receipts = previous?.receipts ?? [];
+      const active = receipts.filter((item) => Date.parse(item.expires_at) > now);
+      return new Map(current).set(receipt.trip_id, {
+        receipts: [...active.filter((item) => item.constraint_id !== receipt.constraint_id), { constraint_id: receipt.constraint_id, expires_at: receipt.expires_at }],
+        needsRenewal: Boolean(previous?.needsRenewal) || active.length < receipts.length
+      });
+    });
+    return true;
+  }, [accessToken, sessionVersion]);
+
+  const readTripOnlyMemory = useCallback((tripId: string): TripOnlySelection => {
+    const state = tripOnlyMemory.get(tripId);
+    if (!state) return { ids: [], needsRenewal: false };
+    const now = Date.now();
+    const active = state.receipts.filter((item) => Date.parse(item.expires_at) > now);
+    return { ids: active.map((item) => item.constraint_id), needsRenewal: state.needsRenewal || active.length < state.receipts.length };
+  }, [tripOnlyMemory]);
+
+  const invalidateTripOnlyMemory = useCallback((tripId: string) => setTripOnlyMemory((current) =>
+    current.has(tripId) ? new Map(current).set(tripId, { receipts: [], needsRenewal: true }) : current), []);
+
+  const acknowledgeTripOnlyRenewal = useCallback((tripId: string) => setTripOnlyMemory((current) => {
+    const state = current.get(tripId);
+    if (!state) return current;
+    const now = Date.now();
+    const active = state.receipts.filter((item) => Date.parse(item.expires_at) > now);
+    const next = new Map(current);
+    if (active.length) next.set(tripId, { receipts: active, needsRenewal: false });
+    else next.delete(tripId);
+    return next;
+  }), []);
+
+  const register = useCallback(async (body: RegisterRequest) => {
+    await authApi.register(body);
+  }, [authApi]);
+
+  const login = useCallback((body: LoginRequest) => authenticate(() => authApi.login(body)), [authApi, authenticate]);
+
+  const refreshForCurrentSession = useCallback(
+    () => (sessionRef.current === sessionVersion ? refreshAccessToken() : Promise.resolve(false)),
+    [refreshAccessToken, sessionVersion]
+  );
+
+  const logout = useCallback(async () => {
+    if (sessionRef.current !== sessionVersion) return;
+    const currentAccessToken = accessTokenRef.current;
+    const refreshToken = refreshTokenRef.current;
+    clearTokens();
+    if (refreshToken) await (api ?? createTourGuideApi({ getAccessToken: () => currentAccessToken })).logout(refreshToken);
+  }, [api, clearTokens, sessionVersion]);
+
+  const value = useMemo<AuthContextValue>(() => ({
     authStatus: identity ? "authenticated" : "anonymous",
     identity,
     ...clients,
-    rememberTripOnlyMemory: (receipt) => {
-      const now = Date.now();
-      if (sessionRef.current !== sessionVersion || accessTokenRef.current !== accessToken || !(Date.parse(receipt.expires_at) > now)) return false;
-      setTripOnlyMemory((current) => {
-        const previous = current.get(receipt.trip_id);
-        const receipts = previous?.receipts ?? [];
-        const active = receipts.filter((item) => Date.parse(item.expires_at) > now);
-        return new Map(current).set(receipt.trip_id, {
-          receipts: [...active.filter((item) => item.constraint_id !== receipt.constraint_id), { constraint_id: receipt.constraint_id, expires_at: receipt.expires_at }],
-          needsRenewal: Boolean(previous?.needsRenewal) || active.length < receipts.length
-        });
-      });
-      return true;
-    },
-    readTripOnlyMemory: (tripId) => {
-      const state = tripOnlyMemory.get(tripId);
-      if (!state) return { ids: [], needsRenewal: false };
-      const now = Date.now();
-      const active = state.receipts.filter((item) => Date.parse(item.expires_at) > now);
-      return { ids: active.map((item) => item.constraint_id), needsRenewal: state.needsRenewal || active.length < state.receipts.length };
-    },
-    invalidateTripOnlyMemory: (tripId) => setTripOnlyMemory((current) =>
-      current.has(tripId) ? new Map(current).set(tripId, { receipts: [], needsRenewal: true }) : current),
-    acknowledgeTripOnlyRenewal: (tripId) => setTripOnlyMemory((current) => {
-      const state = current.get(tripId);
-      if (!state) return current;
-      const now = Date.now();
-      const active = state.receipts.filter((item) => Date.parse(item.expires_at) > now);
-      const next = new Map(current);
-      if (active.length) next.set(tripId, { receipts: active, needsRenewal: false });
-      else next.delete(tripId);
-      return next;
-    }),
-    register: async (body) => {
-      await authApi.register(body);
-    },
-    login: (body) => authenticate(() => authApi.login(body)),
-    refreshAccessToken: () => sessionRef.current === sessionVersion ? refreshAccessToken() : Promise.resolve(false),
-    logout: async () => {
-      if (sessionRef.current !== sessionVersion) return;
-      const accessToken = accessTokenRef.current;
-      const refreshToken = refreshTokenRef.current;
-      clearTokens();
-      if (refreshToken) await (api ?? createTourGuideApi({ getAccessToken: () => accessToken })).logout(refreshToken);
-    }
-  };
+    rememberTripOnlyMemory,
+    readTripOnlyMemory,
+    invalidateTripOnlyMemory,
+    acknowledgeTripOnlyRenewal,
+    register,
+    login,
+    refreshAccessToken: refreshForCurrentSession,
+    logout
+  }), [
+    identity,
+    clients,
+    rememberTripOnlyMemory,
+    readTripOnlyMemory,
+    invalidateTripOnlyMemory,
+    acknowledgeTripOnlyRenewal,
+    register,
+    login,
+    refreshForCurrentSession,
+    logout
+  ]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
