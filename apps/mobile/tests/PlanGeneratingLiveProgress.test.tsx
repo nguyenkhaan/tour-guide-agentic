@@ -585,4 +585,24 @@ describe("PlanGeneratingScreen live polling progress", () => {
     expect(screen.getByText(/Mẹo hữu ích khi khám phá Nha Trang/)).toBeTruthy();
     await waitFor(() => expect(api.startItineraryRun).toHaveBeenCalledTimes(1));
   });
+
+  it("shows a retryable error instead of hanging when the server marks the run cancelled", async () => {
+    const startItineraryRun = jest
+      .fn()
+      .mockResolvedValueOnce(makeRunStatus({ run_id: "run-1", status: "running" }))
+      .mockResolvedValueOnce(makeRunStatus({ run_id: "run-2", status: "completed", result: completedItinerary }));
+    const getItineraryRunStatus = jest
+      .fn()
+      .mockResolvedValueOnce(makeRunStatus({ run_id: "run-1", status: "cancelled" }));
+    const api = createRunTripApi({ startItineraryRun, getItineraryRunStatus });
+
+    const { navigation } = renderLiveScreen(api, 15);
+
+    expect(await screen.findByText("Lượt tạo lịch trình đã bị hủy. Bạn có thể thử lại.")).toBeTruthy();
+    expect(navigation.replace).not.toHaveBeenCalled();
+
+    fireEvent.press(screen.getByRole("button", { name: "Thử lại" }));
+    await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("ItineraryResult", { tripId: "trip-1" }));
+    expect(startItineraryRun).toHaveBeenCalledTimes(2);
+  });
 });

@@ -298,6 +298,15 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
 
           activeRunId.current = null;
           updateDraft({ planningTripId: null });
+          if (mounted.current && !cancelled.current) {
+            setError({
+              message:
+                currentRun.error_detail ||
+                (isReplan
+                  ? "Lượt tối ưu lịch trình đã bị hủy. Bạn có thể thử lại."
+                  : "Lượt tạo lịch trình đã bị hủy. Bạn có thể thử lại.")
+            });
+          }
         } catch (caught) {
           if (!(caught instanceof ApiClientError) || caught.kind !== "unavailable") activeRunId.current = null;
           updateDraft({ planningTripId: null });
