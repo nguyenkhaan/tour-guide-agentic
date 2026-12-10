@@ -207,7 +207,41 @@ class _FakeTravelTool:
         )
 
 
-def _build_test_planner(outputs: list[PlannerDraft]) -> Any:
+class _ConcurrencyTravelTool:
+    """Counts calls per leg and the peak number of legs fetched at the same time."""
+
+    def __init__(self) -> None:
+        self.calls: dict[tuple[str, str], int] = {}
+        self.in_flight = 0
+        self.max_in_flight = 0
+
+    @staticmethod
+    def minutes(from_poi_id: str, to_poi_id: str) -> int:
+        return 5 + (int(from_poi_id[-3:]) * 7 + int(to_poi_id[-3:])) % 40
+
+    async def __call__(self, request: TravelTimeRequest) -> TravelTimeOutput:
+        key = (request.from_poi_id, request.to_poi_id)
+        self.calls[key] = self.calls.get(key, 0) + 1
+        self.in_flight += 1
+        self.max_in_flight = max(self.max_in_flight, self.in_flight)
+        try:
+            await asyncio.sleep(0.01)
+        finally:
+            self.in_flight -= 1
+        return TravelTimeOutput(
+            destination_id=request.destination_id,
+            from_poi_id=request.from_poi_id,
+            to_poi_id=request.to_poi_id,
+            mode=request.mode,
+            minutes=self.minutes(*key),
+            distance_meters=1000.0,
+            source="google-routes",
+            source_url=None,
+            calculated_at=datetime.now(UTC),
+        )
+
+
+def _build_test_planner(outputs: list[PlannerDraft], travel: Any = None) -> Any:
     context = AuthenticatedRunContext(user_id="user-a", trip_id=uuid4(), destination_id="da-lat")
     events: list[TraceEvent] = []
 
@@ -226,7 +260,7 @@ def _build_test_planner(outputs: list[PlannerDraft]) -> Any:
         destinations,
         PoiSearchTool(destinations),
         _FakeWeatherTool(),
-        travel=_FakeTravelTool(),  # type: ignore[arg-type]
+        travel=travel or _FakeTravelTool(),
     )
     return build_planner_agent(runtime, tools, SkillRegistry(), destinations)
 
@@ -325,6 +359,39 @@ class PlannerProgressCallbackTests(unittest.IsolatedAsyncioTestCase):
 
         default_result = await agent.plan(_planner_profile(), trip_id=uuid4())
         self.assertEqual(default_result.planner_rounds, 1)
+
+    async def test_enrich_slots_fetches_each_leg_once_with_bounded_concurrency(self) -> None:
+        from src.agentic.workflows.planning.nodes.enrich_slots import ROUTING_CONCURRENCY
+
+        times = [((8, 30), (9, 30)), ((10, 0), (11, 0)), ((11, 30), (12, 30)), ((14, 0), (15, 0))]
+        forward = ["da-lat:poi:001", "da-lat:poi:002", "da-lat:poi:004", "da-lat:poi:005"]
+        backward = ["da-lat:poi:008", "da-lat:poi:007", "da-lat:poi:006", "da-lat:poi:002"]
+
+        def day(poi_ids: list[str]) -> list[PlannerDraftStop]:
+            return [
+                _stop(poi, start, end) for poi, (start, end) in zip(poi_ids, times, strict=True)
+            ]
+
+        tool = _ConcurrencyTravelTool()
+        # Day 3 repeats day 1's route, so its legs must be reused rather than fetched again.
+        agent = _build_test_planner([_draft(day(forward), day(backward), day(forward))], tool)
+
+        result = await agent.plan(_planner_profile(), trip_id=uuid4())
+
+        expected_pairs = set(zip(forward, forward[1:])) | set(zip(backward, backward[1:]))
+        self.assertEqual(set(tool.calls), expected_pairs)
+        self.assertTrue(all(count == 1 for count in tool.calls.values()))
+        self.assertGreater(tool.max_in_flight, 1)
+        self.assertLessEqual(tool.max_in_flight, ROUTING_CONCURRENCY)
+        for plan_day in result.itinerary.days:
+            slots = plan_day.slots
+            self.assertEqual(slots[0].travel_minutes_from_prev, 0)
+            for before, after in zip(slots, slots[1:]):
+                self.assertEqual(after.travel_status, "verified")
+                self.assertEqual(
+                    after.travel_minutes_from_prev,
+                    tool.minutes(before.poi_id, after.poi_id),
+                )
 
 
 class AsyncItineraryRunServiceTests(unittest.IsolatedAsyncioTestCase):
