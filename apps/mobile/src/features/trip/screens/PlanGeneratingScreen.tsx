@@ -148,6 +148,15 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
     wake?.();
   }, []);
 
+  const cancelServerRun = useCallback(
+    (tripId: string, runId: string) => {
+      if (!tripApi.cancelItineraryRun) return;
+      // Best effort: this also runs during unmount, where a rejection must not surface.
+      void Promise.resolve(tripApi.cancelItineraryRun(tripId, runId)).catch(() => undefined);
+    },
+    [tripApi]
+  );
+
   const sleepPollInterval = useCallback(
     () =>
       new Promise<void>((resolve) => {
@@ -207,7 +216,11 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
               : isReplan
                 ? await tripApi.startReplanRun!(activeTripId, replanBody!)
                 : await tripApi.startItineraryRun!(activeTripId, trip!.version, ...planningArgs);
-          if (!mounted.current || cancelled.current) return;
+          if (!mounted.current || cancelled.current) {
+            // The user left while the start request was in flight: stop the now orphaned server run.
+            if (currentRun.status === "running") cancelServerRun(activeTripId, currentRun.run_id);
+            return;
+          }
           activeRunId.current = currentRun.run_id;
           setRunStatus(currentRun);
 
@@ -314,6 +327,7 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
     },
     [
       activeTripId,
+      cancelServerRun,
       clearPollTimer,
       invalidateTripOnlyMemory,
       isReplan,
@@ -328,15 +342,26 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
     ]
   );
 
-  const cancelPlanning = () => {
+  const latest = useRef({ activeTripId, cancelServerRun, updateDraft });
+  useEffect(() => {
+    latest.current = { activeTripId, cancelServerRun, updateDraft };
+  });
+
+  // Every way out of this screen (buttons, swipe, Android back) stops the server run and releases
+  // the "planning" lock; nothing can resume an abandoned run once polling stops.
+  const abandonRun = useCallback(() => {
+    const { activeTripId: tripId, cancelServerRun: cancelRun, updateDraft: update } = latest.current;
     cancelled.current = true;
     clearPollTimer();
     inFlight.current?.abort();
     const runId = activeRunId.current;
-    if (activeTripId && runId && tripApi.cancelItineraryRun) {
-      void tripApi.cancelItineraryRun(activeTripId, runId).catch(() => undefined);
-    }
-    updateDraft({ planningTripId: null });
+    activeRunId.current = null;
+    if (tripId && runId) cancelRun(tripId, runId);
+    update({ planningTripId: null });
+  }, [clearPollTimer]);
+
+  const cancelPlanning = () => {
+    abandonRun();
     navigation.goBack();
   };
 
@@ -344,9 +369,9 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
     mounted.current = true;
     return () => {
       mounted.current = false;
-      clearPollTimer();
+      abandonRun();
     };
-  }, [clearPollTimer]);
+  }, [abandonRun]);
 
   useEffect(() => {
     if (started.current) return;

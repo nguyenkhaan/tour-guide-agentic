@@ -1,5 +1,6 @@
 import React from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { Text } from "react-native";
 
 import { ApiClientError } from "../src/api/client/errors";
 import type {
@@ -15,7 +16,7 @@ import {
   PLAN_GENERATING_WAITING_MESSAGES,
   PlanGeneratingScreen
 } from "../src/features/trip/screens/PlanGeneratingScreen";
-import { emptyDraft, TripDraftProvider } from "../src/features/trip/TripDraftContext";
+import { emptyDraft, TripDraftProvider, useTripDraft } from "../src/features/trip/TripDraftContext";
 
 const trip = {
   trip_id: "trip-1",
@@ -443,6 +444,77 @@ describe("PlanGeneratingScreen live polling progress", () => {
     );
     expect(navigation.goBack).toHaveBeenCalledTimes(1);
     expect(navigation.replace).not.toHaveBeenCalled();
+  });
+
+  it("cancels the server run and releases the planning lock when the screen is left mid-run", async () => {
+    const cancelItineraryRun = jest.fn().mockResolvedValue(makeRunStatus({ status: "cancelled" }));
+    const api = createRunTripApi({
+      getItineraryRunStatus: jest.fn().mockResolvedValue(makeRunStatus()),
+      cancelItineraryRun
+    });
+    const navigation = { navigate: jest.fn(), goBack: jest.fn(), replace: jest.fn() };
+    function PlanningProbe() {
+      const { draft } = useTripDraft();
+      return <Text testID="planning-trip">{draft.planningTripId ?? "none"}</Text>;
+    }
+    function Harness({ planning }: { planning: boolean }) {
+      return (
+        <>
+          {planning ? (
+            <PlanGeneratingScreen navigation={navigation as never} route={{ key: "gen", name: "PlanGenerating" } as never} pollIntervalMs={15} />
+          ) : null}
+          <PlanningProbe />
+        </>
+      );
+    }
+    const tree = (planning: boolean) => (
+      <AuthProvider tripApi={api}>
+        <TripDraftProvider initialDraft={{ ...emptyDraft, trip }}>
+          <Harness planning={planning} />
+        </TripDraftProvider>
+      </AuthProvider>
+    );
+    const { rerender } = render(tree(true));
+
+    await waitFor(() => expect(api.getItineraryRunStatus).toHaveBeenCalled());
+    expect(screen.getByTestId("planning-trip")).toHaveTextContent("trip-1");
+
+    // Leaving by any route (back arrow, swipe, Android back) unmounts the screen.
+    rerender(tree(false));
+
+    expect(cancelItineraryRun).toHaveBeenCalledTimes(1);
+    expect(cancelItineraryRun).toHaveBeenCalledWith("trip-1", "run-1");
+    expect(screen.getByTestId("planning-trip")).toHaveTextContent("none");
+    const polls = (api.getItineraryRunStatus as jest.Mock).mock.calls.length;
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect((api.getItineraryRunStatus as jest.Mock).mock.calls.length).toBe(polls);
+    expect(navigation.replace).not.toHaveBeenCalled();
+  });
+
+  it("cancels a run whose start request finishes after the screen was left", async () => {
+    let resolveStart: (value: ItineraryRunStatusResponse) => void = () => undefined;
+    const cancelItineraryRun = jest.fn().mockResolvedValue(makeRunStatus({ status: "cancelled" }));
+    const api = createRunTripApi({
+      startItineraryRun: jest.fn(
+        () =>
+          new Promise<ItineraryRunStatusResponse>((resolve) => {
+            resolveStart = resolve;
+          })
+      ),
+      cancelItineraryRun
+    });
+
+    const { unmount } = renderLiveScreen(api, 15);
+    await waitFor(() => expect(api.startItineraryRun).toHaveBeenCalledTimes(1));
+    unmount();
+    expect(cancelItineraryRun).not.toHaveBeenCalled();
+
+    await act(async () => {
+      resolveStart(makeRunStatus({ run_id: "run-late" }));
+    });
+
+    expect(cancelItineraryRun).toHaveBeenCalledWith("trip-1", "run-late");
+    expect(api.getItineraryRunStatus).not.toHaveBeenCalled();
   });
 
   it("does not navigate when unmounted before polling completes", async () => {
