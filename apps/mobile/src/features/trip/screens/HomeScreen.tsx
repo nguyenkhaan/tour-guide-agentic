@@ -85,6 +85,10 @@ function matchesDestinationFilter(destination: DestinationSummary, filter: Desti
   return text.includes("da-lat") || text.includes("đà lạt") || text.includes("cao nguyên");
 }
 
+// Backend maximum page size: fewer sequential requests when a user has many trips.
+const TRIP_PAGE_LIMIT = 50;
+const FOCUS_REFETCH_GAP_MS = 1000;
+
 export function HomeScreen({ navigation }: Props) {
   const { api, identity } = useAuth();
   const { resetForDestination } = useTripDraft();
@@ -94,12 +98,22 @@ export function HomeScreen({ navigation }: Props) {
   const [attempt, setAttempt] = useState(0);
   const [destFilter, setDestFilter] = useState<DestinationFilter>("all");
   const request = useRef(0);
+  const lastLoadAt = useRef(0);
+  const showingData = useRef(false);
 
-  const load = useCallback(async () => {
+  /** `silent` refreshes on focus while keeping the current content (and keeps it if the refresh fails). */
+  const load = useCallback(async (silent = false) => {
     const id = ++request.current;
-    setState("loading");
+    lastLoadAt.current = Date.now();
+    if (!silent) {
+      showingData.current = false;
+      setState("loading");
+    }
     try {
-      const [destinationResponse, tripResponse] = await Promise.all([api.getDestinations(), api.listTrips()]);
+      const [destinationResponse, tripResponse] = await Promise.all([
+        api.getDestinations(),
+        api.listTrips({ limit: TRIP_PAGE_LIMIT })
+      ]);
       if (request.current !== id) return;
       setDestinations(destinationResponse.items);
       const items = [...tripResponse.items];
@@ -108,15 +122,16 @@ export function HomeScreen({ navigation }: Props) {
       while (cursor) {
         if (seen.has(cursor)) throw new Error("Invalid trip pagination");
         seen.add(cursor);
-        const page = await api.listTrips({ cursor });
+        const page = await api.listTrips({ cursor, limit: TRIP_PAGE_LIMIT });
         if (request.current !== id) return;
         items.push(...page.items);
         cursor = page.next_cursor ?? undefined;
       }
       setTrips(items);
       setState("ready");
+      showingData.current = true;
     } catch (caught) {
-      if (request.current !== id) return;
+      if (request.current !== id || silent) return;
       const error = asApiClientError(caught);
       setState(isDemoFallback(error) ? "demo" : error.kind);
     }
@@ -124,7 +139,11 @@ export function HomeScreen({ navigation }: Props) {
 
   useEffect(() => {
     void load();
-    const unsubscribe = navigation.addListener?.("focus", () => void load());
+    const unsubscribe = navigation.addListener?.("focus", () => {
+      // The mount effect already loaded; a focus right after it is not refetched.
+      if (Date.now() - lastLoadAt.current < FOCUS_REFETCH_GAP_MS) return;
+      void load(showingData.current);
+    });
     return () => {
       request.current++;
       unsubscribe?.();

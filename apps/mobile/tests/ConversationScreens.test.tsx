@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 
 import { ApiClientError } from "../src/api/client/errors";
 import type { TourGuideApi } from "../src/api/client/tourGuideApi";
@@ -99,6 +99,37 @@ describe("AgentSessionsScreen", () => {
     const listAgentSessions = jest.fn().mockResolvedValueOnce({ items: [], has_more: true, next_cursor: "page-2" }).mockResolvedValueOnce({ items: [session], has_more: false });
     renderList(createApi({ listAgentSessions }));
     expect(await screen.findByText(session.title)).toBeTruthy();
-    expect(listAgentSessions).toHaveBeenLastCalledWith({ status: "active", cursor: "page-2" });
+    expect(listAgentSessions).toHaveBeenLastCalledWith({ status: "active", limit: 100, cursor: "page-2" });
+  });
+
+  it("refreshes the list quietly on return and keeps it when the refresh fails", async () => {
+    const session = { agent_session_id: "rag-1", title: "Hỏi về Đà Lạt", destination_id: "da-lat", trip_id: null, status: "active", updated_at: "2026-11-22T00:00:00Z" };
+    const listAgentSessions = jest.fn().mockResolvedValue({ items: [session] });
+    const listeners: Array<() => void> = [];
+    const navigation = {
+      navigate: jest.fn(), push: jest.fn(), getParent: jest.fn(), canGoBack: jest.fn().mockReturnValue(true), goBack: jest.fn(),
+      addListener: jest.fn((_event: string, callback: () => void) => {
+        listeners.push(callback);
+        return jest.fn();
+      })
+    };
+    const now = jest.spyOn(Date, "now");
+    try {
+      now.mockReturnValue(1_000_000);
+      render(<AuthProvider api={createApi({ listAgentSessions })}><AgentSessionsScreen navigation={navigation as never} route={{ key: "sessions", name: "AgentSessions" } as never} /></AuthProvider>);
+      expect(await screen.findByText(session.title)).toBeTruthy();
+      act(() => listeners.forEach((listener) => listener()));
+      expect(listAgentSessions).toHaveBeenCalledTimes(1);
+
+      now.mockReturnValue(1_010_000);
+      listAgentSessions.mockRejectedValueOnce(new ApiClientError("unavailable", "offline", 503));
+      act(() => listeners.forEach((listener) => listener()));
+      expect(screen.queryByText("Đang tải hội thoại…")).toBeNull();
+      await waitFor(() => expect(listAgentSessions).toHaveBeenCalledTimes(2));
+      expect(screen.getByText(session.title)).toBeTruthy();
+      expect(screen.queryByText("Chưa tải được hội thoại")).toBeNull();
+    } finally {
+      now.mockRestore();
+    }
   });
 });

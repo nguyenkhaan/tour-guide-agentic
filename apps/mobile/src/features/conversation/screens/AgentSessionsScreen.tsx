@@ -41,6 +41,10 @@ const filters: Array<{ id: Filter; label: string }> = [
   { id: "archived", label: "Đã lưu trữ" }
 ];
 
+// Backend maximum page size: fewer sequential requests for long session lists.
+const SESSION_PAGE_LIMIT = 100;
+const FOCUS_REFETCH_GAP_MS = 1000;
+
 export function AgentSessionsScreen({ navigation }: Props) {
   const { api, logout } = useAuth();
   const [filter, setFilter] = useState<Filter>("active");
@@ -50,17 +54,24 @@ export function AgentSessionsScreen({ navigation }: Props) {
   const [undo, setUndo] = useState<AgentSession | null>(null);
   const request = useRef(0);
   const currentFilter = useRef(filter);
+  const lastLoadAt = useRef(0);
+  const showingData = useRef(false);
 
-  const load = useCallback(async () => {
+  /** `silent` refreshes on focus while keeping the visible list (and keeps it if the refresh fails). */
+  const load = useCallback(async (silent = false) => {
     const id = ++request.current;
-    setState("loading");
-    setActionError(null);
+    lastLoadAt.current = Date.now();
+    if (!silent) {
+      showingData.current = false;
+      setState("loading");
+      setActionError(null);
+    }
     try {
       const items: AgentSession[] = [];
       const seen = new Set<string>();
       let cursor: string | undefined;
       do {
-        const page = await api.listAgentSessions({ status: filter, ...(cursor ? { cursor } : {}) });
+        const page = await api.listAgentSessions({ status: filter, limit: SESSION_PAGE_LIMIT, ...(cursor ? { cursor } : {}) });
         if (request.current !== id) return;
         items.push(...(page.items ?? []));
         cursor = page.has_more ? page.next_cursor ?? undefined : undefined;
@@ -69,18 +80,24 @@ export function AgentSessionsScreen({ navigation }: Props) {
       } while (cursor);
       setSessions(items);
       setState("ready");
+      showingData.current = true;
     } catch (error) {
-      if (request.current !== id) return;
+      if (request.current !== id || silent) return;
       const kind = asApiClientError(error).kind;
       if (isDemoFallbackKind(kind)) {
         setSessions(demoSessions(filter));
         setState("demo");
+        showingData.current = true;
       } else setState(kind);
     }
   }, [api, filter]);
   useEffect(() => {
     void load();
-    const unsubscribe = navigation.addListener?.("focus", () => void load());
+    const unsubscribe = navigation.addListener?.("focus", () => {
+      // The mount effect already loaded; a focus right after it is not refetched.
+      if (Date.now() - lastLoadAt.current < FOCUS_REFETCH_GAP_MS) return;
+      void load(showingData.current);
+    });
     return () => {
       request.current++;
       unsubscribe?.();

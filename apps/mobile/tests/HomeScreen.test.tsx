@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react-native";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react-native";
 
 import type { DestinationCatalog, TripResponse } from "../src/api/client/tourGuideApi";
 import { HomeScreen, selectPriorityTrip } from "../src/features/trip/screens/HomeScreen";
@@ -72,4 +72,43 @@ it("opens general chat from the Home prompt and keeps contextual shortcuts in kn
     { type: "JUMP_TO", payload: { name: "SessionsTab", params: { screen: "NarrationChat", params: { chatIntent: "knowledge", initialQuestion: "Món nên thử ở điểm đến?" }, initial: false } } },
     { type: "JUMP_TO", payload: { name: "SessionsTab", params: { screen: "NarrationChat", params: { chatIntent: "knowledge", initialQuestion: "Thời tiết điểm đến hôm nay thế nào?" }, initial: false } } }
   ]);
+});
+
+it("refreshes quietly on return without a loader, a duplicate mount fetch or losing content on failure", async () => {
+  jest.useFakeTimers();
+  try {
+    mockApi.getDestinations.mockReset().mockResolvedValue({ items: [] });
+    mockApi.listTrips.mockReset().mockResolvedValue({ items: [trip({ trip_id: "trip-open", status: "planned" })] });
+    const listeners: Array<() => void> = [];
+    const navigation = {
+      navigate: jest.fn(),
+      getParent: jest.fn(() => ({ dispatch: jest.fn() })),
+      addListener: jest.fn((_event: string, callback: () => void) => {
+        listeners.push(callback);
+        return jest.fn();
+      })
+    };
+    render(<HomeScreen navigation={navigation as never} route={{ key: "home", name: "Home" } as never} />);
+    expect(await screen.findByTestId("home-open-trip")).toBeTruthy();
+    expect(mockApi.listTrips).toHaveBeenCalledTimes(1);
+    expect(mockApi.listTrips).toHaveBeenCalledWith({ limit: 50 });
+
+    // React Navigation also emits focus right after mount: it must not refetch.
+    act(() => listeners.forEach((listener) => listener()));
+    expect(mockApi.listTrips).toHaveBeenCalledTimes(1);
+
+    // Returning later refreshes in place: the trip stays visible, no full-screen loader.
+    act(() => jest.advanceTimersByTime(5_000));
+    mockApi.listTrips.mockRejectedValueOnce(new Error("offline"));
+    act(() => listeners.forEach((listener) => listener()));
+    expect(screen.queryByText("Đang chuẩn bị trang chủ…")).toBeNull();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(mockApi.listTrips).toHaveBeenCalledTimes(2);
+    expect(screen.getByTestId("home-open-trip")).toBeTruthy();
+    expect(screen.queryByText("Đang chuẩn bị trang chủ…")).toBeNull();
+  } finally {
+    jest.useRealTimers();
+  }
 });
