@@ -14,6 +14,7 @@ export const styles = StyleSheet.create({
   day: { alignItems: "center", aspectRatio: 1, justifyContent: "center", width: "14.285714%" },
   dayLabel: { color: tokens.color.ink, fontFamily: tokens.font.semibold, fontSize: 15 },
   dayLabelSelected: { color: tokens.color.white },
+  dayLabelDisabled: { color: tokens.color.faint },
   daySelected: { backgroundColor: tokens.color.green, borderRadius: tokens.radius.pill },
   grid: { flexDirection: "row", flexWrap: "wrap", marginTop: tokens.spacing.sm },
   jumpButton: {
@@ -57,6 +58,7 @@ export const styles = StyleSheet.create({
     justifyContent: "center",
     width: tokens.size.touchTarget
   },
+  monthButtonDisabled: { opacity: 0.5 },
   monthControls: { alignItems: "center", flexDirection: "row", justifyContent: "space-between", marginBottom: tokens.spacing.md },
   monthLabel: { color: tokens.color.ink, fontFamily: tokens.font.bold, fontSize: 18 },
   overlay: { backgroundColor: tokens.color.backdrop, flex: 1, justifyContent: "flex-end" },

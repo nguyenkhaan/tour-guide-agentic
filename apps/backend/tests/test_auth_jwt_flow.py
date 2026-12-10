@@ -30,6 +30,7 @@ from src.modules.auth.auth_service import (
 from src.modules.auth.password_reset_service import (
     PasswordResetService,
     build_password_reset_message,
+    sender_header,
 )
 from tests.auth_helpers import (
     SYNTHETIC_ACCESS_MATERIAL,
@@ -154,6 +155,17 @@ class AuthJwtFlowTests(unittest.IsolatedAsyncioTestCase):
             await service.verify(PasswordResetVerifyRequest(email=user.email, otp=delivery[1]))
         db.execute.return_value = _ScalarResult(None)
         self.assertIsNone(await service.request("missing@example.test"))
+
+    def test_password_reset_sender_shows_brand_name_for_bare_address(self):
+        from email.utils import parseaddr
+
+        header = sender_header(" tga@example.test ")
+        self.assertEqual(header, "TGALangThang <tga@example.test>")
+        self.assertEqual(parseaddr(header), ("TGALangThang", "tga@example.test"))
+        # A value that already names the sender is kept as configured.
+        self.assertEqual(sender_header("Team <t@example.test>"), "Team <t@example.test>")
+        message = build_password_reset_message(header, "traveler@example.test", "482910")
+        self.assertEqual(parseaddr(message["From"])[1], "tga@example.test")
 
     def test_password_reset_email_template_has_themed_html_and_plain_fallback(self):
         message = build_password_reset_message(

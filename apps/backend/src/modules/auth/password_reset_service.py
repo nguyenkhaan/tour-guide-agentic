@@ -7,6 +7,7 @@ import smtplib
 import ssl
 from datetime import UTC, datetime, timedelta
 from email.message import EmailMessage
+from email.utils import formataddr
 
 from fastapi import HTTPException
 from sqlalchemy import select
@@ -27,6 +28,7 @@ RESEND_DELAY = timedelta(seconds=60)
 REQUEST_WINDOW = timedelta(hours=1)
 MAX_REQUESTS = 5
 MAX_ATTEMPTS = 5
+SENDER_DISPLAY_NAME = "TGALangThang"
 logger = logging.getLogger(__name__)
 
 
@@ -39,6 +41,12 @@ def _digest(user_id: str, purpose: str, value: str) -> str:
     return hmac.new(
         key, f"password-reset:{purpose}:{user_id}:{value}".encode(), hashlib.sha256
     ).hexdigest()
+
+
+def sender_header(address: str) -> str:
+    """`SMTP_FROM` holds a bare address; show it as `TGALangThang <address>` unless named already."""
+    address = address.strip()
+    return address if "<" in address else formataddr((SENDER_DISPLAY_NAME, address))
 
 
 def build_password_reset_message(sender: str, email: str, otp: str) -> EmailMessage:
@@ -187,7 +195,8 @@ class PasswordResetMailer:
             if self.security == "ssl"
             else 587
         )
-        self.sender = settings.smtp_from or ("no-reply@tourguide.test" if development else None)
+        address = settings.smtp_from or ("no-reply@tourguide.test" if development else None)
+        self.sender = sender_header(address) if address else None
         self.username = settings.smtp_username
         self.password = settings.smtp_password
         if (

@@ -51,8 +51,8 @@ const ready: TripProfileResponse = {
 const draft: TripDraft = {
   ...emptyDraft,
   destination: mockDestinationCatalog[0],
-  startDate: "20/12/2026",
-  endDate: "22/12/2026",
+  startDate: "20/12/2099",
+  endDate: "22/12/2099",
   transport: "motorbike",
   pace: "relaxed",
   interests: ["cafe"]
@@ -209,6 +209,22 @@ describe("trip wizard wired to the intake API", () => {
 
     fireEvent.changeText(screen.getByLabelText("Tuổi trẻ em 1"), "6");
 
+    expect(screen.getByRole("button", { name: "Tiếp tục lập lịch trình" }).props.accessibilityState.disabled).toBe(false);
+  });
+
+  it("rejects a typed departure date in the past and blocks submit", () => {
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const format = (date: Date) => `${String(date.getDate()).padStart(2, "0")}/${String(date.getMonth() + 1).padStart(2, "0")}/${date.getFullYear()}`;
+    const today = format(new Date());
+    renderScreen(TripBasicScreen, fakeTripApi(), { ...draft, startDate: format(yesterday), endDate: today });
+
+    expect(screen.getByText("Ngày khởi hành không được trước hôm nay")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Tiếp tục lập lịch trình" }).props.accessibilityState.disabled).toBe(true);
+
+    fireEvent.changeText(screen.getByLabelText("Ngày khởi hành"), today);
+
+    expect(screen.queryByText("Ngày khởi hành không được trước hôm nay")).toBeNull();
     expect(screen.getByRole("button", { name: "Tiếp tục lập lịch trình" }).props.accessibilityState.disabled).toBe(false);
   });
 

@@ -210,8 +210,8 @@ describe("AC 1: No create modal, direct planner setup, DB auto-fill & conditiona
     const initialDraft: TripDraft = {
       ...emptyDraft,
       destination: mockDestinationCatalog[0],
-      startDate: "20/12/2026",
-      endDate: "22/12/2026"
+      startDate: "20/12/2099",
+      endDate: "22/12/2099"
     };
 
     render(
@@ -272,8 +272,8 @@ describe("AC 1: No create modal, direct planner setup, DB auto-fill & conditiona
     const initialDraft: TripDraft = {
       ...emptyDraft,
       destination: mockDestinationCatalog[0],
-      startDate: "20/12/2026",
-      endDate: "22/12/2026"
+      startDate: "20/12/2099",
+      endDate: "22/12/2099"
     };
 
     render(
@@ -331,8 +331,8 @@ describe("AC 3: Conditional Clarification Screen & Sample Options + Custom Input
     const initialDraft: TripDraft = {
       ...emptyDraft,
       destination: mockDestinationCatalog[0],
-      startDate: "20/12/2026",
-      endDate: "22/12/2026"
+      startDate: "20/12/2099",
+      endDate: "22/12/2099"
     };
 
     render(
