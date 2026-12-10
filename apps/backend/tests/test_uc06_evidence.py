@@ -372,7 +372,7 @@ class UC06EvidenceTests(unittest.IsolatedAsyncioTestCase):
             patch(f"{PLANNING_SERVICE}.create_planner_agent", return_value=planner),
             patch(
                 f"{PLANNING_SERVICE}.create_planning_review_agent",
-                side_effect=lambda runtime, adapter: coordinator(runtime, adapter, planner)[0],
+                side_effect=lambda runtime, adapter, **_: coordinator(runtime, adapter, planner)[0],
             ),
             patch(f"{PLANNING_SERVICE}.DatabaseTraceSink", return_value=capture),
         ):
