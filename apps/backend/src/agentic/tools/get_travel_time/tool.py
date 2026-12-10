@@ -29,6 +29,7 @@ GOOGLE_ROUTES_URL = "https://routes.googleapis.com/directions/v2:computeRoutes"
 GOOGLE_FIELD_MASK = "routes.duration,routes.distanceMeters,routes.polyline.encodedPolyline"
 GOOGLE_TRAVEL_MODES = {"walking": "WALK", "driving": "DRIVE"}
 CACHE_LIFETIME = timedelta(days=7)
+MAX_CACHE_ENTRIES = 512
 PROFILES = {"walking": "foot-walking", "driving": "driving-car"}
 
 
@@ -112,16 +113,36 @@ class TravelTimeTool:
         key_provider: Callable[[], str | None] = _default_ors_key,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
         google_key_provider: Callable[[], str | None] = lambda: setting.GOOGLE_MAPS_API_KEY,
+        max_cache_entries: int = MAX_CACHE_ENTRIES,
     ) -> None:
         self._destinations = destinations
         self._http = http
         self._key_provider = key_provider
         self._google_key_provider = google_key_provider
         self._clock = clock
+        self._max_cache_entries = max(1, max_cache_entries)
         self._cache: dict[tuple[str, str, str, str, str], TravelTimeOutput] = {}
         self._matrix_indexes: dict[
             tuple[str, str, Path, int, int], dict[tuple[str, str, str], dict[str, object]]
         ] = {}
+
+    def _is_fresh(self, entry: TravelTimeOutput, now: datetime) -> bool:
+        return entry.calculated_at <= now < entry.calculated_at + CACHE_LIFETIME
+
+    def _prune_cache(self, now: datetime) -> None:
+        expired = [k for k, v in self._cache.items() if not self._is_fresh(v, now)]
+        for k in expired:
+            self._cache.pop(k, None)
+
+    def _store_cache(
+        self, key: tuple[str, str, str, str, str], result: TravelTimeOutput, now: datetime
+    ) -> None:
+        self._prune_cache(now)
+        self._cache.pop(key, None)
+        while len(self._cache) >= self._max_cache_entries:
+            oldest_key = next(iter(self._cache))
+            self._cache.pop(oldest_key, None)
+        self._cache[key] = result
 
     def _load_matrix_index(
         self, request: TravelTimeRequest
@@ -368,11 +389,13 @@ class TravelTimeTool:
             request.mode,
         )
         cached = self._cache.get(key)
-        if not refresh and (
-            cached is not None
-            and cached.calculated_at <= now < cached.calculated_at + CACHE_LIFETIME
-        ):
-            return cached.model_copy(update={"cache_at": cached.calculated_at})
+        if cached is not None:
+            if not self._is_fresh(cached, now):
+                self._cache.pop(key, None)
+            elif not refresh:
+                self._cache.pop(key, None)
+                self._cache[key] = cached
+                return cached.model_copy(update={"cache_at": cached.calculated_at})
 
         matrix = None if refresh else self._matrix_entry(request, now)
         google_key = self._google_key_provider()
@@ -382,7 +405,7 @@ class TravelTimeTool:
         if google_key:
             try:
                 result = await self._call_google_routes(request, origin, target, google_key, now)
-                self._cache[key] = result
+                self._store_cache(key, result, now)
                 return result
             except ToolError as error:
                 last_error = error
@@ -390,7 +413,7 @@ class TravelTimeTool:
         if ors_key:
             try:
                 result = await self._call_openrouteservice(request, origin, target, ors_key, now)
-                self._cache[key] = result
+                self._store_cache(key, result, now)
                 return result
             except ToolError as error:
                 last_error = error
