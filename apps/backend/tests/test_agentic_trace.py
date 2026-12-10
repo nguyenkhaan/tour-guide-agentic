@@ -12,7 +12,7 @@ from src.agentic.model.config import AgentModelConfig
 from src.agentic.runtime.context import AuthenticatedRunContext
 from src.agentic.runtime.dependencies import create_agent_runtime
 from src.agentic.tools.shared.contract import ToolError
-from src.agentic.trace.database_sink import DatabaseTraceSink
+from src.agentic.trace.database_sink import DatabaseTraceSink, write_trace_events
 from src.agentic.trace.event_recorder import TraceRecorder
 from src.agentic.trace.events import TraceEvent, TracePayload
 from src.agentic.trace.payload_filter import build_trace_payload
@@ -21,12 +21,24 @@ from src.agentic.trace.payload_filter import build_trace_payload
 SYNTHETIC_MODEL_CREDENTIAL = "synthetic-test-only"
 
 
+class _FakeScalars:
+    def __init__(self, values: list[object]) -> None:
+        self._values = values
+
+    def all(self) -> list[object]:
+        return list(self._values)
+
+
 class _FakeResult:
-    def __init__(self, value: object | None) -> None:
+    def __init__(self, value: object | None, *, rows: list[object] | None = None) -> None:
         self._value = value
+        self._rows = rows if rows is not None else ([] if value is None else [value])
 
     def scalar_one_or_none(self) -> object | None:
         return self._value
+
+    def scalars(self) -> _FakeScalars:
+        return _FakeScalars(self._rows)
 
 
 class _FakeSession:
@@ -35,11 +47,25 @@ class _FakeSession:
         self.destination_id = destination_id
         self.statement = ""
         self.parameters: dict[str, Any] = {}
+        self.execute_calls = 0
         self.commit_calls = 0
 
     async def execute(self, statement: object, parameters: dict[str, Any]) -> _FakeResult:
+        self.execute_calls += 1
         self.statement = str(statement)
         self.parameters = parameters
+        if "rows" in parameters:
+            rows = json.loads(parameters["rows"])
+            inserted = [
+                row["event_id"]
+                for row in rows
+                if row["trip_id"] is None
+                or (
+                    parameters["user_id"] == self.owner
+                    and row["destination_id"] == self.destination_id
+                )
+            ]
+            return _FakeResult(inserted[0] if inserted else None, rows=inserted)
         allowed = (
             parameters["user_id"] == self.owner
             and parameters["destination_id"] == self.destination_id
@@ -347,6 +373,51 @@ class DatabaseTraceSinkTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(raised.exception.code, "permission_denied")
         self.assertEqual(fake.commit_calls, 0)
+
+    async def test_sink_write_batch_inserts_all_events_in_one_query_without_committing(
+        self,
+    ) -> None:
+        fake = _FakeSession(owner="user-a", destination_id="da-lat")
+        sink = DatabaseTraceSink(cast(AsyncSession, fake), "user-a")
+        events = [_event(), _event(), _event()]
+
+        await write_trace_events(sink, events)
+
+        self.assertEqual(fake.execute_calls, 1)
+        normalized_sql = " ".join(fake.statement.split())
+        self.assertIn("jsonb_to_recordset(CAST(:rows AS jsonb))", normalized_sql)
+        self.assertIn("trip_states.user_id = CAST(:user_id AS varchar(128))", normalized_sql)
+        rows = json.loads(fake.parameters["rows"])
+        self.assertEqual(len(rows), 3)
+        self.assertEqual(rows[0]["payload"]["schema_version"], "1.0.0")
+        self.assertEqual(fake.commit_calls, 0)
+
+    async def test_sink_write_batch_rejects_cross_owner_and_cross_destination(self) -> None:
+        fake_owner = _FakeSession(owner="user-b", destination_id="da-lat")
+        sink_owner = DatabaseTraceSink(cast(AsyncSession, fake_owner), "user-b")
+        with self.assertRaises(ToolError) as raised_owner:
+            await sink_owner.write_batch([_event(user_id="user-b"), _event(user_id="user-a")])
+        self.assertEqual(raised_owner.exception.code, "permission_denied")
+        self.assertEqual(fake_owner.execute_calls, 0)
+
+        fake_dest = _FakeSession(owner="user-a", destination_id="da-lat")
+        sink_dest = DatabaseTraceSink(cast(AsyncSession, fake_dest), "user-a")
+        with self.assertRaises(ToolError) as raised_dest:
+            await sink_dest.write_batch(
+                [_event(destination_id="da-lat"), _event(destination_id="nha-trang")]
+            )
+        self.assertEqual(raised_dest.exception.code, "permission_denied")
+        self.assertEqual(fake_dest.commit_calls, 0)
+
+    async def test_write_trace_events_falls_back_for_callable_sinks(self) -> None:
+        seen: list[UUID] = []
+
+        async def callable_sink(event: TraceEvent) -> None:
+            seen.append(event.event_id)
+
+        events = [_event(), _event()]
+        await write_trace_events(callable_sink, events)
+        self.assertEqual(seen, [event.event_id for event in events])
 
 
 if __name__ == "__main__":
