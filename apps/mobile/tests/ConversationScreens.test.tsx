@@ -128,6 +128,11 @@ describe("AgentSessionsScreen", () => {
       await waitFor(() => expect(listAgentSessions).toHaveBeenCalledTimes(2));
       expect(screen.getByText(session.title)).toBeTruthy();
       expect(screen.queryByText("Chưa tải được hội thoại")).toBeNull();
+
+      now.mockReturnValue(1_020_000);
+      listAgentSessions.mockRejectedValueOnce(new ApiClientError("unauthorized", "Expired", 401));
+      act(() => listeners.forEach((listener) => listener()));
+      expect(await screen.findByText("Cần đăng nhập")).toBeTruthy();
     } finally {
       now.mockRestore();
     }

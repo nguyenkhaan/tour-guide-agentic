@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react-native";
 
+import { ApiClientError } from "../src/api/client/errors";
 import type { DestinationCatalog, TripResponse } from "../src/api/client/tourGuideApi";
 import { HomeScreen, selectPriorityTrip } from "../src/features/trip/screens/HomeScreen";
 
@@ -108,6 +109,12 @@ it("refreshes quietly on return without a loader, a duplicate mount fetch or los
     expect(mockApi.listTrips).toHaveBeenCalledTimes(2);
     expect(screen.getByTestId("home-open-trip")).toBeTruthy();
     expect(screen.queryByText("Đang chuẩn bị trang chủ…")).toBeNull();
+
+    // 401 during silent refresh must still surface the unauthorized state.
+    act(() => jest.advanceTimersByTime(5_000));
+    mockApi.listTrips.mockRejectedValueOnce(new ApiClientError("unauthorized", "Expired", 401));
+    act(() => listeners.forEach((listener) => listener()));
+    expect(await screen.findByText("Cần đăng nhập lại")).toBeTruthy();
   } finally {
     jest.useRealTimers();
   }

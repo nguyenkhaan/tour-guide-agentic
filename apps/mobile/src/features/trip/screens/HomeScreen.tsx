@@ -131,8 +131,10 @@ export function HomeScreen({ navigation }: Props) {
       setState("ready");
       showingData.current = true;
     } catch (caught) {
-      if (request.current !== id || silent) return;
+      if (request.current !== id) return;
       const error = asApiClientError(caught);
+      if (silent && error.kind !== "unauthorized") return;
+      if (error.kind === "unauthorized") showingData.current = false;
       setState(isDemoFallback(error) ? "demo" : error.kind);
     }
   }, [api]);

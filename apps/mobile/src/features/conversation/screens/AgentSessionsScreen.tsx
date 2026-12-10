@@ -82,8 +82,10 @@ export function AgentSessionsScreen({ navigation }: Props) {
       setState("ready");
       showingData.current = true;
     } catch (error) {
-      if (request.current !== id || silent) return;
+      if (request.current !== id) return;
       const kind = asApiClientError(error).kind;
+      if (silent && kind !== "unauthorized") return;
+      if (kind === "unauthorized") showingData.current = false;
       if (isDemoFallbackKind(kind)) {
         setSessions(demoSessions(filter));
         setState("demo");
