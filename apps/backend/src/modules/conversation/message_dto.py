@@ -79,7 +79,29 @@ class MessagePageResponse(BaseModel):
 
     items: list[MessageResponse] = Field(default_factory=list)
     next_cursor: str | None = None
+    last_cursor: str | None = None
     has_more: bool = False
+
+
+class SessionProposalStateItem(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    message_id: UUID
+    plan_proposal: PlanProposalDTO
+
+
+class SessionCreatedPlansItem(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    message_id: UUID
+    created_plans: tuple[PlanBoardCardDTO, ...] = Field(default_factory=tuple)
+
+
+class SessionPlanStateResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    proposals: list[SessionProposalStateItem] = Field(default_factory=list)
+    created_plans: list[SessionCreatedPlansItem] = Field(default_factory=list)
 
 
 class TripAssistantMessageResponse(BaseModel):

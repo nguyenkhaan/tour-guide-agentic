@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
 
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 from sqlalchemy.exc import OperationalError, SQLAlchemyError
@@ -315,6 +316,12 @@ class ConversationDtoAndOpenApiTests(unittest.TestCase):
                 "200",
                 "MessagePageResponse",
             ),
+            (
+                "/api/agent-sessions/{agent_session_id}/plan-state",
+                "get",
+                "200",
+                "SessionPlanStateResponse",
+            ),
         ]
         for path, method, ok_code, resp_schema in expected_ops:
             with self.subTest(path=path, method=method):
@@ -337,6 +344,7 @@ class ConversationDtoAndOpenApiTests(unittest.TestCase):
             "/api/agent-sessions",
             "/api/agent-sessions/{agent_session_id}",
             "/api/agent-sessions/{agent_session_id}/messages",
+            "/api/agent-sessions/{agent_session_id}/plan-state",
             "/api/trips",
             "/api/trips/{trip_id}",
             "/api/trips/{trip_id}/alerts",
@@ -839,7 +847,10 @@ class ConversationApiHttpTests(unittest.TestCase):
 
         empty_msgs = self.client.get(f"/api/agent-sessions/{sid}/messages", headers=headers_a)
         self.assertEqual(empty_msgs.status_code, 200)
-        self.assertEqual(empty_msgs.json(), {"items": [], "next_cursor": None, "has_more": False})
+        self.assertEqual(
+            empty_msgs.json(),
+            {"items": [], "next_cursor": None, "last_cursor": None, "has_more": False},
+        )
 
         # Combined destination_id + status=active filters and invalid query params
         active_dl = self.client.get(
@@ -1039,3 +1050,143 @@ class ConversationPlanStateHistoryTests(unittest.TestCase):
         assert response.plan_proposal is not None
         self.assertEqual(response.plan_proposal.status, "expired")
         self.assertNotIn("plan_chat_state", response.metadata_json)
+
+
+class ConversationIncrementalSyncTests(unittest.IsolatedAsyncioTestCase):
+    async def test_list_messages_returns_last_cursor_and_fetches_only_newer_messages(self) -> None:
+        db = _InMemoryConversationAsyncSession()
+        service = ConversationService(db)  # type: ignore[arg-type]
+        session = await service.create_session(
+            CreateAgentSessionRequest(destination_id="da-lat", title="Long chat"),
+            "user_a",
+        )
+        m1 = await service.create_message(
+            session.agent_session_id, CreateMessageRequest(content="First"), "user_a"
+        )
+        m2 = await service.create_message(
+            session.agent_session_id, CreateMessageRequest(content="Second"), "user_a"
+        )
+
+        initial = await service.list_messages(session.agent_session_id, "user_a", limit=100)
+        self.assertFalse(initial.has_more)
+        self.assertIsNone(initial.next_cursor)
+        self.assertIsNotNone(initial.last_cursor)
+        self.assertEqual([m.message_id for m in initial.items], [m1.message_id, m2.message_id])
+
+        # No new messages since last_cursor keeps the watermark cursor and returns empty items.
+        empty_delta = await service.list_messages(
+            session.agent_session_id, "user_a", limit=100, cursor=initial.last_cursor
+        )
+        self.assertEqual(empty_delta.items, [])
+        self.assertEqual(empty_delta.last_cursor, initial.last_cursor)
+        self.assertFalse(empty_delta.has_more)
+
+        m3 = await service.create_message(
+            session.agent_session_id, CreateMessageRequest(content="Third"), "user_a"
+        )
+        delta = await service.list_messages(
+            session.agent_session_id, "user_a", limit=100, cursor=initial.last_cursor
+        )
+        self.assertEqual([m.message_id for m in delta.items], [m3.message_id])
+        self.assertIsNotNone(delta.last_cursor)
+        self.assertNotEqual(delta.last_cursor, initial.last_cursor)
+
+    async def test_get_session_plan_state_returns_only_plan_metadata_and_enforces_owner(
+        self,
+    ) -> None:
+        session_id = uuid4()
+        trip_id = uuid4()
+        proposal_msg_id = uuid4()
+        plan_msg_id = uuid4()
+        now = datetime.now(UTC)
+
+        session_row = AgentSessionModel(
+            agent_session_id=session_id,
+            user_id="user_a",
+            destination_id="da-lat",
+            kind="place_qa",
+            status="active",
+            created_at=now,
+            updated_at=now,
+        )
+        proposal_row = MessageModel(
+            message_id=proposal_msg_id,
+            agent_session_id=session_id,
+            user_id="user_a",
+            role="assistant",
+            content="Proposal",
+            citations_json=[],
+            metadata_json={
+                "plan_proposal": ConversationPlanStateHistoryTests._proposal(),
+                "plan_chat_state": {
+                    "version": 2,
+                    "draft": {},
+                    "draft_expires_at": (now + timedelta(hours=1)).isoformat(),
+                    "proposal_expires_at": (now - timedelta(seconds=5)).isoformat(),
+                },
+            },
+            created_at=now,
+        )
+        plan_row = MessageModel(
+            message_id=plan_msg_id,
+            agent_session_id=session_id,
+            user_id="user_a",
+            role="assistant",
+            content="Created plan",
+            citations_json=[],
+            metadata_json={
+                "created_plans": [
+                    {
+                        "trip_id": str(trip_id),
+                        "destination_id": "da-lat",
+                        "title": "Old title",
+                        "status": "draft",
+                        "created_at": now.isoformat(),
+                    }
+                ]
+            },
+            created_at=now + timedelta(seconds=1),
+        )
+        trip_row = TripStateModel(
+            trip_id=trip_id,
+            user_id="user_a",
+            destination_id="da-lat",
+            title="Renamed Da Lat Trip",
+            status="planned",
+            version=2,
+            state_json={},
+            created_at=now,
+            updated_at=now,
+            expires_at=now + timedelta(days=30),
+        )
+
+        class _PlanStateDb:
+            def __init__(self, owned: bool) -> None:
+                self._owned = owned
+                self._call = 0
+
+            async def execute(self, _stmt: Any) -> Any:
+                self._call += 1
+                if self._call == 1:
+                    return _ExecuteResult([session_row] if self._owned else [])
+                return _ExecuteResult([proposal_row, plan_row])
+
+            async def scalars(self, _stmt: Any) -> Any:
+                return [trip_row]
+
+        state = await ConversationService(_PlanStateDb(owned=True)).get_session_plan_state(  # type: ignore[arg-type]
+            session_id, "user_a"
+        )
+        self.assertEqual(len(state.proposals), 1)
+        self.assertEqual(state.proposals[0].message_id, proposal_msg_id)
+        self.assertEqual(state.proposals[0].plan_proposal.status, "expired")
+        self.assertEqual(len(state.created_plans), 1)
+        self.assertEqual(state.created_plans[0].message_id, plan_msg_id)
+        self.assertEqual(state.created_plans[0].created_plans[0].title, "Renamed Da Lat Trip")
+        self.assertEqual(state.created_plans[0].created_plans[0].status, "planned")
+
+        with self.assertRaises(HTTPException) as denied:
+            await ConversationService(_PlanStateDb(owned=False)).get_session_plan_state(  # type: ignore[arg-type]
+                session_id, "user_b"
+            )
+        self.assertEqual(denied.exception.status_code, 404)

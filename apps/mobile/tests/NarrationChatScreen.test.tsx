@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
-import { Keyboard, KeyboardAvoidingView, Linking, Platform } from "react-native";
+import { FlatList, Keyboard, KeyboardAvoidingView, Linking, Platform } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { ApiClientError } from "../src/api/client/errors";
@@ -344,4 +344,98 @@ it("avoids keyboard with padding and top inset offset on both android and ios", 
   } finally {
     addListenerSpy.mockRestore();
   }
+});
+
+it("loads only delta messages via last_cursor, syncs older plan state, and renders in a FlatList", async () => {
+  const olderPlanMessage: Message = {
+    agent_session_id: "session-1",
+    message_id: "msg-1",
+    role: "assistant",
+    content: "Đây là đề xuất kế hoạch của bạn.",
+    citations_json: [],
+    metadata_json: { request_intent: "auto" },
+    created_at: "2026-11-22T00:00:00Z",
+    plan_proposal: {
+      proposal_id: "prop-1",
+      status: "awaiting_approval",
+      plan_count: 1,
+      plans: [{
+        plan_index: 1,
+        destination_id: "da-lat",
+        destination_name: "Đà Lạt",
+        start_date: "2026-12-20",
+        end_date: "2026-12-21",
+        adults: 2,
+        children_ages: [],
+        child_heights_cm: [],
+        budget_total_vnd: 5000000,
+        budget_includes: [],
+        defaulted_fields: [],
+        interests: [],
+        overridden_fields: [],
+        preferred_poi_ids: [],
+        pace: "moderate",
+        transport: "driving-car"
+      }]
+    },
+    created_plans: [{
+      trip_id: "trip-old",
+      destination_id: "da-lat",
+      title: "Tên kế hoạch cũ",
+      status: "draft",
+      created_at: "2026-11-22T00:00:00Z",
+      day_count: 2,
+      stop_count: 3,
+      is_deleted: false,
+      preview_stops: []
+    }]
+  };
+  const newerUserMessage: Message = {
+    agent_session_id: "session-1",
+    message_id: "msg-2",
+    role: "user",
+    content: "Ga Đà Lạt hoàn thành năm nào?",
+    citations_json: [],
+    metadata_json: {},
+    created_at: "2026-11-22T00:01:00Z"
+  };
+  const newerAssistantMessage: Message = {
+    ...message,
+    message_id: "msg-3",
+    created_at: "2026-11-22T00:01:05Z"
+  };
+
+  const getSessionPlanState = jest.fn().mockResolvedValue({
+    proposals: [{
+      message_id: "msg-1",
+      plan_proposal: { ...olderPlanMessage.plan_proposal!, status: "approved" }
+    }],
+    created_plans: [{
+      message_id: "msg-1",
+      created_plans: [{ ...olderPlanMessage.created_plans![0], title: "Tên kế hoạch mới" }]
+    }]
+  });
+  const api = {
+    ...apiFixture(),
+    listSessionMessages: jest
+      .fn()
+      .mockResolvedValueOnce({ items: [olderPlanMessage], has_more: false, next_cursor: null, last_cursor: "tail-cursor-1" })
+      .mockResolvedValueOnce({ items: [newerUserMessage, newerAssistantMessage], has_more: false, next_cursor: null, last_cursor: "tail-cursor-2" }),
+    getSessionPlanState
+  };
+
+  show(api, { destinationId: "da-lat", agentSessionId: "session-1", chatIntent: "auto" });
+
+  expect(await screen.findByText("Tên kế hoạch cũ")).toBeTruthy();
+  expect(screen.getByTestId("chat-plan-approve-prop-1")).toBeTruthy();
+  expect(screen.UNSAFE_getByType(FlatList)).toBeTruthy();
+
+  await ask();
+
+  expect(await screen.findByText(answer.answer!)).toBeTruthy();
+  expect(await screen.findByText("Tên kế hoạch mới")).toBeTruthy();
+  expect(screen.queryByTestId("chat-plan-approve-prop-1")).toBeNull();
+  expect(api.listSessionMessages).toHaveBeenNthCalledWith(1, "session-1", { limit: 100 });
+  expect(api.listSessionMessages).toHaveBeenNthCalledWith(2, "session-1", { limit: 100, cursor: "tail-cursor-1" });
+  expect(getSessionPlanState).toHaveBeenCalledWith("session-1");
 });

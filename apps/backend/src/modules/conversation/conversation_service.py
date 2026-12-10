@@ -38,6 +38,9 @@ from src.modules.conversation.conversation_dto import (
     MessagePageResponse,
     MessageResponse,
     MessageRole,
+    SessionCreatedPlansItem,
+    SessionPlanStateResponse,
+    SessionProposalStateItem,
     TripAssistantMessageRequest,
     TripAssistantMessageResponse,
     UpdateAgentSessionRequest,
@@ -659,17 +662,62 @@ class ConversationService:
         rows = list(result.scalars().all())
         has_more = len(rows) > limit
         page_rows = rows[:limit]
-        next_cursor = (
+        tail_cursor = (
             _encode_cursor("messages", page_rows[-1].created_at, page_rows[-1].message_id)
-            if has_more and page_rows
-            else None
+            if page_rows
+            else cursor
         )
+        next_cursor = tail_cursor if has_more and page_rows else None
         messages = [self._to_message_response(row) for row in page_rows]
         await self._hydrate_created_plans(messages, subject)
         return MessagePageResponse(
             items=messages,
             next_cursor=next_cursor,
+            last_cursor=tail_cursor,
             has_more=has_more,
+        )
+
+    async def get_session_plan_state(
+        self,
+        agent_session_id: UUID,
+        subject: str,
+    ) -> SessionPlanStateResponse:
+        await self._get_owned_session(agent_session_id, subject)
+        stmt = (
+            select(MessageModel)
+            .where(
+                MessageModel.agent_session_id == agent_session_id,
+                MessageModel.user_id == subject,
+                MessageModel.role == "assistant",
+                or_(
+                    MessageModel.metadata_json.has_key("plan_proposal"),
+                    MessageModel.metadata_json.has_key("created_plans"),
+                ),
+            )
+            .order_by(MessageModel.created_at.asc(), MessageModel.message_id.asc())
+        )
+        result = await self.db.execute(stmt)
+        messages = [self._to_message_response(row) for row in result.scalars().all()]
+        await self._hydrate_created_plans(messages, subject)
+        proposals = [
+            SessionProposalStateItem(
+                message_id=message.message_id,
+                plan_proposal=message.plan_proposal,
+            )
+            for message in messages
+            if message.plan_proposal is not None
+        ]
+        created_plans = [
+            SessionCreatedPlansItem(
+                message_id=message.message_id,
+                created_plans=message.created_plans,
+            )
+            for message in messages
+            if message.created_plans
+        ]
+        return SessionPlanStateResponse(
+            proposals=proposals,
+            created_plans=created_plans,
         )
 
     async def _hydrate_created_plans(self, messages: list[MessageResponse], subject: str) -> None:
