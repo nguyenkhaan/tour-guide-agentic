@@ -571,6 +571,67 @@ class AsyncItineraryRunServiceTests(unittest.IsolatedAsyncioTestCase):
                     break
                 await asyncio.sleep(0.02)
         self.assertEqual(final.status, "completed")
+        self.assertEqual(
+            {step.step: step for step in final.steps}["review_draft"].status, "completed"
+        )
+
+    async def test_review_draft_stays_running_until_persistence_completes(self) -> None:
+        service, trips, _ = self._service()
+        persisting = asyncio.Event()
+        release_persist = asyncio.Event()
+        original_update = trips.update_trip_state
+
+        async def slow_update(*args: Any, **kwargs: Any) -> Any:
+            persisting.set()
+            await release_persist.wait()
+            return await original_update(*args, **kwargs)
+
+        trips.update_trip_state = slow_update  # type: ignore[method-assign]
+
+        def review_agent(_runtime, _adapter, *, progress_callback):
+            async def coordinate(draft):
+                await progress_callback("review_started", 1)
+                await progress_callback("review_finished", 1)
+                return approved_review(draft)
+
+            return SimpleNamespace(coordinate=coordinate)
+
+        with (
+            patch(f"{SERVICE}.create_agent_runtime", return_value=SimpleNamespace()),
+            patch(
+                f"{SERVICE}.create_planner_agent",
+                return_value=SimpleNamespace(
+                    plan=AsyncMock(return_value=_planning_result(trips.row.trip_id))
+                ),
+            ),
+            patch(f"{SERVICE}.create_planning_review_agent", side_effect=review_agent),
+            patch(f"{SERVICE}.DatabaseTraceSink", return_value=AsyncMock()),
+        ):
+            started = await service.start_itinerary_run(
+                "user-a", trips.row.trip_id, CreateItineraryRequest(expected_version=5)
+            )
+            await asyncio.wait_for(persisting.wait(), timeout=2)
+
+            during_persist = await service.get_itinerary_run(
+                "user-a", trips.row.trip_id, started.run_id
+            )
+            self.assertEqual(during_persist.status, "running")
+            self.assertEqual(
+                {step.step: step for step in during_persist.steps}["review_draft"].status,
+                "running",
+            )
+
+            release_persist.set()
+            final = during_persist
+            for _ in range(40):
+                final = await service.get_itinerary_run("user-a", trips.row.trip_id, started.run_id)
+                if final.status != "running":
+                    break
+                await asyncio.sleep(0.02)
+        self.assertEqual(final.status, "completed")
+        self.assertEqual(
+            {step.step: step for step in final.steps}["review_draft"].status, "completed"
+        )
 
     async def test_second_start_for_a_running_trip_is_rejected_until_cancelled(self) -> None:
         from src.modules.trip.trip_planning_service import (

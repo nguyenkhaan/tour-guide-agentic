@@ -23,7 +23,7 @@ from src.agentic.runtime.dependencies import create_agent_runtime
 from src.agentic.tools.get_poi.tool import GetPoiTool
 from src.agentic.tools.shared.contract import ToolError
 from src.agentic.tools.shared.privacy import sanitize_replan_feedback
-from src.agentic.trace.database_sink import DatabaseTraceSink
+from src.agentic.trace.database_sink import DatabaseTraceSink, write_trace_events
 from src.agentic.trace.event_recorder import TraceRecorder
 from src.agentic.trace.events import TraceEvent
 from src.agentic.workflows.intake.nodes.validate_profile import (
@@ -209,10 +209,12 @@ class _ItineraryRunRecord:
                 )
             self.current_step = "draft_itinerary"
         else:
+            # Keep review_draft running on review_finished until DB persistence finishes
+            # in mark_completed so the UI never displays all 5 steps completed while waiting.
             self.current_step = "review_draft"
             self.steps["review_draft"] = ItineraryRunStepStatus(
                 step="review_draft",
-                status="running" if phase == "review_started" else "completed",
+                status="running",
                 round=review_round,
                 updated_at=now,
             )
@@ -223,6 +225,13 @@ class _ItineraryRunRecord:
 
     def mark_completed(self, result: ItineraryResponse) -> None:
         now = datetime.now(UTC)
+        if self.review_round > 0 or self.steps["review_draft"].status == "running":
+            self.steps["review_draft"] = ItineraryRunStepStatus(
+                step="review_draft",
+                status="completed",
+                round=self.review_round or self.round,
+                updated_at=now,
+            )
         self.status = "completed"
         self.result = result
         self.error_detail = None
@@ -1558,8 +1567,7 @@ class TripPlanningService:
             if not preserve_transaction:
                 await session.rollback()
             sink = DatabaseTraceSink(session=session, authenticated_subject=user_id)
-            for event in events:
-                await sink(event)
+            await write_trace_events(sink, events)
             self._check_session_constraints(session_preferences)
             await (commit or session.commit)()
         except Exception:
