@@ -7,7 +7,7 @@ export const styles = StyleSheet.create({
   root: { backgroundColor: tokens.color.bg, flex: 1 },
   body: { flex: 1 },
   scrollBody: { flex: 1 },
-  scrollContent: { paddingBottom: 96, paddingHorizontal: 20, paddingTop: 10 },
+  scrollContent: { paddingBottom: 28, paddingHorizontal: 20, paddingTop: 10 },
   pressed: { opacity: 0.88 },
   gapTop: { marginTop: 12 },
   // `.top`
@@ -27,7 +27,9 @@ export const styles = StyleSheet.create({
   dayTabLabel: { fontSize: 9.5 },
   dayTabNumber: { color: tokens.color.faint, fontFamily: tokens.font.monoSemibold, fontSize: 21 },
   dayTabNumberActive: { color: tokens.color.ink },
-  dayTitle: { color: tokens.color.ink, fontFamily: tokens.font.extrabold, fontSize: tokens.type.heading, letterSpacing: -0.4, lineHeight: 28.8, marginBottom: 14, marginTop: 4 },
+  dayHeaderRow: { alignItems: "center", flexDirection: "row", gap: 12, justifyContent: "space-between", marginBottom: 14 },
+  dayHeaderCopy: { flex: 1, minWidth: 0 },
+  dayTitle: { color: tokens.color.ink, fontFamily: tokens.font.extrabold, fontSize: tokens.type.heading, letterSpacing: -0.4, lineHeight: 28.8, marginTop: 4 },
   dayBadges: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 22 },
   shadowBadge: { ...tokens.shadow.card },
   draftCard: { alignItems: "center", backgroundColor: tokens.color.ink, borderRadius: tokens.radius.listItem, flexDirection: "row", gap: 14, marginBottom: 10, paddingHorizontal: 16, paddingVertical: 14, ...tokens.shadow.card },
@@ -50,9 +52,9 @@ export const styles = StyleSheet.create({
   actionLabel: { color: tokens.color.ink, flex: 1, fontFamily: tokens.font.bold, fontSize: 13.5 },
   deletePlanButton: { alignItems: "center", alignSelf: "center", flexDirection: "row", gap: 6, marginTop: 20, minHeight: 44, paddingHorizontal: 16 },
   deletePlanButtonText: { color: tokens.color.red, fontFamily: tokens.font.semibold, fontSize: 13.5 },
-  // Floating lime "Chỉnh sửa" (`.btn.lime.sm`, right 20px above the tab bar)
-  editFab: { alignItems: "center", backgroundColor: tokens.color.lime, borderRadius: tokens.radius.pill, bottom: 12, flexDirection: "row", gap: 8, height: 42, paddingHorizontal: 18, position: "absolute", right: 20, ...tokens.shadow.floating },
-  editFabText: { color: tokens.color.ink, fontFamily: tokens.font.semibold, fontSize: 13.5 },
+  // Inline lime "Chỉnh sửa" pill in the day header so it never overlaps scrolled cards
+  editButton: { alignItems: "center", backgroundColor: tokens.color.lime, borderRadius: tokens.radius.pill, flexDirection: "row", gap: 8, minHeight: 44, paddingHorizontal: 16, ...tokens.shadow.card },
+  editButtonText: { color: tokens.color.ink, fontFamily: tokens.font.semibold, fontSize: 13.5 },
   // 13 · Save
   saveHeadline: { color: tokens.color.ink, fontFamily: tokens.font.medium, fontSize: tokens.type.display, letterSpacing: -0.6, lineHeight: 35.4 },
   saveHeadlineBold: { fontFamily: tokens.font.extrabold },

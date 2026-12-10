@@ -1216,14 +1216,43 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
 
           {activeDayPlan ? (
             <>
-              <MonoLabel>{`Ngày ${String(activeDayPlan.day_number).padStart(2, "0")} · ${destinationNameVi}`}</MonoLabel>
-              <Text accessibilityRole="header" style={styles.dayTitle}>{longDateLabel(activeDayPlan.date)}</Text>
+              <View style={styles.dayHeaderRow}>
+                <View style={styles.dayHeaderCopy}>
+                  <MonoLabel>{`Ngày ${String(activeDayPlan.day_number).padStart(2, "0")} · ${destinationNameVi}`}</MonoLabel>
+                  <Text accessibilityRole="header" style={styles.dayTitle}>{longDateLabel(activeDayPlan.date)}</Text>
+                </View>
+                {canEdit ? (
+                  <Pressable
+                    accessibilityLabel="Chỉnh sửa kế hoạch"
+                    accessibilityRole="button"
+                    onPress={() => navigation.navigate("ItineraryEdit", { tripId: tripId!, dayNumber: resolvedDayNumber, initialMode: "note" })}
+                    style={({ pressed }) => [styles.editButton, pressed && styles.pressed]}
+                    testID="edit-plan-header-btn"
+                  >
+                    <Pencil color={tokens.color.ink} size={16} strokeWidth={1.9} />
+                    <Text style={styles.editButtonText}>Chỉnh sửa</Text>
+                  </Pressable>
+                ) : null}
+              </View>
               <View style={styles.dayBadges}>
                 <Badge Icon={Cloud} label={weatherBadge} style={styles.shadowBadge} tone="white" />
                 <Badge Icon={Route} label={routeSummary} style={styles.shadowBadge} tone="white" />
                 <Badge Icon={Wallet} label={costBadge} style={styles.shadowBadge} tone="white" />
               </View>
             </>
+          ) : canEdit ? (
+            <View style={styles.dayHeaderRow}>
+              <Pressable
+                accessibilityLabel="Chỉnh sửa kế hoạch"
+                accessibilityRole="button"
+                onPress={() => navigation.navigate("ItineraryEdit", { tripId: tripId!, dayNumber: resolvedDayNumber, initialMode: "note" })}
+                style={({ pressed }) => [styles.editButton, pressed && styles.pressed]}
+                testID="edit-plan-header-btn"
+              >
+                <Pencil color={tokens.color.ink} size={16} strokeWidth={1.9} />
+                <Text style={styles.editButtonText}>Chỉnh sửa</Text>
+              </Pressable>
+            </View>
           ) : null}
 
           {isDraft ? (
@@ -1358,13 +1387,6 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
             </>
           ) : null}
         </ScrollView>
-
-        {canEdit ? (
-          <Pressable accessibilityLabel="Chỉnh sửa kế hoạch" accessibilityRole="button" onPress={() => navigation.navigate("ItineraryEdit", { tripId: tripId!, dayNumber: resolvedDayNumber, initialMode: "note" })} style={styles.editFab} testID="edit-plan-header-btn">
-            <Pencil color={tokens.color.ink} size={16} strokeWidth={1.9} />
-            <Text style={styles.editFabText}>Chỉnh sửa</Text>
-          </Pressable>
-        ) : null}
       </View>
 
       {mapViewModel ? (

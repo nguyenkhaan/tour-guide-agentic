@@ -2088,5 +2088,9 @@ describe("AC 5: Tablet 768x1024 & Mobile 390x844 Hỏi AI Entrypoint", () => {
 
     expect(screen.getByText("3 điểm")).toBeTruthy();
     expect(screen.queryByText(/0 m/)).toBeNull();
+    const editBtn = screen.getByTestId("edit-plan-header-btn");
+    const editStyle = StyleSheet.flatten(editBtn.props.style) as { position?: string; minHeight?: number };
+    expect(editStyle.position).not.toBe("absolute");
+    expect(editStyle.minHeight).toBeGreaterThanOrEqual(44);
   });
 });
