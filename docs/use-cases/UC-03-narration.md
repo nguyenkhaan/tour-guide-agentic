@@ -55,6 +55,8 @@ UI dùng job API polling để xem các node thực tế, chỉ hiện kết qu�
 
 ## 4. Xử lý Lỗi & Phụ thuộc
 
+- Bước sinh bài `detailed` có timeout tối thiểu 30 giây/attempt (không hạ cấu hình lớn hơn); `short`, checker, output token, retry và deadline job 180 giây giữ nguyên. Generation timeout trả `provider_unavailable`, `error_code="timeout"`, không phát claim chưa kiểm. UI báo quá thời gian chờ và cho thử lại.
+
 - Khi Qdrant Cloud cluster bị tạm dừng (suspend), lỗi mạng hoặc Gemini Embedding trả về `429 Too Many Requests`, hệ thống thực hiện retry tối đa 1 lần (timeout 10 giây); nếu vẫn lỗi thì trả trạng thái `unavailable` / `503` mà không bao giờ tự bịa câu trả lời thuyết minh từ kiến thức nội tại của LLM.
 
 

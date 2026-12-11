@@ -6141,6 +6141,18 @@
             "title": "Destination Id",
             "type": "string"
           },
+          "error_code": {
+            "anyOf": [
+              {
+                "const": "timeout",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
           "insufficient_evidence": {
             "title": "Insufficient Evidence",
             "type": "boolean"

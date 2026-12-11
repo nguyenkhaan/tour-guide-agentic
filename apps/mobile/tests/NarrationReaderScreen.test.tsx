@@ -100,6 +100,21 @@ it("does not read a result whose language differs from the selected language", a
   expect(Speech.speak).not.toHaveBeenCalled();
 });
 
+it("shows a specific timeout and starts a fresh turn after a terminal failure", async () => {
+  const api = fixture();
+  api.startNarrationRun.mockResolvedValueOnce(done({ ...response, status: "provider_unavailable", error_code: "timeout", answer: null, citations: [], retryable: true }));
+  mount(api);
+  fireEvent.press(screen.getByText("Chi tiết"));
+  fireEvent.press(screen.getByText("Tạo thuyết minh"));
+  expect(await screen.findByText("Tạo thuyết minh quá thời gian chờ. Bạn có thể thử lại.")).toBeTruthy();
+  expect(Speech.speak).not.toHaveBeenCalled();
+  expect(api.startNarrationRun).toHaveBeenCalledWith(expect.objectContaining({ mode: "detailed" }));
+  fireEvent.press(screen.getByText("Thử lại thuyết minh"));
+  expect(await screen.findByText(response.answer!)).toBeTruthy();
+  expect(api.startNarrationRun).toHaveBeenCalledTimes(2);
+  expect(api.startNarrationRun.mock.calls[1][0].client_turn_id).not.toBe(api.startNarrationRun.mock.calls[0][0].client_turn_id);
+});
+
 it("keeps rate and separate language voices across modes without autoplaying cached content", async () => {
   const voices = [
     { identifier: "vi-reader", name: "Giọng Việt kiểm thử", language: "vi-VN", quality: "Default" as Speech.VoiceQuality },

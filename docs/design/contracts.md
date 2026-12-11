@@ -202,7 +202,7 @@ Nếu có ít nhất một bản nháp được lưu thì kết quả là `compl
 
 `NarrationRunResponse.memory_suggestion` trả đề xuất UC-07 cho phiên đăng nhập đã gửi câu hỏi. Backend lọc phần riêng tư trước RAG và lịch sử. Lượt chỉ nêu sở thích xử lý cục bộ. Lưu memory thực hiện qua API xác nhận sau khi người dùng chọn.
 
-Job `running|completed|failed|cancelled` chỉ chứa stage thực tế và kết quả khi có. Kết quả `needs_clarification` có lựa chọn POI hoặc điểm đến. `generation_failed` biểu thị lỗi kỹ thuật. Mảng citation giữ `chunk_id`, `doc_id`, `section`, `source_url`, `quote`, `source_type`. Narration chỉ chấp nhận nguồn `knowledge` có URL công khai đã kiểm và dùng quyền chỉ đọc. Giới hạn job trong process và chi tiết trạng thái tại [thiết kế RAG](rag.md#câu-trả-lời).
+Job `running|completed|failed|cancelled` chỉ chứa stage thực tế và kết quả khi có. Kết quả `needs_clarification` có lựa chọn POI hoặc điểm đến. `generation_failed` biểu thị lỗi kỹ thuật. `NarrationResponse.error_code` là trường tùy chọn `"timeout" | null`, chỉ đánh dấu timeout generation được xác định từ lỗi backend; client không suy ra hết quota từ `provider_unavailable`. Mảng citation giữ `chunk_id`, `doc_id`, `section`, `source_url`, `quote`, `source_type`. Narration chỉ chấp nhận nguồn `knowledge` có URL công khai đã kiểm và dùng quyền chỉ đọc. Giới hạn job trong process và chi tiết trạng thái tại [thiết kế RAG](rag.md#câu-trả-lời).
 
 ### Trợ lý hành trình (D-27)
 

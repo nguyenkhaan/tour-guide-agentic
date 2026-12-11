@@ -2,8 +2,9 @@ import json
 import re
 from collections.abc import Awaitable, Callable, Sequence
 from contextvars import ContextVar
+from dataclasses import replace
 from time import perf_counter
-from typing import TypedDict
+from typing import Literal, TypedDict
 from urllib.parse import urlsplit
 
 import yaml
@@ -12,6 +13,7 @@ from langchain_core.tools import StructuredTool
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, ConfigDict, ValidationError
 
+from src.agentic.model.factory import LangChainModelFactory
 from src.agentic.runtime.dependencies import AgentRuntime
 from src.agentic.runtime.model_call import invoke_structured_model
 from src.agentic.tools.retrieve_knowledge.contract import KnowledgeHit, RetrieveKnowledgeOutput
@@ -51,6 +53,7 @@ EMERGENCY_ADVICE = {
     "en": "If this is an emergency, contact the appropriate local authority.",
 }
 WORD_LIMITS: dict[NarrationMode, int] = {"short": 180, "detailed": 500}
+DETAILED_GENERATION_TIMEOUT_MS = 30_000
 ProgressSink = Callable[[NarrationStage], Awaitable[None]]
 PROGRESS_SINK: ContextVar[ProgressSink | None] = ContextVar("narration_progress", default=None)
 
@@ -114,6 +117,7 @@ class NarrationState(TypedDict, total=False):
     progress: tuple[NarrationStage, ...]
     status: NarrationStatus
     retryable: bool
+    error_code: Literal["timeout"] | None
     result: NarrationResponse
 
 
@@ -365,9 +369,15 @@ class NarrationGraph:
             "emergency": state["emergency"],
             "evidence": _evidence(state["hits"]),
         }
+        generation_runtime = self._runtime
+        if state["mode"] == "detailed" and isinstance(self._runtime.model, LangChainModelFactory):
+            generation_runtime = replace(
+                self._runtime,
+                model=self._runtime.model.with_minimum_timeout(DETAILED_GENERATION_TIMEOUT_MS),
+            )
         try:
             call = await invoke_structured_model(
-                self._runtime,
+                generation_runtime,
                 NarrationDraft,
                 [
                     SystemMessage(content=system),
@@ -383,6 +393,7 @@ class NarrationGraph:
                 "progress": progress,
                 "status": "provider_unavailable",
                 "retryable": error.retryable,
+                "error_code": "timeout" if error.code == "timeout" else None,
             }
         return {"progress": progress, "draft": call.output}
 
@@ -535,6 +546,7 @@ class NarrationGraph:
                 citations=citations,
                 insufficient_evidence=status == "insufficient_evidence",
                 retryable=state.get("retryable", False),
+                error_code=state.get("error_code"),
                 poi_ids=state.get("poi_ids") or ((state["poi_id"],) if state["poi_id"] else ()),
                 progress=tuple(
                     NarrationProgress(stage=stage) for stage in (*state["progress"], "responding")

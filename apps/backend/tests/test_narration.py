@@ -11,6 +11,8 @@ from langchain_core.runnables import RunnableLambda
 from langchain_core.tools import StructuredTool
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.agentic.model.config import AgentModelConfig
+from src.agentic.model.factory import LangChainModelFactory
 from src.agentic.runtime.context import AuthenticatedRunContext
 from src.agentic.runtime.dependencies import AgentRuntime
 from src.agentic.tools.retrieve_knowledge.contract import (
@@ -127,6 +129,64 @@ class NarrationTests(unittest.IsolatedAsyncioTestCase):
         self.context = AuthenticatedRunContext(
             user_id="test-user", trip_id=None, destination_id="da-lat"
         )
+
+    async def test_detailed_only_extends_generation_timeout_without_mutating_runtime(self):
+        synthetic_credential = "synthetic-model-credential"
+        config = AgentModelConfig(
+            provider="openrouter",
+            model="example/model",
+            api_key=synthetic_credential,
+            timeout_ms=10_000,
+            max_retries=1,
+            temperature=0,
+            max_output_tokens=1024,
+        )
+        for mode, expected_timeout in (("short", 10_000), ("detailed", 30_000)):
+            with self.subTest(mode=mode):
+                events = []
+
+                async def sink(event):
+                    events.append(event)
+
+                hit = hit_fixture()
+                fake = FakeModel([draft_fixture(hit.chunk_id), CitationVerdict(supported=[True])])
+                factory = LangChainModelFactory(config)
+                runtime = AgentRuntime(
+                    self.context,
+                    factory,
+                    TraceRecorder(self.context, sink),
+                    "openrouter",
+                    "example/model",
+                )
+                graph = make_graph(self.context, (hit,), factory, runtime.trace)
+                with patch.object(factory.__class__, "_chat_model") as chat:
+                    chat.return_value.with_structured_output.side_effect = lambda schema, **kwargs: (
+                        fake.structured(schema)
+                    )
+                    # Keep Pydantic schemas in the fake while exercising the real retry wrapper.
+                    with patch(
+                        "src.agentic.model.factory.STRICT_JSON_SCHEMA_PROVIDERS", frozenset()
+                    ):
+                        result = await graph.run("Introduce Ga Đà Lạt", hit.poi_id, "en", mode)
+                self.assertEqual(result.status, "completed")
+                calls = [e for e in events if e.event_type == "model_call"]
+                self.assertEqual([e.payload.timeout_ms for e in calls], [expected_timeout, 10_000])
+                self.assertEqual([e.payload.output_token_limit for e in calls], [1024, 1024])
+                self.assertEqual([e.payload.retry_limit for e in calls], [1, 1])
+                self.assertEqual(factory.call_limits()["timeout_ms"], 10_000)
+                self.assertEqual(result.error_code, None)
+        self.assertEqual(
+            LangChainModelFactory(config).with_minimum_timeout(5000).call_limits()["timeout_ms"],
+            10_000,
+        )
+
+    async def test_generation_timeout_is_explicit_and_not_confused_with_quota(self):
+        result, _ = await self.run_graph((hit_fixture(),), [TimeoutError()])
+        self.assertEqual(result.status, "provider_unavailable")
+        self.assertEqual(result.error_code, "timeout")
+        self.assertTrue(result.retryable)
+        self.assertIsNone(result.answer)
+        self.assertFalse(result.insufficient_evidence)
 
     async def test_comparison_retrieves_each_explicit_poi_and_checks_joint_evidence(self):
         first = hit_fixture()
@@ -270,6 +330,7 @@ class NarrationTests(unittest.IsolatedAsyncioTestCase):
         error = httpx.HTTPStatusError("quota", request=request, response=httpx.Response(429))
         result, _ = await self.run_graph((hit_fixture(),), [error])
         self.assertEqual(result.status, "provider_unavailable")
+        self.assertIsNone(result.error_code)
         self.assertTrue(result.retryable)
         self.assertIsNone(result.answer)
 

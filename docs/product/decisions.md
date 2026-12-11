@@ -63,6 +63,10 @@ Cấu trúc chuẩn là `apps/backend/src/agentic/`: graph LangGraph trong `work
 
 ## D-03/D-05 — RAG đã chốt: API managed
 
+### Điều chỉnh timeout UC-03 ngày 11/12/2026
+
+Người dùng duyệt sau khi trace live tại Chợ Đà Lạt ghi nhận retrieval thành công và generation timeout hai attempt khoảng 10 giây: chỉ `narration_generate` ở mode `detailed` dùng timeout tối thiểu 30.000 ms/attempt (giữ giá trị AGENT_TIMEOUT_MS lớn hơn nếu có). Tạo bản sao model factory theo lượt gọi, không sửa `.env`, model/provider, output token, temperature hoặc retry limit. Mode `short`, checker và các workflow khác giữ giới hạn đã cấu hình; deadline job 180 giây không đổi. Response bổ sung `error_code: "timeout" | null` tùy chọn để UI phân biệt timeout generation với lỗi dịch vụ chung; không gửi exception/provider payload. Giữ nguyên retrieval, prompt, kiểm chứng, gold/scorer và ngưỡng eval.
+
 Mục tiêu là phục vụ [UC-03 — Thuyết minh song ngữ có trích dẫn](../use-cases/UC-03-narration.md), không phải chỉ tạo câu trả lời nghe hợp lý. Hệ thống không chạy LLM, embedding hay vector database trên máy local. FastAPI là lớp duy nhất gọi model provider đã cấu hình, Gemini Embedding và Qdrant Cloud; React Native chỉ gọi API của nhóm. Vì vậy model sinh không được tự quyết định citation; code chỉ cho phép nó chọn từ các `chunk_id` đã retrieve.
 
 | Thành phần                      | Lựa chọn đã chốt                                                       | Cách dùng bắt buộc                                                                                                                                                                        | Giới hạn cần biết                                                                                                                                                                                                                          |
