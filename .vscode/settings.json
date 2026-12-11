@@ -20,5 +20,7 @@
   "terminal.integrated.env.windows": {
     "PYTHONPATH": "${workspaceFolder}/apps/backend"
   },
-  "python.terminal.useEnvFile": true
+  "python.terminal.useEnvFile": true,
+  "latex-workshop.latex.outDir": "%DIR%/build",
+  "latex-workshop.latex.recipe.default": "lastUsed"
 }

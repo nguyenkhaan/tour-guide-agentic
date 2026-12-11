@@ -1,0 +1,81 @@
+\chapter{Thiết kế hệ thống - Nhân}
+\label{chap:system-design}
+
+\section{Kiến trúc tổng thể}
+% BẮT BUỘC: kiến trúc agent = model + harness. Nguồn: docs/design/architecture.md
+\subsection{Sơ đồ kiến trúc}
+\placeholder
+\subsection{Trách nhiệm của từng lớp}
+\placeholder
+\subsection{Ranh giới tin cậy}
+\placeholder
+
+\section{Các lớp harness}
+\label{sec:harness}
+% Nguồn: apps/backend/src/agentic/*, docs/design/contracts.md
+\subsection{Lớp model: đa nhà cung cấp và structured output}
+\placeholder
+\subsection{Tool registry và tool gateway}
+% Schema, timeout, retry, allowlist, quyền đọc/ghi.
+\placeholder
+\subsection{Skill dạng contract khai báo}
+\placeholder
+\subsection{State, checkpoint và context compaction}
+\placeholder
+\subsection{Memory dài hạn}
+\placeholder
+\subsection{Guardrail và approval gate}
+\placeholder
+\subsection{Trace và audit}
+\placeholder
+\subsection{Eval runner}
+\placeholder
+
+\section{Thiết kế cơ sở dữ liệu}
+% Nguồn: docs/design/database.md, docs/DATABASE.txt
+\subsection{Sơ đồ quan hệ thực thể}
+\placeholder
+\subsection{Các bảng lõi của agent}
+\placeholder
+\subsection{Các bảng ứng dụng}
+\placeholder
+\subsection{Kiểm soát đồng thời và chống lặp}
+\placeholder
+
+\section{Thiết kế API và contract}
+% Nguồn: docs/design/contracts.md, docs/design/application-api-matrix.md, D-17
+\subsection{Quy ước API và định dạng lỗi}
+\placeholder
+\subsection{DTO và OpenAPI}
+\placeholder
+\subsection{Sinh client cho ứng dụng di động}
+\placeholder
+
+\section{Dữ liệu điểm đến và kho tri thức}
+% Nguồn: docs/design/data-and-sources.md, data/destinations/*
+\subsection{Manifest và DestinationRegistry}
+\placeholder
+\subsection{Dữ liệu POI}
+\placeholder
+\subsection{Vùng hạn chế}
+\placeholder
+\subsection{Ma trận di chuyển}
+\placeholder
+\subsection{Kho tri thức song ngữ}
+\placeholder
+
+\section{Xác thực và phân quyền}
+% Nguồn: D-09, D-18, docs/design/safety-and-privacy.md
+\subsection{Xác thực bằng JWT}
+\placeholder
+\subsection{Cô lập theo người dùng và theo điểm đến}
+\placeholder
+
+\section{Thiết kế giao diện ứng dụng di động}
+% Nguồn: docs/design/interface.md, docs/design/screens, apps/mobile/src/features
+\subsection{Cấu trúc điều hướng}
+\placeholder
+\subsection{Các màn hình chính}
+\placeholder
+\subsection{Bản đồ và trạng thái giao diện}
+\placeholder
