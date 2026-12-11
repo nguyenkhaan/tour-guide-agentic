@@ -116,6 +116,20 @@ EXPECTED_COMMUNITY_OPS_OPERATIONS: list[tuple[str, str, str, str | None, str, bo
 ]
 
 
+def _canonical_schema_enums(value):
+    """JSON Schema enum members are unordered; preserve all other contract details."""
+    if isinstance(value, dict):
+        return {
+            key: sorted(item, key=lambda member: json.dumps(member, sort_keys=True))
+            if key == "enum" and isinstance(item, list)
+            else _canonical_schema_enums(item)
+            for key, item in value.items()
+        }
+    if isinstance(value, list):
+        return [_canonical_schema_enums(item) for item in value]
+    return value
+
+
 class CommunityOpsOpenApiContractTests(unittest.TestCase):
     def test_all_endpoints_expose_locked_dtos_security_and_error_envelopes(self) -> None:
         schema = app.openapi()
@@ -215,6 +229,18 @@ class CommunityOpsOpenApiContractTests(unittest.TestCase):
             set(paths["/api/moderation/reviews/{place_review_id}/logs"].keys()), {"get"}
         )
 
+    def test_enum_canonicalization_keeps_real_contract_differences(self) -> None:
+        exported = {"anyOf": [{"enum": ["none", "auto"]}], "title": "Mode"}
+        reordered = {"anyOf": [{"enum": ["auto", "none"]}], "title": "Mode"}
+        changed = {"anyOf": [{"enum": ["auto", "other"]}], "title": "Mode"}
+        self.assertEqual(_canonical_schema_enums(exported), _canonical_schema_enums(reordered))
+        self.assertNotEqual(_canonical_schema_enums(exported), _canonical_schema_enums(changed))
+        self.assertNotEqual(
+            _canonical_schema_enums(exported),
+            _canonical_schema_enums(reordered | {"title": "Other"}),
+        )
+        self.assertEqual(exported["anyOf"][0]["enum"], ["none", "auto"])
+
     def test_mobile_openapi_and_generated_ts_schema_match_backend_contract(self) -> None:
         self.assertTrue(MOBILE_OPENAPI_PATH.is_file(), "apps/mobile/openapi.json missing")
         self.assertTrue(
@@ -222,7 +248,11 @@ class CommunityOpsOpenApiContractTests(unittest.TestCase):
         )
 
         exported_openapi = json.loads(MOBILE_OPENAPI_PATH.read_text(encoding="utf-8"))
-        self.assertEqual(exported_openapi, app.openapi())
+        # Shared Literal schemas may reuse cached enum ordering depending on
+        # import order. Different members or any other schema drift still fail.
+        self.assertEqual(
+            _canonical_schema_enums(exported_openapi), _canonical_schema_enums(app.openapi())
+        )
 
         ts_text = MOBILE_SCHEMA_TS_PATH.read_text(encoding="utf-8")
         unique_paths = {entry[0] for entry in EXPECTED_COMMUNITY_OPS_OPERATIONS}

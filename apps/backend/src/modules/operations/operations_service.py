@@ -6,7 +6,6 @@ import json
 import re
 import sys
 import threading
-import time
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, cast
@@ -578,7 +577,7 @@ class EvalJobManager:
             asyncio.run_coroutine_threadsafe(_save_eval_snapshot(snapshot), loop).result()
 
         try:
-            adapters_mod, contract_mod, metrics_mod, _registry, runner_mod = _load_eval_harness()
+            _adapters, _contract, _metrics, _registry, runner_mod = _load_eval_harness()
             with self._lock:
                 job = self._jobs[job_id]
                 job["status"] = "running"
@@ -588,125 +587,59 @@ class EvalJobManager:
             case_cursor = 0
 
             for spec, cases in execution_plan:
-                adapter = adapters_mod.ADAPTER_FACTORIES[spec.adapter](spec, mode)
-                try:
-                    adapter.preflight()
-                except ValueError:
-                    now_iso = datetime.now(UTC).isoformat()
-                    with self._lock:
-                        job = self._jobs[job_id]
-                        for offset in range(len(cases)):
-                            entry = job["cases"][case_cursor + offset]
-                            entry["status"] = "error"
-                            entry["failures"] = ["preflight_failed"]
-                            entry["finished_at"] = now_iso
-                        self._recompute_aggregates_locked(job)
-                    persist()
-                    case_cursor += len(cases)
-                    suite_results.append(
-                        contract_mod.SuiteResult(
-                            suite_id=spec.suite_id,
-                            uc=spec.uc,
-                            title=spec.title,
-                            status="failed",
-                            reason="preflight_failed",
-                            min_cases=spec.min_cases,
-                            thresholds=spec.thresholds,
-                            threshold_failures=["preflight_failed"],
-                        )
-                    )
-                    continue
+                suite_start = case_cursor
 
-                case_results: list[Any] = []
-                for case in cases:
-                    idx = case_cursor
-                    case_cursor += 1
-                    case_id = case["case_id"]
-                    case_start_iso = datetime.now(UTC).isoformat()
+                def on_case_start(case: dict[str, Any]) -> None:
+                    nonlocal case_cursor
                     with self._lock:
                         job = self._jobs[job_id]
                         job["current_suite_id"] = spec.suite_id
-                        job["current_case_id"] = case_id
-                        job["cases"][idx]["status"] = "running"
-                        job["cases"][idx]["started_at"] = case_start_iso
+                        job["current_case_id"] = case["case_id"]
+                        entry = job["cases"][case_cursor]
+                        entry["status"] = "running"
+                        entry["started_at"] = datetime.now(UTC).isoformat()
+                    case_cursor += 1
                     persist()
 
-                    started_perf = time.perf_counter()
-                    try:
-                        execution = adapter.run_case(case)
-                        gold = adapter.load_gold(case_id)
-                        failures, scores = adapter.score_case(case, execution, gold)
-                        case_result = contract_mod.CaseResult(
-                            case_id=case_id,
-                            destination_id=case.get("destination_id"),
-                            status="fail" if failures else "pass",
-                            failures=failures,
-                            latency_ms=execution.latency_ms,
-                            run_id=execution.run_id,
-                            execution_kind=execution.execution_kind,
-                            trace_event_count=execution.trace_event_count,
-                            tokens=execution.tokens,
-                            cost_usd=execution.cost_usd,
-                            error=execution.error,
-                            scores=scores,
-                        )
-                    except Exception as error:  # noqa: BLE001
-                        case_result = contract_mod.CaseResult(
-                            case_id=case_id,
-                            destination_id=case.get("destination_id"),
-                            status="error",
-                            failures=[f"exception:{type(error).__name__}"],
-                            latency_ms=round((time.perf_counter() - started_perf) * 1000, 3),
-                            error=type(error).__name__,
-                        )
-
-                    case_results.append(case_result)
+                def on_case_result(result: Any) -> None:
                     with self._lock:
                         job = self._jobs[job_id]
-                        entry = job["cases"][idx]
-                        entry["status"] = case_result.status
-                        entry["tokens"] = case_result.tokens
-                        entry["cost_usd"] = case_result.cost_usd
-                        entry["latency_ms"] = case_result.latency_ms
-                        entry["run_id"] = case_result.run_id
-                        entry["failures"] = list(case_result.failures)
+                        entry = job["cases"][case_cursor - 1]
+                        entry["status"] = result.status
+                        entry["tokens"] = result.tokens
+                        entry["cost_usd"] = result.cost_usd
+                        entry["latency_ms"] = result.latency_ms
+                        entry["run_id"] = result.run_id
+                        entry["failures"] = list(result.failures)
                         entry["finished_at"] = datetime.now(UTC).isoformat()
                         self._recompute_aggregates_locked(job)
                     persist()
 
+                # The same runner as the CLI owns initialization, gold access,
+                # scoring, exceptions, UC-specific gates and suite aggregation.
+                result = runner_mod.run_suite(
+                    spec,
+                    mode,
+                    case_ids=[case["case_id"] for case in cases],
+                    on_case_start=on_case_start,
+                    on_case_result=on_case_result,
+                )
+                if not result.cases:
+                    # Preflight/not-ready failures occur before progress callbacks.
+                    with self._lock:
+                        job = self._jobs[job_id]
+                        for offset in range(len(cases)):
+                            entry = job["cases"][suite_start + offset]
+                            entry["status"] = "error"
+                            entry["failures"] = list(result.threshold_failures) or [
+                                result.reason or result.status
+                            ]
+                            entry["finished_at"] = datetime.now(UTC).isoformat()
+                        self._recompute_aggregates_locked(job)
+                    case_cursor = suite_start + len(cases)
+                    persist()
                 if should_write_report:
-                    passed = sum(1 for r in case_results if r.status == "pass")
-                    suite_metrics: dict[str, Any] = {
-                        "case_count": len(case_results),
-                        "passed": passed,
-                        "pass_rate": metrics_mod.rate(passed, len(case_results)),
-                        "mean_latency_ms": metrics_mod.mean(r.latency_ms for r in case_results),
-                        "p95_latency_ms": metrics_mod.percentile(
-                            (r.latency_ms for r in case_results), 95
-                        ),
-                        "total_tokens": metrics_mod.total(r.tokens for r in case_results),
-                        "total_cost_usd": metrics_mod.total(r.cost_usd for r in case_results),
-                    }
-                    suite_metrics.update(adapter.summarize(case_results))
-                    threshold_failures = runner_mod._check_thresholds(spec, suite_metrics)
-                    if len(case_results) < spec.min_cases:
-                        threshold_failures.insert(
-                            0, f"Chỉ có {len(case_results)} case, cần ít nhất {spec.min_cases}"
-                        )
-                    suite_results.append(
-                        contract_mod.SuiteResult(
-                            suite_id=spec.suite_id,
-                            uc=spec.uc,
-                            title=spec.title,
-                            status="failed" if threshold_failures else "passed",
-                            reason=None,
-                            min_cases=spec.min_cases,
-                            thresholds=spec.thresholds,
-                            metrics=suite_metrics,
-                            threshold_failures=threshold_failures,
-                            cases=case_results,
-                        )
-                    )
+                    suite_results.append(result)
 
             report_file: str | None = None
             if should_write_report and suite_results:
