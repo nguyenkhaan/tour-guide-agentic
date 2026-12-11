@@ -128,6 +128,7 @@ describe("Planning P1 TourGuideApi extensions and env parity", () => {
       status: "running",
       current_step: "draft_itinerary",
       round: 1,
+      review_round: 0,
       steps: [
         {
           step: "gather_facts",

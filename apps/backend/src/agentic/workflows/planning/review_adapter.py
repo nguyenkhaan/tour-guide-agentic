@@ -1,5 +1,6 @@
 """Adapter that lets the concrete UC-02 planner repair reviewer findings."""
 
+import inspect
 from typing import Any
 
 from src.agentic.memory.contract import UserPreferenceSnapshot
@@ -9,6 +10,7 @@ from src.agentic.workflows.planning.contract import (
     PlannerDraftStop,
     PlanningFacts,
     PlanningResult,
+    ProgressCallback,
 )
 from src.agentic.workflows.planning.graph import PlannerAgent
 from src.agentic.workflows.planning_review.graph import PlanningDraft as ReviewDraft
@@ -30,7 +32,9 @@ class PlannerReviewAdapter:
         must_exclude_poi_ids: tuple[str, ...] = (),
         preserved_days: dict[int, DayPlanDTO] | None = None,
         locked_slots: dict[int, tuple[SlotDTO, ...]] | None = None,
+        progress_callback: ProgressCallback | None = None,
     ) -> None:
+        self._progress_callback = progress_callback
         self._planner, self._profile, self._trip_id = planner, profile, trip_id
         self.latest_result: PlanningResult | None = None
         self._facts: PlanningFacts | None = None
@@ -82,6 +86,8 @@ class PlannerReviewAdapter:
                 extra_kwargs["preserved_days"] = self._preserved_days
             if self._locked_slots:
                 extra_kwargs["locked_slots"] = self._locked_slots
+        if self._progress_callback is not None and _accepts_progress(self._planner):
+            extra_kwargs["progress_callback"] = self._progress_callback
         result = await self._planner.plan(
             self._profile,
             trip_id=self._trip_id,
@@ -99,6 +105,14 @@ class PlannerReviewAdapter:
             trip_profile=self._profile if isinstance(self._profile, TripProfile) else None,
             planner_validation=result.validation,
         )
+
+
+def _accepts_progress(planner: Any) -> bool:
+    params = inspect.signature(planner.plan).parameters.values()
+    return any(
+        param.name == "progress_callback" or param.kind == inspect.Parameter.VAR_KEYWORD
+        for param in params
+    )
 
 
 def _to_planner_draft(draft: ReviewDraft) -> PlannerDraft:

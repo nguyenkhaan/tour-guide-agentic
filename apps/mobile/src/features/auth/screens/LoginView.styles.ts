@@ -3,7 +3,6 @@ import { StyleSheet } from "react-native";
 import { tokens } from "../../../theme/tokens";
 
 export const styles = StyleSheet.create({
-  appleLogo: { tintColor: tokens.color.white },
   backgroundImage: {
     bottom: 0,
     height: "100%",
@@ -52,22 +51,13 @@ export const styles = StyleSheet.create({
     paddingTop: 10,
     width: "100%"
   },
-  dividerLine: {
-    backgroundColor: tokens.color.glassDivider,
-    flex: 1,
-    height: 1
-  },
-  dividerRow: {
-    alignItems: "center",
-    flexDirection: "row",
-    gap: 10,
-    marginBottom: 12,
-    marginTop: 14
-  },
-  dividerText: {
-    color: "rgba(255,255,255,0.8)",
+  demoAccountText: {
+    color: "rgba(255,255,255,0.85)",
     fontFamily: tokens.font.regular,
-    fontSize: 12
+    fontSize: 12,
+    lineHeight: 18,
+    marginTop: 14,
+    textAlign: "center"
   },
   errorBanner: {
     backgroundColor: "rgba(168,48,48,0.88)",
@@ -156,27 +146,6 @@ export const styles = StyleSheet.create({
   },
   scrollContent: {
     flexGrow: 1
-  },
-  socialButton: {
-    alignItems: "center",
-    borderRadius: tokens.radius.pill,
-    height: 48,
-    justifyContent: "center",
-    width: "100%"
-  },
-  socialLogo: {
-    height: 20,
-    width: 20
-  },
-  socialPress: {
-    flex: 1
-  },
-  socialPressed: {
-    opacity: 0.85
-  },
-  socialRow: {
-    flexDirection: "row",
-    gap: 10
   },
   successBanner: {
     backgroundColor: tokens.color.greenSoft,

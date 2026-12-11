@@ -17,6 +17,7 @@ from src.modules.conversation.conversation_dto import (
     CreateTripAssistantSessionRequest,
     MessagePageResponse,
     MessageResponse,
+    SessionPlanStateResponse,
     TripAssistantMessageRequest,
     TripAssistantMessageResponse,
     UpdateAgentSessionRequest,
@@ -138,6 +139,19 @@ async def list_session_messages(
     return await service.list_messages(
         agent_session_id, current_user.user_id, limit=limit, cursor=cursor
     )
+
+
+@router.get(
+    "/{agent_session_id}/plan-state",
+    response_model=SessionPlanStateResponse,
+    responses=ERROR_RESPONSES,
+)
+async def get_session_plan_state(
+    agent_session_id: UUID,
+    current_user: CurrentUser,
+    service: Annotated[ConversationService, Depends(get_conversation_service)],
+) -> SessionPlanStateResponse:
+    return await service.get_session_plan_state(agent_session_id, current_user.user_id)
 
 
 trip_router = APIRouter(prefix="/api/trips", tags=["trip-assistant"])

@@ -6,6 +6,7 @@ export const styles = StyleSheet.create({
   fill: { flex: 1, minHeight: 0 },
   chatLayout: { flex: 1, minHeight: 0, paddingHorizontal: 20, paddingTop: 10, width: "100%", maxWidth: 1000, alignSelf: "center" },
   transcript: { gap: 12, paddingBottom: 16, paddingTop: 16 },
+  transcriptSection: { gap: 12 },
   assistantTurn: { gap: 12 },
   proposalActions: { flexDirection: "row", alignItems: "center", gap: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: tokens.color.line, marginTop: 6, paddingTop: 4 },
   headerActions: { flexDirection: "row", gap: 6 },

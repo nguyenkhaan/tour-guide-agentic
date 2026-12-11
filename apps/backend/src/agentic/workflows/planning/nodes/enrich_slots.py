@@ -1,5 +1,7 @@
 # Biến draft thành ItineraryDTO: dữ kiện POI từ dữ liệu, chặng di chuyển từ get_travel_time.
-from datetime import timedelta
+import asyncio
+from dataclasses import dataclass
+from datetime import date, time, timedelta
 from typing import Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -23,7 +25,14 @@ from src.agentic.workflows.planning.nodes.gather_facts import trip_dates
 from src.agentic.workflows.planning.nodes.tool_call import invoke_tool
 from src.services.destination_registry import DestinationRegistry
 from src.services.poi_pricing import quote_ticket_price
-from src.shared.itinerary_dto import DayPlanDTO, DayWeatherDTO, ItineraryDTO, SlotDTO, TravelMode
+from src.shared.itinerary_dto import (
+    DayPlanDTO,
+    DayWeatherDTO,
+    ItineraryDTO,
+    SlotDTO,
+    SlotRole,
+    TravelMode,
+)
 from src.shared.trip_profile_dto import TripProfile
 
 NODE_NAME = "enrich_slots"
@@ -43,6 +52,25 @@ def _cost(poi: PoiSummary, profile: TripProfile) -> tuple[int | None, bool]:
 
 
 ROUTING_OUTAGE_CODES = frozenset({"timeout", "unavailable", "permission_denied"})
+# Legs are independent, so they are fetched together; a small bound keeps provider rate limits safe.
+ROUTING_CONCURRENCY = 4
+
+
+@dataclass(frozen=True, slots=True)
+class _AcceptedStop:
+    poi: PoiSummary
+    start_time: time
+    end_time: time
+    role: SlotRole | None
+    note: str | None
+    locked_match: SlotDTO | None
+
+
+@dataclass(frozen=True, slots=True)
+class _AcceptedDay:
+    day_number: int
+    day_date: date
+    stops: tuple[_AcceptedStop, ...]
 
 
 def create_enrich_slots_node(
@@ -101,6 +129,7 @@ def create_enrich_slots_node(
         must_exclude = set(state.get("must_exclude_poi_ids") or ())
         locked_by_day = state.get("locked_slots") or {}
         seen_days: set[int] = set()
+        accepted_days: list[_AcceptedDay] = []
         for draft_day in sorted(draft.days, key=lambda item: item.day_number):
             if draft_day.day_number in preserved_day_numbers:
                 continue
@@ -113,8 +142,7 @@ def create_enrich_slots_node(
                 )
                 continue
             seen_days.add(draft_day.day_number)
-            slots: list[SlotDTO] = []
-            previous: PoiSummary | None = None
+            accepted: list[_AcceptedStop] = []
             day_date = dates[0] + timedelta(days=draft_day.day_number - 1)
             day_locked = {
                 (slot.poi_id, slot.start_time, slot.end_time): slot
@@ -164,11 +192,35 @@ def create_enrich_slots_node(
                         f"{DAY_START:%H:%M}-{DAY_END:%H:%M}"
                     )
                     continue
-                travel = (
-                    None
-                    if previous is None
-                    else await leg(previous, poi, mode, state.get("skill_event_id"))
+                accepted.append(
+                    _AcceptedStop(poi, start_time, end_time, stop.role, stop.note, locked_match)
                 )
+            accepted_days.append(_AcceptedDay(draft_day.day_number, day_date, tuple(accepted)))
+
+        # Fetch every distinct leg at once instead of one blocking call per leg.
+        pairs: dict[tuple[str, str], tuple[PoiSummary, PoiSummary]] = {}
+        for accepted_day in accepted_days:
+            for before, after in zip(accepted_day.stops, accepted_day.stops[1:], strict=False):
+                pairs.setdefault((before.poi.poi_id, after.poi.poi_id), (before.poi, after.poi))
+        limiter = asyncio.Semaphore(ROUTING_CONCURRENCY)
+        parent_event_id = state.get("skill_event_id")
+
+        async def bounded_leg(
+            pair: tuple[PoiSummary, PoiSummary],
+        ) -> TravelTimeOutput | None:
+            async with limiter:
+                return await leg(pair[0], pair[1], mode, parent_event_id)
+
+        fetched = await asyncio.gather(*(bounded_leg(pair) for pair in pairs.values()))
+        travel_by_pair = dict(zip(pairs, fetched, strict=True))
+
+        for accepted_day in accepted_days:
+            slots: list[SlotDTO] = []
+            previous: PoiSummary | None = None
+            for accepted_stop in accepted_day.stops:
+                poi = accepted_stop.poi
+                locked_match = accepted_stop.locked_match
+                travel = None if previous is None else travel_by_pair[(previous.poi_id, poi.poi_id)]
                 cost, cost_known = _cost(poi, profile)
                 raw_hours = opening_hours_by_poi.get(poi.poi_id)
                 hours_value: str | None
@@ -186,14 +238,16 @@ def create_enrich_slots_node(
                         slot_id=(
                             locked_match.slot_id
                             if locked_match is not None
-                            else f"d{draft_day.day_number}-s{len(slots) + 1}"
+                            else f"d{accepted_day.day_number}-s{len(slots) + 1}"
                         ),
                         poi_id=poi.poi_id,
-                        slot_role=locked_match.slot_role if locked_match is not None else stop.role,
+                        slot_role=locked_match.slot_role
+                        if locked_match is not None
+                        else accepted_stop.role,
                         poi_name=poi.name_vi,
                         destination_id=poi.destination_id,
-                        start_time=start_time,
-                        end_time=end_time,
+                        start_time=accepted_stop.start_time,
+                        end_time=accepted_stop.end_time,
                         travel_minutes_from_prev=(
                             0
                             if previous is None
@@ -219,10 +273,11 @@ def create_enrich_slots_node(
                         is_outdoor=bool(set(poi.tags) & OUTDOOR_TAGS),
                         opening_hours=hours_value,
                         opening_hours_status=hours_status,
-                        note=stop.note,
+                        note=accepted_stop.note,
                     )
                 )
                 previous = poi
+            day_date = accepted_day.day_date
             day_weather: DayWeatherDTO | None = daily_weather.get(day_date)
             if day_weather is None:
                 forecast = raw_weather.get(day_date)
@@ -231,12 +286,12 @@ def create_enrich_slots_node(
                     if forecast is not None
                     else unavailable_weather_day(day_date)
                 )
-            for locked_slot in locked_by_day.get(draft_day.day_number, ()):
+            for locked_slot in locked_by_day.get(accepted_day.day_number, ()):
                 if not any(s.slot_id == locked_slot.slot_id for s in slots):
                     slots.append(locked_slot)
             slots.sort(key=lambda item: (item.start_time, item.end_time))
-            days_by_number[draft_day.day_number] = DayPlanDTO(
-                day_number=draft_day.day_number,
+            days_by_number[accepted_day.day_number] = DayPlanDTO(
+                day_number=accepted_day.day_number,
                 date=day_date,
                 slots=tuple(slots),
                 weather=day_weather,

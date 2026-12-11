@@ -326,3 +326,58 @@ class PlanningReviewOrchestrationTests(unittest.IsolatedAsyncioTestCase):
         )
 
         self.assertIn("setting: indoor", planner.feedback[0])
+
+    async def test_reports_review_and_revision_progress_in_order(self) -> None:
+        events: list[tuple[str, int]] = []
+
+        async def progress(phase: str, review_round: int) -> None:
+            events.append((phase, review_round))
+
+        await PlanningReviewAgent(
+            _Planner(), _Reviewer(), _Validator(), progress_callback=progress
+        ).coordinate(_draft("slot-1"))
+
+        self.assertEqual(
+            events,
+            [
+                ("review_started", 1),
+                ("review_finished", 1),
+                ("revision_started", 1),
+                ("review_started", 2),
+                ("review_finished", 2),
+            ],
+        )
+
+    async def test_reviewer_repair_forwards_planner_progress_when_supported(self) -> None:
+        draft = _draft("slot-1")
+        planning = PlanningResult(
+            itinerary=draft.itinerary,
+            validation=_validation(),
+            planner_rounds=1,
+            weather_status={},
+            skill_version="1.1.0",
+        )
+
+        class _ProgressPlanner(_SnapshotPlanner):
+            async def plan(self, _profile, *, progress_callback=None, **kwargs):
+                self.progress_callback = progress_callback
+                return self.result
+
+        def callback(_event) -> None:
+            return None
+
+        supported = _ProgressPlanner(planning)
+        adapter = PlannerReviewAdapter(supported, object(), uuid4(), progress_callback=callback)
+        adapter.initial(planning)
+        await adapter.revise_for_review_findings(
+            draft, (_report("budget_checker", "request_changes"),), next_review_round=2
+        )
+        self.assertIs(supported.progress_callback, callback)
+
+        legacy = _SnapshotPlanner(planning)
+        adapter = PlannerReviewAdapter(legacy, object(), uuid4(), progress_callback=callback)
+        adapter.initial(planning)
+        await adapter.revise_for_review_findings(
+            draft, (_report("budget_checker", "request_changes"),), next_review_round=2
+        )
+        self.assertEqual(len(legacy.facts), 1)

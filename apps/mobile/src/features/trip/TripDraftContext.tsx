@@ -1,4 +1,4 @@
-import { createContext, useContext, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 
 import type { ItineraryResponse, TripProfileResponse, TripSuggestionsResponse } from "../../api/client/tourGuideApi";
 import type { components } from "../../api/generated/schema";
@@ -89,7 +89,7 @@ function resizeAges(ages: (number | null)[], children: number): (number | null)[
 
 export function TripDraftProvider({ children, initialDraft }: { children: ReactNode; initialDraft?: TripDraft }) {
   const { api, invalidateTripOnlyMemory } = useAuth();
-  const memorySuggestion = useMemorySuggestion();
+  const { offer: offerMemorySuggestion, reset: resetMemorySuggestion, dialog: memorySuggestionDialog } = useMemorySuggestion();
   const [draft, setDraft] = useState<TripDraft>(initialDraft ?? emptyDraft);
   const result = draft.trip;
   const [busy, setBusy] = useState(false);
@@ -100,7 +100,7 @@ export function TripDraftProvider({ children, initialDraft }: { children: ReactN
   const sessionId = useRef<string | null>(null);
   const locked = useRef(false);
   const lastAction = useRef<"draft" | "answer">("draft");
-  const submit = async (action: "draft" | "answer"): Promise<boolean> => {
+  const submit = useCallback(async (action: "draft" | "answer"): Promise<boolean> => {
     if (locked.current || error?.kind === "conflict") return false;
     locked.current = true;
     lastAction.current = action;
@@ -138,7 +138,7 @@ export function TripDraftProvider({ children, initialDraft }: { children: ReactN
       const { memory_suggestion, ...trip } = response;
       if (result && JSON.stringify(result.profile) !== JSON.stringify(trip.profile)) invalidateTripOnlyMemory(result.trip_id);
       setDraft((current) => ({ ...current, trip, itinerary: null }));
-      memorySuggestion.offer(memory_suggestion);
+      offerMemorySuggestion(memory_suggestion);
       if (submittedRevision === revision.current) setDirty(false);
       if (action === "answer") setDraft((current) => current.additionalAnswer === draft.additionalAnswer ? { ...current, additionalAnswer: "", clarificationAnswers: {} } : current);
       return true;
@@ -149,26 +149,77 @@ export function TripDraftProvider({ children, initialDraft }: { children: ReactN
       locked.current = false;
       setBusy(false);
     }
-  };
-  const value: TripDraftContextValue = {
-      draft,
-      result, busy, dirty, error,
-      submitDraft: () => submit("draft"),
-      submitAnswer: () => submit("answer"),
-      retryRequest: () => submit(lastAction.current),
-      resetForDestination: (destination) => { generation.current += 1; revision.current += 1; memorySuggestion.reset(); setDirty(true); setDraft({ ...emptyDraft, destination }); setError(null); sessionId.current = null; },
-      applyProfileDefaults: (destination, defaults) => {
-        memorySuggestion.reset();
-        generation.current += 1; revision.current += 1; setDirty(true); setError(null); sessionId.current = null;
-        setDraft({ ...emptyDraft, destination, ...defaults, interests: [...defaults.interests], customInterests: [...defaults.customInterests], childAges: resizeAges(defaults.childAges, defaults.children) });
-      },
-      updateDraft: (update) => {
-        if (Object.keys(update).some((key) => !["additionalAnswer", "clarificationAnswers", "tripSuggestions", "selectedSuggestionIds", "trip", "submittedRequest", "itinerary", "planningTripId", "planningMemorySelection"].includes(key))) { revision.current += 1; setDirty(true); }
-        if (update.trip) setDirty(false);
-        setDraft((current) => { const next = { ...current, ...update }; return { ...next, childAges: resizeAges(next.childAges, next.children) }; });
-      }
-  };
-  return <TripDraftContext.Provider value={value}>{children}{memorySuggestion.dialog}</TripDraftContext.Provider>;
+  }, [api, draft, error?.kind, invalidateTripOnlyMemory, offerMemorySuggestion, result]);
+
+  const submitDraft = useCallback(() => submit("draft"), [submit]);
+  const submitAnswer = useCallback(() => submit("answer"), [submit]);
+  const retryRequest = useCallback(() => submit(lastAction.current), [submit]);
+
+  const resetForDestination = useCallback((destination: DestinationSummary) => {
+    generation.current += 1;
+    revision.current += 1;
+    resetMemorySuggestion();
+    setDirty(true);
+    setDraft({ ...emptyDraft, destination });
+    setError(null);
+    sessionId.current = null;
+  }, [resetMemorySuggestion]);
+
+  const applyProfileDefaults = useCallback((destination: DestinationSummary, defaults: ProfileTravelDefaults) => {
+    resetMemorySuggestion();
+    generation.current += 1;
+    revision.current += 1;
+    setDirty(true);
+    setError(null);
+    sessionId.current = null;
+    setDraft({
+      ...emptyDraft,
+      destination,
+      ...defaults,
+      interests: [...defaults.interests],
+      customInterests: [...defaults.customInterests],
+      childAges: resizeAges(defaults.childAges, defaults.children)
+    });
+  }, [resetMemorySuggestion]);
+
+  const updateDraft = useCallback((update: Partial<Omit<TripDraft, "destination">>) => {
+    if (Object.keys(update).some((key) => !["additionalAnswer", "clarificationAnswers", "tripSuggestions", "selectedSuggestionIds", "trip", "submittedRequest", "itinerary", "planningTripId", "planningMemorySelection"].includes(key))) {
+      revision.current += 1;
+      setDirty(true);
+    }
+    if (update.trip) setDirty(false);
+    setDraft((current) => {
+      const next = { ...current, ...update };
+      return { ...next, childAges: resizeAges(next.childAges, next.children) };
+    });
+  }, []);
+
+  const value = useMemo<TripDraftContextValue>(() => ({
+    draft,
+    result,
+    busy,
+    dirty,
+    error,
+    submitDraft,
+    submitAnswer,
+    retryRequest,
+    resetForDestination,
+    applyProfileDefaults,
+    updateDraft
+  }), [
+    draft,
+    result,
+    busy,
+    dirty,
+    error,
+    submitDraft,
+    submitAnswer,
+    retryRequest,
+    resetForDestination,
+    applyProfileDefaults,
+    updateDraft
+  ]);
+  return <TripDraftContext.Provider value={value}>{children}{memorySuggestionDialog}</TripDraftContext.Provider>;
 }
 
 export function useTripDraft(): TripDraftContextValue {

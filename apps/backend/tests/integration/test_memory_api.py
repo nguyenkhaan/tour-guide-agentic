@@ -421,7 +421,7 @@ class MemoryIntegrationTests(IsolatedSupabaseIntegrationTestCase):
                 model_name="synthetic",
             )
 
-        def review_factory(runtime, adapter):
+        def review_factory(runtime, adapter, **_kwargs):
             async def coordinate(draft):
                 return PlanningReviewResult(
                     draft=draft,

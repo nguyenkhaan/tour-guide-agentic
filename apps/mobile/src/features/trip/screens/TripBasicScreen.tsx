@@ -158,7 +158,11 @@ export function TripBasicScreen({ navigation }: Props) {
   }, [api]);
 
   const totalTravelers = draft.adults + draft.children;
+  const today = startOfToday();
+  const startDateError = validateStartDate(draft.startDate, today);
   const dateError = validateDates(draft.startDate, draft.endDate);
+  const startDay = parseDayMonthYear(draft.startDate);
+  const endMinDate = startDay && startDay > today ? startDay : today;
   const agesReady = childAgesComplete(draft.childAges);
 
   const currentDefaults = useMemo(() => extractDefaultsFromDraft(draft), [draft]);
@@ -263,7 +267,7 @@ export function TripBasicScreen({ navigation }: Props) {
     }
   };
 
-  const canSubmit = !dateError && Boolean(draft.startDate) && Boolean(draft.endDate) && agesReady;
+  const canSubmit = !startDateError && !dateError && Boolean(draft.startDate) && Boolean(draft.endDate) && agesReady;
 
   return (
     <AppScreen footer={<BottomNavigator activeTab="plan" onSelect={(tab) => navigateFooterTab(navigation, tab, "plan")} />}>
@@ -315,13 +319,14 @@ export function TripBasicScreen({ navigation }: Props) {
           <View style={styles.dateInput}>
             <View style={styles.fieldContent}>
               <TextField
+                error={startDateError}
                 label="Ngày khởi hành"
                 onChangeText={(startDate) => updateDraft({ startDate })}
                 placeholder="DD/MM/YYYY"
                 value={draft.startDate}
               />
             </View>
-            <CalendarView label="ngày khởi hành" onSelect={(startDate) => updateDraft({ startDate })} value={draft.startDate} />
+            <CalendarView label="ngày khởi hành" minDate={today} onSelect={(startDate) => updateDraft({ startDate })} value={draft.startDate} />
           </View>
           <View style={styles.dateInput}>
             <View style={styles.fieldContent}>
@@ -333,7 +338,7 @@ export function TripBasicScreen({ navigation }: Props) {
                 value={draft.endDate}
               />
             </View>
-            <CalendarView label="ngày kết thúc" onSelect={(endDate) => updateDraft({ endDate })} value={draft.endDate} />
+            <CalendarView label="ngày kết thúc" minDate={endMinDate} onSelect={(endDate) => updateDraft({ endDate })} value={draft.endDate} />
           </View>
         </View>
 
@@ -551,6 +556,25 @@ export function TripBasicScreen({ navigation }: Props) {
       </View>
     </AppScreen>
   );
+}
+
+function startOfToday(): Date {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+}
+
+/** Local calendar day for a valid `DD/MM/YYYY` string, otherwise null. */
+function parseDayMonthYear(value: string): Date | null {
+  const [day, month, year] = value.split("/").map(Number);
+  if (!day || !month || !year) return null;
+  const parsed = new Date(year, month - 1, day);
+  return parsed.getFullYear() === year && parsed.getMonth() === month - 1 && parsed.getDate() === day ? parsed : null;
+}
+
+function validateStartDate(start: string, today: Date): string | undefined {
+  const startDay = parseDayMonthYear(start);
+  if (startDay && startDay < today) return "Ngày khởi hành không được trước hôm nay";
+  return undefined;
 }
 
 function validateDates(start: string, end: string): string | undefined {

@@ -23,7 +23,7 @@ from src.agentic.runtime.dependencies import create_agent_runtime
 from src.agentic.tools.get_poi.tool import GetPoiTool
 from src.agentic.tools.shared.contract import ToolError
 from src.agentic.tools.shared.privacy import sanitize_replan_feedback
-from src.agentic.trace.database_sink import DatabaseTraceSink
+from src.agentic.trace.database_sink import DatabaseTraceSink, write_trace_events
 from src.agentic.trace.event_recorder import TraceRecorder
 from src.agentic.trace.events import TraceEvent
 from src.agentic.workflows.intake.nodes.validate_profile import (
@@ -40,6 +40,7 @@ from src.agentic.workflows.planning.graph import create_planner_agent
 from src.agentic.workflows.planning.review_adapter import PlannerReviewAdapter
 from src.agentic.workflows.planning_review.graph import (
     PlanningReviewResult,
+    ReviewProgressPhase,
     create_planning_review_agent,
 )
 from src.agentic.workflows.trip.contract import TripWorkflowDeps
@@ -91,9 +92,19 @@ _RUN_STEP_ORDER: tuple[RunStepName, ...] = (
     "draft_itinerary",
     "enrich_slots",
     "validate_draft",
+    "review_draft",
+)
+_REVISION_RESET_STEPS: tuple[RunStepName, ...] = (
+    "draft_itinerary",
+    "enrich_slots",
+    "validate_draft",
+    "review_draft",
 )
 _RUN_STEP_MAP: dict[str, RunStepName] = {step: step for step in _RUN_STEP_ORDER}
 _MAX_COMPLETED_RUNS = 200
+_MAX_ACTIVE_RUNS_PER_USER = 2
+_MAX_ACTIVE_RUNS_TOTAL = 32
+RUN_IN_PROGRESS_DETAIL = "An itinerary run is already in progress for this trip"
 
 
 def _planning_memory_label(item: UserPreferenceMemoryItem, poi_names: dict[str, str]) -> str:
@@ -133,6 +144,7 @@ class _ItineraryRunRecord:
     status: ItineraryRunState = "running"
     current_step: RunStepName | None = "gather_facts"
     round: int = 0
+    review_round: int = 0
     steps: dict[RunStepName, ItineraryRunStepStatus] = field(default_factory=dict)
     result: ItineraryResponse | None = None
     error_detail: str | None = None
@@ -184,8 +196,42 @@ class _ItineraryRunRecord:
         )
         self.updated_at = now
 
+    def apply_review_progress(self, phase: ReviewProgressPhase, review_round: int) -> None:
+        if self.status != "running":
+            return
+        now = datetime.now(UTC)
+        self.review_round = review_round
+        if phase == "revision_started":
+            # The planner re-runs to address reviewer findings; facts are reused.
+            for step in _REVISION_RESET_STEPS:
+                self.steps[step] = ItineraryRunStepStatus(
+                    step=step, status="pending", round=review_round, updated_at=now
+                )
+            self.current_step = "draft_itinerary"
+        else:
+            # Keep review_draft running on review_finished until DB persistence finishes
+            # in mark_completed so the UI never displays all 5 steps completed while waiting.
+            self.current_step = "review_draft"
+            self.steps["review_draft"] = ItineraryRunStepStatus(
+                step="review_draft",
+                status="running",
+                round=review_round,
+                updated_at=now,
+            )
+        self.updated_at = now
+
+    def is_active(self) -> bool:
+        return self.status == "running" and not (self.task is not None and self.task.done())
+
     def mark_completed(self, result: ItineraryResponse) -> None:
         now = datetime.now(UTC)
+        if self.review_round > 0 or self.steps["review_draft"].status == "running":
+            self.steps["review_draft"] = ItineraryRunStepStatus(
+                step="review_draft",
+                status="completed",
+                round=self.review_round or self.round,
+                updated_at=now,
+            )
         self.status = "completed"
         self.result = result
         self.error_detail = None
@@ -216,6 +262,7 @@ class _ItineraryRunRecord:
             status=self.status,
             current_step=self.current_step,
             round=self.round,
+            review_round=self.review_round,
             steps=tuple(self.steps[step] for step in _RUN_STEP_ORDER),
             result=self.result,
             error_detail=self.error_detail,
@@ -227,7 +274,22 @@ class ItineraryRunStore:
     def __init__(self) -> None:
         self._runs: dict[uuid.UUID, _ItineraryRunRecord] = {}
 
+    def ensure_can_start(self, user_id: str, trip_id: uuid.UUID) -> None:
+        active = [run for run in self._runs.values() if run.is_active()]
+        if any(run.user_id == user_id and run.trip_id == trip_id for run in active):
+            raise HTTPException(http_status.HTTP_409_CONFLICT, RUN_IN_PROGRESS_DETAIL)
+        if (
+            sum(run.user_id == user_id for run in active) >= _MAX_ACTIVE_RUNS_PER_USER
+            or len(active) >= _MAX_ACTIVE_RUNS_TOTAL
+        ):
+            raise HTTPException(
+                http_status.HTTP_503_SERVICE_UNAVAILABLE,
+                "Itinerary planning capacity is temporarily unavailable",
+            )
+
     def register(self, record: _ItineraryRunRecord) -> None:
+        # Re-check with no await before the insert so concurrent starts cannot both pass.
+        self.ensure_can_start(record.user_id, record.trip_id)
         self._evict_finished_if_needed()
         self._runs[record.run_id] = record
 
@@ -1076,6 +1138,8 @@ class TripPlanningService:
         destination_id, trip_state, version = await self._validate_plan_preconditions(
             user_id, trip_id, body.expected_version
         )
+        # Fail fast, before memory reads or the clarification write below touch the trip.
+        self._run_store.ensure_can_start(user_id, trip_id)
         profile = trip_state.profile
         assert profile is not None
         context = AuthenticatedRunContext(
@@ -1164,6 +1228,7 @@ class TripPlanningService:
             body.expected_version,
             allow_completed_slots=allow_completed,
         )
+        self._run_store.ensure_can_start(user_id, trip_id)
         replan_ctx = await self._prepare_replan_context(destination_id, trip_state, body)
         profile = replan_ctx.profile
         trip_state = trip_state.model_copy(update={"profile": profile})
@@ -1247,6 +1312,9 @@ class TripPlanningService:
         async def on_progress(event: ItineraryProgressEvent) -> None:
             record.apply_progress(event)
 
+        async def on_review_progress(phase: ReviewProgressPhase, review_round: int) -> None:
+            record.apply_review_progress(phase, review_round)
+
         try:
             params = inspect.signature(planner.plan).parameters
             has_var_kw = any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values())
@@ -1284,8 +1352,11 @@ class TripPlanningService:
                     if replan_ctx
                     else None,
                     locked_slots=replan_ctx.sanitized_locked_slots or None if replan_ctx else None,
+                    progress_callback=on_progress,
                 )
-                review = await create_planning_review_agent(runtime, review_adapter).coordinate(
+                review = await create_planning_review_agent(
+                    runtime, review_adapter, progress_callback=on_review_progress
+                ).coordinate(
                     review_adapter.initial(
                         planning,
                         preference_feedback=replan_ctx.replan_feedback if replan_ctx else None,
@@ -1496,8 +1567,7 @@ class TripPlanningService:
             if not preserve_transaction:
                 await session.rollback()
             sink = DatabaseTraceSink(session=session, authenticated_subject=user_id)
-            for event in events:
-                await sink(event)
+            await write_trace_events(sink, events)
             self._check_session_constraints(session_preferences)
             await (commit or session.commit)()
         except Exception:

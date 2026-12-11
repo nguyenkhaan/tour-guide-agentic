@@ -179,6 +179,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/agent-sessions/{agent_session_id}/plan-state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Session Plan State */
+        get: operations["get_session_plan_state_api_agent_sessions__agent_session_id__plan_state_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/login": {
         parameters: {
             query?: never;
@@ -3211,12 +3228,17 @@ export interface components {
              */
             clarification_questions: components["schemas"]["ClarificationQuestion"][];
             /** Current Step */
-            current_step?: ("gather_facts" | "draft_itinerary" | "enrich_slots" | "validate_draft") | null;
+            current_step?: ("gather_facts" | "draft_itinerary" | "enrich_slots" | "validate_draft" | "review_draft") | null;
             /** Destination Id */
             destination_id: string;
             /** Error Detail */
             error_detail?: string | null;
             result?: components["schemas"]["ItineraryResponse"] | null;
+            /**
+             * Review Round
+             * @default 0
+             */
+            review_round: number;
             /**
              * Round
              * @default 1
@@ -3260,7 +3282,7 @@ export interface components {
              * Step
              * @enum {string}
              */
-            step: "gather_facts" | "draft_itinerary" | "enrich_slots" | "validate_draft";
+            step: "gather_facts" | "draft_itinerary" | "enrich_slots" | "validate_draft" | "review_draft";
             /**
              * Updated At
              * Format: date-time
@@ -3489,6 +3511,8 @@ export interface components {
             has_more: boolean;
             /** Items */
             items?: components["schemas"]["MessageResponse"][];
+            /** Last Cursor */
+            last_cursor?: string | null;
             /** Next Cursor */
             next_cursor?: string | null;
         };
@@ -4439,6 +4463,32 @@ export interface components {
              * Format: uuid
              */
             trip_id: string;
+        };
+        /** SessionCreatedPlansItem */
+        SessionCreatedPlansItem: {
+            /** Created Plans */
+            created_plans?: components["schemas"]["PlanBoardCardDTO"][];
+            /**
+             * Message Id
+             * Format: uuid
+             */
+            message_id: string;
+        };
+        /** SessionPlanStateResponse */
+        SessionPlanStateResponse: {
+            /** Created Plans */
+            created_plans?: components["schemas"]["SessionCreatedPlansItem"][];
+            /** Proposals */
+            proposals?: components["schemas"]["SessionProposalStateItem"][];
+        };
+        /** SessionProposalStateItem */
+        SessionProposalStateItem: {
+            /**
+             * Message Id
+             * Format: uuid
+             */
+            message_id: string;
+            plan_proposal: components["schemas"]["PlanProposalDTO"];
         };
         /** SessionResponse */
         SessionResponse: {
@@ -6366,6 +6416,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MessageResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_session_plan_state_api_agent_sessions__agent_session_id__plan_state_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agent_session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionPlanStateResponse"];
                 };
             };
             /** @description Unauthorized */

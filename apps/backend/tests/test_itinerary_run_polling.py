@@ -207,7 +207,41 @@ class _FakeTravelTool:
         )
 
 
-def _build_test_planner(outputs: list[PlannerDraft]) -> Any:
+class _ConcurrencyTravelTool:
+    """Counts calls per leg and the peak number of legs fetched at the same time."""
+
+    def __init__(self) -> None:
+        self.calls: dict[tuple[str, str], int] = {}
+        self.in_flight = 0
+        self.max_in_flight = 0
+
+    @staticmethod
+    def minutes(from_poi_id: str, to_poi_id: str) -> int:
+        return 5 + (int(from_poi_id[-3:]) * 7 + int(to_poi_id[-3:])) % 40
+
+    async def __call__(self, request: TravelTimeRequest) -> TravelTimeOutput:
+        key = (request.from_poi_id, request.to_poi_id)
+        self.calls[key] = self.calls.get(key, 0) + 1
+        self.in_flight += 1
+        self.max_in_flight = max(self.max_in_flight, self.in_flight)
+        try:
+            await asyncio.sleep(0.01)
+        finally:
+            self.in_flight -= 1
+        return TravelTimeOutput(
+            destination_id=request.destination_id,
+            from_poi_id=request.from_poi_id,
+            to_poi_id=request.to_poi_id,
+            mode=request.mode,
+            minutes=self.minutes(*key),
+            distance_meters=1000.0,
+            source="google-routes",
+            source_url=None,
+            calculated_at=datetime.now(UTC),
+        )
+
+
+def _build_test_planner(outputs: list[PlannerDraft], travel: Any = None) -> Any:
     context = AuthenticatedRunContext(user_id="user-a", trip_id=uuid4(), destination_id="da-lat")
     events: list[TraceEvent] = []
 
@@ -226,7 +260,7 @@ def _build_test_planner(outputs: list[PlannerDraft]) -> Any:
         destinations,
         PoiSearchTool(destinations),
         _FakeWeatherTool(),
-        travel=_FakeTravelTool(),  # type: ignore[arg-type]
+        travel=travel or _FakeTravelTool(),
     )
     return build_planner_agent(runtime, tools, SkillRegistry(), destinations)
 
@@ -325,6 +359,39 @@ class PlannerProgressCallbackTests(unittest.IsolatedAsyncioTestCase):
 
         default_result = await agent.plan(_planner_profile(), trip_id=uuid4())
         self.assertEqual(default_result.planner_rounds, 1)
+
+    async def test_enrich_slots_fetches_each_leg_once_with_bounded_concurrency(self) -> None:
+        from src.agentic.workflows.planning.nodes.enrich_slots import ROUTING_CONCURRENCY
+
+        times = [((8, 30), (9, 30)), ((10, 0), (11, 0)), ((11, 30), (12, 30)), ((14, 0), (15, 0))]
+        forward = ["da-lat:poi:001", "da-lat:poi:002", "da-lat:poi:004", "da-lat:poi:005"]
+        backward = ["da-lat:poi:008", "da-lat:poi:007", "da-lat:poi:006", "da-lat:poi:002"]
+
+        def day(poi_ids: list[str]) -> list[PlannerDraftStop]:
+            return [
+                _stop(poi, start, end) for poi, (start, end) in zip(poi_ids, times, strict=True)
+            ]
+
+        tool = _ConcurrencyTravelTool()
+        # Day 3 repeats day 1's route, so its legs must be reused rather than fetched again.
+        agent = _build_test_planner([_draft(day(forward), day(backward), day(forward))], tool)
+
+        result = await agent.plan(_planner_profile(), trip_id=uuid4())
+
+        expected_pairs = set(zip(forward, forward[1:])) | set(zip(backward, backward[1:]))
+        self.assertEqual(set(tool.calls), expected_pairs)
+        self.assertTrue(all(count == 1 for count in tool.calls.values()))
+        self.assertGreater(tool.max_in_flight, 1)
+        self.assertLessEqual(tool.max_in_flight, ROUTING_CONCURRENCY)
+        for plan_day in result.itinerary.days:
+            slots = plan_day.slots
+            self.assertEqual(slots[0].travel_minutes_from_prev, 0)
+            for before, after in zip(slots, slots[1:]):
+                self.assertEqual(after.travel_status, "verified")
+                self.assertEqual(
+                    after.travel_minutes_from_prev,
+                    tool.minutes(before.poi_id, after.poi_id),
+                )
 
 
 class AsyncItineraryRunServiceTests(unittest.IsolatedAsyncioTestCase):
@@ -437,6 +504,229 @@ class AsyncItineraryRunServiceTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(len(trips.update_calls), 1)
         self.assertEqual(trips.update_calls[0]["status"], "draft")
+
+    async def test_review_progress_is_visible_and_revision_resets_planner_steps(self) -> None:
+        service, trips, _ = self._service()
+        reviewing = asyncio.Event()
+        revising = asyncio.Event()
+        release_review = asyncio.Event()
+        release_revision = asyncio.Event()
+        captured: dict[str, Any] = {}
+
+        def review_agent(_runtime, adapter, *, progress_callback):
+            captured["adapter"] = adapter
+
+            async def coordinate(draft):
+                await progress_callback("review_started", 1)
+                reviewing.set()
+                await release_review.wait()
+                await progress_callback("review_finished", 1)
+                await progress_callback("revision_started", 1)
+                revising.set()
+                await release_revision.wait()
+                return approved_review(draft)
+
+            return SimpleNamespace(coordinate=coordinate)
+
+        with (
+            patch(f"{SERVICE}.create_agent_runtime", return_value=SimpleNamespace()),
+            patch(
+                f"{SERVICE}.create_planner_agent",
+                return_value=SimpleNamespace(
+                    plan=AsyncMock(return_value=_planning_result(trips.row.trip_id))
+                ),
+            ),
+            patch(f"{SERVICE}.create_planning_review_agent", side_effect=review_agent),
+            patch(f"{SERVICE}.DatabaseTraceSink", return_value=AsyncMock()),
+        ):
+            started = await service.start_itinerary_run(
+                "user-a", trips.row.trip_id, CreateItineraryRequest(expected_version=5)
+            )
+            self.assertEqual([step.step for step in started.steps][-1], "review_draft")
+            self.assertEqual(started.review_round, 0)
+
+            await asyncio.wait_for(reviewing.wait(), timeout=2)
+            snapshot = await service.get_itinerary_run("user-a", trips.row.trip_id, started.run_id)
+            steps = {step.step: step for step in snapshot.steps}
+            self.assertEqual(snapshot.status, "running")
+            self.assertEqual(snapshot.current_step, "review_draft")
+            self.assertEqual(snapshot.review_round, 1)
+            self.assertEqual(steps["review_draft"].status, "running")
+            self.assertIsNotNone(captured["adapter"]._progress_callback)
+
+            release_review.set()
+            await asyncio.wait_for(revising.wait(), timeout=2)
+            snapshot = await service.get_itinerary_run("user-a", trips.row.trip_id, started.run_id)
+            steps = {step.step: step for step in snapshot.steps}
+            self.assertEqual(snapshot.current_step, "draft_itinerary")
+            self.assertEqual(snapshot.review_round, 1)
+            for name in ("draft_itinerary", "enrich_slots", "validate_draft", "review_draft"):
+                self.assertEqual(steps[name].status, "pending")
+
+            release_revision.set()
+            final = snapshot
+            for _ in range(40):
+                final = await service.get_itinerary_run("user-a", trips.row.trip_id, started.run_id)
+                if final.status != "running":
+                    break
+                await asyncio.sleep(0.02)
+        self.assertEqual(final.status, "completed")
+        self.assertEqual(
+            {step.step: step for step in final.steps}["review_draft"].status, "completed"
+        )
+
+    async def test_review_draft_stays_running_until_persistence_completes(self) -> None:
+        service, trips, _ = self._service()
+        persisting = asyncio.Event()
+        release_persist = asyncio.Event()
+        original_update = trips.update_trip_state
+
+        async def slow_update(*args: Any, **kwargs: Any) -> Any:
+            persisting.set()
+            await release_persist.wait()
+            return await original_update(*args, **kwargs)
+
+        trips.update_trip_state = slow_update  # type: ignore[method-assign]
+
+        def review_agent(_runtime, _adapter, *, progress_callback):
+            async def coordinate(draft):
+                await progress_callback("review_started", 1)
+                await progress_callback("review_finished", 1)
+                return approved_review(draft)
+
+            return SimpleNamespace(coordinate=coordinate)
+
+        with (
+            patch(f"{SERVICE}.create_agent_runtime", return_value=SimpleNamespace()),
+            patch(
+                f"{SERVICE}.create_planner_agent",
+                return_value=SimpleNamespace(
+                    plan=AsyncMock(return_value=_planning_result(trips.row.trip_id))
+                ),
+            ),
+            patch(f"{SERVICE}.create_planning_review_agent", side_effect=review_agent),
+            patch(f"{SERVICE}.DatabaseTraceSink", return_value=AsyncMock()),
+        ):
+            started = await service.start_itinerary_run(
+                "user-a", trips.row.trip_id, CreateItineraryRequest(expected_version=5)
+            )
+            await asyncio.wait_for(persisting.wait(), timeout=2)
+
+            during_persist = await service.get_itinerary_run(
+                "user-a", trips.row.trip_id, started.run_id
+            )
+            self.assertEqual(during_persist.status, "running")
+            self.assertEqual(
+                {step.step: step for step in during_persist.steps}["review_draft"].status,
+                "running",
+            )
+
+            release_persist.set()
+            final = during_persist
+            for _ in range(40):
+                final = await service.get_itinerary_run("user-a", trips.row.trip_id, started.run_id)
+                if final.status != "running":
+                    break
+                await asyncio.sleep(0.02)
+        self.assertEqual(final.status, "completed")
+        self.assertEqual(
+            {step.step: step for step in final.steps}["review_draft"].status, "completed"
+        )
+
+    async def test_second_start_for_a_running_trip_is_rejected_until_cancelled(self) -> None:
+        from src.modules.trip.trip_planning_service import (
+            RUN_IN_PROGRESS_DETAIL,
+            ItineraryRunStore,
+        )
+
+        log: list[str] = []
+        trips = FakeTripService(log, {"profile": _profile_dict()})
+        service = TripPlanningService(
+            FakeSession(log),  # type: ignore[arg-type]
+            trips,  # type: ignore[arg-type]
+            run_store=ItineraryRunStore(),
+        )
+        planning = asyncio.Event()
+        planner_calls = 0
+
+        async def plan(*_args: Any, **_kwargs: Any) -> PlanningResult:
+            nonlocal planner_calls
+            planner_calls += 1
+            planning.set()
+            await asyncio.Event().wait()
+            raise AssertionError("unreachable")
+
+        with (
+            patch(f"{SERVICE}.create_agent_runtime", return_value=SimpleNamespace()),
+            patch(f"{SERVICE}.create_planner_agent", return_value=SimpleNamespace(plan=plan)),
+            patch(f"{SERVICE}.DatabaseTraceSink", return_value=AsyncMock()),
+        ):
+            first = await service.start_itinerary_run(
+                "user-a", trips.row.trip_id, CreateItineraryRequest(expected_version=5)
+            )
+            await asyncio.wait_for(planning.wait(), timeout=2)
+            with self.assertRaises(HTTPException) as duplicate:
+                await service.start_itinerary_run(
+                    "user-a", trips.row.trip_id, CreateItineraryRequest(expected_version=5)
+                )
+            self.assertEqual(duplicate.exception.status_code, 409)
+            self.assertEqual(duplicate.exception.detail, RUN_IN_PROGRESS_DETAIL)
+            self.assertEqual(planner_calls, 1)
+            self.assertEqual(trips.update_calls, [])
+
+            await service.cancel_itinerary_run("user-a", trips.row.trip_id, first.run_id)
+            second = await service.start_itinerary_run(
+                "user-a", trips.row.trip_id, CreateItineraryRequest(expected_version=5)
+            )
+            self.assertEqual(second.status, "running")
+            self.assertNotEqual(second.run_id, first.run_id)
+            await service.cancel_itinerary_run("user-a", trips.row.trip_id, second.run_id)
+
+    async def test_run_store_caps_active_runs_per_user_and_ignores_finished_runs(self) -> None:
+        from src.modules.trip.trip_planning_service import ItineraryRunStore, _ItineraryRunRecord
+
+        store = ItineraryRunStore()
+
+        def record(user_id: str, trip_id: UUID | None = None) -> _ItineraryRunRecord:
+            return _ItineraryRunRecord.create(
+                run_id=uuid4(),
+                trip_id=trip_id or uuid4(),
+                user_id=user_id,
+                destination_id="da-lat",
+            )
+
+        store.register(record("user-a"))
+        store.register(record("user-a"))
+        with self.assertRaises(HTTPException) as capacity:
+            store.register(record("user-a"))
+        self.assertEqual(capacity.exception.status_code, 503)
+        # The cap is per owner: another user is not blocked by user-a's runs.
+        store.register(record("user-b"))
+
+        cancelled = record("user-c")
+        store.register(cancelled)
+        cancelled.mark_cancelled()
+        crashed = record("user-c")
+        store.register(crashed)
+        finished_task = asyncio.create_task(asyncio.sleep(0))
+        await finished_task
+        crashed.task = finished_task
+        store.register(record("user-c", cancelled.trip_id))
+        store.register(record("user-c", crashed.trip_id))
+
+    def test_review_progress_is_ignored_after_the_run_stops(self) -> None:
+        from src.modules.trip.trip_planning_service import _ItineraryRunRecord
+
+        record = _ItineraryRunRecord.create(
+            run_id=uuid4(), trip_id=uuid4(), user_id="user-a", destination_id="da-lat"
+        )
+        record.mark_cancelled()
+        record.apply_review_progress("review_started", 1)
+        response = record.to_response()
+        self.assertEqual(response.review_round, 0)
+        self.assertEqual(
+            {step.step: step for step in response.steps}["review_draft"].status, "pending"
+        )
 
     async def test_start_rejects_stale_version_and_non_plan_profile_with_409(self) -> None:
         service_stale, trips_stale, _ = self._service()

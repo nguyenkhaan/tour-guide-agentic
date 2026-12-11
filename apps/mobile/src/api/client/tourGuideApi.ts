@@ -111,6 +111,7 @@ export type CreateAgentSessionRequest = components["schemas"]["CreateAgentSessio
 export type UpdateAgentSessionRequest = components["schemas"]["UpdateAgentSessionRequest"];
 export type Message = components["schemas"]["MessageResponse"];
 export type MessagePage = components["schemas"]["MessagePageResponse"];
+export type SessionPlanState = components["schemas"]["SessionPlanStateResponse"];
 export type TripAssistantMessageRequest = components["schemas"]["TripAssistantMessageRequest"];
 export type TripAssistantMessageResponse = components["schemas"]["TripAssistantMessageResponse"];
 export type TripAssistantSessionRequest = components["schemas"]["CreateAgentSessionRequest"];
@@ -204,6 +205,7 @@ export type TourGuideApi = {
   updateAgentSession(agentSessionId: string, body: UpdateAgentSessionRequest): Promise<AgentSession>;
   deleteAgentSession(agentSessionId: string): Promise<void>;
   listSessionMessages(agentSessionId: string, query?: ListMessagesQuery): Promise<MessagePage>;
+  getSessionPlanState?: (agentSessionId: string) => Promise<SessionPlanState>;
   createSessionMessage(agentSessionId: string, content: string): Promise<Message>;
   createTripAssistantSession?: (tripId: string, body?: TripAssistantSessionRequest) => Promise<AgentSession>;
   listTripAssistantSessions?: (tripId: string) => Promise<AgentSessionPage>;
@@ -650,6 +652,13 @@ export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideAp
       });
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
       return response.data as MessagePage;
+    },
+    async getSessionPlanState(agentSessionId: string): Promise<SessionPlanState> {
+      const response = await client.GET("/api/agent-sessions/{agent_session_id}/plan-state", {
+        params: { path: { agent_session_id: agentSessionId } }
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as SessionPlanState;
     },
     async createSessionMessage(agentSessionId: string, content: string): Promise<Message> {
       const response = await client.POST("/api/agent-sessions/{agent_session_id}/messages", { params: { path: { agent_session_id: agentSessionId } }, body: { content, role: "user" } });

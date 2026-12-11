@@ -1,4 +1,4 @@
-import { ArrowLeft, CalendarRange, Check, CircleAlert, Lightbulb, RefreshCw, Route, Search, ShieldCheck, Sparkles, X, type LucideIcon } from "lucide-react-native";
+import { ArrowLeft, BadgeCheck, CalendarRange, Check, CircleAlert, Lightbulb, RefreshCw, Route, Search, ShieldCheck, Sparkles, X, type LucideIcon } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
@@ -16,14 +16,25 @@ import { useTripDraft } from "../TripDraftContext";
 import { styles } from "./PlanGeneratingScreen.styles";
 
 export const PLAN_GENERATING_STEP_LABELS: ReadonlyArray<{
-  step: "gather_facts" | "draft_itinerary" | "enrich_slots" | "validate_draft";
+  step: ItineraryRunStepStatus["step"];
   label: string;
 }> = [
   { step: "gather_facts", label: "Tìm điểm tham quan, lưu trú & thời tiết" },
   { step: "draft_itinerary", label: "Sắp xếp lịch trình tham quan & nghỉ ngơi" },
   { step: "enrich_slots", label: "Tính đường đi, giờ mở cửa & chi phí dự kiến" },
-  { step: "validate_draft", label: "Kiểm tra tính khả thi & hoàn thiện hành trình" }
+  { step: "validate_draft", label: "Kiểm tra tính khả thi & hoàn thiện hành trình" },
+  { step: "review_draft", label: "Chuyên gia rà soát trải nghiệm, chi phí & an toàn" }
 ];
+
+export const PLAN_GENERATING_WAITING_MESSAGES: ReadonlyArray<string> = [
+  "Đang chọn những điểm đến hợp với bạn nhất",
+  "Một hành trình đẹp cần thêm chút thời gian",
+  "Các chuyên gia đang rà soát từng chặng đi",
+  "Sắp xong rồi, đợi thêm chút nhé",
+  "Còn một chút thôi, cố lên nào"
+];
+
+const WAITING_MESSAGE_INTERVAL_SECONDS = 20;
 
 type Props = NativeStackScreenProps<RootStackParamList, "PlanGenerating"> & {
   pollIntervalMs?: number;
@@ -36,6 +47,9 @@ const tripOnlyUnavailable: PlanError = {
   tripOnlyUnavailable: true
 };
 
+// Backend detail for a second run on a trip that is still being planned (409).
+const RUN_IN_PROGRESS_DETAIL = "An itinerary run is already in progress for this trip";
+
 function isTripOnlyError(detail: string | null | undefined): boolean {
   return Boolean(detail?.startsWith("Trip-only constraint") || detail === "Trip profile changed; request a new proposal");
 }
@@ -46,13 +60,26 @@ const DESTINATION_TIPS: Record<string, string> = {
 };
 
 const MAX_VALIDATION_ROUNDS = 4;
+const MAX_REVIEW_ROUNDS = 2;
 
-const STEP_ICONS: Record<(typeof PLAN_GENERATING_STEP_LABELS)[number]["step"], LucideIcon> = {
+const STEP_ICONS: Record<ItineraryRunStepStatus["step"], LucideIcon> = {
   gather_facts: Search,
   draft_itinerary: CalendarRange,
   enrich_slots: Route,
-  validate_draft: ShieldCheck
+  validate_draft: ShieldCheck,
+  review_draft: BadgeCheck
 };
+
+function phaseBadgeLabel(runStatus: ItineraryRunStatusResponse | null): string {
+  const reviewRound = Math.max(0, Math.min(MAX_REVIEW_ROUNDS, runStatus?.review_round ?? 0));
+  if (runStatus?.current_step === "review_draft" && reviewRound > 0) {
+    return `Kiểm duyệt ${reviewRound}/${MAX_REVIEW_ROUNDS}`;
+  }
+  // Reviewers asked for changes: the planner is re-running on their findings.
+  if (reviewRound > 0) return "Chỉnh theo góp ý";
+  const plannerRound = Math.max(1, Math.min(MAX_VALIDATION_ROUNDS, runStatus?.round ?? 1));
+  return `Vòng ${plannerRound}/${MAX_VALIDATION_ROUNDS}`;
+}
 
 function errorMessage(error: unknown, isReplan: boolean): string {
   if (error instanceof ApiClientError) {
@@ -124,6 +151,15 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
     wake?.();
   }, []);
 
+  const cancelServerRun = useCallback(
+    (tripId: string, runId: string) => {
+      if (!tripApi.cancelItineraryRun) return;
+      // Best effort: this also runs during unmount, where a rejection must not surface.
+      void Promise.resolve(tripApi.cancelItineraryRun(tripId, runId)).catch(() => undefined);
+    },
+    [tripApi]
+  );
+
   const sleepPollInterval = useCallback(
     () =>
       new Promise<void>((resolve) => {
@@ -162,7 +198,10 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
           : ([] as const);
       const replanBody = replanRequest && (constraintIds.length ? { ...replanRequest, session_constraint_ids: constraintIds } : replanRequest);
       const handleRunError = (caught: unknown) => {
-        if (caught instanceof ApiClientError && caught.status === 409 && caught.message === "Planning memories changed; refresh the selection") {
+        if (caught instanceof ApiClientError && caught.status === 409 && caught.message === RUN_IN_PROGRESS_DETAIL) {
+          // Not a profile conflict: offer a plain retry instead of "recreate profile".
+          setError({ message: "Chuyến đi này đang được AI lập lịch ở một phiên khác. Hãy đợi ít phút rồi thử lại." });
+        } else if (caught instanceof ApiClientError && caught.status === 409 && caught.message === "Planning memories changed; refresh the selection") {
           setError({ message: "Danh sách sở thích đã thay đổi. Hãy xem lại lựa chọn trước khi tạo lịch trình.", planningMemoriesChanged: true });
         } else if (caught instanceof ApiClientError && ((constraintIds.length > 0 && caught.status === 404) || isTripOnlyError(caught.message))) {
           invalidateTripOnlyMemory(activeTripId);
@@ -183,7 +222,11 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
               : isReplan
                 ? await tripApi.startReplanRun!(activeTripId, replanBody!)
                 : await tripApi.startItineraryRun!(activeTripId, trip!.version, ...planningArgs);
-          if (!mounted.current || cancelled.current) return;
+          if (!mounted.current || cancelled.current) {
+            // The user left while the start request was in flight: stop the now orphaned server run.
+            if (currentRun.status === "running") cancelServerRun(activeTripId, currentRun.run_id);
+            return;
+          }
           activeRunId.current = currentRun.run_id;
           setRunStatus(currentRun);
 
@@ -255,6 +298,15 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
 
           activeRunId.current = null;
           updateDraft({ planningTripId: null });
+          if (mounted.current && !cancelled.current) {
+            setError({
+              message:
+                currentRun.error_detail ||
+                (isReplan
+                  ? "Lượt tối ưu lịch trình đã bị hủy. Bạn có thể thử lại."
+                  : "Lượt tạo lịch trình đã bị hủy. Bạn có thể thử lại.")
+            });
+          }
         } catch (caught) {
           if (!(caught instanceof ApiClientError) || caught.kind !== "unavailable") activeRunId.current = null;
           updateDraft({ planningTripId: null });
@@ -290,6 +342,7 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
     },
     [
       activeTripId,
+      cancelServerRun,
       clearPollTimer,
       invalidateTripOnlyMemory,
       isReplan,
@@ -304,15 +357,26 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
     ]
   );
 
-  const cancelPlanning = () => {
+  const latest = useRef({ activeTripId, cancelServerRun, updateDraft });
+  useEffect(() => {
+    latest.current = { activeTripId, cancelServerRun, updateDraft };
+  });
+
+  // Every way out of this screen (buttons, swipe, Android back) stops the server run and releases
+  // the "planning" lock; nothing can resume an abandoned run once polling stops.
+  const abandonRun = useCallback(() => {
+    const { activeTripId: tripId, cancelServerRun: cancelRun, updateDraft: update } = latest.current;
     cancelled.current = true;
     clearPollTimer();
     inFlight.current?.abort();
     const runId = activeRunId.current;
-    if (activeTripId && runId && tripApi.cancelItineraryRun) {
-      void tripApi.cancelItineraryRun(activeTripId, runId).catch(() => undefined);
-    }
-    updateDraft({ planningTripId: null });
+    activeRunId.current = null;
+    if (tripId && runId) cancelRun(tripId, runId);
+    update({ planningTripId: null });
+  }, [clearPollTimer]);
+
+  const cancelPlanning = () => {
+    abandonRun();
     navigation.goBack();
   };
 
@@ -320,9 +384,9 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
     mounted.current = true;
     return () => {
       mounted.current = false;
-      clearPollTimer();
+      abandonRun();
     };
-  }, [clearPollTimer]);
+  }, [abandonRun]);
 
   useEffect(() => {
     if (started.current) return;
@@ -344,7 +408,8 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
     return map;
   }, [runStatus]);
 
-  const currentRound = Math.max(1, Math.min(MAX_VALIDATION_ROUNDS, runStatus?.round ?? 1));
+  const waitingMessage =
+    PLAN_GENERATING_WAITING_MESSAGES[Math.floor(elapsed / WAITING_MESSAGE_INTERVAL_SECONDS) % PLAN_GENERATING_WAITING_MESSAGES.length];
   const hasActiveTripNotes = activeTripId ? readTripOnlyMemory(activeTripId).ids.length > 0 : false;
   const continueLabel = isReplan
     ? "Bỏ lưu ý hết hiệu lực"
@@ -363,9 +428,7 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
             <MonoLabel>{destinationName}</MonoLabel>
             <Text style={styles.navTitle}>{isReplan ? "Đang tối ưu lịch" : "Đang lập kế hoạch"}</Text>
           </View>
-          <View importantForAccessibility="no" style={styles.roundBtn}>
-            <Sparkles color={tokens.color.green} size={18} />
-          </View>
+          <View importantForAccessibility="no" style={styles.topBarSpacer} />
         </View>
 
         {error ? (
@@ -405,9 +468,7 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
             <View style={styles.heroCenter}>
               <View style={styles.roundBadge} testID="generating-round-badge">
                 <View style={styles.roundDot} />
-                <Text style={styles.roundBadgeText}>
-                  Vòng {currentRound}/{MAX_VALIDATION_ROUNDS}
-                </Text>
+                <Text style={styles.roundBadgeText}>{phaseBadgeLabel(runStatus)}</Text>
               </View>
 
               <View importantForAccessibility="no" style={styles.ringOuter}>
@@ -427,6 +488,9 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
                 {isReplan
                   ? "Hệ thống đang điều chỉnh lịch trình theo ưu tiên mới và giữ nguyên các điểm đã hoàn tất."
                   : "Hệ thống đang chọn điểm tham quan, kiểm tra thời tiết, đường đi và giờ mở cửa."}
+              </Text>
+              <Text accessibilityLiveRegion="polite" style={styles.waitingMessage} testID="generating-waiting-message">
+                {waitingMessage}
               </Text>
             </View>
 

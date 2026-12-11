@@ -4981,7 +4981,8 @@
                   "gather_facts",
                   "draft_itinerary",
                   "enrich_slots",
-                  "validate_draft"
+                  "validate_draft",
+                  "review_draft"
                 ],
                 "type": "string"
               },
@@ -5018,6 +5019,13 @@
                 "type": "null"
               }
             ]
+          },
+          "review_round": {
+            "default": 0,
+            "maximum": 2.0,
+            "minimum": 0.0,
+            "title": "Review Round",
+            "type": "integer"
           },
           "round": {
             "default": 1,
@@ -5107,7 +5115,8 @@
               "gather_facts",
               "draft_itinerary",
               "enrich_slots",
-              "validate_draft"
+              "validate_draft",
+              "review_draft"
             ],
             "title": "Step",
             "type": "string"
@@ -5668,6 +5677,17 @@
             },
             "title": "Items",
             "type": "array"
+          },
+          "last_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Cursor"
           },
           "next_cursor": {
             "anyOf": [
@@ -8297,6 +8317,68 @@
           "items"
         ],
         "title": "SearchAvailabilityResponse",
+        "type": "object"
+      },
+      "SessionCreatedPlansItem": {
+        "additionalProperties": false,
+        "properties": {
+          "created_plans": {
+            "items": {
+              "$ref": "#/components/schemas/PlanBoardCardDTO"
+            },
+            "title": "Created Plans",
+            "type": "array"
+          },
+          "message_id": {
+            "format": "uuid",
+            "title": "Message Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message_id"
+        ],
+        "title": "SessionCreatedPlansItem",
+        "type": "object"
+      },
+      "SessionPlanStateResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "created_plans": {
+            "items": {
+              "$ref": "#/components/schemas/SessionCreatedPlansItem"
+            },
+            "title": "Created Plans",
+            "type": "array"
+          },
+          "proposals": {
+            "items": {
+              "$ref": "#/components/schemas/SessionProposalStateItem"
+            },
+            "title": "Proposals",
+            "type": "array"
+          }
+        },
+        "title": "SessionPlanStateResponse",
+        "type": "object"
+      },
+      "SessionProposalStateItem": {
+        "additionalProperties": false,
+        "properties": {
+          "message_id": {
+            "format": "uuid",
+            "title": "Message Id",
+            "type": "string"
+          },
+          "plan_proposal": {
+            "$ref": "#/components/schemas/PlanProposalDTO"
+          }
+        },
+        "required": [
+          "message_id",
+          "plan_proposal"
+        ],
+        "title": "SessionProposalStateItem",
         "type": "object"
       },
       "SessionResponse": {
@@ -12807,6 +12889,94 @@
           }
         ],
         "summary": "Create Session Message",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
+    "/api/agent-sessions/{agent_session_id}/plan-state": {
+      "get": {
+        "operationId": "get_session_plan_state_api_agent_sessions__agent_session_id__plan_state_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "agent_session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Agent Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionPlanStateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Session Plan State",
         "tags": [
           "conversations"
         ]

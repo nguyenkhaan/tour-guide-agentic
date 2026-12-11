@@ -18,7 +18,7 @@ from src.agentic.runtime.dependencies import create_agent_runtime
 from src.agentic.tools.get_user_preferences.tool import GetUserPreferencesTool
 from src.agentic.tools.retrieve_knowledge.tool import public_query
 from src.agentic.tools.shared.contract import ToolError
-from src.agentic.trace.database_sink import DatabaseTraceSink
+from src.agentic.trace.database_sink import DatabaseTraceSink, write_trace_events
 from src.agentic.trace.event_recorder import TraceRecorder
 from src.agentic.trace.events import TraceEvent
 from src.agentic.workflows.narration.graph import ProgressSink
@@ -697,8 +697,7 @@ class NarrationService:
                         },
                     )
             sink = DatabaseTraceSink(self._db, subject)
-            for event in events:
-                await sink(event)
+            await write_trace_events(sink, events)
             await self._db.commit()
         except Exception:
             await self._db.rollback()
@@ -847,8 +846,7 @@ class NarrationService:
 
         async def save_events() -> None:
             sink = DatabaseTraceSink(self._db, subject)
-            for event in events:
-                await sink(event)
+            await write_trace_events(sink, events)
 
         async def inactive() -> NarrationResponse:
             await self._db.rollback()

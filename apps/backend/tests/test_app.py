@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from main import should_reload
 from src.app import app, settings
 from src.db import get_db
 from tests.auth_helpers import make_access_token, use_synthetic_auth
@@ -164,6 +165,14 @@ class AppTestCase(unittest.TestCase):
                         ],
                         "#/components/schemas/ErrorEnvelope",
                     )
+
+    def test_main_should_reload_defaults_by_environment_and_respects_cli_flags(self) -> None:
+        self.assertTrue(should_reload([], app_env="development"))
+        self.assertTrue(should_reload([], app_env="local"))
+        self.assertFalse(should_reload([], app_env="production"))
+        self.assertFalse(should_reload([], app_env="staging"))
+        self.assertFalse(should_reload(["--no-reload"], app_env="development"))
+        self.assertTrue(should_reload(["--reload"], app_env="production"))
 
 
 if __name__ == "__main__":

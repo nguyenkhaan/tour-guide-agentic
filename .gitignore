@@ -2,12 +2,14 @@
 # Edit at https://www.toptal.com/developers/gitignore?templates=python,react,reactnative
 
 ### Python ###
+submission.txt
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]
 *$py.class
 .env
 # C extensions
+.env.production
 *.so
 .superpowers/
 .vscode
@@ -440,3 +442,20 @@ Temporary Items
 .env
 .tools/
 guides/
+
+### LaTeX report (report/) ###
+report/build/
+report/**/*.aux
+report/**/*.bbl
+report/**/*.bcf
+report/**/*.blg
+report/**/*-blx.bib
+report/**/*.fdb_latexmk
+report/**/*.fls
+report/**/*.lof
+report/**/*.lot
+report/**/*.out
+report/**/*.run.xml
+report/**/*.synctex.gz
+report/**/*.toc
+report/*.pdf

@@ -336,7 +336,7 @@ export function TripCompanionScreen({ route, navigation }: Props) {
 
   return <AppScreen edges={["top"]} scroll={false}>
     {focused ? dialog : null}
-    <KeyboardAvoidingView behavior="padding" style={styles.fill}>
+    <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={insets.top} style={styles.fill}>
       <View style={styles.header}>
         <ScreenHeader onBack={() => navigation.goBack()} right={<Pressable accessibilityLabel="Mở lịch trình" accessibilityRole="button" onPress={() => navigation.navigate("ItineraryResult", { tripId })} style={styles.iconButton}><MoreHorizontal color={tokens.color.ink} size={22} strokeWidth={1.9} /></Pressable>} subtitle={subtitle} title="Trợ lý hành trình" variant="centered" />
         {nextStop ? <View style={styles.next} testID="companion-next-stop">

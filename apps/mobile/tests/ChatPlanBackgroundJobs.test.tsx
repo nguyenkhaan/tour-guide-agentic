@@ -177,7 +177,10 @@ it("replaces transient progress with one copy of each persisted plan card", asyn
     plan_job_id: jobId, background_plan_delivery: true, created_plans: completed.created_plans
   }));
   api.getChatPlanJob.mockResolvedValue(completed);
-  expect(await screen.findByText(finalAnswer, {}, { timeout: 5000 })).toBeVisible();
+  await waitFor(() => {
+    expect(Boolean(screen.queryByTestId(progressId))).toBe(false);
+  }, { timeout: 5000 });
+  expect(screen.getByText(finalAnswer)).toBeVisible();
   expect(api.listSessionMessages.mock.calls.length).toBeGreaterThan(before);
   expect(screen.queryByTestId(progressId)).toBeNull();
   expect(screen.queryByTestId(`chat-plan-bg-open-${tripId}`)).toBeNull();

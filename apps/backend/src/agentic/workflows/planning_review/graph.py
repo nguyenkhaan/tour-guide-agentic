@@ -4,7 +4,7 @@ from asyncio import CancelledError
 from collections.abc import Awaitable, Callable
 from inspect import isawaitable
 from time import perf_counter
-from typing import Any, NotRequired, Protocol, TypedDict
+from typing import Any, Literal, NotRequired, Protocol, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, ConfigDict, Field
@@ -44,6 +44,10 @@ class PlannerRevision(Protocol):
     ) -> PlanningDraft: ...
 
 
+ReviewProgressPhase = Literal["review_started", "review_finished", "revision_started"]
+ReviewProgressCallback = Callable[[ReviewProgressPhase, int], Awaitable[None]]
+
+
 class PlanningReviewResult(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -72,7 +76,9 @@ class PlanningReviewAgent:
         validator: ItineraryValidator | None = None,
         *,
         runtime: AgentRuntime | None = None,
+        progress_callback: ReviewProgressCallback | None = None,
     ) -> None:
+        self._progress_callback = progress_callback
         self._planner, self._reviewer, self._validator = (
             planner,
             reviewer,
@@ -141,6 +147,10 @@ class PlanningReviewAgent:
             "result"
         ]
 
+    async def _report(self, phase: ReviewProgressPhase, review_round: int) -> None:
+        if self._progress_callback is not None:
+            await self._progress_callback(phase, review_round)
+
     def _validate(self, state: _State) -> dict[str, object]:
         draft = state["current"]
         if draft.planner_validation is not None:
@@ -169,6 +179,7 @@ class PlanningReviewAgent:
                 },
             )
             return {"latest": result, "results": (*state["results"], result)}
+        await self._report("review_started", state["review_round"])
         result = await self._reviewer.review(
             ReviewRequest(
                 destination_id=draft.itinerary.destination_id,
@@ -177,6 +188,7 @@ class PlanningReviewAgent:
                 review_round=state["review_round"],
             )
         )
+        await self._report("review_finished", state["review_round"])
         return {"latest": result, "results": (*state["results"], result)}
 
     @staticmethod
@@ -195,6 +207,7 @@ class PlanningReviewAgent:
         )
 
     async def _revise(self, state: _State) -> dict[str, object]:
+        await self._report("revision_started", state["review_round"])
         revised = await self._planner.revise_for_review_findings(
             state["current"], state["latest"].reports, next_review_round=state["review_round"] + 1
         )
@@ -237,6 +250,14 @@ class PlanningReviewAgent:
 
 
 def create_planning_review_agent(
-    runtime: AgentRuntime, planner: PlannerRevision
+    runtime: AgentRuntime,
+    planner: PlannerRevision,
+    *,
+    progress_callback: ReviewProgressCallback | None = None,
 ) -> PlanningReviewAgent:
-    return PlanningReviewAgent(planner, create_review_agent(runtime), runtime=runtime)
+    return PlanningReviewAgent(
+        planner,
+        create_review_agent(runtime),
+        runtime=runtime,
+        progress_callback=progress_callback,
+    )

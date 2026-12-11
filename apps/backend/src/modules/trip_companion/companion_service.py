@@ -27,7 +27,7 @@ from src.agentic.runtime.dependencies import AgentRuntime, create_agent_runtime
 from src.agentic.tools.get_trip_context.contract import TripContextOutput
 from src.agentic.tools.get_trip_context.tool import GetTripContextTool
 from src.agentic.tools.shared.contract import ToolError
-from src.agentic.trace.database_sink import DatabaseTraceSink
+from src.agentic.trace.database_sink import DatabaseTraceSink, write_trace_events
 from src.agentic.trace.events import TraceEvent
 from src.agentic.workflows.trip_companion.compaction import (
     CompanionTurn,
@@ -498,8 +498,7 @@ class TripCompanionService:
                 session.summary = dump_summary(output.new_summary)
             session.updated_at = datetime.now(UTC)
             sink = self._trace_sink_factory(db, record.owner)
-            for event in events:
-                await sink(event)
+            await write_trace_events(sink, events)
             await db.flush()
             await db.commit()
             events.clear()

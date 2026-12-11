@@ -166,7 +166,9 @@ class ItineraryResponse(BaseModel):
     memory_context: PlannerMemoryContext | None = None
 
 
-RunStepName = Literal["gather_facts", "draft_itinerary", "enrich_slots", "validate_draft"]
+RunStepName = Literal[
+    "gather_facts", "draft_itinerary", "enrich_slots", "validate_draft", "review_draft"
+]
 RunStepState = Literal["pending", "running", "completed", "failed"]
 ItineraryRunState = Literal["running", "needs_clarification", "completed", "failed", "cancelled"]
 
@@ -191,6 +193,7 @@ class ItineraryRunStatusResponse(BaseModel):
     status: ItineraryRunState
     current_step: RunStepName | None = None
     round: int = Field(default=1, ge=0, le=4)
+    review_round: int = Field(default=0, ge=0, le=2)
     steps: tuple[ItineraryRunStepStatus, ...]
     result: ItineraryResponse | None = None
     clarification_questions: tuple[ClarificationQuestion, ...] = ()

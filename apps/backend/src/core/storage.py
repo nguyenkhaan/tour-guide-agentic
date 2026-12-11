@@ -108,6 +108,8 @@ class S3StorageService:
             config=Config(
                 signature_version="s3v4",
                 s3={"addressing_style": "path"},
+                request_checksum_calculation="when_required",
+                response_checksum_validation="when_required",
                 connect_timeout=5,
                 read_timeout=15,
                 retries={"max_attempts": 2, "mode": "standard"},
@@ -187,6 +189,8 @@ class S3StorageService:
             config=Config(
                 signature_version="s3v4",
                 s3={"addressing_style": "path"},
+                request_checksum_calculation="when_required",
+                response_checksum_validation="when_required",
                 connect_timeout=5,
                 read_timeout=15,
                 retries={"max_attempts": 2, "mode": "standard"},

@@ -1,9 +1,11 @@
+import { useState } from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { Button, Text } from "react-native";
 
 import { ApiClientError } from "../src/api/client/errors";
 import type { AuthApi, AuthTokens } from "../src/api/client/tourGuideApi";
 import { AuthProvider, useAuth } from "../src/features/auth/AuthContext";
+import { TripDraftProvider, useTripDraft } from "../src/features/trip/TripDraftContext";
 
 const tokens: AuthTokens = {
   access_token: "mock_at",
@@ -45,6 +47,7 @@ function Consumer() {
       <Text testID="temporary-selection">{temporary.ids.join(",") || "none"}</Text>
       <Text testID="temporary-renewal">{temporary.needsRenewal ? "renew" : "ready"}</Text>
       <Text testID="other-renewal">{auth.readTripOnlyMemory("trip-2").needsRenewal ? "renew" : "ready"}</Text>
+      <Button title="register" onPress={() => void auth.register({ email: "new@example.com", password: "safe-password" })} />
       <Button title="login" onPress={() => void auth.login({ email: "traveler@example.com", password: "safe-password" })} />
       <Button title="refresh" onPress={() => void auth.refreshAccessToken()} />
       <Button title="logout" onPress={() => void auth.logout().catch(() => undefined)} />
@@ -58,6 +61,17 @@ function Consumer() {
 }
 
 describe("AuthContext", () => {
+  it("keeps the session anonymous after register so the user logs in explicitly", async () => {
+    const api = createApi();
+    render(<AuthProvider api={api}><Consumer /></AuthProvider>);
+
+    fireEvent.press(screen.getByText("register"));
+
+    await waitFor(() => expect(api.register).toHaveBeenCalledWith({ email: "new@example.com", password: "safe-password" }));
+    expect(screen.getByText("anonymous")).toBeTruthy();
+    expect(screen.getByText("no-identity")).toBeTruthy();
+  });
+
   it("keeps tokens in memory and exposes only identity after login", async () => {
     const api = createApi();
     render(<AuthProvider api={api}><Consumer /></AuthProvider>);
@@ -177,5 +191,36 @@ describe("AuthContext", () => {
     });
     expect(screen.getByText("second@example.test")).toBeTruthy();
     expect(screen.getByText("2026-11-12T12:00:00Z")).toBeTruthy();
+  });
+
+  it("memoizes AuthContext and TripDraftContext values across unrelated parent re-renders", () => {
+    const api = createApi();
+    const authValues: Array<ReturnType<typeof useAuth>> = [];
+    const draftValues: Array<ReturnType<typeof useTripDraft>> = [];
+
+    function Probe() {
+      authValues.push(useAuth());
+      draftValues.push(useTripDraft());
+      return null;
+    }
+
+    function Harness() {
+      const [tick, setTick] = useState(0);
+      return (
+        <AuthProvider api={api}>
+          <TripDraftProvider>
+            <Button title={`tick-${tick}`} onPress={() => setTick((n) => n + 1)} />
+            <Probe />
+          </TripDraftProvider>
+        </AuthProvider>
+      );
+    }
+
+    render(<Harness />);
+    fireEvent.press(screen.getByText("tick-0"));
+
+    expect(authValues.length).toBeGreaterThanOrEqual(2);
+    expect(authValues[0]).toBe(authValues[authValues.length - 1]);
+    expect(draftValues[0]).toBe(draftValues[draftValues.length - 1]);
   });
 });

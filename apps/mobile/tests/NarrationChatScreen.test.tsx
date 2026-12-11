@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
-import { Linking } from "react-native";
+import { FlatList, Keyboard, KeyboardAvoidingView, Linking, Platform } from "react-native";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { ApiClientError } from "../src/api/client/errors";
 import type { AgentSession, DestinationPoiSummary, Message, NarrationResponse, NarrationRunResponse } from "../src/api/client/tourGuideApi";
@@ -10,6 +11,10 @@ import { NarrationConversation } from "../src/features/guide/screens/NarrationCh
 import { memoryProposal, memorySuggestion } from "./fixtures/memorySuggestion";
 
 jest.mock("../src/features/guide/narrationLocation", () => ({ nearbyPoiIds: jest.fn() }));
+jest.mock("react-native-safe-area-context", () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  return require("react-native-safe-area-context/jest/mock").default;
+});
 afterEach(() => { cleanup(); jest.clearAllMocks(); });
 
 const session: AgentSession = { agent_session_id: "session-1", destination_id: "da-lat", trip_id: null, kind: "place_qa", title: "Hỏi đáp", summary: null, status: "active", created_at: "2026-11-22T00:00:00Z", updated_at: "2026-11-22T00:00:00Z", archived_at: null };
@@ -297,4 +302,140 @@ it("blocks non-HTTP links and drops legacy trip evidence", () => {
   expect(screen.queryByText(/Thông tin từ lịch trình đã lưu/)).toBeNull();
   expect(screen.queryByLabelText("Mở nguồn 2: Lịch sử")).toBeNull();
   open.mockRestore();
+});
+
+it("avoids keyboard with padding and top inset offset on both android and ios", async () => {
+  let listeners: Record<string, () => void> = {};
+  const addListenerSpy = jest.spyOn(Keyboard, "addListener").mockImplementation((event, handler) => {
+    listeners[event] = handler as () => void;
+    return { remove: jest.fn() } as never;
+  });
+  try {
+    for (const os of ["android", "ios"] as const) {
+      listeners = {};
+      const original = Platform.OS;
+      Object.defineProperty(Platform, "OS", { configurable: true, get: () => os });
+      try {
+        const api = apiFixture();
+        const view = render(
+          <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 40, right: 0, bottom: 34, left: 0 } }}>
+            <AuthProvider api={api as never}>
+              <NarrationConversation options={{ destinationId: "da-lat" }} onBack={jest.fn()} />
+            </AuthProvider>
+          </SafeAreaProvider>
+        );
+        await view.findByTestId("narration-composer");
+        const avoiding = view.UNSAFE_getByType(KeyboardAvoidingView);
+        expect(avoiding.props.behavior).toBe("padding");
+        expect(avoiding.props.keyboardVerticalOffset).toBe(40);
+        expect(avoiding.findAllByProps({ testID: "narration-composer" }).length).toBeGreaterThan(0);
+
+        const bottom = () => Object.assign({}, ...[view.getByTestId("narration-composer").props.style].flat(3)).paddingBottom;
+        expect(bottom()).toBe(34);
+        act(() => { (listeners.keyboardWillShow ?? listeners.keyboardDidShow)(); });
+        expect(bottom()).toBe(8);
+        act(() => { (listeners.keyboardWillHide ?? listeners.keyboardDidHide)(); });
+        expect(bottom()).toBe(34);
+        view.unmount();
+      } finally {
+        Object.defineProperty(Platform, "OS", { configurable: true, get: () => original });
+      }
+    }
+  } finally {
+    addListenerSpy.mockRestore();
+  }
+});
+
+it("loads only delta messages via last_cursor, syncs older plan state, and renders in a FlatList", async () => {
+  const olderPlanMessage: Message = {
+    agent_session_id: "session-1",
+    message_id: "msg-1",
+    role: "assistant",
+    content: "Đây là đề xuất kế hoạch của bạn.",
+    citations_json: [],
+    metadata_json: { request_intent: "auto" },
+    created_at: "2026-11-22T00:00:00Z",
+    plan_proposal: {
+      proposal_id: "prop-1",
+      status: "awaiting_approval",
+      plan_count: 1,
+      plans: [{
+        plan_index: 1,
+        destination_id: "da-lat",
+        destination_name: "Đà Lạt",
+        start_date: "2026-12-20",
+        end_date: "2026-12-21",
+        adults: 2,
+        children_ages: [],
+        child_heights_cm: [],
+        budget_total_vnd: 5000000,
+        budget_includes: [],
+        defaulted_fields: [],
+        interests: [],
+        overridden_fields: [],
+        preferred_poi_ids: [],
+        pace: "moderate",
+        transport: "driving-car"
+      }]
+    },
+    created_plans: [{
+      trip_id: "trip-old",
+      destination_id: "da-lat",
+      title: "Tên kế hoạch cũ",
+      status: "draft",
+      created_at: "2026-11-22T00:00:00Z",
+      day_count: 2,
+      stop_count: 3,
+      is_deleted: false,
+      preview_stops: []
+    }]
+  };
+  const newerUserMessage: Message = {
+    agent_session_id: "session-1",
+    message_id: "msg-2",
+    role: "user",
+    content: "Ga Đà Lạt hoàn thành năm nào?",
+    citations_json: [],
+    metadata_json: {},
+    created_at: "2026-11-22T00:01:00Z"
+  };
+  const newerAssistantMessage: Message = {
+    ...message,
+    message_id: "msg-3",
+    created_at: "2026-11-22T00:01:05Z"
+  };
+
+  const getSessionPlanState = jest.fn().mockResolvedValue({
+    proposals: [{
+      message_id: "msg-1",
+      plan_proposal: { ...olderPlanMessage.plan_proposal!, status: "approved" }
+    }],
+    created_plans: [{
+      message_id: "msg-1",
+      created_plans: [{ ...olderPlanMessage.created_plans![0], title: "Tên kế hoạch mới" }]
+    }]
+  });
+  const api = {
+    ...apiFixture(),
+    listSessionMessages: jest
+      .fn()
+      .mockResolvedValueOnce({ items: [olderPlanMessage], has_more: false, next_cursor: null, last_cursor: "tail-cursor-1" })
+      .mockResolvedValueOnce({ items: [newerUserMessage, newerAssistantMessage], has_more: false, next_cursor: null, last_cursor: "tail-cursor-2" }),
+    getSessionPlanState
+  };
+
+  show(api, { destinationId: "da-lat", agentSessionId: "session-1", chatIntent: "auto" });
+
+  expect(await screen.findByText("Tên kế hoạch cũ")).toBeTruthy();
+  expect(screen.getByTestId("chat-plan-approve-prop-1")).toBeTruthy();
+  expect(screen.UNSAFE_getByType(FlatList)).toBeTruthy();
+
+  await ask();
+
+  expect(await screen.findByText(answer.answer!)).toBeTruthy();
+  expect(await screen.findByText("Tên kế hoạch mới")).toBeTruthy();
+  expect(screen.queryByTestId("chat-plan-approve-prop-1")).toBeNull();
+  expect(api.listSessionMessages).toHaveBeenNthCalledWith(1, "session-1", { limit: 100 });
+  expect(api.listSessionMessages).toHaveBeenNthCalledWith(2, "session-1", { limit: 100, cursor: "tail-cursor-1" });
+  expect(getSessionPlanState).toHaveBeenCalledWith("session-1");
 });

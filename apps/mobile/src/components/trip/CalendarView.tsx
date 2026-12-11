@@ -9,12 +9,14 @@ type CalendarViewProps = {
   label: string;
   value: string;
   onSelect: (value: string) => void;
+  /** Days before this date are shown disabled and cannot be picked. */
+  minDate?: Date;
 };
 
 const weekdayLabels = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
 const monthFormatter = new Intl.DateTimeFormat("vi-VN", { month: "long", year: "numeric" });
 
-export function CalendarView({ label, value, onSelect }: CalendarViewProps) {
+export function CalendarView({ label, value, onSelect, minDate }: CalendarViewProps) {
   const { width, height } = useWindowDimensions();
   const isTablet = width >= 600;
   const selected = parseDate(value);
@@ -24,6 +26,8 @@ export function CalendarView({ label, value, onSelect }: CalendarViewProps) {
   const [yearInput, setYearInput] = useState(String(displayedMonth.getFullYear()));
   const [jumpError, setJumpError] = useState<string | null>(null);
   const days = useMemo(() => calendarDays(displayedMonth), [displayedMonth]);
+  const minDay = minDate ? startOfDay(minDate) : null;
+  const atMinMonth = Boolean(minDay && displayedMonth.getFullYear() * 12 + displayedMonth.getMonth() <= minDay.getFullYear() * 12 + minDay.getMonth());
 
   useEffect(() => {
     setMonthInput(String(displayedMonth.getMonth() + 1));
@@ -31,7 +35,7 @@ export function CalendarView({ label, value, onSelect }: CalendarViewProps) {
   }, [displayedMonth]);
 
   const open = () => {
-    setDisplayedMonth(selected ?? new Date());
+    setDisplayedMonth(selected && (!minDay || selected >= minDay) ? selected : (minDay ?? new Date()));
     setVisible(true);
   };
   const jumpToMonth = () => {
@@ -39,6 +43,10 @@ export function CalendarView({ label, value, onSelect }: CalendarViewProps) {
     const year = Number(yearInput);
     if (!Number.isInteger(month) || month < 1 || month > 12 || !Number.isInteger(year) || year < 1900 || year > 2100) {
       setJumpError("Nhập tháng từ 1–12 và năm từ 1900–2100.");
+      return;
+    }
+    if (minDay && year * 12 + month - 1 < minDay.getFullYear() * 12 + minDay.getMonth()) {
+      setJumpError("Không thể chọn tháng đã qua.");
       return;
     }
     setJumpError(null);
@@ -69,7 +77,7 @@ export function CalendarView({ label, value, onSelect }: CalendarViewProps) {
                 <Pressable accessibilityLabel="Đóng lịch" accessibilityRole="button" onPress={() => setVisible(false)} style={styles.closeButton}><X color={tokens.color.text} size={22} /></Pressable>
               </View>
               <View style={styles.monthControls}>
-                <MonthButton direction="previous" onPress={() => setDisplayedMonth((month) => addMonths(month, -1))} />
+                <MonthButton direction="previous" disabled={atMinMonth} onPress={() => setDisplayedMonth((month) => addMonths(month, -1))} />
                 <Text style={styles.monthLabel}>{capitalizeMonth(monthFormatter.format(displayedMonth))}</Text>
                 <MonthButton direction="next" onPress={() => setDisplayedMonth((month) => addMonths(month, 1))} />
               </View>
@@ -79,7 +87,7 @@ export function CalendarView({ label, value, onSelect }: CalendarViewProps) {
                 <Pressable accessibilityLabel="Xem lịch theo tháng năm" accessibilityRole="button" onPress={jumpToMonth} style={styles.jumpButton}><Search color={tokens.color.white} size={18} /><Text style={styles.jumpButtonLabel}>Xem lịch</Text></Pressable>
               </View>
               {jumpError ? <Text accessibilityRole="alert" style={styles.jumpError}>{jumpError}</Text> : null}
-              <View style={styles.grid}>{weekdayLabels.map((day) => <Text key={day} style={styles.weekday}>{day}</Text>)}{days.map((date, index) => <DayButton date={date} key={`${date?.toISOString() ?? "blank"}-${index}`} onSelect={choose} selected={sameDay(date, selected)} />)}</View>
+              <View style={styles.grid}>{weekdayLabels.map((day) => <Text key={day} style={styles.weekday}>{day}</Text>)}{days.map((date, index) => <DayButton date={date} disabled={Boolean(date && minDay && date < minDay)} key={`${date?.toISOString() ?? "blank"}-${index}`} onSelect={choose} selected={sameDay(date, selected)} />)}</View>
             </ScrollView>
           </Pressable>
         </Pressable>
@@ -88,14 +96,18 @@ export function CalendarView({ label, value, onSelect }: CalendarViewProps) {
   );
 }
 
-function MonthButton({ direction, onPress }: { direction: "previous" | "next"; onPress: () => void }) {
+function MonthButton({ direction, disabled = false, onPress }: { direction: "previous" | "next"; disabled?: boolean; onPress: () => void }) {
   const Icon = direction === "previous" ? ChevronLeft : ChevronRight;
-  return <Pressable accessibilityLabel={direction === "previous" ? "Tháng trước" : "Tháng sau"} accessibilityRole="button" onPress={onPress} style={styles.monthButton}><Icon color={tokens.color.primary} size={22} /></Pressable>;
+  return <Pressable accessibilityLabel={direction === "previous" ? "Tháng trước" : "Tháng sau"} accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={[styles.monthButton, disabled && styles.monthButtonDisabled]}><Icon color={disabled ? tokens.color.faint : tokens.color.primary} size={22} /></Pressable>;
 }
 
-function DayButton({ date, selected, onSelect }: { date: Date | null; selected: boolean; onSelect: (date: Date) => void }) {
+function DayButton({ date, disabled, selected, onSelect }: { date: Date | null; disabled: boolean; selected: boolean; onSelect: (date: Date) => void }) {
   if (!date) return <View style={styles.day} />;
-  return <Pressable accessibilityLabel={formatDate(date)} accessibilityRole="button" accessibilityState={{ selected }} onPress={() => onSelect(date)} style={[styles.day, selected && styles.daySelected]}><Text style={[styles.dayLabel, selected && styles.dayLabelSelected]}>{date.getDate()}</Text></Pressable>;
+  return <Pressable accessibilityLabel={formatDate(date)} accessibilityRole="button" accessibilityState={{ disabled, selected }} disabled={disabled} onPress={() => onSelect(date)} style={[styles.day, selected && styles.daySelected]}><Text style={[styles.dayLabel, selected && styles.dayLabelSelected, disabled && styles.dayLabelDisabled]}>{date.getDate()}</Text></Pressable>;
+}
+
+function startOfDay(date: Date): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
 function parseDate(value: string): Date | null {

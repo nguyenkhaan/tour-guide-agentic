@@ -1,5 +1,6 @@
 import React from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { Text } from "react-native";
 
 import { ApiClientError } from "../src/api/client/errors";
 import type {
@@ -12,9 +13,10 @@ import type {
 import { AuthProvider } from "../src/features/auth/AuthContext";
 import {
   PLAN_GENERATING_STEP_LABELS,
+  PLAN_GENERATING_WAITING_MESSAGES,
   PlanGeneratingScreen
 } from "../src/features/trip/screens/PlanGeneratingScreen";
-import { emptyDraft, TripDraftProvider } from "../src/features/trip/TripDraftContext";
+import { emptyDraft, TripDraftProvider, useTripDraft } from "../src/features/trip/TripDraftContext";
 
 const trip = {
   trip_id: "trip-1",
@@ -46,11 +48,13 @@ function makeRunStatus(
     status: "running",
     current_step: "gather_facts",
     round: 1,
+    review_round: 0,
     steps: [
       { step: "gather_facts", status: "running", round: 1, updated_at: "2026-11-13T10:00:00Z" },
       { step: "draft_itinerary", status: "pending", round: 1, updated_at: "2026-11-13T10:00:00Z" },
       { step: "enrich_slots", status: "pending", round: 1, updated_at: "2026-11-13T10:00:00Z" },
-      { step: "validate_draft", status: "pending", round: 1, updated_at: "2026-11-13T10:00:00Z" }
+      { step: "validate_draft", status: "pending", round: 1, updated_at: "2026-11-13T10:00:00Z" },
+      { step: "review_draft", status: "pending", round: 0, updated_at: "2026-11-13T10:00:00Z" }
     ],
     result: null,
     error_detail: null,
@@ -152,8 +156,99 @@ describe("PlanGeneratingScreen live polling progress", () => {
       { step: "gather_facts", label: "Tìm điểm tham quan, lưu trú & thời tiết" },
       { step: "draft_itinerary", label: "Sắp xếp lịch trình tham quan & nghỉ ngơi" },
       { step: "enrich_slots", label: "Tính đường đi, giờ mở cửa & chi phí dự kiến" },
-      { step: "validate_draft", label: "Kiểm tra tính khả thi & hoàn thiện hành trình" }
+      { step: "validate_draft", label: "Kiểm tra tính khả thi & hoàn thiện hành trình" },
+      { step: "review_draft", label: "Chuyên gia rà soát trải nghiệm, chi phí & an toàn" }
     ]);
+  });
+
+  it("shows the reviewer phase after planner steps finish, then the revision phase", async () => {
+    const plannerDone = [
+      { step: "gather_facts", status: "completed", round: 1, updated_at: "2026-11-13T10:00:01Z" },
+      { step: "draft_itinerary", status: "completed", round: 1, updated_at: "2026-11-13T10:00:02Z" },
+      { step: "enrich_slots", status: "completed", round: 1, updated_at: "2026-11-13T10:00:03Z" },
+      { step: "validate_draft", status: "completed", round: 1, updated_at: "2026-11-13T10:00:04Z" }
+    ] as const;
+    let releaseReview: () => void = () => undefined;
+    const reviewGate = new Promise<void>((resolve) => {
+      releaseReview = resolve;
+    });
+    let releaseRevision: () => void = () => undefined;
+    const revisionGate = new Promise<void>((resolve) => {
+      releaseRevision = resolve;
+    });
+    const getItineraryRunStatus = jest
+      .fn()
+      .mockResolvedValueOnce(
+        makeRunStatus({
+          current_step: "review_draft",
+          review_round: 1,
+          steps: [...plannerDone, { step: "review_draft", status: "running", round: 1, updated_at: "2026-11-13T10:00:05Z" }]
+        })
+      )
+      .mockImplementationOnce(async () => {
+        await reviewGate;
+        return makeRunStatus({
+          current_step: "draft_itinerary",
+          review_round: 1,
+          steps: [
+            plannerDone[0],
+            { step: "draft_itinerary", status: "running", round: 1, updated_at: "2026-11-13T10:00:06Z" },
+            { step: "enrich_slots", status: "pending", round: 1, updated_at: "2026-11-13T10:00:06Z" },
+            { step: "validate_draft", status: "pending", round: 1, updated_at: "2026-11-13T10:00:06Z" },
+            { step: "review_draft", status: "pending", round: 1, updated_at: "2026-11-13T10:00:06Z" }
+          ]
+        });
+      })
+      .mockImplementationOnce(async () => {
+        await revisionGate;
+        return makeRunStatus({ status: "completed", review_round: 2, result: completedItinerary });
+      });
+
+    const api = createRunTripApi({ getItineraryRunStatus });
+    const { navigation } = renderLiveScreen(api, 15);
+
+    expect(await screen.findByText("Kiểm duyệt 1/2")).toBeTruthy();
+    expect(screen.getByTestId("generating-step-review_draft")).toBeTruthy();
+    expect(screen.queryByText(/review_draft/)).toBeNull();
+
+    releaseReview();
+    expect(await screen.findByText("Chỉnh theo góp ý")).toBeTruthy();
+    expect(navigation.replace).not.toHaveBeenCalled();
+
+    releaseRevision();
+    await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("ItineraryResult", { tripId: "trip-1" }));
+  });
+
+  it("rotates a centered waiting message every 20 seconds while the run is still going", () => {
+    jest.useFakeTimers();
+    try {
+      const api = createRunTripApi({ getItineraryRunStatus: jest.fn(() => new Promise<ItineraryRunStatusResponse>(() => undefined)) });
+      renderLiveScreen(api, 15);
+
+      expect(PLAN_GENERATING_WAITING_MESSAGES).toHaveLength(5);
+      expect(PLAN_GENERATING_WAITING_MESSAGES).toEqual(
+        expect.arrayContaining(["Sắp xong rồi, đợi thêm chút nhé", "Còn một chút thôi, cố lên nào"])
+      );
+      const message = () => screen.getByTestId("generating-waiting-message");
+      expect(message()).toHaveTextContent(PLAN_GENERATING_WAITING_MESSAGES[0]);
+
+      act(() => {
+        jest.advanceTimersByTime(19_000);
+      });
+      expect(message()).toHaveTextContent(PLAN_GENERATING_WAITING_MESSAGES[0]);
+
+      act(() => {
+        jest.advanceTimersByTime(1_000);
+      });
+      expect(message()).toHaveTextContent(PLAN_GENERATING_WAITING_MESSAGES[1]);
+
+      act(() => {
+        jest.advanceTimersByTime(80_000);
+      });
+      expect(message()).toHaveTextContent(PLAN_GENERATING_WAITING_MESSAGES[0]);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it("renders clean Vietnamese labels, zero raw node identifiers, polls steps & rounds, and opens ItineraryResult with { tripId }", async () => {
@@ -329,6 +424,23 @@ describe("PlanGeneratingScreen live polling progress", () => {
     expect(retryApi.startItineraryRun).toHaveBeenCalledTimes(2);
   });
 
+  it("treats a 409 for a run already in progress as retryable, not as a profile conflict", async () => {
+    const startItineraryRun = jest
+      .fn()
+      .mockRejectedValueOnce(new ApiClientError("conflict", "An itinerary run is already in progress for this trip", 409))
+      .mockResolvedValueOnce(makeRunStatus());
+    const api = createRunTripApi({ startItineraryRun });
+    const { navigation } = renderLiveScreen(api, 15);
+
+    expect(await screen.findByText("Chuyến đi này đang được AI lập lịch ở một phiên khác. Hãy đợi ít phút rồi thử lại.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Tạo lại hồ sơ" })).toBeNull();
+
+    fireEvent.press(screen.getByRole("button", { name: "Thử lại" }));
+    await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("ItineraryResult", { tripId: "trip-1" }));
+    expect(startItineraryRun).toHaveBeenCalledTimes(2);
+    expect(navigation.navigate).not.toHaveBeenCalledWith("TripBasic");
+  });
+
   it("calls cancelItineraryRun and returns via goBack when Hủy is pressed", async () => {
     const getItineraryRunStatus = jest.fn().mockResolvedValue(makeRunStatus());
     const cancelItineraryRun = jest
@@ -349,6 +461,77 @@ describe("PlanGeneratingScreen live polling progress", () => {
     );
     expect(navigation.goBack).toHaveBeenCalledTimes(1);
     expect(navigation.replace).not.toHaveBeenCalled();
+  });
+
+  it("cancels the server run and releases the planning lock when the screen is left mid-run", async () => {
+    const cancelItineraryRun = jest.fn().mockResolvedValue(makeRunStatus({ status: "cancelled" }));
+    const api = createRunTripApi({
+      getItineraryRunStatus: jest.fn().mockResolvedValue(makeRunStatus()),
+      cancelItineraryRun
+    });
+    const navigation = { navigate: jest.fn(), goBack: jest.fn(), replace: jest.fn() };
+    function PlanningProbe() {
+      const { draft } = useTripDraft();
+      return <Text testID="planning-trip">{draft.planningTripId ?? "none"}</Text>;
+    }
+    function Harness({ planning }: { planning: boolean }) {
+      return (
+        <>
+          {planning ? (
+            <PlanGeneratingScreen navigation={navigation as never} route={{ key: "gen", name: "PlanGenerating" } as never} pollIntervalMs={15} />
+          ) : null}
+          <PlanningProbe />
+        </>
+      );
+    }
+    const tree = (planning: boolean) => (
+      <AuthProvider tripApi={api}>
+        <TripDraftProvider initialDraft={{ ...emptyDraft, trip }}>
+          <Harness planning={planning} />
+        </TripDraftProvider>
+      </AuthProvider>
+    );
+    const { rerender } = render(tree(true));
+
+    await waitFor(() => expect(api.getItineraryRunStatus).toHaveBeenCalled());
+    expect(screen.getByTestId("planning-trip")).toHaveTextContent("trip-1");
+
+    // Leaving by any route (back arrow, swipe, Android back) unmounts the screen.
+    rerender(tree(false));
+
+    expect(cancelItineraryRun).toHaveBeenCalledTimes(1);
+    expect(cancelItineraryRun).toHaveBeenCalledWith("trip-1", "run-1");
+    expect(screen.getByTestId("planning-trip")).toHaveTextContent("none");
+    const polls = (api.getItineraryRunStatus as jest.Mock).mock.calls.length;
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect((api.getItineraryRunStatus as jest.Mock).mock.calls.length).toBe(polls);
+    expect(navigation.replace).not.toHaveBeenCalled();
+  });
+
+  it("cancels a run whose start request finishes after the screen was left", async () => {
+    let resolveStart: (value: ItineraryRunStatusResponse) => void = () => undefined;
+    const cancelItineraryRun = jest.fn().mockResolvedValue(makeRunStatus({ status: "cancelled" }));
+    const api = createRunTripApi({
+      startItineraryRun: jest.fn(
+        () =>
+          new Promise<ItineraryRunStatusResponse>((resolve) => {
+            resolveStart = resolve;
+          })
+      ),
+      cancelItineraryRun
+    });
+
+    const { unmount } = renderLiveScreen(api, 15);
+    await waitFor(() => expect(api.startItineraryRun).toHaveBeenCalledTimes(1));
+    unmount();
+    expect(cancelItineraryRun).not.toHaveBeenCalled();
+
+    await act(async () => {
+      resolveStart(makeRunStatus({ run_id: "run-late" }));
+    });
+
+    expect(cancelItineraryRun).toHaveBeenCalledWith("trip-1", "run-late");
+    expect(api.getItineraryRunStatus).not.toHaveBeenCalled();
   });
 
   it("does not navigate when unmounted before polling completes", async () => {
@@ -401,5 +584,25 @@ describe("PlanGeneratingScreen live polling progress", () => {
     expect(screen.getByText("AI đang xây dựng chuyến đi Nha Trang cho bạn")).toBeTruthy();
     expect(screen.getByText(/Mẹo hữu ích khi khám phá Nha Trang/)).toBeTruthy();
     await waitFor(() => expect(api.startItineraryRun).toHaveBeenCalledTimes(1));
+  });
+
+  it("shows a retryable error instead of hanging when the server marks the run cancelled", async () => {
+    const startItineraryRun = jest
+      .fn()
+      .mockResolvedValueOnce(makeRunStatus({ run_id: "run-1", status: "running" }))
+      .mockResolvedValueOnce(makeRunStatus({ run_id: "run-2", status: "completed", result: completedItinerary }));
+    const getItineraryRunStatus = jest
+      .fn()
+      .mockResolvedValueOnce(makeRunStatus({ run_id: "run-1", status: "cancelled" }));
+    const api = createRunTripApi({ startItineraryRun, getItineraryRunStatus });
+
+    const { navigation } = renderLiveScreen(api, 15);
+
+    expect(await screen.findByText("Lượt tạo lịch trình đã bị hủy. Bạn có thể thử lại.")).toBeTruthy();
+    expect(navigation.replace).not.toHaveBeenCalled();
+
+    fireEvent.press(screen.getByRole("button", { name: "Thử lại" }));
+    await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("ItineraryResult", { tripId: "trip-1" }));
+    expect(startItineraryRun).toHaveBeenCalledTimes(2);
   });
 });

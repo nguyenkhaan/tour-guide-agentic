@@ -36,4 +36,32 @@ describe("CalendarView", () => {
 
     expect(screen.queryByLabelText("Chọn ngày khởi hành")).toBeNull();
   });
+
+  it("disables days before minDate and the month navigation into the past", () => {
+    const onSelect = jest.fn();
+    render(<CalendarView label="ngày khởi hành" minDate={new Date(2030, 4, 15)} onSelect={onSelect} value="" />);
+
+    fireEvent.press(screen.getByLabelText("Mở lịch ngày khởi hành"));
+    // Opens on the minimum month rather than the current one.
+    expect(screen.getByLabelText("15/05/2030")).toBeTruthy();
+    expect(screen.getByLabelText("Tháng trước").props.accessibilityState.disabled).toBe(true);
+
+    expect(screen.getByLabelText("14/05/2030").props.accessibilityState.disabled).toBe(true);
+    expect(screen.getByLabelText("16/05/2030").props.accessibilityState.disabled).toBe(false);
+
+    fireEvent.press(screen.getByLabelText("15/05/2030"));
+    expect(onSelect).toHaveBeenCalledWith("15/05/2030");
+  });
+
+  it("refuses to jump to a month before minDate", () => {
+    render(<CalendarView label="ngày khởi hành" minDate={new Date(2030, 4, 15)} onSelect={jest.fn()} value="" />);
+
+    fireEvent.press(screen.getByLabelText("Mở lịch ngày khởi hành"));
+    fireEvent.changeText(screen.getByLabelText("Nhập tháng"), "4");
+    fireEvent.changeText(screen.getByLabelText("Nhập năm"), "2030");
+    fireEvent.press(screen.getByLabelText("Xem lịch theo tháng năm"));
+
+    expect(screen.getByText("Không thể chọn tháng đã qua.")).toBeTruthy();
+    expect(screen.queryByLabelText("01/04/2030")).toBeNull();
+  });
 });

@@ -193,9 +193,20 @@ export const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 12
   },
+  topBarSpacer: {
+    height: 44,
+    width: 44
+  },
   topTitleWrap: {
     alignItems: "center",
     flex: 1,
     gap: 2
+  },
+  waitingMessage: {
+    color: tokens.color.green,
+    fontFamily: tokens.font.semibold,
+    fontSize: 14,
+    lineHeight: 20,
+    textAlign: "center"
   }
 });
