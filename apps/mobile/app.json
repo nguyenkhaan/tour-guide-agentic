@@ -26,11 +26,11 @@
     ],
     "extra": {
       "eas": {
-        "projectId": "442514e8-33d9-402f-8d77-18f47c45045a"
+        "projectId": "b62ce830-0d81-4a2d-8f0a-d52afc580803"
       }
     },
     "android": {
-      "package": "com.nguyenkhanh23.tourguideagent",
+      "package": "com.cloudian.tourguideagent",
       "versionCode": 1,
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
