@@ -52,6 +52,8 @@ uv run --locked python -B -m scripts.retrieve_knowledge --destination da-lat --p
 
 ## Câu trả lời
 
+Generation mode `detailed` dùng timeout tối thiểu 30 giây mỗi attempt; mode `short` và checker giữ `AGENT_TIMEOUT_MS`. Chỉ timeout của bản sao factory generation thay đổi, token/model/provider/retry không đổi; deadline toàn job vẫn 180 giây. Khi generation timeout, kết quả `provider_unavailable` kèm `error_code="timeout"`, answer null, không được diễn giải là thiếu bằng chứng hoặc hết quota. Màn đọc và chat hiển thị thông báo quá thời gian chờ. Lỗi polling tiếp tục cùng job; kết quả terminal lỗi cho phép tạo lượt mới khi người dùng thử lại.
+
 Kiểm chứng tích hợp mobile–HTTP–PostgreSQL và provider live: [PS2.2.6, 23/11/2026](../reports/2026-11-23-ps2.2.6-api-integration.md). Chạy từ `apps/mobile` bằng `bun run test:e2e:narration` với `TEST_DATABASE_URL` của schema/role test. Mặc định điều khiển dịch vụ ngoài để kiểm lỗi; đặt `NARRATION_E2E_LIVE=1` trong tiến trình test để dùng Gemini/Qdrant/model thật. Test host độc lập không bổ sung endpoint điều khiển vào API production.
 
 `POST /api/narration` nhận JWT, `destination_id`, `question`, `language` (`auto`, `vi`, `en`), `preferred_language`, `mode` (`short`, `detailed`), `poi_id?` hoặc `poi_ids` (tối đa ba), `intent` (`auto`, `knowledge`) và `agent_session_id?`. Backend kiểm owner, trạng thái và điểm đến trước provider, rồi kiểm lại khi lưu hai message cùng citation. Các trạng thái kết quả là `completed`, `insufficient_evidence`, `provider_unavailable`, `generation_failed` và `needs_clarification`.

@@ -14,6 +14,8 @@ UC-03 dùng một giao diện **Trợ lý** theo D-26, vào thẳng từ tab, PO
 
 ## 2. Phạm vi và ranh giới
 
+UC-03: riêng generation của mode Chi tiết dùng timeout tối thiểu 30 giây/attempt; mode Ngắn/checker và output token/retry không đổi. Job vẫn giới hạn 180 giây. API có `error_code="timeout"` tùy chọn để báo đúng lỗi generation quá thời gian chờ, không quy thành thiếu bằng chứng hoặc hết quota (duyệt 11/12/2026).
+
 | Có trong phạm vi | Ngoài phạm vi |
 | --- | --- |
 | Đà Lạt và Nha Trang; mỗi địa điểm có ≥30 POI, ≥5 vùng hạn chế/nguy hiểm có nguồn và ≥60 tài liệu tri thức hai ngôn ngữ | Địa điểm chưa có trong registry hoặc chưa đạt cổng dữ liệu/eval |
