@@ -3,7 +3,7 @@ import { groupByRule } from "../models/violationCopy";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Image, Pressable, Text, TextInput, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { ChevronRight, MapPin, Route, Sparkles, Trash2, TriangleAlert } from "lucide-react-native";
+import { ChevronRight, MapPin, Route, Sparkles, TriangleAlert } from "lucide-react-native";
 
 import { ApiClientError, asApiClientError } from "../../../api/client/errors";
 import type {
@@ -712,6 +712,19 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
                   </View>
                 ) : null}
 
+                {mode === "slot" && activeSlotAvailable ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={!canSave}
+                    onPress={() => void removeSlot()}
+                    style={styles.removeButton}
+                    testID="remove-slot-button"
+                  >
+                    <MaterialIcons color={tokens.color.alertRed} name="delete" size={18} />
+                    <Text style={styles.removeButtonText}>Xóa điểm dừng này</Text>
+                  </Pressable>
+                ) : null}
+
                 <View style={styles.actionRow}>
                   <AppButton fullWidth={false} label="Hủy" onPress={() => navigation.goBack()} style={styles.cancelButton} variant="outline" />
                   <AppButton
@@ -724,18 +737,6 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
                     testID="apply-itinerary-edit"
                   />
                 </View>
-                {mode === "slot" && activeSlotAvailable ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    disabled={!canSave}
-                    onPress={() => void removeSlot()}
-                    style={styles.removeButton}
-                    testID="remove-slot-button"
-                  >
-                    <Trash2 color={tokens.color.red} size={16} strokeWidth={1.9} />
-                    <Text style={styles.removeButtonText}>Xóa điểm dừng này</Text>
-                  </Pressable>
-                ) : null}
               </>
             ) : null}
           </>
@@ -850,12 +851,11 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
                 ))}
               </View>
               <TextField
-                hint="Tùy chọn: mô tả yêu cầu riêng của bạn"
                 label="Ghi chú thêm"
                 maxLength={1000}
                 multiline
                 onChangeText={setInstruction}
-                placeholder="Ví dụ: cần nghỉ giữa các điểm…"
+                placeholder="Tùy chọn: mô tả yêu cầu riêng của bạn"
                 value={instruction}
               />
             </View>
