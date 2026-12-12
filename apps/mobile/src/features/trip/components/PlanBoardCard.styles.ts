@@ -71,7 +71,7 @@ export const styles = StyleSheet.create({
     fontFamily: tokens.font.bold,
     fontSize: tokens.type.headline,
     letterSpacing: -0.4,
-    lineHeight: 30
+    lineHeight: 28
   },
   heroBudget: {
     color: "rgba(255, 255, 255, 0.86)",
@@ -148,7 +148,7 @@ export const styles = StyleSheet.create({
   cardTitle: {
     color: tokens.color.ink,
     fontFamily: tokens.font.bold,
-    fontSize: 16,
+    fontSize: 15,
     letterSpacing: -0.2,
     lineHeight: 21
   },
@@ -197,7 +197,7 @@ export const styles = StyleSheet.create({
     color: tokens.color.ink,
     flex: 1,
     fontFamily: tokens.font.bold,
-    fontSize: 15,
+    fontSize: 14,
     minHeight: 40,
     minWidth: 0,
     paddingHorizontal: tokens.spacing.sm

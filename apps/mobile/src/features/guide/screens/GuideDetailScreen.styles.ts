@@ -14,15 +14,15 @@ export const styles = StyleSheet.create({
   // `.narr-card`: ink card, blue itile
   narrCard: { alignItems: "center", backgroundColor: tokens.color.ink, borderRadius: tokens.radius.xl, flexDirection: "row", gap: 14, marginTop: 8, padding: 16 },
   narrIcon: { alignItems: "center", backgroundColor: tokens.color.roamBlue, borderRadius: tokens.radius.sm, height: 44, justifyContent: "center", width: 44 },
-  narrTitle: { color: tokens.color.white, fontFamily: tokens.font.bold, fontSize: 16, lineHeight: 24 },
+  narrTitle: { color: tokens.color.white, fontFamily: tokens.font.bold, fontSize: 15, lineHeight: 22 },
   narrCaption: { color: "rgba(255, 255, 255, 0.78)", fontFamily: tokens.font.regular, fontSize: 13, marginTop: 2 },
   // `.list-row` with lagoon itile
   askRow: { alignItems: "center", backgroundColor: tokens.color.card, borderRadius: tokens.radius.xl, flexDirection: "row", gap: 14, paddingHorizontal: 16, paddingVertical: 14, ...tokens.shadow.card },
   askIcon: { alignItems: "center", backgroundColor: tokens.color.lagoonWash, borderRadius: tokens.radius.sm, height: 44, justifyContent: "center", width: 44 },
-  askTitle: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: 15, lineHeight: 22 },
+  askTitle: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: 14, lineHeight: 22 },
   askCaption: { color: tokens.color.slateMuted, fontFamily: tokens.font.medium, fontSize: 12, lineHeight: 16 },
   // "Nguồn tham khảo" + `.src` rows
-  sourcesTitle: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: tokens.type.title, lineHeight: 28, marginTop: 12 },
+  sourcesTitle: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: tokens.type.title, lineHeight: 26, marginTop: 12 },
   sources: { gap: 8 },
   source: { alignItems: "center", backgroundColor: tokens.color.skyGround, borderRadius: tokens.radius.md, flexDirection: "row", gap: 10, minHeight: 48, paddingHorizontal: 12, paddingVertical: 10 },
   sourceIndex: { alignItems: "center", backgroundColor: tokens.color.roamBlueWash, borderRadius: 8, height: 22, justifyContent: "center", width: 22 },

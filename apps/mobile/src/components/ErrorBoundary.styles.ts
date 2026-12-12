@@ -4,6 +4,6 @@ import { tokens } from "../theme/tokens";
 
 export const styles = StyleSheet.create({
   container: { flex: 1, justifyContent: "center", padding: tokens.spacing.lg },
-  title: { color: tokens.color.danger, fontSize: 18, fontWeight: "700" },
-  body: { color: tokens.color.muted, fontSize: 16, marginTop: tokens.spacing.sm }
+  title: { color: tokens.color.danger, fontSize: 17, fontWeight: "700" },
+  body: { color: tokens.color.muted, fontSize: 15, marginTop: tokens.spacing.sm }
 });

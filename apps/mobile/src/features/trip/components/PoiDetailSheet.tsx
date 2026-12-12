@@ -575,7 +575,7 @@ const styles = StyleSheet.create({
   infoTiles: { flexDirection: "row", gap: 8 },
   infoTile: { backgroundColor: tokens.color.skyGround, borderRadius: tokens.radius.lg, flex: 1, gap: 4, minWidth: 0, padding: 12 },
   infoTileLabel: { color: tokens.color.slateMuted, fontFamily: tokens.font.bold, fontSize: 10.5, letterSpacing: 0.7, textTransform: "uppercase" },
-  infoTileVal: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: 14, lineHeight: 19 },
+  infoTileVal: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: 13.5, lineHeight: 19 },
   infoTileWarn: { color: tokens.color.cautionAmber },
   bottomCtaRow: { flexDirection: "row", gap: 8, paddingTop: 12 },
   narratePrimaryBtn: {
@@ -590,7 +590,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     ...tokens.shadow.cta
   },
-  narratePrimaryText: { color: tokens.color.white, fontFamily: tokens.font.bold, fontSize: 16 },
+  narratePrimaryText: { color: tokens.color.white, fontFamily: tokens.font.bold, fontSize: 15 },
   tonalSquareBtn: {
     alignItems: "center",
     backgroundColor: tokens.color.roamBlueWash,
@@ -603,21 +603,21 @@ const styles = StyleSheet.create({
   metaRow: { alignItems: "center", flexDirection: "row", justifyContent: "space-between" },
   placeRow: { alignItems: "center", flexDirection: "row", flexShrink: 1, gap: 4 },
   placeText: { color: tokens.color.muted, flexShrink: 1, fontFamily: tokens.font.regular, fontSize: tokens.type.small },
-  description: { color: tokens.color.muted, fontFamily: tokens.font.regular, fontSize: 13.5, lineHeight: 20.9, marginTop: -8 },
+  description: { color: tokens.color.muted, fontFamily: tokens.font.regular, fontSize: 13, lineHeight: 20.9, marginTop: -8 },
   shadowBadge: { ...tokens.shadow.card },
   ctaRow: { flexDirection: "row", gap: 10, marginTop: 6 },
   cta: { alignItems: "center", borderRadius: tokens.radius.pill, flexDirection: "row", gap: 8, height: 54, justifyContent: "center", paddingHorizontal: 18 },
   ctaOutline: { backgroundColor: tokens.color.card, borderColor: tokens.color.line, borderWidth: 1.5, flex: 1 },
   ctaLime: { backgroundColor: tokens.color.lime, flex: 1.3 },
-  ctaText: { color: tokens.color.ink, fontFamily: tokens.font.semibold, fontSize: 15 },
+  ctaText: { color: tokens.color.ink, fontFamily: tokens.font.semibold, fontSize: 14 },
   secondaryActions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   secondaryChip: { alignItems: "center", backgroundColor: tokens.color.card, borderColor: tokens.color.line, borderRadius: tokens.radius.pill, borderWidth: 1.5, flexDirection: "row", gap: 6, height: 44, paddingHorizontal: 16 },
-  secondaryChipText: { color: tokens.color.ink, fontFamily: tokens.font.semibold, fontSize: 13.5 },
+  secondaryChipText: { color: tokens.color.ink, fontFamily: tokens.font.semibold, fontSize: 13 },
   restrictionChip: { borderColor: tokens.color.red },
   restrictionChipText: { color: tokens.color.red },
   restrictionCard: { backgroundColor: tokens.color.card, borderColor: tokens.color.red, borderRadius: 16, borderWidth: 1, gap: 8, padding: 14 },
   restrictionHeader: { alignItems: "center", flexDirection: "row", gap: 8 },
-  restrictionTitle: { color: tokens.color.red, flex: 1, fontFamily: tokens.font.bold, fontSize: 13.5 },
+  restrictionTitle: { color: tokens.color.red, flex: 1, fontFamily: tokens.font.bold, fontSize: 13 },
   restrictionItem: { borderTopColor: tokens.color.line, borderTopWidth: 1, gap: 3, paddingTop: 8 },
   restrictionItemName: { color: tokens.color.ink, fontFamily: tokens.font.bold, fontSize: 13 },
   restrictionItemDesc: { color: tokens.color.muted, fontFamily: tokens.font.regular, fontSize: 12.5, lineHeight: 18 },
@@ -740,7 +740,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 6
   },
-  highlightTitle: { color: tokens.color.limeInk, fontFamily: tokens.font.bold, fontSize: 14 },
+  highlightTitle: { color: tokens.color.limeInk, fontFamily: tokens.font.bold, fontSize: 13.5 },
   highlightContent: { color: tokens.color.limeInk, fontFamily: tokens.font.regular, fontSize: 13, lineHeight: 18.9 },
   infoCard: { backgroundColor: tokens.color.card, borderRadius: tokens.radius.xl, gap: 10, padding: 16, ...tokens.shadow.card },
   infoRow: {
@@ -756,7 +756,7 @@ const styles = StyleSheet.create({
     color: tokens.color.muted
   },
   infoValue: {
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: "700",
     color: tokens.color.textStrong,
     marginTop: 2
@@ -768,7 +768,7 @@ const styles = StyleSheet.create({
     lineHeight: 17
   },
   priceTier: {
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: "700",
     color: tokens.color.textStrong,
     marginTop: 2
@@ -869,7 +869,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14
   },
   googleMapsActionBtnText: {
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: "700",
     color: tokens.color.primary
   },
@@ -888,10 +888,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12
   },
   locateActionBtnText: {
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: "700",
     color: tokens.color.primary
   },
   closeActionBtn: { alignItems: "center", backgroundColor: tokens.color.sunk, borderRadius: tokens.radius.pill, height: 48, justifyContent: "center", marginTop: 8 },
-  closeActionBtnText: { color: tokens.color.ink, fontFamily: tokens.font.semibold, fontSize: 15 }
+  closeActionBtnText: { color: tokens.color.ink, fontFamily: tokens.font.semibold, fontSize: 14 }
 });

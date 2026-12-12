@@ -29,7 +29,7 @@ export const styles = StyleSheet.create({
     ...tokens.shadow.card
   },
   pillDivider: { backgroundColor: tokens.color.mistTrack, height: 16, width: 1 },
-  pillPlace: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: 14 },
+  pillPlace: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: 13.5 },
   attribution: {
     backgroundColor: "rgba(255,255,255,0.88)",
     borderRadius: tokens.radius.xs,
@@ -73,7 +73,7 @@ export const styles = StyleSheet.create({
     width: 40
   },
   sheetHead: { alignItems: "flex-end", flexDirection: "row", justifyContent: "space-between" },
-  sheetTitle: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: tokens.type.title, lineHeight: 28 },
+  sheetTitle: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: tokens.type.title, lineHeight: 26 },
   sheetMeta: { color: tokens.color.slateMuted, fontFamily: tokens.font.medium, fontSize: tokens.type.caption },
   row: { alignItems: "center", borderBottomColor: tokens.color.mistTrack, borderBottomWidth: 1, flexDirection: "row", gap: 12, paddingVertical: 12 },
   rowCopy: { flex: 1, minWidth: 0 },

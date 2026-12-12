@@ -41,7 +41,7 @@ export const styles = StyleSheet.create({
     top: 0
   },
   nextCopy: { flex: 1, minWidth: 0 },
-  nextTitle: { color: tokens.color.white, fontFamily: tokens.font.bold, fontSize: 17, marginTop: 2 },
+  nextTitle: { color: tokens.color.white, fontFamily: tokens.font.bold, fontSize: 16, marginTop: 2 },
   nextGo: {
     alignItems: "center",
     backgroundColor: "rgba(255, 255, 255, 0.22)",

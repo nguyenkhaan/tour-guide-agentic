@@ -93,7 +93,7 @@ const styles = StyleSheet.create({
   danger: { backgroundColor: tokens.color.redSoft },
   warning: { backgroundColor: tokens.color.claySoft },
   header: { alignItems: "center", flexDirection: "row", gap: tokens.spacing.sm, minHeight: 40 },
-  headerTitle: { flex: 1, fontFamily: tokens.font.bold, fontSize: 14 },
+  headerTitle: { flex: 1, fontFamily: tokens.font.bold, fontSize: 13.5 },
   rotated: { transform: [{ rotate: "180deg" }] },
   list: { gap: 2 },
   row: { alignItems: "center", flexDirection: "row", gap: tokens.spacing.sm, minHeight: 44, paddingVertical: tokens.spacing.xs },

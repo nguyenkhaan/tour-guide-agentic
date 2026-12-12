@@ -86,7 +86,7 @@ const sourceStyles = StyleSheet.create({
   head: { alignItems: "center", flexDirection: "row", gap: 10 },
   index: { alignItems: "center", backgroundColor: tokens.color.roamBlueWash, borderRadius: 8, height: 22, justifyContent: "center", width: 22 },
   indexText: { color: tokens.color.roamBlueDeep, fontFamily: tokens.font.bold, fontSize: 11 },
-  title: { color: tokens.color.inkSoft, flex: 1, fontFamily: tokens.font.semibold, fontSize: 14, lineHeight: 20 },
+  title: { color: tokens.color.inkSoft, flex: 1, fontFamily: tokens.font.semibold, fontSize: 13.5, lineHeight: 20 },
   open: { alignItems: "center", height: 32, justifyContent: "center", width: 32 },
   quote: { color: tokens.color.slate, fontFamily: tokens.font.regular, fontSize: 13, lineHeight: 19.5 },
   chip: { alignItems: "center", backgroundColor: tokens.color.roamBlueWash, borderRadius: tokens.radius.pill, flexDirection: "row", gap: 4, height: 26, maxWidth: "100%", paddingHorizontal: 10 },

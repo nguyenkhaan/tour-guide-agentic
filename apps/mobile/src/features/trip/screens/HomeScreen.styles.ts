@@ -27,12 +27,12 @@ export const styles = StyleSheet.create({
     fontFamily: tokens.font.bold,
     fontSize: tokens.type.display,
     letterSpacing: -0.75,
-    lineHeight: 33
+    lineHeight: 30
   },
   brandTag: {
     color: tokens.color.inkSoft,
     fontFamily: tokens.font.medium,
-    fontSize: 16,
+    fontSize: 15,
     lineHeight: 22,
     marginTop: 2
   },
@@ -78,7 +78,7 @@ export const styles = StyleSheet.create({
     flex: 1,
     fontFamily: tokens.font.bold,
     fontSize: tokens.type.title,
-    lineHeight: 28,
+    lineHeight: 26,
     marginRight: 8
   },
   secLink: {
@@ -193,7 +193,7 @@ export const styles = StyleSheet.create({
     fontFamily: tokens.font.bold,
     fontSize: tokens.type.display,
     letterSpacing: -0.75,
-    lineHeight: 33
+    lineHeight: 30
   },
   heroWeatherText: {
     color: tokens.color.white,
@@ -232,7 +232,7 @@ export const styles = StyleSheet.create({
   nextStopName: {
     color: tokens.color.white,
     fontFamily: tokens.font.bold,
-    fontSize: 16,
+    fontSize: 15,
     lineHeight: 22,
     marginTop: 2
   },
@@ -256,7 +256,7 @@ export const styles = StyleSheet.create({
     fontFamily: tokens.font.bold,
     fontSize: tokens.type.headline,
     letterSpacing: -0.4,
-    lineHeight: 30,
+    lineHeight: 28,
     maxWidth: 240
   },
   promoBody: {
@@ -374,7 +374,7 @@ export const styles = StyleSheet.create({
     fontFamily: tokens.font.bold,
     fontSize: tokens.type.headline,
     letterSpacing: -0.4,
-    lineHeight: 29
+    lineHeight: 27
   },
   destHint: {
     color: tokens.color.white,
@@ -445,7 +445,7 @@ export const styles = StyleSheet.create({
   foodName: {
     color: tokens.color.inkSoft,
     fontFamily: tokens.font.bold,
-    fontSize: 14,
+    fontSize: 13.5,
     lineHeight: 19
   },
   foodHoursRow: {

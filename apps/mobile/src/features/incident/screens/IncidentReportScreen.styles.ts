@@ -7,7 +7,7 @@ export const styles = StyleSheet.create({
   container: { gap: 14, paddingBottom: tokens.spacing.xl },
   // `.topbar` (48px | centered title | 48px) above a full-width `.stepper`
   topbar: { alignItems: "center", flexDirection: "row", gap: 4, marginTop: 4, minHeight: tokens.size.touchTarget },
-  topbarTitle: { color: tokens.color.inkSoft, flex: 1, fontFamily: tokens.font.bold, fontSize: 16, lineHeight: 24, textAlign: "center" },
+  topbarTitle: { color: tokens.color.inkSoft, flex: 1, fontFamily: tokens.font.bold, fontSize: 15, lineHeight: 22, textAlign: "center" },
   topbarSpacer: { height: 44, width: 44 },
   backButton: {
     alignItems: "center",
@@ -23,7 +23,7 @@ export const styles = StyleSheet.create({
     fontFamily: tokens.font.bold,
     fontSize: tokens.type.display,
     letterSpacing: -0.75,
-    lineHeight: 33
+    lineHeight: 30
   },
   // 2-col `.inc-type` grid (INC-01)
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
@@ -57,7 +57,7 @@ export const styles = StyleSheet.create({
     width: 42
   },
   typeCopy: { flex: 1, gap: 2 },
-  typeLabel: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: 15 },
+  typeLabel: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: 14 },
   typeLabelActive: { color: tokens.color.lagoonInk },
   typeCaption: { color: tokens.color.slateMuted, fontFamily: tokens.font.regular, fontSize: 12.5, lineHeight: 17 },
   typeCaptionActive: { color: tokens.color.lagoonInk },
@@ -79,7 +79,7 @@ export const styles = StyleSheet.create({
     backgroundColor: tokens.color.lagoonWash,
     borderColor: tokens.color.lagoon
   },
-  dayChipText: { color: tokens.color.inkSoft, fontFamily: tokens.font.semibold, fontSize: 13.5 },
+  dayChipText: { color: tokens.color.inkSoft, fontFamily: tokens.font.semibold, fontSize: 13 },
   dayChipTextOn: { color: tokens.color.lagoonInk, fontFamily: tokens.font.bold },
   dayGroup: { gap: 8 },
   // `.opt` rows for affected stops (INC-02)
@@ -143,7 +143,7 @@ export const styles = StyleSheet.create({
     ...tokens.shadow.card
   },
   cardHead: { alignItems: "center", flexDirection: "row", gap: 10, justifyContent: "space-between" },
-  cardTitle: { color: tokens.color.ink, flex: 1, fontFamily: tokens.font.bold, fontSize: 16 },
+  cardTitle: { color: tokens.color.ink, flex: 1, fontFamily: tokens.font.bold, fontSize: 15 },
   // `.alt` cards (INC-03)
   option: {
     backgroundColor: tokens.color.card,
@@ -158,16 +158,16 @@ export const styles = StyleSheet.create({
     borderColor: tokens.color.lagoon,
     borderWidth: 2
   },
-  optionTitle: { color: tokens.color.inkSoft, flex: 1, fontFamily: tokens.font.bold, fontSize: 15.5 },
+  optionTitle: { color: tokens.color.inkSoft, flex: 1, fontFamily: tokens.font.bold, fontSize: 14.5 },
   // `.alt .chg` rows: 20px icon column + text
   chg: { alignItems: "flex-start", flexDirection: "row", gap: 8, marginTop: 2 },
   chgCopy: { flex: 1, gap: 2, minWidth: 0 },
-  chgText: { color: tokens.color.slate, flex: 1, fontFamily: tokens.font.regular, fontSize: 13.5, lineHeight: 19 },
+  chgText: { color: tokens.color.slate, flex: 1, fontFamily: tokens.font.regular, fontSize: 13, lineHeight: 19 },
   optionFooter: { borderTopColor: tokens.color.mist, borderTopWidth: 1, gap: 4, marginTop: 6, paddingTop: 10 },
   slotCopy: { flex: 1, minWidth: 0 },
-  slotPlace: { color: tokens.color.inkSoft, fontFamily: tokens.font.semibold, fontSize: 14.5 },
+  slotPlace: { color: tokens.color.inkSoft, fontFamily: tokens.font.semibold, fontSize: 14 },
   factRow: { alignItems: "center", flexDirection: "row", gap: 8, minHeight: 26 },
-  factValue: { color: tokens.color.inkSoft, fontFamily: tokens.font.semibold, fontSize: 13.5 },
+  factValue: { color: tokens.color.inkSoft, fontFamily: tokens.font.semibold, fontSize: 13 },
   warning: { color: tokens.color.cautionAmber, flex: 1, fontFamily: tokens.font.medium, fontSize: 13 },
   // Done state (INC-04)
   done: { alignItems: "center", gap: 12, paddingVertical: tokens.spacing.lg },
@@ -180,7 +180,7 @@ export const styles = StyleSheet.create({
     width: 60
   },
   doneTitle: { color: tokens.color.ink, fontFamily: tokens.font.bold, fontSize: tokens.type.headline, textAlign: "center" },
-  doneText: { color: tokens.color.slate, fontFamily: tokens.font.regular, fontSize: 14, lineHeight: 21, textAlign: "center" },
+  doneText: { color: tokens.color.slate, fontFamily: tokens.font.regular, fontSize: 13.5, lineHeight: 21, textAlign: "center" },
   doneTimelineCard: {
     backgroundColor: tokens.color.card,
     borderRadius: tokens.radius.xl,
@@ -208,7 +208,7 @@ export const styles = StyleSheet.create({
     width: 28
   },
   doneStepLine: { backgroundColor: tokens.color.mistTrack, flex: 1, minHeight: 18, width: 2 },
-  doneStepLabel: { color: tokens.color.inkSoft, flex: 1, fontFamily: tokens.font.semibold, fontSize: 14, lineHeight: 20, paddingBottom: 18, paddingTop: 4 },
+  doneStepLabel: { color: tokens.color.inkSoft, flex: 1, fontFamily: tokens.font.semibold, fontSize: 13.5, lineHeight: 20, paddingBottom: 18, paddingTop: 4 },
   textButton: { alignItems: "center", justifyContent: "center", minHeight: 48 },
-  textButtonLabel: { color: tokens.color.roamBlue, fontFamily: tokens.font.bold, fontSize: 15 }
+  textButtonLabel: { color: tokens.color.roamBlue, fontFamily: tokens.font.bold, fontSize: 14 }
 });

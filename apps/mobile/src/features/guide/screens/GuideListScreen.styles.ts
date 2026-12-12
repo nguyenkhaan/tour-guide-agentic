@@ -26,7 +26,7 @@ export const styles = StyleSheet.create({
     paddingRight: 6,
     ...tokens.shadow.card
   },
-  searchInput: { color: tokens.color.inkSoft, flex: 1, fontFamily: tokens.font.regular, fontSize: 15, minWidth: 0, paddingVertical: 8 },
+  searchInput: { color: tokens.color.inkSoft, flex: 1, fontFamily: tokens.font.regular, fontSize: 14, minWidth: 0, paddingVertical: 8 },
   searchClear: { alignItems: "center", height: 40, justifyContent: "center", width: 32 },
   searchTune: { alignItems: "center", backgroundColor: tokens.color.roamBlueWash, borderRadius: 20, height: 40, justifyContent: "center", width: 40 },
   searchTuneOn: { backgroundColor: tokens.color.roamBlue },
@@ -47,10 +47,10 @@ export const styles = StyleSheet.create({
   },
   askIcon: { alignItems: "center", backgroundColor: "rgba(255, 255, 255, 0.2)", borderRadius: tokens.radius.sm, height: 44, justifyContent: "center", width: 44 },
   askCopy: { flex: 1, minWidth: 0 },
-  askTitle: { color: tokens.color.white, fontFamily: tokens.font.bold, fontSize: 16, lineHeight: 24 },
-  askCaption: { color: tokens.color.white, fontFamily: tokens.font.regular, fontSize: 13.5, lineHeight: 19, marginTop: 2 },
+  askTitle: { color: tokens.color.white, fontFamily: tokens.font.bold, fontSize: 15, lineHeight: 22 },
+  askCaption: { color: tokens.color.white, fontFamily: tokens.font.regular, fontSize: 13, lineHeight: 19, marginTop: 2 },
   sec: { alignItems: "center", flexDirection: "row", justifyContent: "space-between", marginTop: 24 },
-  secTitle: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: tokens.type.title, lineHeight: 28 },
+  secTitle: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: tokens.type.title, lineHeight: 26 },
   secMeta: { color: tokens.color.slateMuted, fontFamily: tokens.font.medium, fontSize: 12 },
   skeleton: { marginTop: 24 },
   gridRow: { gap: 12, marginBottom: 12 },
@@ -59,7 +59,7 @@ export const styles = StyleSheet.create({
   pressed: { opacity: 0.9 },
   mark: { alignItems: "center", backgroundColor: tokens.color.card, borderRadius: 17, height: 34, justifyContent: "center", position: "absolute", right: 10, top: 10, width: 34 },
   plabel: { backgroundColor: tokens.color.card, borderRadius: 16, bottom: 8, left: 8, paddingHorizontal: 12, paddingVertical: 10, position: "absolute", right: 8 },
-  cardTitle: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: 14, lineHeight: 18 },
+  cardTitle: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: 13.5, lineHeight: 18 },
   metaRow: { alignItems: "center", flexDirection: "row", gap: 4, marginTop: 2 },
   meta: { color: tokens.color.slateMuted, flexShrink: 1, fontFamily: tokens.font.medium, fontSize: 12, lineHeight: 16 }
 });

@@ -21,7 +21,7 @@ export const styles = StyleSheet.create({
     paddingBottom: 12,
     color: tokens.color.ink,
     fontFamily: tokens.font.regular,
-    fontSize: 15,
+    fontSize: 14,
     lineHeight: INPUT_LINE_HEIGHT
   },
   button: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },

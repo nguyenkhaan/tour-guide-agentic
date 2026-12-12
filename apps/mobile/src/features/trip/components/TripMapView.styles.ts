@@ -201,7 +201,7 @@ export const styles = StyleSheet.create({
   selectedTitle: {
     flex: 1,
     fontFamily: tokens.font.bold,
-    fontSize: 15,
+    fontSize: 14,
     color: tokens.color.ink
   },
   selectedCategoryBadge: {
@@ -296,7 +296,7 @@ export const styles = StyleSheet.create({
   },
   layerSheetTitle: {
     fontFamily: tokens.font.bold,
-    fontSize: 17,
+    fontSize: 16,
     color: tokens.color.ink
   },
   layerCloseBtn: {
@@ -333,7 +333,7 @@ export const styles = StyleSheet.create({
   },
   layerOptionTitle: {
     fontFamily: tokens.font.semibold,
-    fontSize: 15,
+    fontSize: 14,
     color: tokens.color.ink
   },
   layerOptionTitleActive: {
@@ -373,7 +373,7 @@ export const styles = StyleSheet.create({
   fullscreenTitle: {
     flex: 1,
     fontFamily: tokens.font.bold,
-    fontSize: 16,
+    fontSize: 15,
     color: tokens.color.ink
   },
   fullscreenHeaderActions: {

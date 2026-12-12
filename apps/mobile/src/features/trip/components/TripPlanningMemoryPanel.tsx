@@ -187,7 +187,7 @@ const styles = StyleSheet.create({
   detail: { color: tokens.color.muted, fontFamily: tokens.font.regular, fontSize: 13, lineHeight: 18 },
   groupLabel: { color: tokens.color.ink2, fontFamily: tokens.font.bold, fontSize: 13 },
   header: { alignItems: "center", flexDirection: "row", gap: tokens.spacing.sm },
-  label: { color: tokens.color.ink, fontFamily: tokens.font.semibold, fontSize: 15 },
+  label: { color: tokens.color.ink, fontFamily: tokens.font.semibold, fontSize: 14 },
   loading: { alignItems: "center", flexDirection: "row", gap: tokens.spacing.sm },
   pressed: { backgroundColor: tokens.color.sunk },
   row: {

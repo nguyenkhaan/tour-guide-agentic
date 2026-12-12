@@ -8,7 +8,7 @@ export const styles = StyleSheet.create({
     fontFamily: tokens.font.bold,
     fontSize: tokens.type.display,
     letterSpacing: -0.75,
-    lineHeight: 33,
+    lineHeight: 30,
     marginTop: tokens.spacing.md
   },
   content: {

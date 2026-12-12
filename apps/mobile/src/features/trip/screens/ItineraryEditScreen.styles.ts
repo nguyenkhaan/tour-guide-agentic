@@ -62,7 +62,7 @@ export const styles = StyleSheet.create({
     flex: 1,
     padding: 14
   },
-  timeInput: { color: tokens.color.ink, fontFamily: tokens.font.bold, fontSize: 17, marginTop: 4, padding: 0 },
+  timeInput: { color: tokens.color.ink, fontFamily: tokens.font.bold, fontSize: 16, marginTop: 4, padding: 0 },
   noteInput: {
     backgroundColor: tokens.color.card,
     borderColor: tokens.color.mistTrack,
@@ -90,16 +90,16 @@ export const styles = StyleSheet.create({
     paddingVertical: 14
   },
   findingsCopy: { flex: 1 },
-  findingsTitle: { color: tokens.color.cautionAmber, fontFamily: tokens.font.bold, fontSize: 14, marginBottom: 2 },
+  findingsTitle: { color: tokens.color.cautionAmber, fontFamily: tokens.font.bold, fontSize: 13.5, marginBottom: 2 },
   finding: { color: tokens.color.inkSoft, fontFamily: tokens.font.medium, fontSize: 13, lineHeight: 19 },
   actionRow: { flexDirection: "row", gap: 10, marginTop: 20 },
   cancelButton: { flex: 1 },
   saveButton: { flex: 1.6 },
   removeButton: { alignItems: "center", alignSelf: "center", flexDirection: "row", gap: 6, marginTop: 14, minHeight: tokens.size.touchTarget, paddingHorizontal: 16 },
-  removeButtonText: { color: tokens.color.alertRed, fontFamily: tokens.font.bold, fontSize: 14 },
+  removeButtonText: { color: tokens.color.alertRed, fontFamily: tokens.font.bold, fontSize: 13.5 },
   disabledNotice: { backgroundColor: tokens.color.cautionWash, borderRadius: tokens.radius.lg, marginBottom: 16, paddingHorizontal: 14, paddingVertical: 14 },
   disabledNoticeText: { color: tokens.color.inkSoft, fontFamily: tokens.font.medium, fontSize: 13, lineHeight: 19 },
-  emptyText: { color: tokens.color.slateMuted, fontFamily: tokens.font.medium, fontSize: 14 },
+  emptyText: { color: tokens.color.slateMuted, fontFamily: tokens.font.medium, fontSize: 13.5 },
   errorText: { color: tokens.color.alertRed, fontFamily: tokens.font.semibold, fontSize: 13, lineHeight: 18, marginTop: 14 },
   secHeaderRow: { alignItems: "center", flexDirection: "row", gap: 6 },
   timeCardInvalid: { borderColor: tokens.color.alertRed, borderWidth: 1.5 },
@@ -121,7 +121,7 @@ export const styles = StyleSheet.create({
     paddingVertical: 14
   },
   aiOptimizeBannerTextCol: { flex: 1, gap: 2 },
-  aiOptimizeTitle: { color: tokens.color.roamBlueDeep, fontFamily: tokens.font.bold, fontSize: 14 },
+  aiOptimizeTitle: { color: tokens.color.roamBlueDeep, fontFamily: tokens.font.bold, fontSize: 13.5 },
   aiOptimizeDesc: { color: tokens.color.roamBlueDeep, fontFamily: tokens.font.medium, fontSize: 13, lineHeight: 19 },
   sectionCard: {
     backgroundColor: tokens.color.card,

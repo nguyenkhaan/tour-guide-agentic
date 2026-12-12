@@ -36,7 +36,7 @@ export const styles = StyleSheet.create({
   navTitle: {
     color: tokens.color.ink,
     fontFamily: tokens.font.bold,
-    fontSize: 16
+    fontSize: 15
   },
   topSubMeta: {
     color: tokens.color.slateMuted,
@@ -90,7 +90,7 @@ export const styles = StyleSheet.create({
   subtitle: {
     color: tokens.color.slate,
     fontFamily: tokens.font.regular,
-    fontSize: 14,
+    fontSize: 13.5,
     lineHeight: 21,
     textAlign: "center"
   },
@@ -154,7 +154,7 @@ export const styles = StyleSheet.create({
   stageLabel: {
     color: tokens.color.slateMuted,
     fontFamily: tokens.font.semibold,
-    fontSize: 14,
+    fontSize: 13.5,
     lineHeight: 20
   },
   stageLabelActive: {
@@ -199,7 +199,7 @@ export const styles = StyleSheet.create({
   waitingMessage: {
     color: tokens.color.roamBlueDeep,
     fontFamily: tokens.font.semibold,
-    fontSize: 13.5,
+    fontSize: 13,
     lineHeight: 19
   },
   tipText: {
@@ -225,6 +225,6 @@ export const styles = StyleSheet.create({
   dockTextBtnLabel: {
     color: tokens.color.roamBlue,
     fontFamily: tokens.font.bold,
-    fontSize: 14.5
+    fontSize: 14
   }
 });

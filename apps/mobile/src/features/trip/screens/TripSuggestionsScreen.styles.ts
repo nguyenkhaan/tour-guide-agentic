@@ -9,12 +9,12 @@ export const styles = StyleSheet.create({
     fontFamily: tokens.font.bold,
     fontSize: tokens.type.display,
     letterSpacing: -0.75,
-    lineHeight: 33
+    lineHeight: 30
   },
   leadSub: {
     color: tokens.color.slate,
     fontFamily: tokens.font.regular,
-    fontSize: 14.5,
+    fontSize: 14,
     lineHeight: 21,
     marginTop: 4
   },
@@ -62,7 +62,7 @@ export const styles = StyleSheet.create({
   aiName: {
     color: tokens.color.inkSoft,
     fontFamily: tokens.font.bold,
-    fontSize: 16
+    fontSize: 15
   },
   chipsRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   content: { flex: 1, gap: 14 },
@@ -76,7 +76,7 @@ export const styles = StyleSheet.create({
   messageTitle: {
     color: tokens.color.ink,
     fontFamily: tokens.font.bold,
-    fontSize: 17,
+    fontSize: 16,
     lineHeight: 25
   },
   notice: {

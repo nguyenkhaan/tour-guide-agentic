@@ -260,7 +260,7 @@ const styles = StyleSheet.create({
   rangeInput: {
     color: tokens.color.ink,
     fontFamily: tokens.font.bold,
-    fontSize: 16,
+    fontSize: 15,
     minHeight: 24,
     padding: 0,
     width: "100%"
@@ -293,7 +293,7 @@ const styles = StyleSheet.create({
   monthLabel: {
     color: tokens.color.inkSoft,
     fontFamily: tokens.font.bold,
-    fontSize: 14
+    fontSize: 13.5
   },
   weekRow: {
     flexDirection: "row"

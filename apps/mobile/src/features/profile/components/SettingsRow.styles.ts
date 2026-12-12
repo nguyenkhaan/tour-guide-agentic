@@ -10,7 +10,7 @@ export const styles = StyleSheet.create({
   pressed: { backgroundColor: tokens.color.skyGround },
   tile: { alignItems: "center", borderRadius: tokens.radius.sm, height: 44, justifyContent: "center", width: 44 },
   copy: { flex: 1, gap: 2, minWidth: 0 },
-  label: { color: tokens.color.inkSoft, fontFamily: tokens.font.semibold, fontSize: 15, lineHeight: 22 },
+  label: { color: tokens.color.inkSoft, fontFamily: tokens.font.semibold, fontSize: 14, lineHeight: 22 },
   caption: { color: tokens.color.slateMuted, fontFamily: tokens.font.medium, fontSize: 12, lineHeight: 16 },
   badge: { borderRadius: tokens.radius.pill, minHeight: 22, paddingHorizontal: 9, paddingVertical: 3 },
   badgeBlue: { backgroundColor: tokens.color.roamBlueWash },

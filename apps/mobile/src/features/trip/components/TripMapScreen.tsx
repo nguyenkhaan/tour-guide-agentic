@@ -84,7 +84,7 @@ export function TripMapScreen({ visible, onClose, model, dayNumber, stops, summa
             {onOptimize ? (
               <Pressable accessibilityRole="button" hitSlop={10} onPress={onOptimize} style={{ alignItems: "center", flexDirection: "row", gap: 4 }}>
                 <MaterialIcons color={tokens.color.roamBlue} name="route" size={18} />
-                <Text style={{ color: tokens.color.roamBlue, fontFamily: tokens.font.bold, fontSize: 13.5 }}>Tối ưu tuyến</Text>
+                <Text style={{ color: tokens.color.roamBlue, fontFamily: tokens.font.bold, fontSize: 13 }}>Tối ưu tuyến</Text>
               </Pressable>
             ) : null}
           </View>

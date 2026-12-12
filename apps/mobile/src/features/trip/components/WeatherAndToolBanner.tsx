@@ -236,7 +236,7 @@ const styles = StyleSheet.create({
   },
   weatherCondition: {
     fontFamily: tokens.font.bold,
-    fontSize: 14,
+    fontSize: 13.5,
     color: tokens.color.ink
   },
   weatherSourceText: {
@@ -247,12 +247,12 @@ const styles = StyleSheet.create({
   },
   tempText: {
     fontFamily: tokens.font.bold,
-    fontSize: 18,
+    fontSize: 17,
     color: tokens.color.green
   },
   tempRangeText: {
     fontFamily: tokens.font.bold,
-    fontSize: 15,
+    fontSize: 14,
     color: tokens.color.green
   },
   verifiedBadge: {
@@ -316,7 +316,7 @@ const styles = StyleSheet.create({
   },
   routingAlertTitle: {
     fontFamily: tokens.font.bold,
-    fontSize: 13.5,
+    fontSize: 13,
     color: tokens.color.clayDark,
     flex: 1
   },

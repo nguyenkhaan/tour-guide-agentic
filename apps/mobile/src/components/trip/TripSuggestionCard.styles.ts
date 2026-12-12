@@ -63,7 +63,7 @@ export const styles = StyleSheet.create({
   title: {
     color: tokens.color.inkSoft,
     fontFamily: tokens.font.bold,
-    fontSize: 15
+    fontSize: 14
   },
   unavailable: {
     color: tokens.color.slateMuted,

@@ -21,8 +21,8 @@ export const styles = StyleSheet.create({
   play: { alignItems: "center", backgroundColor: tokens.color.roamBlue, borderColor: tokens.color.skyGround, borderRadius: 32, borderWidth: 4, bottom: -28, height: 64, justifyContent: "center", position: "absolute", right: 24, width: 64, zIndex: 3, ...tokens.shadow.cta },
   body: { gap: 12, paddingTop: 24 },
   overline: { color: tokens.color.slateMuted, fontFamily: tokens.font.bold, fontSize: 11, letterSpacing: 0.8, lineHeight: 16 },
-  title: { color: tokens.color.ink, fontFamily: tokens.font.bold, fontSize: tokens.type.display, letterSpacing: -0.75, lineHeight: 33 },
-  description: { color: tokens.color.slate, fontFamily: tokens.font.regular, fontSize: 15, lineHeight: 22 },
+  title: { color: tokens.color.ink, fontFamily: tokens.font.bold, fontSize: tokens.type.display, letterSpacing: -0.75, lineHeight: 30 },
+  description: { color: tokens.color.slate, fontFamily: tokens.font.regular, fontSize: 14, lineHeight: 22 },
   badges: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   factBadge: { alignItems: "center", borderRadius: tokens.radius.pill, flexDirection: "row", gap: 4, maxWidth: "100%", minHeight: 22, paddingHorizontal: 9, paddingVertical: 3 },
   factBadgeOk: { backgroundColor: tokens.color.verifiedWash },
@@ -33,8 +33,8 @@ export const styles = StyleSheet.create({
   credit: { color: tokens.color.slateMuted, fontFamily: tokens.font.regular, fontSize: 11 },
   notice: { marginTop: 4 },
   section: { gap: 6, marginTop: 8 },
-  sectionTitle: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: tokens.type.title, lineHeight: 28 },
-  corpusText: { color: tokens.color.inkSoft, fontFamily: tokens.font.regular, fontSize: 15, lineHeight: 22 },
+  sectionTitle: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: tokens.type.title, lineHeight: 26 },
+  corpusText: { color: tokens.color.inkSoft, fontFamily: tokens.font.regular, fontSize: 14, lineHeight: 22 },
   more: { alignItems: "center", alignSelf: "flex-start", flexDirection: "row", gap: 4, minHeight: 34 },
-  moreText: { color: tokens.color.roamBlue, fontFamily: tokens.font.bold, fontSize: 13.5 }
+  moreText: { color: tokens.color.roamBlue, fontFamily: tokens.font.bold, fontSize: 13 }
 });

@@ -12,9 +12,9 @@ describe("auth screen styles", () => {
 
       const { styles } = jest.requireActual<typeof import("../src/features/auth/screens/AuthScreen.styles")>("../src/features/auth/screens/AuthScreen.styles");
 
-      expect((StyleSheet.flatten(styles.brandText) as { fontSize: number }).fontSize).toBe(23);
-      expect((StyleSheet.flatten(styles.registerNavTitle) as { fontSize: number }).fontSize).toBe(20);
-      expect((StyleSheet.flatten(styles.title) as { fontSize: number }).fontSize).toBe(24);
+      expect((StyleSheet.flatten(styles.brandText) as { fontSize: number }).fontSize).toBe(21);
+      expect((StyleSheet.flatten(styles.registerNavTitle) as { fontSize: number }).fontSize).toBe(19);
+      expect((StyleSheet.flatten(styles.title) as { fontSize: number }).fontSize).toBe(22);
     });
   });
 });

@@ -68,7 +68,7 @@ export const styles = StyleSheet.create({
   splashDestinations: {
     color: tokens.color.white,
     fontFamily: tokens.font.medium,
-    fontSize: 16,
+    fontSize: 15,
     lineHeight: 22
   },
   obBig: {
@@ -76,7 +76,7 @@ export const styles = StyleSheet.create({
     fontFamily: tokens.font.bold,
     fontSize: tokens.type.splash,
     letterSpacing: -1.2,
-    lineHeight: 42,
+    lineHeight: 38,
     textAlign: "center",
     textTransform: "uppercase"
   },
@@ -86,7 +86,7 @@ export const styles = StyleSheet.create({
   obTag: {
     color: tokens.color.white,
     fontFamily: tokens.font.medium,
-    fontSize: 15,
+    fontSize: 14,
     letterSpacing: 3,
     textTransform: "uppercase"
   },
@@ -172,7 +172,7 @@ export const styles = StyleSheet.create({
     fontFamily: tokens.font.bold,
     fontSize: tokens.type.hero,
     letterSpacing: -0.9,
-    lineHeight: 38,
+    lineHeight: 34,
     textAlign: "center",
     textTransform: "uppercase"
   },
@@ -257,7 +257,7 @@ export const styles = StyleSheet.create({
   featBody: {
     color: tokens.color.slate,
     fontFamily: tokens.font.regular,
-    fontSize: 13.5,
+    fontSize: 13,
     lineHeight: 20
   },
   dock: {

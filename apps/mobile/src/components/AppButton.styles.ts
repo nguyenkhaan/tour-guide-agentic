@@ -76,7 +76,7 @@ export const sizeStyles = StyleSheet.create({
 });
 
 export const sizeLabelStyles = StyleSheet.create({
-  md: { fontSize: tokens.type.button, lineHeight: 24 },
+  md: { fontSize: tokens.type.button, lineHeight: 22 },
   sm: { fontSize: tokens.type.supporting, lineHeight: 20 },
   compact: { fontSize: tokens.type.meta, lineHeight: 18 },
   chip: { fontSize: tokens.type.small, lineHeight: 16 }
