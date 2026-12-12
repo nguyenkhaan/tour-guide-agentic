@@ -1,3 +1,4 @@
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useState } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import type {
@@ -10,7 +11,13 @@ import { Badge } from "../../../components/Badge";
 import { remoteImageSource } from "../../../components/remoteImageSource";
 import { describeRule, groupByRule } from "../models/violationCopy";
 import { useUiLanguage } from "../../../config/uiLanguage";
+import { materialIcon } from "../../../theme/icons";
 import { tokens } from "../../../theme/tokens";
+
+const VerifiedIcon = materialIcon("verified");
+const HelpIcon = materialIcon("help");
+const CheckCircleIcon = materialIcon("check-circle");
+const WarningIcon = materialIcon("warning");
 
 interface TimelineSlotCardProps {
   slot: SlotContract;
@@ -19,7 +26,10 @@ interface TimelineSlotCardProps {
   violations: ViolationContract[];
   onOpenDetail: (poi: PoiDisplayInfo) => void;
   isSelected?: boolean;
+  isCurrent?: boolean;
   onEdit?: (slotId: string) => void;
+  onNarrate?: (poi: PoiDisplayInfo) => void;
+  onMarkVisited?: () => void;
   isCompleted?: boolean;
   hasRestrictionFinding?: boolean;
 }
@@ -79,7 +89,10 @@ export function TimelineSlotCard({
   violations,
   onOpenDetail,
   isSelected = false,
+  isCurrent = false,
   onEdit,
+  onNarrate,
+  onMarkVisited,
   isCompleted = false,
   hasRestrictionFinding = false
 }: TimelineSlotCardProps) {
@@ -100,6 +113,7 @@ export function TimelineSlotCard({
   const hasRestrictionViolation = slotViolations.some((v) => v.rule === "restricted_area_active");
   const imageUrl = isPoiImageVerified(poi) && !imageFailed ? poi.imageUrl : null;
   const openDetail = () => onOpenDetail(resolvedPoi);
+  const highlighted = isSelected || (isCurrent && !isCompleted);
 
   // `.scard` in 04-itinerary.html: white rounded-24px card, blue shadow, right 104px photo, no left border.
   return (
@@ -110,7 +124,7 @@ export function TimelineSlotCard({
       accessibilityState={{ selected: Boolean(isSelected) }}
       onLongPress={onEdit && !isCompleted ? () => onEdit(slot.slot_id) : undefined}
       onPress={openDetail}
-      style={({ pressed }) => [styles.card, isSelected && styles.cardSelected, isCompleted && styles.cardCompleted, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.card, highlighted && styles.cardSelected, isCompleted && styles.cardCompleted, pressed && styles.pressed]}
       testID="timeline-slot-card"
     >
       <View style={styles.main} testID={`slot-card-detail-press-${slot.slot_id}`}>
@@ -118,15 +132,31 @@ export function TimelineSlotCard({
         <Text numberOfLines={3} style={styles.note}>{slot.note || `${categoryLabel} · ${slot.is_outdoor ? (en ? "Outdoor" : "Ngoài trời") : (en ? "Indoor" : "Trong nhà")}`}</Text>
         <View style={styles.badges}>
           {roleLabel ? <Badge label={roleLabel} testID={`slot-role-badge-${slot.slot_id}`} tone="sky" /> : null}
-          {isCompleted ? <Badge label={en ? "Visited" : "Đã đi"} tone="green" /> : null}
-          {isHoursVerified && isPriceVerified ? <Badge label={en ? "Verified" : "Có nguồn"} tone="green" /> : null}
-          {isPriceVerified ? <Badge label={formatVnd(slot.cost_vnd)} tone="green" /> : <Badge label={en ? "Unverified price" : "Giá chưa xác minh"} tone="clay" />}
+          {isCompleted ? <Badge Icon={CheckCircleIcon} label={en ? "Visited" : "Đã đi"} tone="green" /> : null}
+          {isHoursVerified && isPriceVerified ? <Badge Icon={VerifiedIcon} label={en ? "Verified" : "Có nguồn"} tone="green" /> : null}
+          {isPriceVerified ? <Badge Icon={VerifiedIcon} label={formatVnd(slot.cost_vnd)} tone="green" /> : <Badge Icon={HelpIcon} label={en ? "Unverified price" : "Giá chưa xác minh"} tone="clay" />}
           {!isHoursVerified ? <Badge label={en ? "Hours: unknown" : "Giờ mở cửa: chưa rõ"} tone="neutral" /> : null}
           {hasRestrictionFinding && !hasRestrictionViolation ? (
-            <Badge label={describeRule("active_restriction").title} testID={`slot-restriction-badge-${slot.slot_id}`} tone="red" />
+            <Badge Icon={WarningIcon} label={describeRule("active_restriction").title} testID={`slot-restriction-badge-${slot.slot_id}`} tone="red" />
           ) : null}
-          {groupByRule(slotViolations).map((group) => <Badge key={`v-${group.rule}`} label={group.copy.title} tone={group.tone === "danger" ? "red" : "clay"} />)}
+          {groupByRule(slotViolations).map((group) => <Badge Icon={WarningIcon} key={`v-${group.rule}`} label={group.copy.title} tone={group.tone === "danger" ? "red" : "clay"} />)}
         </View>
+        {isCurrent && !isCompleted && (onNarrate || onMarkVisited) ? (
+          <View style={styles.inlineActions}>
+            {onNarrate ? (
+              <Pressable accessibilityRole="button" onPress={() => onNarrate(resolvedPoi)} style={[styles.inlineChip, styles.inlineChipSoft]} testID={`slot-narrate-chip-${slot.slot_id}`}>
+                <MaterialIcons color={tokens.color.roamBlue} name="headphones" size={15} />
+                <Text style={[styles.inlineChipText, styles.inlineChipTextSoft]}>{en ? "Narration" : "Thuyết minh"}</Text>
+              </Pressable>
+            ) : null}
+            {onMarkVisited ? (
+              <Pressable accessibilityRole="button" onPress={onMarkVisited} style={styles.inlineChip} testID={`slot-visited-chip-${slot.slot_id}`}>
+                <MaterialIcons color={tokens.color.inkSoft} name="check" size={15} />
+                <Text style={styles.inlineChipText}>{en ? "Arrived" : "Đã đến"}</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
       </View>
       <View style={styles.photo}>
         {imageUrl ? <Image accessibilityLabel={titleText} onError={() => setImageFailed(true)} resizeMode="cover" source={remoteImageSource(imageUrl)} style={styles.image} /> : null}
@@ -138,13 +168,31 @@ export function TimelineSlotCard({
 const styles = StyleSheet.create({
   card: { backgroundColor: tokens.color.card, borderColor: tokens.color.skyGround, borderRadius: tokens.radius.xl, borderWidth: 1, flexDirection: "row", minHeight: 116, overflow: "hidden", ...tokens.shadow.card },
   cardSelected: { borderColor: tokens.color.roamBlue, borderWidth: 2 },
-  cardCompleted: { opacity: 0.65 },
+  cardCompleted: { opacity: 0.6 },
   pressed: { opacity: 0.9 },
   main: { flex: 1, minWidth: 0, paddingBottom: 14, paddingLeft: 16, paddingRight: 14, paddingTop: 14 },
   poiTitle: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: tokens.type.subtitle, lineHeight: 22 },
   poiTitleCompleted: { color: tokens.color.slateMuted },
   note: { color: tokens.color.slate, fontFamily: tokens.font.regular, fontSize: 13, lineHeight: 18, marginBottom: 10, marginTop: 4 },
   badges: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  inlineActions: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 10 },
+  inlineChip: {
+    alignItems: "center",
+    backgroundColor: tokens.color.card,
+    borderColor: tokens.color.mistTrack,
+    borderRadius: tokens.radius.pill,
+    borderWidth: 1,
+    flexDirection: "row",
+    gap: 5,
+    height: 30,
+    paddingHorizontal: 10
+  },
+  inlineChipSoft: {
+    backgroundColor: tokens.color.roamBlueWash,
+    borderColor: "transparent"
+  },
+  inlineChipText: { color: tokens.color.inkSoft, fontFamily: tokens.font.semibold, fontSize: 12 },
+  inlineChipTextSoft: { color: tokens.color.roamBlue },
   photo: { backgroundColor: tokens.color.mist, flexShrink: 0, overflow: "hidden", width: 104 },
   image: { bottom: 0, left: 0, position: "absolute", right: 0, top: 0 }
 });

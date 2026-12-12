@@ -1549,15 +1549,15 @@ describe("AC 4 & AC 5 Entrypoints: Day Tabs Order, Header Edit, Card-Body Detail
     };
     collect(view.toJSON());
 
+    const actionsIdx = collectedTestIds.indexOf("itinerary-quick-actions");
     const dayTabsIdx = collectedTestIds.indexOf("day-tab-1");
     const mapTabIdx = collectedTestIds.indexOf("open-trip-map");
     const timelineIdx = collectedTestIds.indexOf("timeline-slot-card");
-    const actionsIdx = collectedTestIds.indexOf("itinerary-quick-actions");
 
-    expect(dayTabsIdx).toBeGreaterThan(-1);
+    expect(actionsIdx).toBeGreaterThan(-1);
+    expect(dayTabsIdx).toBeGreaterThan(actionsIdx);
     expect(mapTabIdx).toBeGreaterThan(dayTabsIdx);
     expect(timelineIdx).toBeGreaterThan(mapTabIdx);
-    expect(actionsIdx).toBeGreaterThan(timelineIdx);
   });
 
   it("navigates to ItineraryEdit from header edit button, add-slot button, and slot replace-POI button", () => {

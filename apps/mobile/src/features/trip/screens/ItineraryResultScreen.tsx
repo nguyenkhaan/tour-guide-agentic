@@ -1,5 +1,5 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ComponentRef } from "react";
 import {
   ActivityIndicator,
   Modal,
@@ -12,7 +12,7 @@ import {
   View
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Activity, BookOpen, Check, ChevronLeft, ChevronRight, Clock, Cloud, FilePen, Map as MapIcon, MapPin, Pencil, RefreshCw, Route, ShieldCheck, Ticket, Trash2, TriangleAlert, UserPen, Wallet, X, type LucideIcon } from "lucide-react-native";
+import { Check, FilePen, Trash2, UserPen, X } from "lucide-react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { ApiClientError, asApiClientError } from "../../../api/client/errors";
@@ -32,6 +32,7 @@ import { BottomNavigator } from "../../../components/BottomNavigator";
 import { navigateFooterTab } from "../../../navigation/footerNavigation";
 import type { RootStackParamList } from "../../../navigation/types";
 import { tokens } from "../../../theme/tokens";
+import { materialIcon } from "../../../theme/icons";
 import { useUiLanguage, type UiLanguage } from "../../../config/uiLanguage";
 import { useAuth } from "../../auth/AuthContext";
 import { useTripDraft } from "../TripDraftContext";
@@ -65,7 +66,6 @@ import { TransitPill } from "../components/TransitPill";
 import { PoiDetailSheet } from "../components/PoiDetailSheet";
 import { TripMapScreen, type TripMapStop } from "../components/TripMapScreen";
 import { Badge } from "../../../components/Badge";
-import { IconBadge, toneColor, type IconTone } from "../../../components/IconBadge";
 import { MonoLabel } from "../../../components/MonoLabel";
 import { findReviewDetails, HighReviewDetails, ReviewSummary } from "../components/ReviewSummary";
 import { TripAlertRow } from "../components/TripAlertRow";
@@ -87,6 +87,12 @@ type TestState =
   | "error_validation";
 
 const ROUTE_PATHS_BATCH_SIZE = 25;
+
+const FactCheckIcon = materialIcon("fact-check");
+const BookmarkIcon = materialIcon("bookmark");
+const WeatherDayIcon = materialIcon("wb-cloudy");
+const RouteMatIcon = materialIcon("route");
+const PaymentsIcon = materialIcon("payments");
 
 function mapTravelMode(
   mode?: SlotDTO["travel_mode"]
@@ -1188,12 +1194,16 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     <Text numberOfLines={1} style={styles.destinationTitle}>{destinationNameVi}</Text>
   );
 
+  const firstOpenSlotId = !isDraft
+    ? dayStops.find((slot) => !completedSlotIds.includes(slot.slot_id))?.slot_id ?? null
+    : null;
+
   return (
     <SafeAreaView edges={["top", "bottom"]} style={styles.root} testID="itinerary-result-screen">
       <View style={styles.body}>
         <ScrollView
           ref={timelineScroll}
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[styles.scrollContent, isDraft && styles.scrollContentWithDock]}
           refreshControl={<RefreshControl onRefresh={() => void handleRefresh()} refreshing={isRefreshing} />}
           style={styles.scrollBody}
         >
@@ -1214,29 +1224,60 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
             ) : null}
           </View>
 
-          {/* ITI-02 horizontal quick-action chips row (`.act-row`) when saved */}
+          {/* ITI-01 draft info banner right below header, above day tabs */}
+          {isDraft ? (
+            <Pressable accessibilityRole="button" onPress={() => setSaveOpen(true)} style={styles.draftCard} testID="draft-info-banner">
+              <View style={styles.draftIcon}><MaterialIcons color={tokens.color.roamBlue} name="edit-note" size={22} /></View>
+              <View style={styles.draftCopy}>
+                <Text style={styles.draftTitle}>{en ? "Draft · unsaved" : "Kế hoạch nháp · chưa lưu"}</Text>
+                <Text style={styles.draftText}>{blockedByRestriction
+                  ? (en ? "Replace stops in restricted areas before saving." : "Đổi các điểm dừng trong vùng hạn chế trước khi lưu.")
+                  : (en ? "Review notes from 3 reviewers before saving your itinerary." : "Xem lưu ý của 3 người kiểm tra rồi lưu lịch trình.")}</Text>
+              </View>
+            </Pressable>
+          ) : null}
+
+          {/* ITI-02 horizontal quick-action chips row (`.act-row`) at the top when saved */}
           {!isDraft && canEdit ? (
-            <ScrollView contentContainerStyle={styles.actRow} horizontal showsHorizontalScrollIndicator={false} style={styles.actRowScroll}>
-              <Pressable accessibilityRole="button" onPress={() => navigation.navigate("TripCompanion", { tripId: tripId!, destinationId })} style={[styles.actChip, styles.actChipSoft]}>
+            <ScrollView
+              contentContainerStyle={styles.actRow}
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={styles.actRowScroll}
+              testID="itinerary-quick-actions"
+            >
+              <Pressable accessibilityLabel={en ? "Assistant" : "Trợ lý"} accessibilityRole="button" onPress={() => navigation.navigate("TripCompanion", { tripId: tripId!, destinationId })} style={[styles.actChip, styles.actChipSoft]}>
                 <MaterialIcons color={tokens.color.roamBlue} name="smart-toy" size={16} />
                 <Text style={[styles.actChipText, styles.actChipTextSoft]}>{en ? "Assistant" : "Trợ lý"}</Text>
               </Pressable>
-              <Pressable accessibilityRole="button" onPress={() => navigation.navigate("Booking", { tripId: tripId! })} style={styles.actChip}>
+              <Pressable accessibilityLabel={en ? "Mock booking" : "Đặt chỗ"} accessibilityRole="button" onPress={() => navigation.navigate("Booking", { tripId: tripId! })} style={styles.actChip}>
                 <MaterialIcons color={tokens.color.inkSoft} name="hotel" size={16} />
                 <Text style={styles.actChipText}>{en ? "Booking" : "Đặt chỗ"}</Text>
               </Pressable>
-              <Pressable accessibilityRole="button" onPress={() => navigation.navigate("IncidentReport", { tripId, destinationId })} style={styles.actChip}>
+              <Pressable accessibilityLabel={en ? "Report incident" : "Báo sự cố"} accessibilityRole="button" onPress={() => navigation.navigate("IncidentReport", { tripId, destinationId })} style={styles.actChip}>
                 <MaterialIcons color={tokens.color.inkSoft} name="report" size={16} />
                 <Text style={styles.actChipText}>{en ? "Incident" : "Báo sự cố"}</Text>
               </Pressable>
-              <Pressable accessibilityRole="button" onPress={() => navigation.navigate("TraceSummary", { tripId, destinationId })} style={styles.actChip}>
+              <Pressable accessibilityLabel={en ? "Activity trace" : "Tiến trình"} accessibilityRole="button" onPress={() => navigation.navigate("TraceSummary", { tripId, destinationId })} style={styles.actChip}>
                 <MaterialIcons color={tokens.color.inkSoft} name="timeline" size={16} />
                 <Text style={styles.actChipText}>{en ? "Trace" : "Tiến trình"}</Text>
+              </Pressable>
+              <Pressable accessibilityLabel={en ? "Cited Q&A" : "Hỏi đáp có nguồn"} accessibilityRole="button" onPress={() => navigation.navigate("TripAssistant", { tripId: tripId!, destinationId })} style={styles.actChip}>
+                <MaterialIcons color={tokens.color.inkSoft} name="menu-book" size={16} />
+                <Text style={styles.actChipText}>{en ? "Cited Q&A" : "Hỏi đáp có nguồn"}</Text>
+              </Pressable>
+              <Pressable accessibilityLabel={en ? "Edit profile" : "Sửa hồ sơ"} accessibilityRole="button" onPress={openProfileEditor} style={styles.actChip} testID="edit-trip-profile-btn">
+                <MaterialIcons color={tokens.color.inkSoft} name="manage-accounts" size={16} />
+                <Text style={styles.actChipText}>{en ? "Edit profile" : "Sửa hồ sơ"}</Text>
+              </Pressable>
+              <Pressable accessibilityLabel={en ? "Re-optimize plan" : "Tối ưu lại lịch"} accessibilityRole="button" onPress={() => navigation.navigate("ItineraryEdit", { tripId: tripId!, initialMode: "replan" })} style={styles.actChip} testID="replan-itinerary-entry">
+                <MaterialIcons color={tokens.color.inkSoft} name="auto-awesome" size={16} />
+                <Text style={styles.actChipText}>{en ? "Re-optimize" : "Tối ưu lại"}</Text>
               </Pressable>
             </ScrollView>
           ) : null}
 
-          {/* Day tabs: mono `NGÀY 01` with an ink underline, plus the map tab */}
+          {/* Day tabs: rounded blue/white tiles `.dtabs` + map tab */}
           {availableDays.length > 0 ? (
             <View accessibilityRole="tablist" style={styles.dayTabs}>
               {availableDays.map((day) => {
@@ -1250,7 +1291,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
               })}
               {mapViewModel ? (
                 <Pressable accessibilityLabel={en ? "View itinerary map" : "Xem bản đồ lịch trình"} accessibilityRole="button" onPress={() => setMapOpen(true)} style={[styles.dayTab, styles.dayTabMap]} testID="open-trip-map">
-                  <MapIcon color={tokens.color.roamBlue} size={22} strokeWidth={1.9} />
+                  <MaterialIcons color={tokens.color.roamBlue} name="map" size={24} />
                   <MonoLabel color={tokens.color.roamBlueDeep} style={styles.dayTabLabel}>{en ? "Map" : "Bản đồ"}</MonoLabel>
                 </Pressable>
               ) : null}
@@ -1272,15 +1313,15 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
                     style={({ pressed }) => [styles.editButton, pressed && styles.pressed]}
                     testID="edit-plan-header-btn"
                   >
-                    <Pencil color={tokens.color.white} size={16} strokeWidth={2} />
+                    <MaterialIcons color={tokens.color.white} name="edit" size={16} />
                     <Text style={styles.editButtonText}>{en ? "Edit" : "Chỉnh sửa"}</Text>
                   </Pressable>
                 ) : null}
               </View>
               <View style={styles.dayBadges}>
-                <Badge Icon={Cloud} label={weatherBadge} style={styles.shadowBadge} tone="white" />
-                <Badge Icon={Route} label={routeSummary} style={styles.shadowBadge} tone="white" />
-                <Badge Icon={Wallet} label={costBadge} style={styles.shadowBadge} tone="white" />
+                <Badge Icon={WeatherDayIcon} label={weatherBadge} style={styles.shadowBadge} tone="white" />
+                <Badge Icon={RouteMatIcon} label={routeSummary} style={styles.shadowBadge} tone="white" />
+                <Badge Icon={PaymentsIcon} label={costBadge} style={styles.shadowBadge} tone="white" />
               </View>
             </>
           ) : canEdit ? (
@@ -1292,23 +1333,10 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
                 style={({ pressed }) => [styles.editButton, pressed && styles.pressed]}
                 testID="edit-plan-header-btn"
               >
-                <Pencil color={tokens.color.white} size={16} strokeWidth={2} />
+                <MaterialIcons color={tokens.color.white} name="edit" size={16} />
                 <Text style={styles.editButtonText}>{en ? "Edit" : "Chỉnh sửa"}</Text>
               </Pressable>
             </View>
-          ) : null}
-
-          {isDraft ? (
-            <Pressable accessibilityRole="button" onPress={() => setSaveOpen(true)} style={styles.draftCard} testID="open-save-itinerary">
-              <View style={styles.draftIcon}><ShieldCheck color={tokens.color.roamBlue} size={21} strokeWidth={2} /></View>
-              <View style={styles.draftCopy}>
-                <Text style={styles.draftTitle}>{en ? "Draft · unsaved" : "Kế hoạch nháp · chưa lưu"}</Text>
-                <Text style={styles.draftText}>{blockedByRestriction
-                  ? (en ? "Replace stops in restricted areas before saving." : "Đổi các điểm dừng trong vùng hạn chế trước khi lưu.")
-                  : (en ? "Review notes from 3 reviewers before saving your itinerary." : "Xem lưu ý của 3 người kiểm tra rồi lưu lịch trình.")}</Text>
-              </View>
-              <ChevronRight color={tokens.color.roamBlue} size={22} strokeWidth={2} />
-            </Pressable>
           ) : null}
           {blockedByRestriction ? <View style={styles.gapTop}>{validationBanner}</View> : null}
           {waitingForRestrictionFix ? <View style={styles.gapTop}>{restrictionReviewStatus}</View> : null}
@@ -1365,12 +1393,18 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
                 note: slot.note ?? null
               };
               const titleVi = poi?.name_vi || slot.poi_name || slot.poi_id;
+              const isCurrentSlot = !isDraft && !isCompleted && firstOpenSlotId === slot.slot_id;
               return (
                 <View key={slot.slot_id}>
                   {index > 0 ? <TransitPill hydratedDistanceMeters={hydratedLeg?.distanceMeters ?? null} hydratedDurationMinutes={hydratedLeg?.durationMinutes ?? null} slot={slotContract} /> : null}
                   <View style={styles.tlh}>
-                    <View style={[styles.tlDot, (isCompleted || (index === 0 && !completedSlotIds.length)) && styles.tlDotOn]} />
-                    <MonoLabel color={tokens.color.ink}>{slotContract.start_time}</MonoLabel>
+                    <View style={[styles.tlDot, isCompleted && styles.tlDotOn, isCurrentSlot && styles.tlDotNow]} />
+                    <MonoLabel color={isCurrentSlot ? tokens.color.roamBlue : isCompleted ? tokens.color.slateMuted : tokens.color.inkSoft}>
+                      {slotContract.start_time}
+                    </MonoLabel>
+                    {isCurrentSlot ? (
+                      <MonoLabel color={tokens.color.roamBlue}>{en ? "· Now" : "· Bây giờ"}</MonoLabel>
+                    ) : null}
                     <View style={styles.tlLine} />
                     {canEdit ? (
                       <Pressable
@@ -1395,8 +1429,11 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
                     <TimelineSlotCard
                       hasRestrictionFinding={restrictionReviewSlots.has(slot.slot_id)}
                       isCompleted={isCompleted}
+                      isCurrent={isCurrentSlot}
                       isSelected={isSlotSelected}
                       onEdit={canEdit ? handleEditSlot : undefined}
+                      onMarkVisited={canEdit && isCurrentSlot ? () => void handleToggleCompletedSlot(slot.slot_id, true) : undefined}
+                      onNarrate={!selectedScenario && isCurrentSlot ? (detailPoi) => navigation.navigate("NarrationReader", { destinationId, poiId: detailPoi.poi_id, title: detailPoi.name_vi, ...(tripId ? { tripId } : {}) }) : undefined}
                       onOpenDetail={(detailPoi) => setSelectedDetailContext({ poi: detailPoi, slotId: slot.slot_id })}
                       orderNumber={index + 1}
                       poi={poi}
@@ -1412,22 +1449,24 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
           {!isDraft && !blockedByRestriction ? validationBanner : null}
 
           {canEdit ? (
-            <>
-              <View style={styles.actionGrid} testID="itinerary-quick-actions">
-                <ActionCell Icon={Ticket} label={en ? "Mock booking" : "Đặt chỗ giả lập"} onPress={() => navigation.navigate("Booking", { tripId: tripId! })} tone="lime" />
-                <ActionCell Icon={TriangleAlert} label={en ? "Report incident" : "Báo sự cố"} onPress={() => navigation.navigate("IncidentReport", { tripId, destinationId })} tone="red" />
-                <ActionCell Icon={BookOpen} label={en ? "Cited Q&A" : "Hỏi đáp có nguồn"} onPress={() => navigation.navigate("TripAssistant", { tripId: tripId!, destinationId })} tone="green" />
-                <ActionCell Icon={Activity} label={en ? "Activity trace" : "Tiến trình xử lý"} onPress={() => navigation.navigate("TraceSummary", { tripId, destinationId })} tone="neutral" />
-                <ActionCell Icon={UserPen} label={en ? "Edit profile" : "Sửa hồ sơ"} onPress={openProfileEditor} testID="edit-trip-profile-btn" tone="sky" />
-                <ActionCell Icon={RefreshCw} label={en ? "Re-optimize plan" : "Tối ưu lại lịch"} onPress={() => navigation.navigate("ItineraryEdit", { tripId: tripId!, initialMode: "replan" })} testID="replan-itinerary-entry" tone="clay" />
-              </View>
-              <Pressable accessibilityLabel={en ? "Delete plan" : "Xóa kế hoạch"} accessibilityRole="button" onPress={() => { setDeleteError(null); setIsDeleteModalOpen(true); }} style={styles.deletePlanButton} testID="delete-plan-button">
-                <Trash2 color={tokens.color.red} size={16} strokeWidth={1.9} />
-                <Text style={styles.deletePlanButtonText}>{en ? "Delete plan" : "Xóa kế hoạch"}</Text>
-              </Pressable>
-            </>
+            <Pressable accessibilityLabel={en ? "Delete plan" : "Xóa kế hoạch"} accessibilityRole="button" onPress={() => { setDeleteError(null); setIsDeleteModalOpen(true); }} style={styles.deletePlanButton} testID="delete-plan-button">
+              <Trash2 color={tokens.color.red} size={16} strokeWidth={1.9} />
+              <Text style={styles.deletePlanButtonText}>{en ? "Delete plan" : "Xóa kế hoạch"}</Text>
+            </Pressable>
           ) : null}
         </ScrollView>
+
+        {/* ITI-01 docked CTA: "Xem lưu ý & lưu lịch trình" */}
+        {isDraft ? (
+          <View style={styles.draftDock}>
+            <AppButton
+              icon={FactCheckIcon}
+              label={en ? "Review notes & save itinerary" : "Xem lưu ý & lưu lịch trình"}
+              onPress={() => setSaveOpen(true)}
+              testID="open-save-itinerary"
+            />
+          </View>
+        ) : null}
       </View>
 
       {mapViewModel ? (
@@ -1445,20 +1484,23 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
         />
       ) : null}
 
-      {/* 13-luu-lich-trinh-3-nguoi-kiem-tra */}
+      {/* ITI-01b Lưu lịch trình · 3 người kiểm tra */}
       <Modal animationType="slide" onDismiss={handleSaveDismiss} onRequestClose={() => setSaveOpen(false)} presentationStyle="fullScreen" visible={saveOpen && isDraft}>
         <SafeAreaView edges={["top", "bottom"]} style={styles.root} testID="save-itinerary-screen">
-          <ScrollView contentContainerStyle={styles.scrollContent}>
+          <ScrollView contentContainerStyle={styles.scrollContent} style={styles.scrollBody}>
             <View style={styles.topNav}>
               <Pressable accessibilityLabel={en ? "Back to itinerary" : "Quay lại lịch trình"} accessibilityRole="button" onPress={() => setSaveOpen(false)} style={styles.iconButton}>
-                <ChevronLeft color={tokens.color.ink} size={22} strokeWidth={1.9} />
+                <MaterialIcons color={tokens.color.inkSoft} name="arrow-back-ios-new" size={18} />
               </Pressable>
               <View style={styles.navTitles}>
                 <MonoLabel style={styles.dateSubtitle}>{en ? "Draft" : "Bản nháp"}</MonoLabel>
                 <Text style={styles.destinationTitle}>{en ? "Save itinerary" : "Lưu lịch trình"}</Text>
               </View>
             </View>
-            <Text style={styles.saveHeadline}>{en ? "Itinerary review results" : "Kết quả kiểm tra lịch trình"}</Text>
+            <Text style={styles.saveHeadline}>
+              {en ? "3 reviewers\n" : "3 người kiểm tra\n"}
+              <Text style={styles.saveHeadlineSub}>{en ? "have checked your itinerary" : "đã đọc lịch trình"}</Text>
+            </Text>
             <Text style={styles.saveLead}>{blockedByRestriction
               ? (en ? "This itinerary can only be saved after replacing stops in restricted areas." : "Lịch trình chỉ lưu được sau khi đổi các điểm dừng trong vùng hạn chế.")
               : (en ? "Please review the notes and confirm before saving." : "Hãy đọc các lưu ý và xác nhận trước khi lưu.")}</Text>
@@ -1485,7 +1527,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
                   <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: acknowledged, disabled: confirming || isRefreshing }}
                     disabled={confirming || isRefreshing} onPress={() => setAcknowledgedReview(acknowledged ? null : tripReviews)}
                     style={[styles.ackOption, acknowledged && styles.ackOptionOn]} testID="acknowledge-review-findings">
-                    <View style={[styles.ackRadio, acknowledged && styles.ackRadioOn]}>{acknowledged ? <Check color={tokens.color.lime} size={14} strokeWidth={2.4} /> : null}</View>
+                    <View style={[styles.ackRadio, acknowledged && styles.ackRadioOn]}>{acknowledged ? <MaterialIcons color={tokens.color.white} name="check" size={16} /> : null}</View>
                     <Text style={styles.ackText}>{en ? "I have read the high-severity alerts and agree to save this itinerary." : "Tôi đã đọc các cảnh báo mức cao và đồng ý lưu lịch trình này."}</Text>
                   </Pressable>
                 ) : (
@@ -1503,15 +1545,30 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
               </View>
             ) : null}
             {(confirmConflict || needsItineraryReload) && tripApi.getTrip ? <AppButton label={en ? "Reload latest itinerary" : "Tải lại lịch trình mới nhất"} loading={isRefreshing} onPress={() => void handleRefresh()} style={styles.gapTop} testID="reload-itinerary-before-confirm" variant="outline" /> : null}
+          </ScrollView>
+          <View style={styles.saveDock}>
             <AppButton
               disabled={saveBlocked}
+              icon={BookmarkIcon}
               label={en ? "Save itinerary" : "Lưu lịch trình"}
               loading={confirming}
               onPress={() => void handleConfirmItinerary()}
-              style={styles.saveButton}
               testID="confirm-itinerary-button"
             />
-          </ScrollView>
+            {tripId ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  setSaveOpen(false);
+                  navigation.navigate("ItineraryEdit", { tripId, initialMode: "replan" });
+                }}
+                style={styles.saveSecondaryBtn}
+                testID="replan-from-save-dock"
+              >
+                <Text style={styles.saveSecondaryBtnText}>{en ? "Re-optimize from feedback" : "Tối ưu lại theo góp ý"}</Text>
+              </Pressable>
+            ) : null}
+          </View>
         </SafeAreaView>
       </Modal>
 
@@ -1574,55 +1631,69 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
   );
 }
 
-/** Stat grid of 13-luu-lich-trinh: worst finding per reviewer plus trip length; unknown stays explicit. */
+/** Stat grid of ITI-01b: worst finding per reviewer plus trip length; unknown stays explicit. */
 function SaveStats({ reviews, dayCount, language }: { reviews: TripReviews; dayCount: number; language: UiLanguage }) {
   const en = language === "en";
-  const label = (key: TripReviews["reports"][number]["reviewer"]) => {
+  const inspect = (key: TripReviews["reports"][number]["reviewer"]): { text: string; color: string; bg: string; iconColor: string } => {
     const report = reviews?.reports.find((item) => item.reviewer === key);
-    if (!report || reviews?.missing_reviewers.includes(key)) return en ? "No result yet" : "Chưa nhận được kết quả";
+    if (!report || reviews?.missing_reviewers.includes(key)) {
+      return { text: en ? "No result yet" : "Chưa nhận được kết quả", color: tokens.color.slateMuted, bg: tokens.color.mist, iconColor: tokens.color.slateMuted };
+    }
     const findings = report.findings;
     const high = findings.filter((item) => item.severity === "high").length;
     const medium = findings.filter((item) => item.severity === "medium").length;
-    if (en) {
-      return high ? `${high} high` : medium ? `${medium} medium` : findings.length ? `${findings.length} low`
-        : report.verdict === "approve" ? "Passed" : "Needs adjustment";
+    if (high) {
+      return { text: en ? `${high} high` : `${high} mức cao`, color: tokens.color.alertRed, bg: tokens.color.alertWash, iconColor: tokens.color.alertRed };
     }
-    return high ? `${high} cao` : medium ? `${medium} vừa` : findings.length ? `${findings.length} thấp`
-      : report.verdict === "approve" ? "Đạt" : "Cần điều chỉnh";
+    if (medium) {
+      return { text: en ? `${medium} medium` : `${medium} vừa`, color: tokens.color.cautionAmber, bg: tokens.color.cautionWash, iconColor: tokens.color.cautionAmber };
+    }
+    if (findings.length) {
+      return { text: en ? `${findings.length} low` : `${findings.length} thấp`, color: tokens.color.cautionAmber, bg: tokens.color.cautionWash, iconColor: tokens.color.cautionAmber };
+    }
+    if (report.verdict === "approve") {
+      return { text: en ? "Passed" : "Đạt", color: tokens.color.verifiedGreen, bg: tokens.color.verifiedWash, iconColor: tokens.color.verifiedGreen };
+    }
+    return { text: en ? "Needs adjustment" : "Cần điều chỉnh", color: tokens.color.cautionAmber, bg: tokens.color.cautionWash, iconColor: tokens.color.cautionAmber };
   };
+  const safety = inspect("safety_reviewer");
+  const local = inspect("local_expert");
+  const budget = inspect("budget_checker");
   return (
     <View style={styles.statGrid}>
-      <StatCell Icon={ShieldCheck} label={en ? "Safety" : "An toàn"} tone="red" value={label("safety_reviewer")} />
-      <StatCell Icon={Route} label={en ? "Budget" : "Ngân sách"} tone="lime" value={label("budget_checker")} />
-      <StatCell Icon={MapPin} label={en ? "Local" : "Địa phương"} tone="green" value={label("local_expert")} />
-      <StatCell Icon={Clock} label={en ? "Duration" : "Tổng thời gian"} tone="neutral" value={en ? `${dayCount} ${dayCount === 1 ? "day" : "days"}` : `${dayCount} ngày`} />
+      <StatCell bg={safety.bg} iconColor={safety.iconColor} iconName="health-and-safety" label={en ? "Safety" : "An toàn"} value={safety.text} valueColor={safety.color} />
+      <StatCell bg={local.bg} iconColor={local.iconColor} iconName="storefront" label={en ? "Local" : "Địa phương"} value={local.text} valueColor={local.color} />
+      <StatCell bg={budget.bg} iconColor={budget.iconColor} iconName="savings" label={en ? "Budget" : "Ngân sách"} value={budget.text} valueColor={budget.color} />
+      <StatCell bg={tokens.color.roamBlueWash} iconColor={tokens.color.roamBlue} iconName="calendar-month" label={en ? "Duration" : "Tổng thời gian"} value={en ? `${dayCount} ${dayCount === 1 ? "day" : "days"}` : `${dayCount} ngày`} valueColor={tokens.color.ink} />
     </View>
   );
 }
 
-function StatCell({ Icon, label, value, tone }: { Icon: LucideIcon; label: string; value: string; tone: IconTone }) {
+function StatCell({
+  iconName,
+  bg,
+  iconColor,
+  label,
+  value,
+  valueColor
+}: {
+  iconName: ComponentProps<typeof MaterialIcons>["name"];
+  bg: string;
+  iconColor: string;
+  label: string;
+  value: string;
+  valueColor: string;
+}) {
   return (
     <View style={styles.statCell}>
-      <View style={styles.statHead}><RoundIcon Icon={Icon} tone={tone} /><Text style={styles.statLabel}>{label}</Text></View>
-      <Text style={styles.statValue}>{value}</Text>
+      <View style={styles.statHead}>
+        <View style={[styles.statIcon, { backgroundColor: bg }]}>
+          <MaterialIcons color={iconColor} name={iconName} size={18} />
+        </View>
+        <Text style={styles.statLabel}>{label}</Text>
+      </View>
+      <Text style={[styles.statValue, { color: valueColor }]}>{value}</Text>
     </View>
-  );
-}
-
-function RoundIcon({ Icon, tone }: { Icon: LucideIcon; tone: IconTone }) {
-  return <View style={[styles.statIcon, { backgroundColor: toneSurface(tone) }]}><Icon color={toneColor(tone)} size={18} strokeWidth={1.9} /></View>;
-}
-
-function toneSurface(tone: IconTone): string {
-  return tone === "red" ? tokens.color.redSoft : tone === "lime" ? tokens.color.limeSoft : tone === "green" ? tokens.color.greenSoft : tone === "sky" ? tokens.color.skySoft : tone === "clay" ? tokens.color.claySoft : tokens.color.sunk;
-}
-
-function ActionCell({ Icon, label, onPress, tone, testID }: { Icon: LucideIcon; label: string; onPress: () => void; tone: IconTone; testID?: string }) {
-  return (
-    <Pressable accessibilityLabel={label} accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.actionCell, pressed && styles.pressed]} testID={testID}>
-      <IconBadge Icon={Icon} size="sm" tone={tone} />
-      <Text numberOfLines={2} style={styles.actionLabel}>{label}</Text>
-    </Pressable>
   );
 }
 

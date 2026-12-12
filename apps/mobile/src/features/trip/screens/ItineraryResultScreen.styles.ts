@@ -8,6 +8,7 @@ export const styles = StyleSheet.create({
   body: { flex: 1 },
   scrollBody: { flex: 1 },
   scrollContent: { paddingBottom: 28, paddingHorizontal: 20, paddingTop: 10 },
+  scrollContentWithDock: { paddingBottom: 112 },
   pressed: { opacity: 0.88 },
   gapTop: { marginTop: 12 },
   // `.top`
@@ -98,9 +99,18 @@ export const styles = StyleSheet.create({
   tlh: { alignItems: "center", flexDirection: "row", gap: 10, marginBottom: 10, marginLeft: -26 },
   tlDot: { backgroundColor: tokens.color.card, borderColor: tokens.color.slateFaint, borderRadius: 7, borderWidth: 3, height: 14, width: 14 },
   tlDotOn: { backgroundColor: tokens.color.verifiedGreen, borderColor: tokens.color.verifiedWash, borderWidth: 3 },
+  tlDotNow: { backgroundColor: tokens.color.roamBlue, borderColor: tokens.color.roamBlueTint, borderWidth: 3 },
   tlLine: { backgroundColor: tokens.color.mistTrack, flex: 1, height: 1 },
   tlCheck: { alignItems: "center", borderColor: tokens.color.slateFaint, borderRadius: 11, borderWidth: 1.8, height: 22, justifyContent: "center", width: 22 },
   tlCheckOn: { backgroundColor: tokens.color.verifiedGreen, borderColor: tokens.color.verifiedGreen },
+  draftDock: {
+    backgroundColor: tokens.color.skyGround,
+    borderTopColor: tokens.color.mist,
+    borderTopWidth: 1,
+    paddingBottom: 10,
+    paddingHorizontal: 20,
+    paddingTop: 10
+  },
   // Action grid
   actionGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 22 },
   actionCell: { alignItems: "center", backgroundColor: tokens.color.card, borderColor: tokens.color.skyGround, borderRadius: tokens.radius.lg, borderWidth: 1, flexBasis: "47%", flexDirection: "row", flexGrow: 1, gap: 12, padding: 12, ...tokens.shadow.card },
@@ -111,9 +121,28 @@ export const styles = StyleSheet.create({
   editButton: { alignItems: "center", backgroundColor: tokens.color.ink, borderRadius: tokens.radius.pill, flexDirection: "row", gap: 8, minHeight: 44, paddingHorizontal: 18, ...tokens.shadow.hero },
   editButtonText: { color: tokens.color.white, fontFamily: tokens.font.bold, fontSize: 14 },
   // ITI-01b Save modal
-  saveHeadline: { color: tokens.color.ink, fontFamily: tokens.font.medium, fontSize: tokens.type.display, letterSpacing: -0.75, lineHeight: 38 },
-  saveHeadlineBold: { fontFamily: tokens.font.extrabold },
+  saveHeadline: { color: tokens.color.ink, fontFamily: tokens.font.extrabold, fontSize: tokens.type.display, letterSpacing: -0.75, lineHeight: 38 },
+  saveHeadlineSub: { color: tokens.color.slate, fontFamily: tokens.font.medium },
   saveLead: { color: tokens.color.slateMuted, fontFamily: tokens.font.medium, fontSize: 14, lineHeight: 20, marginBottom: 18, marginTop: 8 },
+  saveDock: {
+    backgroundColor: tokens.color.skyGround,
+    borderTopColor: tokens.color.mist,
+    borderTopWidth: 1,
+    gap: 8,
+    paddingBottom: 14,
+    paddingHorizontal: 20,
+    paddingTop: 12
+  },
+  saveSecondaryBtn: {
+    alignItems: "center",
+    justifyContent: "center",
+    minHeight: 42
+  },
+  saveSecondaryBtnText: {
+    color: tokens.color.roamBlue,
+    fontFamily: tokens.font.bold,
+    fontSize: 14.5
+  },
   statGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   statCell: { backgroundColor: tokens.color.card, borderRadius: tokens.radius.xl, flexBasis: "47%", flexGrow: 1, padding: 14, ...tokens.shadow.card },
   statHead: { alignItems: "center", flexDirection: "row", gap: 8 },
