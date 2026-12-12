@@ -1,0 +1,15 @@
+\begin{tikzpicture}[
+ box/.style={draw,rounded corners=2pt,align=center,font=\small,text width=3cm,minimum height=1.4cm,inner sep=4pt},
+ data/.style={box,rounded corners=0pt,fill=gray!10},
+ arr/.style={->,>=stealth,thick},
+ lbl/.style={font=\footnotesize,align=center,fill=white,inner sep=2pt}]
+ \node[data] (event) at (0,0) {Sự kiện thực thi\\node, tool, model, validator};
+ \node[box] (filter) at (4.2,0) {Lọc allowlist\\field, rule, reference};
+ \node[box] (schema) at (8.4,0) {Kiểm schema\\TracePayload};
+ \node[data] (store) at (8.4,-3) {PostgreSQL\\owner, điểm đến\\TTL 14 ngày};
+ \node[box] (summary) at (4.2,-3) {API summary\\lọc quyền và dữ liệu cũ};
+ \node[data] (ui) at (0,-3) {Timeline trên app\\trạng thái và số đo an toàn};
+ \draw[arr] (event)--(filter);\draw[arr] (filter)--(schema);\draw[arr] (schema)--(store);
+ \draw[arr] (store)--(summary);\draw[arr] (summary)--(ui);
+ \node[font=\footnotesize,align=center] at (4.2,-4.4) {Không đưa prompt thô, nội dung memory, GPS hay token vào timeline};
+\end{tikzpicture}

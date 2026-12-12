@@ -1,0 +1,17 @@
+\begin{tikzpicture}[
+ box/.style={draw,rounded corners=2pt,align=center,font=\small,text width=3.1cm,minimum height=1.25cm,inner sep=4pt},
+ data/.style={box,rounded corners=0pt,fill=gray!10},
+ arr/.style={->,>=stealth,thick},
+ lbl/.style={font=\footnotesize,align=center,text width=1.5cm,fill=white,inner sep=2pt}]
+ \node[data] (proposal) at (0,0) {Đề xuất ghi nhớ\\nội dung, phạm vi, TTL};
+ \node[box] (choose) at (5,0) {Người dùng chọn\\cách sử dụng};
+ \node[box] (save) at (10,0) {Lưu cho chuyến sau\\kiểm loại và consent};
+ \node[data] (discard) at (0,-3) {Không lưu\\không tạo memory item};
+ \node[data] (session) at (5,-3) {Chỉ dùng chuyến này\\bộ nhớ phiên, không DB};
+ \node[data] (stored) at (10,-3) {Lưu có thời hạn\\thường: 90 ngày\\nhạy cảm: 30 ngày};
+ \draw[arr] (proposal)--(choose);
+ \draw[arr] (choose)--node[lbl,above]{chọn lưu} (save);
+ \draw[arr] (choose.south west)--node[lbl,above,sloped]{bỏ qua} (discard.north);
+ \draw[arr] (choose)--node[lbl,right]{có ngữ cảnh chuyến} (session);
+ \draw[arr] (save)--node[lbl,right]{nhạy cảm phải\\đồng ý riêng} (stored);
+\end{tikzpicture}

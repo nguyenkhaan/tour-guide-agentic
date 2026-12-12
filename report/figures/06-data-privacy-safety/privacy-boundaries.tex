@@ -1,0 +1,20 @@
+% Ranh giới dữ liệu: tọa độ người dùng chỉ xử lý trên thiết bị.
+\begin{tikzpicture}[
+ box/.style={draw,rounded corners=2pt,align=center,font=\small,text width=3.2cm,minimum height=1.3cm,inner sep=4pt},
+ data/.style={box,rounded corners=0pt,fill=gray!10},
+ arr/.style={->,>=stealth,thick},
+ lbl/.style={font=\footnotesize,align=center,text width=1.5cm,fill=white,inner sep=2pt}]
+ \node[data] (gps) at (0,0) {Vị trí cá nhân\\trong bộ nhớ thiết bị};
+ \node[box] (app) at (5,0) {Mobile\\chọn POI, gửi yêu cầu};
+ \node[box] (api) at (10,0) {FastAPI\\xác thực và kiểm phạm vi};
+ \node[data] (db) at (0,-3) {PostgreSQL\\state, memory, trace đã lọc};
+ \node[box] (policy) at (5,-3) {Xử lý tại backend\\lọc dữ liệu, kiểm quyền};
+ \node[data] (ext) at (10,-3) {Dịch vụ ngoài\\model, RAG, thời tiết, tuyến};
+ \draw[arr] (gps)--node[lbl,above]{chỉ trả mã POI} (app);
+ \draw[arr] (app)--node[lbl,above]{API đã xác thực} (api);
+ \draw[arr] (api)--(10,-1.5)--(policy.north);
+ \draw[arr] (policy)--node[lbl,above]{theo owner và TTL} (db);
+ \draw[arr] (policy)--node[lbl,above]{đầu vào theo tác vụ} (ext);
+ \draw[dashed] (-1.85,-1.3)--(6.85,-1.3);
+ \node[font=\footnotesize,anchor=west] at (-1.8,-1.65) {Tọa độ cá nhân không đi theo yêu cầu RAG};
+\end{tikzpicture}
