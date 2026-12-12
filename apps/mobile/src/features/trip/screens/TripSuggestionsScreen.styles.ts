@@ -6,8 +6,8 @@ export const styles = StyleSheet.create({
   action: { gap: 10, marginTop: "auto", paddingTop: tokens.spacing.md },
   aiBadge: {
     alignItems: "center",
-    backgroundColor: tokens.color.lime,
-    borderRadius: tokens.radius.pill,
+    backgroundColor: tokens.color.roamBlue,
+    borderRadius: tokens.radius.sm,
     height: 36,
     justifyContent: "center",
     width: 36
@@ -16,7 +16,7 @@ export const styles = StyleSheet.create({
   aiHeader: {
     alignItems: "center",
     backgroundColor: tokens.color.card,
-    borderRadius: tokens.radius.listItem,
+    borderRadius: tokens.radius.xl,
     flexDirection: "row",
     gap: 12,
     paddingHorizontal: 16,
@@ -24,12 +24,12 @@ export const styles = StyleSheet.create({
     ...tokens.shadow.card
   },
   aiHint: {
-    color: tokens.color.muted,
-    fontFamily: tokens.font.regular,
-    fontSize: tokens.type.small
+    color: tokens.color.slateMuted,
+    fontFamily: tokens.font.medium,
+    fontSize: tokens.type.caption
   },
   aiName: {
-    color: tokens.color.ink,
+    color: tokens.color.inkSoft,
     fontFamily: tokens.font.bold,
     fontSize: 16
   },
@@ -37,21 +37,20 @@ export const styles = StyleSheet.create({
   content: { flex: 1, gap: 14 },
   message: {
     backgroundColor: tokens.color.card,
-    borderRadius: tokens.radius.xl,
+    borderRadius: tokens.radius.sheet,
     gap: 12,
-    padding: 18,
+    padding: tokens.spacing.ml,
     ...tokens.shadow.card
   },
   messageTitle: {
     color: tokens.color.ink,
     fontFamily: tokens.font.bold,
     fontSize: 18,
-    letterSpacing: -0.2,
     lineHeight: 25
   },
   notice: {
-    color: tokens.color.muted,
-    fontFamily: tokens.font.regular,
+    color: tokens.color.slateMuted,
+    fontFamily: tokens.font.medium,
     fontSize: tokens.type.meta,
     lineHeight: 19
   },
@@ -63,9 +62,9 @@ export const styles = StyleSheet.create({
     marginTop: 6
   },
   sectionTitle: {
-    color: tokens.color.ink,
-    fontFamily: tokens.font.bold,
-    fontSize: tokens.type.section,
-    letterSpacing: -0.3
+    color: tokens.color.roamBlue,
+    fontFamily: tokens.font.extrabold,
+    fontSize: tokens.type.headline,
+    letterSpacing: -0.4
   }
 });

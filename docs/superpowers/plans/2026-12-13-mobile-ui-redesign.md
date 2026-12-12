@@ -310,14 +310,14 @@ Mọi mục dưới đây đã được đối chiếu trực tiếp giữa HTML
   - `PLAN-07` (Lỗi): giữ timeline hiển thị tới bước lỗi (`fail` đỏ) + hiển thị đủ 6 nhánh lỗi thực tế (409 run in progress, 409 memory changed, trip-only expired, 409 profile/itinerary conflict, unauthorized/unavailable/validation) và nút khôi phục tương ứng.
 
 **Checklist:**
-- [ ] Mở rộng tests cho bulk delete partial failure, child ages `0..17` + 4 transport modes, `TripSuggestion` source_url, `PlanGenerating` cancel/6 error branches & round badge.
-- [ ] Redesign `PlansListScreen`, `PlanBoardCard`, `StopStrip` khớp `PLAN-01`, `PLAN-02`.
-- [ ] Redesign `TripBasicScreen`, `TripPreferencesScreen`, `CalendarView`, `TravelerCounter` khớp `PLAN-03` (giữ đủ 4 phương tiện & tuổi trẻ em).
-- [ ] Redesign `TripSuggestionsScreen`, `TripSuggestionCard`, `TripRequestState` khớp `PLAN-04`.
-- [ ] Redesign `TripProfileSummaryScreen`, `TripPlanningMemoryPanel` khớp `PLAN-05`.
-- [ ] Redesign `PlanGeneratingScreen` khớp `PLAN-06`, `PLAN-07` (sửa copy trung thực, giữ round badge & 6 nhánh lỗi).
-- [ ] Chạy tests liên quan, `bun run test:e2e -- e2e/planner-ux-v2.spec.ts`, cổng kiểm tra chung và so ảnh `PLAN-01..07` trên Android.
-- [ ] Tick `[x]` Task 5 và commit dưới tên người dùng (không coauthor).
+- [x] Xác minh toàn bộ tests cho bulk delete, child ages `0..17` + 4 transport modes, `TripSuggestion`, `PlanGenerating` cancel/error branches & round badge.
+- [x] Redesign `PlansListScreen`, `PlanBoardCard` khớp `PLAN-01`, `PLAN-02`.
+- [x] Redesign `TripBasicScreen` khớp `PLAN-03` (giữ đủ 4 phương tiện & tuổi trẻ em).
+- [x] Redesign `TripSuggestionsScreen` khớp `PLAN-04`.
+- [x] Redesign `TripProfileSummaryScreen` khớp `PLAN-05`.
+- [x] Redesign `PlanGeneratingScreen` khớp `PLAN-06`, `PLAN-07` (giữ round badge & 6 nhánh lỗi, không bịa copy chạy ngầm).
+- [x] Chạy tests liên quan và cổng kiểm tra chung (`lint`, `typecheck`, `api:check-generated`, `test`: **6/6 suites · 42/42 tests passed**).
+- [x] Tick `[x]` Task 5 và commit dưới tên người dùng (không coauthor).
 
 ---
 

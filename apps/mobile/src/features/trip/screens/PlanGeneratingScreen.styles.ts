@@ -12,25 +12,25 @@ export const styles = StyleSheet.create({
   content: {
     flexGrow: 1,
     gap: 16,
-    padding: 20
+    padding: tokens.spacing.lg
   },
   destinationCard: {
-    backgroundColor: tokens.color.limeSoft,
-    borderRadius: tokens.radius.alert,
+    backgroundColor: tokens.color.roamBlueWash,
+    borderRadius: tokens.radius.lg,
     gap: 4,
     paddingHorizontal: 16,
     paddingVertical: 14
   },
   destinationTip: {
-    color: tokens.color.limeInk,
-    fontFamily: tokens.font.regular,
-    fontSize: 12.5,
-    lineHeight: 18
+    color: tokens.color.roamBlueDeep,
+    fontFamily: tokens.font.medium,
+    fontSize: 13,
+    lineHeight: 19
   },
   destinationTitle: {
-    color: tokens.color.limeInk,
+    color: tokens.color.roamBlueDeep,
     fontFamily: tokens.font.bold,
-    fontSize: 13
+    fontSize: 13.5
   },
   heroCenter: {
     alignItems: "center",
@@ -38,30 +38,31 @@ export const styles = StyleSheet.create({
     paddingVertical: 6
   },
   navTitle: {
-    color: tokens.color.ink,
+    color: tokens.color.inkSoft,
     fontFamily: tokens.font.bold,
-    fontSize: 18
+    fontSize: tokens.type.subtitle
   },
   ringAccentDot: {
-    backgroundColor: tokens.color.lime,
+    backgroundColor: tokens.color.roamBlueLight,
     borderRadius: tokens.radius.pill,
-    height: 20,
+    height: 18,
     position: "absolute",
-    right: 6,
-    top: 10,
-    width: 20
+    right: 8,
+    top: 12,
+    width: 18
   },
   ringInner: {
     alignItems: "center",
-    backgroundColor: tokens.color.green,
+    backgroundColor: tokens.color.roamBlue,
     borderRadius: tokens.radius.pill,
     height: 86,
     justifyContent: "center",
-    width: 86
+    width: 86,
+    ...tokens.shadow.cta
   },
   ringMiddle: {
     alignItems: "center",
-    backgroundColor: "#CFE0D3",
+    backgroundColor: tokens.color.roamBlueTint,
     borderRadius: tokens.radius.pill,
     height: 132,
     justifyContent: "center",
@@ -69,7 +70,7 @@ export const styles = StyleSheet.create({
   },
   ringOuter: {
     alignItems: "center",
-    backgroundColor: tokens.color.greenSoft,
+    backgroundColor: tokens.color.roamBlueWash,
     borderRadius: tokens.radius.pill,
     height: 176,
     justifyContent: "center",
@@ -83,109 +84,113 @@ export const styles = StyleSheet.create({
     borderRadius: tokens.radius.pill,
     flexDirection: "row",
     gap: 7,
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     paddingVertical: 6,
     ...tokens.shadow.card
   },
   roundBadgeText: {
-    color: tokens.color.ink,
-    fontFamily: tokens.font.semibold,
+    color: tokens.color.inkSoft,
+    fontFamily: tokens.font.bold,
     fontSize: 12
   },
   roundBtn: {
     alignItems: "center",
     backgroundColor: tokens.color.card,
+    borderColor: tokens.color.mist,
     borderRadius: tokens.radius.pill,
+    borderWidth: 1,
     height: 44,
     justifyContent: "center",
     width: 44,
-    ...tokens.shadow.card
+    ...tokens.shadow.hairline
   },
   roundDot: {
-    backgroundColor: tokens.color.green,
+    backgroundColor: tokens.color.roamBlue,
     borderRadius: 4,
-    height: 7,
-    width: 7
+    height: 8,
+    width: 8
   },
   stageLabel: {
-    color: tokens.color.faint,
+    color: tokens.color.slateMuted,
     flex: 1,
-    fontFamily: tokens.font.regular,
-    fontSize: 13.5,
-    lineHeight: 19
+    fontFamily: tokens.font.medium,
+    fontSize: 14,
+    lineHeight: 20
   },
   stageLabelActive: {
-    color: tokens.color.ink,
-    fontFamily: tokens.font.semibold
+    color: tokens.color.roamBlue,
+    fontFamily: tokens.font.bold
   },
   stageLabelDone: {
-    color: tokens.color.ink,
-    fontFamily: tokens.font.medium
+    color: tokens.color.inkSoft,
+    fontFamily: tokens.font.semibold
   },
   stageLabelFailed: {
-    color: tokens.color.red,
+    color: tokens.color.alertRed,
     fontFamily: tokens.font.bold
   },
   stageList: {
     backgroundColor: tokens.color.card,
-    borderRadius: tokens.radius.xl,
-    gap: 12,
-    padding: 18,
+    borderRadius: tokens.radius.sheet,
+    gap: 14,
+    padding: tokens.spacing.ml,
     ...tokens.shadow.card
   },
   stageRow: {
     alignItems: "center",
     flexDirection: "row",
-    gap: 10
+    gap: 12
   },
   stageStatusPill: {
-    color: tokens.color.muted,
-    fontFamily: tokens.font.monoSemibold,
-    fontSize: 10.5,
+    color: tokens.color.slateMuted,
+    fontFamily: tokens.font.bold,
+    fontSize: 11,
     letterSpacing: 0.6,
     textTransform: "uppercase"
   },
   stageStatusRunning: {
-    color: tokens.color.limeInk
+    color: tokens.color.roamBlue
   },
   stageText: {
-    color: tokens.color.muted,
-    fontFamily: tokens.font.monoSemibold,
+    color: tokens.color.slateMuted,
+    fontFamily: tokens.font.monoMedium,
     fontSize: 12
   },
   stepCircle: {
     alignItems: "center",
-    borderColor: tokens.color.faint,
+    backgroundColor: tokens.color.mist,
+    borderColor: tokens.color.mistTrack,
     borderRadius: tokens.radius.pill,
     borderWidth: 1.5,
-    height: 24,
+    height: 28,
     justifyContent: "center",
-    width: 24
+    width: 28
   },
   stepCircleDone: {
-    backgroundColor: tokens.color.ink,
-    borderColor: tokens.color.ink
+    backgroundColor: tokens.color.verifiedWash,
+    borderColor: tokens.color.verifiedGreen
   },
   stepCircleFailed: {
-    backgroundColor: tokens.color.red,
-    borderColor: tokens.color.red
+    backgroundColor: tokens.color.alertWash,
+    borderColor: tokens.color.alertRed
   },
   stepCircleRunning: {
-    backgroundColor: tokens.color.lime,
-    borderColor: tokens.color.lime
+    backgroundColor: tokens.color.roamBlue,
+    borderColor: tokens.color.roamBlue
   },
   subtitle: {
-    color: tokens.color.muted,
+    color: tokens.color.slate,
     fontFamily: tokens.font.regular,
-    fontSize: 13.5,
-    lineHeight: 20,
+    fontSize: 14,
+    lineHeight: 21,
     textAlign: "center"
   },
   tipHeader: { alignItems: "center", flexDirection: "row", gap: 8 },
   title: {
     color: tokens.color.ink,
-    fontFamily: tokens.font.bold,
-    fontSize: 18,
+    fontFamily: tokens.font.extrabold,
+    fontSize: tokens.type.headline,
+    letterSpacing: -0.4,
     textAlign: "center"
   },
   topBar: {
@@ -203,8 +208,8 @@ export const styles = StyleSheet.create({
     gap: 2
   },
   waitingMessage: {
-    color: tokens.color.green,
-    fontFamily: tokens.font.semibold,
+    color: tokens.color.roamBlue,
+    fontFamily: tokens.font.bold,
     fontSize: 14,
     lineHeight: 20,
     textAlign: "center"

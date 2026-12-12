@@ -17,17 +17,17 @@ export const styles = StyleSheet.create({
   },
   changeDestBtn: {
     alignItems: "center",
-    backgroundColor: tokens.color.sunk,
+    backgroundColor: tokens.color.lagoonWash,
     borderRadius: tokens.radius.pill,
     justifyContent: "center",
     minHeight: 36,
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     paddingVertical: 6
   },
   changeDestText: {
-    color: tokens.color.ink,
-    fontFamily: tokens.font.semibold,
-    fontSize: 12
+    color: tokens.color.lagoonInk,
+    fontFamily: tokens.font.bold,
+    fontSize: 12.5
   },
   chips: {
     flexDirection: "row",
@@ -46,7 +46,7 @@ export const styles = StyleSheet.create({
   destinationCard: {
     alignItems: "center",
     backgroundColor: tokens.color.card,
-    borderRadius: tokens.radius.listItem,
+    borderRadius: tokens.radius.xl,
     flexDirection: "row",
     gap: 14,
     paddingHorizontal: 16,
@@ -59,36 +59,36 @@ export const styles = StyleSheet.create({
     minWidth: 0
   },
   destinationDetail: {
-    color: tokens.color.muted,
-    fontFamily: tokens.font.regular,
-    fontSize: tokens.type.small
+    color: tokens.color.slateMuted,
+    fontFamily: tokens.font.medium,
+    fontSize: tokens.type.caption
   },
   destinationName: {
-    color: tokens.color.ink,
+    color: tokens.color.inkSoft,
     fontFamily: tokens.font.bold,
     fontSize: 17
   },
   divider: {
-    backgroundColor: tokens.color.line,
+    backgroundColor: tokens.color.mist,
     height: 1
   },
   errorBanner: {
-    backgroundColor: tokens.color.redSoft,
-    borderRadius: tokens.radius.alert,
+    backgroundColor: tokens.color.alertWash,
+    borderRadius: tokens.radius.lg,
     padding: 14
   },
   errorBannerText: {
-    color: tokens.color.redDark,
+    color: tokens.color.alertRed,
     fontFamily: tokens.font.medium,
     fontSize: 13
   },
   fieldContent: { flex: 1 },
   heroHeadline: {
-    color: tokens.color.ink,
-    fontFamily: tokens.font.medium,
+    color: tokens.color.roamBlue,
+    fontFamily: tokens.font.extrabold,
     fontSize: tokens.type.display,
-    letterSpacing: -0.6,
-    lineHeight: 36
+    letterSpacing: -0.75,
+    lineHeight: 38
   },
   heroHeadlineBold: {
     fontFamily: tokens.font.extrabold
@@ -101,9 +101,9 @@ export const styles = StyleSheet.create({
   },
   sectionCard: {
     backgroundColor: tokens.color.card,
-    borderRadius: tokens.radius.xl,
+    borderRadius: tokens.radius.sheet,
     gap: 12,
-    padding: 18,
+    padding: tokens.spacing.ml,
     ...tokens.shadow.card
   },
   sectionHeaderRow: {
@@ -112,19 +112,20 @@ export const styles = StyleSheet.create({
     gap: 10
   },
   sectionTitle: {
-    color: tokens.color.ink,
+    color: tokens.color.inkSoft,
     fontFamily: tokens.font.bold,
     fontSize: tokens.type.title
   },
   segBar: {
-    backgroundColor: tokens.color.sunk,
-    borderRadius: tokens.radius.pill,
+    backgroundColor: "rgba(226,232,240,0.6)",
+    borderRadius: tokens.radius.md,
     flexDirection: "row",
-    padding: 4
+    gap: 4,
+    padding: 6
   },
   segItem: {
     alignItems: "center",
-    borderRadius: tokens.radius.pill,
+    borderRadius: tokens.radius.sm,
     flex: 1,
     flexDirection: "row",
     gap: 5,
@@ -134,22 +135,23 @@ export const styles = StyleSheet.create({
     paddingVertical: 8
   },
   segItemActive: {
-    backgroundColor: tokens.color.card,
+    backgroundColor: tokens.color.roamBlue,
     ...tokens.shadow.card
   },
   segText: {
-    color: tokens.color.muted,
+    color: tokens.color.slate,
     fontFamily: tokens.font.semibold,
     fontSize: 12.5
   },
   segTextActive: {
-    color: tokens.color.ink
+    color: tokens.color.white,
+    fontFamily: tokens.font.bold
   },
   stack: { gap: 10 },
   subSectionLabel: {
-    color: tokens.color.ink,
+    color: tokens.color.inkSoft,
     fontFamily: tokens.font.semibold,
-    fontSize: 13.5,
+    fontSize: 14,
     marginTop: 4
   },
   subSectionRow: {
@@ -159,19 +161,19 @@ export const styles = StyleSheet.create({
     marginTop: 4
   },
   subtitle: {
-    color: tokens.color.muted,
-    fontFamily: tokens.font.regular,
+    color: tokens.color.slateMuted,
+    fontFamily: tokens.font.medium,
     fontSize: tokens.type.supporting,
-    lineHeight: 21,
-    marginTop: -8
+    lineHeight: 20,
+    marginTop: -6
   },
   successBanner: {
-    backgroundColor: tokens.color.greenSoft,
-    borderRadius: tokens.radius.alert,
+    backgroundColor: tokens.color.verifiedWash,
+    borderRadius: tokens.radius.lg,
     padding: 14
   },
   successBannerText: {
-    color: tokens.color.greenDark,
+    color: tokens.color.verifiedGreen,
     fontFamily: tokens.font.semibold,
     fontSize: 13
   }

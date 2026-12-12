@@ -1,14 +1,18 @@
-import { StyleSheet } from "react-native";
+import { StyleSheet, type ViewStyle } from "react-native";
 
 import { tokens } from "../../../theme/tokens";
+
+const heroGradient = {
+  experimental_backgroundImage: "linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%)"
+} as unknown as ViewStyle;
 
 export const styles = StyleSheet.create({
   action: { gap: 10, marginTop: "auto", paddingTop: tokens.spacing.sm },
   content: { flex: 1, gap: 14 },
   destinationDates: {
-    color: tokens.color.muted,
-    fontFamily: tokens.font.regular,
-    fontSize: tokens.type.small,
+    color: tokens.color.slateMuted,
+    fontFamily: tokens.font.medium,
+    fontSize: tokens.type.caption,
     marginTop: 2
   },
   destinationName: {
@@ -18,11 +22,12 @@ export const styles = StyleSheet.create({
     fontSize: 20
   },
   heroCard: {
-    backgroundColor: tokens.color.green,
-    borderRadius: tokens.radius.photo,
+    backgroundColor: tokens.color.roamBlue,
+    borderRadius: tokens.radius.sheet,
     gap: 14,
-    padding: 14,
-    ...tokens.shadow.card
+    padding: 16,
+    ...tokens.shadow.cta,
+    ...heroGradient
   },
   heroCopy: { flex: 1, minWidth: 0 },
   heroLabelCard: {
@@ -45,34 +50,34 @@ export const styles = StyleSheet.create({
     paddingVertical: 6
   },
   heroTagText: {
-    color: tokens.color.ink,
-    fontFamily: tokens.font.semibold,
+    color: tokens.color.inkSoft,
+    fontFamily: tokens.font.bold,
     fontSize: 12
   },
   heroTopRow: { flexDirection: "row", justifyContent: "space-between" },
   noticeText: {
-    color: tokens.color.greenDark,
+    color: tokens.color.verifiedGreen,
     flex: 1,
-    fontFamily: tokens.font.medium,
+    fontFamily: tokens.font.semibold,
     fontSize: tokens.type.supporting,
     lineHeight: 20
   },
   pendingNotice: {
     alignItems: "center",
-    backgroundColor: tokens.color.claySoft,
-    borderRadius: tokens.radius.alert,
+    backgroundColor: tokens.color.cautionWash,
+    borderRadius: tokens.radius.lg,
     flexDirection: "row",
     gap: 12,
     paddingHorizontal: 16,
     paddingVertical: 14
   },
   pendingNoticeText: {
-    color: tokens.color.clayDark
+    color: tokens.color.cautionAmber
   },
   readyNotice: {
     alignItems: "center",
-    backgroundColor: tokens.color.greenSoft,
-    borderRadius: tokens.radius.alert,
+    backgroundColor: tokens.color.verifiedWash,
+    borderRadius: tokens.radius.lg,
     flexDirection: "row",
     gap: 12,
     paddingHorizontal: 16,
@@ -80,35 +85,35 @@ export const styles = StyleSheet.create({
   },
   row: {
     alignItems: "flex-start",
-    borderBottomColor: tokens.color.line,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: tokens.color.mist,
+    borderBottomWidth: 1,
     flexDirection: "row",
     gap: 12,
     paddingVertical: 13
   },
   rowCopy: { flex: 1, gap: 2, minWidth: 0 },
   rowLabel: {
-    color: tokens.color.muted,
+    color: tokens.color.slateMuted,
     fontFamily: tokens.font.semibold,
     fontSize: 12.5
   },
-  rowUnverified: { color: tokens.color.clayDark },
+  rowUnverified: { color: tokens.color.cautionAmber },
   rowValue: {
-    color: tokens.color.ink,
-    fontFamily: tokens.font.medium,
+    color: tokens.color.inkSoft,
+    fontFamily: tokens.font.semibold,
     fontSize: tokens.type.body,
     lineHeight: 21
   },
   rows: {
     backgroundColor: tokens.color.card,
-    borderRadius: tokens.radius.xl,
-    paddingHorizontal: 18,
-    paddingVertical: 4,
+    borderRadius: tokens.radius.sheet,
+    paddingHorizontal: 20,
+    paddingVertical: 6,
     ...tokens.shadow.card
   },
   statCard: {
     backgroundColor: tokens.color.card,
-    borderRadius: tokens.radius.listItem,
+    borderRadius: tokens.radius.xl,
     flexBasis: "47%",
     flexGrow: 1,
     gap: 8,
@@ -121,9 +126,9 @@ export const styles = StyleSheet.create({
     gap: 10
   },
   statLabel: {
-    color: tokens.color.muted,
-    fontFamily: tokens.font.regular,
-    fontSize: tokens.type.small
+    color: tokens.color.slateMuted,
+    fontFamily: tokens.font.medium,
+    fontSize: tokens.type.caption
   },
   statTop: {
     alignItems: "center",
@@ -131,9 +136,8 @@ export const styles = StyleSheet.create({
     gap: 8
   },
   statValue: {
-    color: tokens.color.ink,
+    color: tokens.color.inkSoft,
     fontFamily: tokens.font.bold,
-    fontSize: 16,
-    letterSpacing: -0.2
+    fontSize: 16
   }
 });
