@@ -519,10 +519,12 @@ function poiCategoryBadge(category: string, en: boolean): string {
 }
 
 function FeaturedPoiCard({ poi, en, onPress }: { poi: DestinationPoiSummary; en: boolean; onPress: () => void }) {
-  const firstImage = poi.images?.[0];
-  const image = firstImage?.url
-    ? { url: firstImage.url, image_status: "verified" as const }
-    : undefined;
+  const firstImageUrl = poi.images?.[0]?.url;
+  const image = poi.primary_image?.image_url
+    ? poi.primary_image
+    : firstImageUrl
+      ? { image_url: firstImageUrl, image_status: "verified" as const }
+      : undefined;
   const label = (en ? poi.name_en : poi.name_vi) || poi.name_vi || poi.name_en;
   const verifiedHours = poi.opening_hours_status === "verified" && poi.opening_hours ? poi.opening_hours : null;
   const tag = poiCategoryBadge(poi.category, en);
@@ -573,7 +575,7 @@ function useFeaturedPois(
       .then((res) => {
         if (!active) return;
         const all = (res?.items ?? []).filter((poi) => poi.category !== "accommodation");
-        const withImages = all.filter((poi) => Boolean(poi.images?.[0]?.url));
+        const withImages = all.filter((poi) => Boolean(poi.primary_image?.image_url || poi.images?.[0]?.url));
         const picked = (withImages.length > 0 ? withImages : all).slice(0, 5);
         setItems(picked);
       })
