@@ -83,7 +83,7 @@ export function LoginView({
                 <View style={styles.locationRow}>
                   <View style={styles.locationPill}>
                     <MaterialIcons color={tokens.color.white} name="location-on" size={14} />
-                    <Text style={styles.locationText}>Langbiang · Đà Lạt</Text>
+                    <Text style={styles.locationText}>Đại Lãnh - Đà Lạt</Text>
                   </View>
                 </View>
               ) : null}
@@ -94,9 +94,9 @@ export function LoginView({
                     <MaterialIcons color={tokens.color.white} name="explore" size={24} />
                   </View>
                 ) : null}
-                <Text style={styles.brandTitle}>Lang Thang</Text>
+                <Text style={styles.brandTitle}>TGA Lang Thang</Text>
                 {!compactHero ? (
-                  <Text style={styles.brandSubtitle}>Trợ lý du lịch có nguồn kiểm chứng</Text>
+                  <Text style={styles.brandSubtitle}>Trợ lý du lịch gia đình</Text>
                 ) : null}
               </View>
             </SafeAreaView>

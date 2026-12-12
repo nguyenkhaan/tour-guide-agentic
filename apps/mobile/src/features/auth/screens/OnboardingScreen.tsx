@@ -55,8 +55,8 @@ const SLIDES: SlideSpec[] = [
     id: "verified-itinerary",
     kind: "intro",
     titleTop: "LỊCH TRÌNH",
-    titleBottom: "ĐÃ ĐƯỢC KIỂM",
-    body: "Bạn nói nhu cầu, AI xếp lịch trình rồi chạy validator và ba người kiểm tra.",
+    titleBottom: "ĐÃ KIỂM CHỨNG",
+    body: "Bạn nói nhu cầu, AI tiến hành kiểm tra và sắp xếp lịch trình",
     imageUri: "https://homepage.momocdn.net/blogscontents/momo-upload-api-220815163232-637961779527631639.jpeg",
     imageHeight: 236,
     pillIcon: "location-on",
@@ -66,13 +66,13 @@ const SLIDES: SlideSpec[] = [
         icon: "verified-user",
         tone: "blue",
         title: "BA NGƯỜI KIỂM TRA",
-        body: "Ngân sách, trải nghiệm địa phương và an toàn được rà trước khi bạn lưu."
+        body: "Ngân sách, trải nghiệm địa phương và an toàn được 3 agent rà trước khi lưu."
       },
       {
         icon: "help",
         tone: "warn",
         title: "KHÔNG ĐOÁN SỐ LIỆU",
-        body: "Giá và giờ mở cửa có nguồn. Thiếu dữ liệu thì ghi rõ \"Chưa xác minh\"."
+        body: "Giá và giờ mở cửa có nguồn. Trình bày rõ \"Chưa xác minh\" khi thiếu dữ liệu."
       }
     ],
     skippable: true
@@ -80,25 +80,25 @@ const SLIDES: SlideSpec[] = [
   {
     id: "cited-narration",
     kind: "intro",
-    titleTop: "HỎI GÌ CŨNG",
-    titleBottom: "CÓ NGUỒN",
-    body: "Đứng trước một địa điểm, hỏi bằng giọng nói và nghe thuyết minh tiếng Việt hoặc tiếng Anh.",
+    titleTop: "NÓI GÌ",
+    titleBottom: "CŨNG CÓ NGUỒN",
+    body: "Đứng trước một địa điểm, hỏi và nghe thuyết minh song ngữ Anh - Việt.",
     imageUri: "https://ik.imagekit.io/tvlk/blog/2022/07/thap-ba-Ponagar-1.jpg?tr=dpr-2",
     imageHeight: 236,
     pillIcon: "location-on",
-    pillLabel: "Tháp Bà Ponagar · Nha Trang",
+    pillLabel: "Tháp Bà Ponagar - Nha Trang",
     features: [
       {
         icon: "mic",
         tone: "blue",
         title: "HỎI BẰNG GIỌNG NÓI",
-        body: "Nói câu hỏi, xem lại bản nháp rồi mới gửi."
+        body: "Hỏi thông tin về địa điểm bằng giọng nói."
       },
       {
         icon: "menu-book",
         tone: "lagoon",
         title: "TRÍCH DẪN RÕ RÀNG",
-        body: "Mỗi câu trả lời kèm nguồn. Kho chưa có thông tin thì trợ lý nói thẳng."
+        body: "Mỗi câu trả lời đều được trích dẫn nguồn. Không bịa thông tin nếu không có nguồn kiểm chứng."
       }
     ],
     skippable: true
@@ -108,7 +108,7 @@ const SLIDES: SlideSpec[] = [
     kind: "intro",
     titleTop: "GẶP SỰ CỐ?",
     titleBottom: "CÓ PHƯƠNG ÁN",
-    body: "Mưa lớn, địa điểm đóng cửa hay bị trễ giờ, trợ lý đưa ra 1 đến 3 phương án thay thế.",
+    body: "Mưa lớn, địa điểm đóng cửa hay bị trễ giờ, trợ lý đưa cho bạn các phương án chỉnh sửa lịch trình.",
     imageUri: "https://statics.vinpearl.com/ho-than-tho-1_1689426743.jpg",
     imageHeight: 200,
     pillIcon: "water-drop",
@@ -118,7 +118,7 @@ const SLIDES: SlideSpec[] = [
         icon: "back-hand",
         tone: "ok",
         title: "BẠN QUYẾT ĐỊNH",
-        body: "Lịch trình chỉ thay đổi sau khi bạn chọn phương án. Điểm đã đi được giữ nguyên."
+        body: "Quyền chỉnh sửa và thực hiện lịch trình tùy vào quyết định của bạn. Lịch chỉ được sử dụng khi bạn chấp nhận và lưu trữ."
       }
     ],
     skippable: false,
@@ -209,8 +209,8 @@ export function OnboardingScreen({ navigation }: NativeStackScreenProps<AuthStac
                     <View style={styles.obKicker} />
                     <Text style={styles.splashDestinations}>Đà Lạt · Nha Trang</Text>
                     <Text accessibilityRole="header" style={styles.obBig}>
-                      {"ĐI ĐÂU CŨNG\n"}
-                      <Text style={styles.obBigAccent}>CÓ NGƯỜI DẪN</Text>
+                      {"LANG THANG ĐÂU CŨNG CÓ\n"}
+                      <Text style={styles.obBigAccent}>NGƯỜI DẪN</Text>
                     </Text>
                     <Text style={styles.obTag}>LANG THANG</Text>
                     <View style={styles.dotsSpacer}>
