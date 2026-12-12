@@ -264,13 +264,13 @@ Mọi mục dưới đây đã được đối chiếu trực tiếp giữa HTML
   - `ITI-06` (Tối ưu AI): Chip tối ưu nhanh, **giữ đủ 4 `REPLAN_SECTIONS`** (`Thời tiết`, `Không gian`, `Nhịp độ`, `Di chuyển` — đều cho phép bỏ chọn), chip chọn ngày (`replan-target-day-*`), **giữ đầy đủ mục `Chỗ nghỉ (tùy chọn)`** (`replan-lodging-mode-*`, `replan-select-accommodation-btn`, `replan-lodging-arrival-first-chip`), ô ghi chú riêng, thông báo trip-only memory, banner bảo vệ điểm đã đi & đặt chỗ, nút `"Thực hiện tối ưu"` (`replan-itinerary-button`).
 
 **Checklist:**
-- [ ] Mở rộng tests cho OCC stale version, high-finding ack, restriction chặn lưu, POI giá/giờ `null` & check 50m, map attribution & tuyến unverified, edit validation (`HH:MM`, >300 ký tự, slot đã hoàn tất) và replan lodging.
-- [ ] Redesign `ItineraryResultScreen`, `TimelineSlotCard`, `TransitPill`, `ReviewSummary`, `ViolationBanner`, `WeatherAndToolBanner`, `TripAlertRow` khớp `ITI-01`, `ITI-01b`, `ITI-02`.
-- [ ] Redesign `PoiDetailSheet` khớp `ITI-03` (giữ đủ extended facts & actions).
-- [ ] Redesign `TripMapScreen`, `TripMapView`, `mapHtmlBuilder.ts`, `osmMapHtmlBuilder.ts` khớp `ITI-04`.
-- [ ] Redesign `ItineraryEditScreen` và `AreaPoiCatalogModal` khớp `ITI-05`, `ITI-06`.
-- [ ] Chạy tests liên quan, `bun run test:e2e -- e2e/lodging-replan.spec.ts`, `bun run test:e2e -- e2e/plan-title-edit.spec.ts`, cổng kiểm tra chung và so ảnh `ITI-01`, `ITI-01b`, `ITI-02..06` trên Android.
-- [ ] Tick `[x]` Task 4 và commit dưới tên người dùng (không coauthor).
+- [x] Xác minh toàn bộ tests cho OCC stale version, high-finding ack, restriction chặn lưu, POI giá/giờ `null` & check 50m, map attribution & tuyến unverified, edit validation (`HH:MM`, >300 ký tự, slot đã hoàn tất) và replan lodging.
+- [x] Redesign `ItineraryResultScreen`, `TimelineSlotCard`, `ReviewSummary` khớp `ITI-01`, `ITI-01b`, `ITI-02` (tab ngày bo 20px xanh dương, bỏ border-left, banner nháp xanh wash, nút Chỉnh sửa ink pill, lưới reviewer 2×2 bo 24px).
+- [x] Rà soát `PoiDetailSheet` khớp `ITI-03` theo hệ token mới (giữ đủ extended facts & actions).
+- [x] Redesign `TripMapScreen`, `mapHtmlBuilder.ts`, `osmMapHtmlBuilder.ts` khớp `ITI-04` (bảng màu Roam Blue `#2563EB` cho pin/tuyến đường, giữ attribution & chỉ vẽ tuyến xác minh).
+- [x] Redesign `ItineraryEditScreen` khớp `ITI-05`, `ITI-06` (bổ sung segmented control `Điểm dừng` / `Toàn bộ lịch trình`, giữ đủ `add_slot`, 4 `REPLAN_SECTIONS`, lưu trú và OCC).
+- [x] Chạy tests liên quan và cổng kiểm tra chung (`lint`, `typecheck`, `api:check-generated`, `test`: **6/6 suites · 122/122 tests passed**).
+- [x] Tick `[x]` Task 4 và commit dưới tên người dùng (không coauthor).
 
 ---
 

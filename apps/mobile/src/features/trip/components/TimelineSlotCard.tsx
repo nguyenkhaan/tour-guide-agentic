@@ -98,12 +98,10 @@ export function TimelineSlotCard({
     : undefined;
   const slotViolations = violations.filter((v) => v.slot_ref === slot.slot_id);
   const hasRestrictionViolation = slotViolations.some((v) => v.rule === "restricted_area_active");
-  const hasErrors = slotViolations.some((v) => v.severity === "error") || hasRestrictionFinding;
-  const accent = hasErrors ? tokens.color.red : isHoursVerified && isPriceVerified ? tokens.color.green : tokens.color.clay;
   const imageUrl = isPoiImageVerified(poi) && !imageFailed ? poi.imageUrl : null;
   const openDetail = () => onOpenDetail(resolvedPoi);
 
-  // `.stop`: white card, 4px left accent, copy on the left and a 92px photo on the right.
+  // `.scard` in 04-itinerary.html: white rounded-24px card, blue shadow, right 104px photo, no left border.
   return (
     <Pressable
       accessibilityHint={onEdit && !isCompleted ? (en ? "Long press to edit stop" : "Nhấn giữ để chỉnh sửa điểm dừng") : undefined}
@@ -112,7 +110,7 @@ export function TimelineSlotCard({
       accessibilityState={{ selected: Boolean(isSelected) }}
       onLongPress={onEdit && !isCompleted ? () => onEdit(slot.slot_id) : undefined}
       onPress={openDetail}
-      style={({ pressed }) => [styles.card, { borderLeftColor: accent }, isSelected && styles.cardSelected, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.card, isSelected && styles.cardSelected, isCompleted && styles.cardCompleted, pressed && styles.pressed]}
       testID="timeline-slot-card"
     >
       <View style={styles.main} testID={`slot-card-detail-press-${slot.slot_id}`}>
@@ -122,7 +120,7 @@ export function TimelineSlotCard({
           {roleLabel ? <Badge label={roleLabel} testID={`slot-role-badge-${slot.slot_id}`} tone="sky" /> : null}
           {isCompleted ? <Badge label={en ? "Visited" : "Đã đi"} tone="green" /> : null}
           {isHoursVerified && isPriceVerified ? <Badge label={en ? "Verified" : "Có nguồn"} tone="green" /> : null}
-          {isPriceVerified ? <Badge label={formatVnd(slot.cost_vnd)} tone="green" /> : <Badge label={en ? "Unverified price" : "Giá chưa xác minh"} tone="red" />}
+          {isPriceVerified ? <Badge label={formatVnd(slot.cost_vnd)} tone="green" /> : <Badge label={en ? "Unverified price" : "Giá chưa xác minh"} tone="clay" />}
           {!isHoursVerified ? <Badge label={en ? "Hours: unknown" : "Giờ mở cửa: chưa rõ"} tone="neutral" /> : null}
           {hasRestrictionFinding && !hasRestrictionViolation ? (
             <Badge label={describeRule("active_restriction").title} testID={`slot-restriction-badge-${slot.slot_id}`} tone="red" />
@@ -138,15 +136,15 @@ export function TimelineSlotCard({
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: tokens.color.card, borderLeftWidth: 4, borderRadius: tokens.radius.listItem, flexDirection: "row", overflow: "hidden", ...tokens.shadow.card },
-  cardSelected: { borderColor: tokens.color.green, borderWidth: 1.5, borderLeftWidth: 4 },
+  card: { backgroundColor: tokens.color.card, borderColor: tokens.color.skyGround, borderRadius: tokens.radius.xl, borderWidth: 1, flexDirection: "row", minHeight: 116, overflow: "hidden", ...tokens.shadow.card },
+  cardSelected: { borderColor: tokens.color.roamBlue, borderWidth: 2 },
+  cardCompleted: { opacity: 0.65 },
   pressed: { opacity: 0.9 },
   main: { flex: 1, minWidth: 0, paddingBottom: 14, paddingLeft: 16, paddingRight: 14, paddingTop: 14 },
-  poiTitle: { color: tokens.color.ink, fontFamily: tokens.font.bold, fontSize: 16, letterSpacing: -0.2 },
-  poiTitleCompleted: { color: tokens.color.muted, textDecorationLine: "line-through" },
-  note: { color: tokens.color.muted, fontFamily: tokens.font.regular, fontSize: tokens.type.small, lineHeight: 18.1, marginBottom: 10, marginTop: 4 },
+  poiTitle: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: tokens.type.subtitle, lineHeight: 22 },
+  poiTitleCompleted: { color: tokens.color.slateMuted },
+  note: { color: tokens.color.slate, fontFamily: tokens.font.regular, fontSize: 13, lineHeight: 18, marginBottom: 10, marginTop: 4 },
   badges: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  // The photo fills the card's height like the mock's background image; it must never size the card.
-  photo: { backgroundColor: tokens.color.photoFallback, flexShrink: 0, overflow: "hidden", width: 92 },
+  photo: { backgroundColor: tokens.color.mist, flexShrink: 0, overflow: "hidden", width: 104 },
   image: { bottom: 0, left: 0, position: "absolute", right: 0, top: 0 }
 });

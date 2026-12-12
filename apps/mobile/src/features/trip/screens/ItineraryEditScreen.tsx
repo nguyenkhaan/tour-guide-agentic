@@ -15,6 +15,7 @@ import { AppButton } from "../../../components/AppButton";
 import { AppScreen } from "../../../components/AppScreen";
 import { ChoiceChip, TextField } from "../../../components/FormControls";
 import { MonoLabel } from "../../../components/MonoLabel";
+import { SegmentedControl } from "../../../components/SegmentedControl";
 import { ScreenHeader } from "../../../components/ScreenHeader";
 import { ScreenLoader } from "../../../components/AsyncState";
 import type { RootStackParamList } from "../../../navigation/types";
@@ -129,7 +130,7 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
   const openPoiPickerParam = Boolean(route.params.openPoiPicker);
 
   const [status, setStatus] = useState<Status>("idle");
-  const [mode] = useState<TopMode>(() => resolveInitialMode(initialModeParam, initialSlotId));
+  const [mode, setMode] = useState<TopMode>(() => resolveInitialMode(initialModeParam, initialSlotId));
   const [selectedDayNumber, setSelectedDayNumber] = useState<number>(initialDayNumber ?? 1);
   const [selectedSlotId, setSelectedSlotId] = useState<string | null>(initialSlotId || null);
   const [note, setNote] = useState("");
@@ -516,7 +517,23 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
         onBack={() => navigation.goBack()}
         subtitle={headerSubtitle}
         title={mode === "replan" ? "Tối ưu lịch trình" : mode === "add_slot" ? "Thêm điểm dừng" : "Chỉnh sửa điểm dừng"}
+        variant="centered"
       />
+
+      {mode !== "add_slot" ? (
+        <SegmentedControl
+          onChange={(next) => {
+            setMessage(null);
+            setMode(next);
+          }}
+          options={[
+            { id: "slot", label: "Điểm dừng" },
+            { id: "replan", label: "Toàn bộ lịch trình" }
+          ]}
+          style={styles.modeSwitch}
+          value={mode}
+        />
+      ) : null}
 
       <View>
         {mode !== "replan" ? (

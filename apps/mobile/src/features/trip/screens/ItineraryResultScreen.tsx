@@ -1217,15 +1217,15 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
                 const active = day.dayNumber === resolvedDayNumber;
                 return (
                   <Pressable accessibilityLabel={day.dateLabel} accessibilityRole="tab" accessibilityState={{ selected: active }} key={day.dayNumber} onPress={() => handleSelectDay(day.dayNumber)} style={[styles.dayTab, active && styles.dayTabActive]} testID={`day-tab-${day.dayNumber}`}>
-                    <MonoLabel style={styles.dayTabLabel}>{en ? "Day" : "Ngày"}</MonoLabel>
+                    <MonoLabel color={active ? tokens.color.white : tokens.color.slateMuted} style={styles.dayTabLabel}>{en ? "Day" : "Ngày"}</MonoLabel>
                     <Text style={[styles.dayTabNumber, active && styles.dayTabNumberActive]}>{String(day.dayNumber).padStart(2, "0")}</Text>
                   </Pressable>
                 );
               })}
               {mapViewModel ? (
-                <Pressable accessibilityLabel={en ? "View itinerary map" : "Xem bản đồ lịch trình"} accessibilityRole="button" onPress={() => setMapOpen(true)} style={styles.dayTab} testID="open-trip-map">
-                  <MonoLabel color={tokens.color.green} style={styles.dayTabLabel}>{en ? "Map" : "Xem"}</MonoLabel>
-                  <MapIcon color={tokens.color.green} size={22} strokeWidth={1.9} />
+                <Pressable accessibilityLabel={en ? "View itinerary map" : "Xem bản đồ lịch trình"} accessibilityRole="button" onPress={() => setMapOpen(true)} style={[styles.dayTab, styles.dayTabMap]} testID="open-trip-map">
+                  <MapIcon color={tokens.color.roamBlue} size={22} strokeWidth={1.9} />
+                  <MonoLabel color={tokens.color.roamBlueDeep} style={styles.dayTabLabel}>{en ? "Map" : "Bản đồ"}</MonoLabel>
                 </Pressable>
               ) : null}
             </View>
@@ -1246,7 +1246,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
                     style={({ pressed }) => [styles.editButton, pressed && styles.pressed]}
                     testID="edit-plan-header-btn"
                   >
-                    <Pencil color={tokens.color.ink} size={16} strokeWidth={1.9} />
+                    <Pencil color={tokens.color.white} size={16} strokeWidth={2} />
                     <Text style={styles.editButtonText}>{en ? "Edit" : "Chỉnh sửa"}</Text>
                   </Pressable>
                 ) : null}
@@ -1266,7 +1266,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
                 style={({ pressed }) => [styles.editButton, pressed && styles.pressed]}
                 testID="edit-plan-header-btn"
               >
-                <Pencil color={tokens.color.ink} size={16} strokeWidth={1.9} />
+                <Pencil color={tokens.color.white} size={16} strokeWidth={2} />
                 <Text style={styles.editButtonText}>{en ? "Edit" : "Chỉnh sửa"}</Text>
               </Pressable>
             </View>
@@ -1274,14 +1274,14 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
 
           {isDraft ? (
             <Pressable accessibilityRole="button" onPress={() => setSaveOpen(true)} style={styles.draftCard} testID="open-save-itinerary">
-              <View style={styles.draftIcon}><ShieldCheck color={tokens.color.lime} size={21} strokeWidth={1.9} /></View>
+              <View style={styles.draftIcon}><ShieldCheck color={tokens.color.roamBlue} size={21} strokeWidth={2} /></View>
               <View style={styles.draftCopy}>
-                <Text style={styles.draftTitle}>{en ? "Draft · unsaved" : "Bản nháp · chưa lưu"}</Text>
+                <Text style={styles.draftTitle}>{en ? "Draft · unsaved" : "Kế hoạch nháp · chưa lưu"}</Text>
                 <Text style={styles.draftText}>{blockedByRestriction
                   ? (en ? "Replace stops in restricted areas before saving." : "Đổi các điểm dừng trong vùng hạn chế trước khi lưu.")
                   : (en ? "Review notes from 3 reviewers before saving your itinerary." : "Xem lưu ý của 3 người kiểm tra rồi lưu lịch trình.")}</Text>
               </View>
-              <ChevronRight color={tokens.color.lime} size={22} strokeWidth={1.9} />
+              <ChevronRight color={tokens.color.roamBlue} size={22} strokeWidth={2} />
             </Pressable>
           ) : null}
           {blockedByRestriction ? <View style={styles.gapTop}>{validationBanner}</View> : null}
