@@ -1,7 +1,6 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
-import { Map } from "lucide-react-native";
 import { useEffect, useState } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import type { TraceSummaryItem, TraceSummaryResponse, TripApi, TripResponse } from "../../../api/client/tourGuideApi";
@@ -11,8 +10,7 @@ import { AppButton } from "../../../components/AppButton";
 import { AppScreen } from "../../../components/AppScreen";
 import { BottomNavigator } from "../../../components/BottomNavigator";
 import { ChoiceChip } from "../../../components/FormControls";
-import { IconBadge } from "../../../components/IconBadge";
-import { ListItem } from "../../../components/ListItem";
+import { Badge } from "../../../components/Badge";
 import { MonoLabel } from "../../../components/MonoLabel";
 import { ScreenHeader } from "../../../components/ScreenHeader";
 import { StatusRow } from "../../../components/StatusRow";
@@ -62,25 +60,63 @@ function eventTone(item: TraceSummaryItem, language: UiLanguage = "vi"): Timelin
   return { color: tokens.color.cautionAmber, label: en ? "Recorded" : "Đã ghi nhận", group: "check" };
 }
 
-/** `1,8S` like the mono timeline labels; `—` when the duration was not recorded. */
-function durationLabel(ms: number | null | undefined, language: UiLanguage = "vi"): string {
-  if (ms == null) return "—";
-  if (ms < 1000) return `${Math.round(ms)}MS`;
-  const secs = (ms / 1000).toFixed(1);
-  return `${language === "en" ? secs : secs.replace(".", ",")}S`;
+/** Recorded duration as `15 ms` / `1,8 giây` / `1 phút 5 giây`; null when nothing was recorded. */
+function durationLabel(ms: number | null | undefined, language: UiLanguage = "vi"): string | null {
+  if (ms == null) return null;
+  const en = language === "en";
+  if (ms < 1000) return `${Math.round(ms)} ms`;
+  if (ms < 60_000) {
+    const secs = (ms / 1000).toFixed(1).replace(/\.0$/, "");
+    return `${en ? secs : secs.replace(".", ",")} ${en ? "s" : "giây"}`;
+  }
+  const total = Math.round(ms / 1000);
+  return en ? `${Math.floor(total / 60)} min ${total % 60} s` : `${Math.floor(total / 60)} phút ${total % 60} giây`;
 }
 
-function TripRow({ trip, onPress, language = "vi" }: { trip: Pick<TripResponse, "trip_id" | "title" | "start_date">; onPress?: () => void; language?: UiLanguage }) {
+const itineraryNodes = new Set(["draft_itinerary", "validate_draft", "gather_facts", "persist_itinerary", "local_expert", "budget_checker", "safety_reviewer"]);
+
+/** Card title for one run, derived from the workflow nodes it recorded. */
+function runTitle(items: TraceSummaryItem[], language: UiLanguage): string {
   const en = language === "en";
-  return <ListItem
-    accessibilityLabel={trip.title || (en ? "Trip" : "Chuyến đi")}
-    end={onPress ? "chevron" : undefined}
-    leading={<IconBadge Icon={Map} tone="green" />}
-    onPress={onPress}
-    eyebrow={trip.start_date ? `${en ? "Trip" : "Chuyến đi"} · ${trip.start_date.split("-").reverse().join("/")}` : (en ? "Trip" : "Chuyến đi")}
-    style={styles.tripRow}
-    title={trip.title || (en ? "Untitled trip" : "Chuyến đi chưa đặt tên")}
-  />;
+  const nodes = items.map((item) => item.node ?? "");
+  if (nodes.some((node) => itineraryNodes.has(node))) return en ? "Itinerary planning" : "Lập lịch trình";
+  if (nodes.some((node) => node.startsWith("narration_"))) return en ? "Narration" : "Thuyết minh";
+  if (nodes.some((node) => node === "incident" || node === "resume")) return en ? "Incident recovery" : "Xử lý sự cố";
+  return en ? "Assistant run" : "Lượt xử lý";
+}
+
+function shortTime(iso: string, language: UiLanguage): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return language === "en"
+    ? `${pad(date.getMonth() + 1)}/${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+    : `${pad(date.getDate())}/${pad(date.getMonth() + 1)} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function TripRow({ trip, onPress, onChange, language = "vi" }: { trip: Pick<TripResponse, "trip_id" | "title" | "start_date">; onPress?: () => void; onChange?: () => void; language?: UiLanguage }) {
+  const en = language === "en";
+  const title = trip.title || (en ? "Untitled trip" : "Chuyến đi chưa đặt tên");
+  const overline = trip.start_date ? `${en ? "Trip" : "Chuyến đi"} · ${trip.start_date.split("-").reverse().join("/")}` : (en ? "Trip" : "Chuyến đi");
+  const body = <>
+    <View style={styles.tripIcon}><MaterialIcons color={tokens.color.roamBlue} name="luggage" size={22} /></View>
+    <View style={styles.tripCopy}>
+      <Text style={styles.overline}>{overline.toUpperCase()}</Text>
+      <Text numberOfLines={1} style={styles.tripTitle}>{title}</Text>
+    </View>
+  </>;
+  if (onPress) {
+    return <Pressable accessibilityLabel={title} accessibilityRole="button" onPress={onPress} style={styles.tripRow}>
+      {body}
+      <MaterialIcons color={tokens.color.slateMuted} name="chevron-right" size={22} />
+    </Pressable>;
+  }
+  return <View style={styles.tripRow}>
+    {body}
+    {onChange ? <Pressable accessibilityLabel={en ? "Change trip" : "Đổi chuyến đi"} accessibilityRole="button" hitSlop={8} onPress={onChange} style={styles.tripChange}>
+      <Text style={styles.link}>{en ? "Change" : "Đổi"}</Text>
+    </Pressable> : null}
+  </View>;
 }
 
 function TraceTimeline({ api, tripId, onChangeTrip }: { api: TripApi; tripId: string; onChangeTrip?: () => void }) {
@@ -136,58 +172,82 @@ function TraceTimeline({ api, tripId, onChangeTrip }: { api: TripApi; tripId: st
 
   const runs = [...new Set(items.flatMap((item) => item.run_id ? [item.run_id] : []))];
   const visible = run ? items.filter((item) => item.run_id === run) : items;
-  const counts = { done: 0, check: 0, error: 0 };
-  visible.forEach((item) => { counts[eventTone(item, language).group] += 1; });
+  // One card per run (`.card` in TRC-01); events without a run share a single card.
+  const groups: Array<{ id: string | null; events: TraceSummaryItem[] }> = [];
+  for (const item of visible) {
+    const existing = groups.find((group) => group.id === item.run_id);
+    if (existing) existing.events.push(item);
+    else groups.push({ id: item.run_id, events: [item] });
+  }
 
   return <>
-    {trip ? <TripRow language={language} onPress={onChangeTrip} trip={trip} /> : null}
-    <View style={styles.alert}><MaterialIcons color={tokens.color.slateMuted} name="visibility-off" size={20} /><Text style={styles.alertText}>{en ? "Only redacted summaries are shown; private data is hidden." : "Chỉ hiển thị bản tóm tắt đã che dữ liệu riêng tư."}</Text></View>
-    {summary ? <Text style={styles.cost}>{en ? "Total cost (USD): " : "Tổng chi phí (USD): "}{summary.total_api_cost_usd ?? (en ? "Unverified" : unknown)} · {summary.cost_status === "complete" ? (en ? "Complete" : "Đầy đủ") : summary.cost_status === "incomplete" ? (en ? "Incomplete" : "Chưa đầy đủ") : (en ? "Unavailable" : "Chưa khả dụng")}</Text> : null}
-    {summary?.truncated ? <StatusRow label={en ? "Summary is truncated; not all steps are shown." : "Bản tóm tắt đã rút gọn; chưa hiển thị đầy đủ các bước."} variant="muted" /> : null}
-    {visible.length > 0 ? <View style={styles.stats}>
-      <Stat color={tokens.color.verifiedGreen} label={en ? "Completed" : "Hoàn tất"} value={counts.done} />
-      <Stat color={tokens.color.cautionAmber} label={en ? "Needs check" : "Cần kiểm tra"} value={counts.check} />
-      <Stat color={tokens.color.alertRed} label={en ? "Errors" : "Gặp lỗi"} value={counts.error} />
-    </View> : null}
+    {trip ? <TripRow language={language} onChange={onChangeTrip} trip={trip} /> : null}
     {runs.length > 1 ? <ScrollView contentContainerStyle={styles.chips} horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
       {[null, ...runs].map((id, index) => <ChoiceChip key={id ?? "all"} label={index === 0 ? (en ? "All" : "Tất cả") : (en ? `Run ${index}` : `Lần xử lý ${index}`)} onPress={() => setRun(id)} selected={run === id} />)}
     </ScrollView> : null}
+    {summary ? <Text style={styles.cost}>{en ? "Total cost (USD): " : "Tổng chi phí (USD): "}{summary.total_api_cost_usd ?? (en ? "Unverified" : unknown)} · {summary.cost_status === "complete" ? (en ? "Complete" : "Đầy đủ") : summary.cost_status === "incomplete" ? (en ? "Incomplete" : "Chưa đầy đủ") : (en ? "Unavailable" : "Chưa khả dụng")}</Text> : null}
+    {summary?.truncated ? <StatusRow label={en ? "Summary is truncated; not all steps are shown." : "Bản tóm tắt đã rút gọn; chưa hiển thị đầy đủ các bước."} variant="muted" /> : null}
     {status === "loading" ? <StatusRow label={en ? "Loading activity trace" : "Đang tải tiến trình"} variant="info" /> : null}
     {status === "error" ? <><Text style={styles.stepTitle}>{en ? "Could not load trace" : "Chưa tải được tiến trình"}</Text>{error && errorMessages[error] ? <Text style={styles.stepDetail}>{errorMessages[error]}</Text> : null}<StatusRow label={en ? "Unable to load activity trace" : "Không thể tải tiến trình"} variant="danger" /><AppButton label={en ? "Retry" : "Thử lại"} variant="outline" onPress={() => setRequest({ ...request })} /></> : null}
     {status === "ready" && visible.length === 0 ? <EmptyState title={en ? "No activity yet" : "Chưa có tiến trình"} message={en ? "No trace events have been recorded yet" : "Chưa có tiến trình được ghi nhận"} actionLabel={en ? "Retry" : "Thử lại"} onRetry={() => setRequest({ ...request })} /> : null}
-    {visible.length > 0 ? <View style={styles.timeline}>
-      <View style={styles.dash} />
-      {visible.map((item) => {
-        const tone = eventTone(item, language);
-        return <View key={item.event_id}>
-          <View style={styles.tlh}>
-            <View style={[styles.dot, tone.group === "done" ? styles.dotDone : tone.group === "error" ? styles.dotError : styles.dotWarn]}>
-              <MaterialIcons
-                color={tone.color}
-                name={tone.group === "done" ? "check" : tone.group === "error" ? "close" : "priority-high"}
-                size={14}
-              />
-            </View>
-            <MonoLabel color={tokens.color.slateMuted}>{durationLabel(item.duration_ms, language)}</MonoLabel>
-            <View style={styles.tlhLine} />
+    {groups.map((group) => {
+      const tones = group.events.map((item) => eventTone(item, language));
+      const badge = tones.some((tone) => tone.group === "error")
+        ? { label: en ? "Error" : "Gặp lỗi", tone: "red" as const }
+        : tones.some((tone) => tone.group === "check")
+          ? { label: en ? "Needs check" : "Cần kiểm tra", tone: "clay" as const }
+          : { label: en ? "Completed" : "Hoàn tất", tone: "green" as const };
+      const durations = group.events.flatMap((item) => item.duration_ms == null ? [] : [item.duration_ms]);
+      const totalDuration = durations.length ? durationLabel(durations.reduce((sum, value) => sum + value, 0), language) : null;
+      // Cost is only known per run when the summary was scoped to this run.
+      const runCost = group.id && summary?.run_id === group.id && summary.total_api_cost_usd != null ? `${summary.total_api_cost_usd} USD` : null;
+      const startedAt = group.events.reduce((first, item) => item.created_at < first ? item.created_at : first, group.events[0].created_at);
+      const unverified = en ? "Unverified" : "Chưa xác minh";
+      return <View key={group.id ?? "no-run"} style={styles.runCard}>
+        <View style={styles.runHead}>
+          <View style={styles.runCopy}>
+            <Text style={styles.runTitle}>{runTitle(group.events, language)}</Text>
+            <Text style={styles.runMeta}>{`${group.id ? `run ${group.id.slice(0, 4)}…` : (en ? "no run" : "không có run")} · ${shortTime(startedAt, language)}`}</Text>
           </View>
-          <View style={styles.step}>
-            {item.summary ? <TraceEvent event={item.summary} /> : <>
-              <Text style={styles.stepTitle}>{(item.node && Object.prototype.hasOwnProperty.call(nodeLabels, item.node) ? nodeLabels[item.node] : null) ?? eventLabels[item.event_type]}</Text>
-              <Text style={styles.stepDetail}><Text style={{ color: tone.color }}>{tone.label}</Text> · {new Date(item.created_at).toLocaleString(en ? "en-US" : "vi-VN")}</Text>
-            </>}
-          </View>
-        </View>;
-      })}
-    </View> : null}
+          <Badge label={badge.label} tone={badge.tone} />
+        </View>
+        <View style={styles.infoTiles}>
+          <InfoTile label={en ? "Steps" : "Bước"} value={String(group.events.length)} />
+          <InfoTile label={en ? "Duration" : "Thời gian"} value={totalDuration ?? unverified} />
+          <InfoTile label={en ? "Cost" : "Chi phí"} value={runCost ?? unverified} />
+        </View>
+        <View style={styles.timeline}>
+          {group.events.map((item, index) => {
+            const tone = tones[index];
+            const last = index === group.events.length - 1;
+            const duration = durationLabel(item.duration_ms, language);
+            return <View key={item.event_id} style={styles.tlItem}>
+              <View style={styles.tlRail}>
+                <View style={[styles.dot, tone.group === "done" ? styles.dotDone : tone.group === "error" ? styles.dotError : styles.dotWarn]}>
+                  <MaterialIcons color={tone.color} name={tone.group === "done" ? "check" : tone.group === "error" ? "close" : "priority-high"} size={15} />
+                </View>
+                {!last ? <View style={styles.tlLine} /> : null}
+              </View>
+              <View style={[styles.step, !last && styles.stepSpaced]}>
+                {item.summary ? <TraceEvent event={item.summary} /> : <>
+                  <Text style={styles.stepTitle}>{(item.node && Object.prototype.hasOwnProperty.call(nodeLabels, item.node) ? nodeLabels[item.node] : null) ?? eventLabels[item.event_type]}</Text>
+                  <Text style={styles.stepDetail}><Text style={{ color: tone.color }}>{tone.label}</Text>{duration ? ` · ${duration}` : ""}</Text>
+                </>}
+              </View>
+            </View>;
+          })}
+        </View>
+      </View>;
+    })}
     {next && status === "ready" ? <AppButton label={en ? "Load more" : "Tải thêm tiến trình"} variant="outline" onPress={() => setRequest({ cursor: next })} /> : null}
+    <View style={styles.alert}><MaterialIcons color={tokens.color.slateMuted} name="visibility-off" size={20} /><Text style={styles.alertText}>{en ? "Only redacted summaries are shown; private data is hidden." : "Chỉ hiển thị bản tóm tắt đã che dữ liệu riêng tư."}</Text></View>
   </>;
 }
 
-function Stat({ color, label, value }: { color: string; label: string; value: number }) {
-  return <View style={styles.stat}>
-    <Text style={[styles.statValue, { color }]}>{String(value).padStart(2, "0")}</Text>
-    <Text style={styles.statLabel}>{label}</Text>
+function InfoTile({ label, value }: { label: string; value: string }) {
+  return <View style={styles.infoTile}>
+    <Text style={styles.overline}>{label.toUpperCase()}</Text>
+    <Text numberOfLines={1} style={styles.infoValue}>{value}</Text>
   </View>;
 }
 
@@ -239,7 +299,7 @@ function PagedTraceSummaryScreen({ navigation, route }: Props) {
   const { language } = useUiLanguage();
   const en = language === "en";
   return <AppScreen footer={<BottomNavigator activeTab="profile" onSelect={(tab) => navigateFooterTab(navigation, tab, "profile")} />}>
-    <ScreenHeader onBack={() => navigation.goBack()} subtitle={en ? "Steps taken by the assistant" : "Các bước trợ lý đã làm"} title={en ? "System transparency" : "Minh bạch hệ thống"} />
+    <ScreenHeader onBack={() => navigation.goBack()} title={en ? "Activity trace" : "Tiến trình xử lý"} variant="centered" />
     <View testID="trace-summary-screen">
       <TripTracePicker key={`${identity?.email ?? "anonymous"}:${route.params?.tripId ?? "picker"}`} api={tripApi} initialTripId={route.params?.tripId} />
     </View>

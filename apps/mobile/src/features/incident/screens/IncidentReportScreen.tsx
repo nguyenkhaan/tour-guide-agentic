@@ -5,6 +5,7 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import type { IncidentDecision, IncidentOption, ReportIncidentRequest, TripApi, TripResponse } from "../../../api/client/tourGuideApi";
 import { ApiClientError } from "../../../api/client/errors";
+import { ActionDock } from "../../../components/ActionDock";
 import { AppButton } from "../../../components/AppButton";
 import { AppScreen } from "../../../components/AppScreen";
 import { Badge } from "../../../components/Badge";
@@ -84,11 +85,10 @@ export function IncidentReportScreen({ navigation, route }: Props) {
   const { language } = useUiLanguage();
   const en = language === "en";
   const tripId = route.params?.tripId;
+  if (tripId && identity) return <IncidentFlow key={identity.email + ":" + tripId} api={tripApi} tripId={tripId} onBack={() => navigation.goBack()} onReplan={() => navigation.navigate("ItineraryEdit", { tripId, initialMode: "replan" })} />;
   return <AppScreen>
-    {tripId && identity ? <IncidentFlow key={identity.email + ":" + tripId} api={tripApi} tripId={tripId} onBack={() => navigation.goBack()} onReplan={() => navigation.navigate("ItineraryEdit", { tripId, initialMode: "replan" })} /> : <>
-      <ScreenHeader backLabel={en ? "Back to itinerary" : "Quay lại lịch trình"} onBack={() => navigation.goBack()} title={en ? "Report incident" : "Báo sự cố"} />
-      <StatusRow label={en ? "Sign in and open a trip to report an incident" : "Cần đăng nhập và mở một chuyến đi để báo sự cố"} variant="muted" />
-    </>}
+    <ScreenHeader backLabel={en ? "Back to itinerary" : "Quay lại lịch trình"} onBack={() => navigation.goBack()} title={en ? "Report incident" : "Báo sự cố"} variant="centered" />
+    <StatusRow label={en ? "Sign in and open a trip to report an incident" : "Cần đăng nhập và mở một chuyến đi để báo sự cố"} variant="muted" />
   </AppScreen>;
 }
 
@@ -225,24 +225,46 @@ function IncidentFlow({ api, tripId, onBack, onReplan }: { api: TripApi; tripId:
     onBack();
   };
 
-  const header = (
-    <View style={styles.steps}>
-      <Pressable accessibilityLabel={en ? "Back to itinerary" : "Quay lại lịch trình"} accessibilityRole="button" hitSlop={6} onPress={handleHeaderBack} style={styles.backButton}>
+  const dayIndex = trip ? tripDayIndex(trip.start_date, trip.end_date) : null;
+  const title = dayIndex ? (en ? `Report incident · Day ${String(dayIndex).padStart(2, "0")}` : `Báo sự cố · Ngày ${String(dayIndex).padStart(2, "0")}`) : (en ? "Report incident" : "Báo sự cố");
+  const header = <>
+    <View style={styles.topbar}>
+      <Pressable accessibilityLabel={step === 2 || step === 3 || step === 4 ? (en ? "Previous step" : "Bước trước") : (en ? "Back to itinerary" : "Quay lại lịch trình")} accessibilityRole="button" hitSlop={6} onPress={handleHeaderBack} style={styles.backButton}>
         <MaterialIcons color={tokens.color.inkSoft} name={step === 1 || step === 5 ? "close" : "arrow-back-ios-new"} size={18} />
       </Pressable>
-      <View style={styles.progress}><StepProgressBar currentStep={displayStep[step]} totalSteps={4} /></View>
-      <MonoLabel color={tokens.color.slateMuted}>{`${displayStep[step]} / 4`}</MonoLabel>
+      <Text accessibilityRole="header" numberOfLines={1} style={styles.topbarTitle}>{title}</Text>
+      <View style={styles.topbarSpacer} />
     </View>
-  );
-  if (status === "loading") return <>{header}<StatusRow label={en ? "Loading incident report form" : "Đang tải biểu mẫu báo sự cố"} variant="info" /></>;
-  if (status === "error") return <>{header}<StatusRow label={en ? "Could not load trip or pending decision" : "Không thể tải chuyến đi hoặc quyết định đang chờ"} variant="danger" /><AppButton label={en ? "Retry" : "Thử lại"} onPress={refresh} /></>;
-  if (!trip?.itinerary) return <>{header}<StatusRow label={en ? "This trip has no itinerary to adjust yet" : "Chuyến đi chưa có lịch trình để điều chỉnh"} variant="muted" /></>;
-  const dayIndex = tripDayIndex(trip.start_date, trip.end_date);
+    <StepProgressBar currentStep={displayStep[step]} totalSteps={4} />
+  </>;
+  if (status === "loading") return <AppScreen>{header}<StatusRow label={en ? "Loading incident report form" : "Đang tải biểu mẫu báo sự cố"} variant="info" /></AppScreen>;
+  if (status === "error") return <AppScreen>{header}<StatusRow label={en ? "Could not load trip or pending decision" : "Không thể tải chuyến đi hoặc quyết định đang chờ"} variant="danger" /><AppButton label={en ? "Retry" : "Thử lại"} onPress={refresh} /></AppScreen>;
+  if (!trip?.itinerary) return <AppScreen>{header}<StatusRow label={en ? "This trip has no itinerary to adjust yet" : "Chuyến đi chưa có lịch trình để điều chỉnh"} variant="muted" /></AppScreen>;
+  const itinerary = trip.itinerary;
+  const missingDaySlot = selectedDays.some((number) => !itinerary.days.find((day) => day.day_number === number)?.slots.some((slot) => affected.includes(slot.slot_id)));
 
-  return <View style={styles.container} testID="incident-report-screen">
+  // Sticky `.dock` CTAs per step (05-on-trip.html INC-01..04).
+  const dock = step === 1 ? <ActionDock>
+    <AppButton disabled={!type || busy} icon={ArrowForwardMatIcon} label={en ? "Continue" : "Tiếp tục"} onPress={() => setStep(2)} testID="incident-next-scope" />
+  </ActionDock> : step === 2 ? <ActionDock>
+    <AppButton disabled={!type || !affected.length || missingDaySlot || busy || !!error || !api.reportIncident} icon={SearchMatIcon} label={en ? "Find adjustment options" : "Tìm phương án điều chỉnh"} onPress={() => void report()} testID="incident-next-options" />
+    {busy && reportController.current ? <AppButton label={en ? "Cancel" : "Hủy"} onPress={() => reportController.current?.abort()} variant="outline" testID="incident-cancel" /> : null}
+  </ActionDock> : step === 3 ? <ActionDock>
+    {options.length ? <AppButton disabled={!option || option.requires_booking_change || !option.validation.is_valid || !!error} icon={ArrowForwardMatIcon} label={en ? "Continue" : "Tiếp tục"} onPress={() => setStep(4)} testID="incident-next-confirm" /> : null}
+    <AppButton label={en ? "Continue later" : "Tiếp tục sau"} onPress={onBack} variant="outline" />
+  </ActionDock> : step === 4 && option ? <ActionDock>
+    <AppButton disabled={busy || !!error || !decision?.decision_id || !api.chooseIncident} icon={CheckMatIcon} label={en ? "Confirm option" : "Xác nhận phương án"} onPress={() => void choose()} testID="incident-confirm" />
+    <AppButton label={en ? "Previous step" : "Bước trước"} disabled={busy} onPress={() => setStep(3)} variant="outline" />
+  </ActionDock> : step === 5 ? <ActionDock>
+    <AppButton label={en ? "View itinerary" : "Xem lịch trình"} onPress={onBack} variant="primary" />
+    <Pressable accessibilityRole="button" onPress={onReplan} style={styles.textButton}>
+      <Text style={styles.textButtonLabel}>{en ? "Re-optimize itinerary" : "Tối ưu lại lịch trình"}</Text>
+    </Pressable>
+  </ActionDock> : undefined;
+
+  return <AppScreen footer={dock}><View style={styles.container} testID="incident-report-screen">
     {header}
-    <Text style={styles.lead}>{dayIndex ? (en ? `Report incident · Day ${String(dayIndex).padStart(2, "0")}` : `Báo sự cố · Ngày ${String(dayIndex).padStart(2, "0")}`) : (en ? "Report incident" : "Báo sự cố")}</Text>
-    <Text accessibilityRole="header" style={styles.headline}>{stepTitles[step].light}<Text style={styles.headlineBold}>{stepTitles[step].bold}</Text></Text>
+    {step !== 5 ? <Text style={styles.headline}>{`${stepTitles[step].light.trim()}\n${stepTitles[step].bold}`}</Text> : null}
     {error ? <><StatusRow label={error} variant="danger" />{needsReplan ? <AppButton label={en ? "Re-optimize itinerary" : "Tối ưu lại lịch trình"} onPress={onReplan} testID="incident-replan-entry" /> : <AppButton label={en ? "Reload progress" : "Tải lại tiến trình"} variant="outline" disabled={busy} onPress={refresh} />}</> : null}
     {busy ? <View style={styles.card} accessibilityLiveRegion="polite">
       <ActivityIndicator color={tokens.color.primary} />
@@ -278,13 +300,6 @@ function IncidentFlow({ api, tripId, onBack, onReplan }: { api: TripApi; tripId:
           );
         })}
       </View>
-      <AppButton
-        disabled={!type || busy}
-        icon={ArrowForwardMatIcon}
-        label={en ? "Continue" : "Tiếp tục"}
-        onPress={() => setStep(2)}
-        testID="incident-next-scope"
-      />
     </> : null}
     {step === 2 ? <>
       <SectionHeader spaced title={en ? "Select days to adjust" : "Chọn ngày điều chỉnh"} />
@@ -355,9 +370,7 @@ function IncidentFlow({ api, tripId, onBack, onReplan }: { api: TripApi; tripId:
           {en ? "Completed activities and confirmed bookings are protected during adjustments." : "Hoạt động đã hoàn thành và đặt chỗ đã xác nhận được bảo vệ khi điều chỉnh."}
         </Text>
       </View>
-      <AppButton disabled={!type || !affected.length || selectedDays.some((number) => !trip.itinerary!.days.find((day) => day.day_number === number)?.slots.some((slot) => affected.includes(slot.slot_id))) || busy || !!error || !api.reportIncident} icon={SearchMatIcon} label={en ? "Find adjustment options" : "Tìm phương án điều chỉnh"} onPress={() => void report()} testID="incident-next-options" />
       <Text style={styles.note}>{en ? "Select at least one activity for each day to adjust." : "Chọn ít nhất một hoạt động cho mỗi ngày cần điều chỉnh."}</Text>
-      {busy && reportController.current ? <AppButton label={en ? "Cancel" : "Hủy"} onPress={() => reportController.current?.abort()} variant="outline" testID="incident-cancel" /> : null}
     </> : null}
     {step === 3 ? <>
       {!options.length ? <View style={styles.card} testID="incident-empty-options">
@@ -368,40 +381,58 @@ function IncidentFlow({ api, tripId, onBack, onReplan }: { api: TripApi; tripId:
       {options.length === 1 ? <StatusRow label={en ? "Only 1 suitable option was found." : "Hiện chỉ tìm được 1 phương án phù hợp."} variant="info" /> : null}
       {options.length > 1 ? <StatusRow label={en ? `${options.length} suitable options available to compare.` : `Có ${options.length} phương án phù hợp để so sánh.`} variant="info" /> : null}
       {options.map((item, index) => <OptionCard original={trip.itinerary!} active={optionId === item.option_id} index={index} key={item.option_id} language={language} onPress={() => setOptionId(item.option_id)} option={item} />)}
-      {options.length ? <AppButton disabled={!option || option.requires_booking_change || !option.validation.is_valid || !!error} icon={ArrowForwardMatIcon} label={en ? "Continue" : "Tiếp tục"} onPress={() => setStep(4)} testID="incident-next-confirm" /> : null}
-      <AppButton label={en ? "Continue later" : "Tiếp tục sau"} onPress={onBack} variant="outline" />
     </> : null}
     {step === 4 && option ? <>
       <OptionCard original={trip.itinerary!} active index={options.indexOf(option)} language={language} option={option} />
       <StatusRow label={en ? "Your itinerary only changes once you confirm." : "Lịch trình chỉ thay đổi khi bạn xác nhận."} variant="info" />
-      <AppButton disabled={busy || !!error || !decision?.decision_id || !api.chooseIncident} icon={CheckMatIcon} label={en ? "Confirm option" : "Xác nhận phương án"} onPress={() => void choose()} testID="incident-confirm" />
-      <AppButton label={en ? "Previous step" : "Bước trước"} disabled={busy} onPress={() => setStep(3)} variant="outline" />
     </> : null}
     {step === 5 ? <View style={styles.done} testID="incident-done">
       <View style={styles.doneIconTile}>
         <MaterialIcons color={tokens.color.verifiedGreen} name="event-available" size={30} />
       </View>
       <Text style={styles.doneTitle}>{en ? "Itinerary updated" : "Đã cập nhật lịch trình"}</Text>
-      <Text style={styles.doneText}>{en ? "Your chosen option has been saved on the server." : "Phương án đã được lưu trên máy chủ."}</Text>
+      <Text style={styles.doneText}>{en ? "Your confirmed option has been saved to the itinerary." : "Phương án bạn xác nhận đã được lưu vào lịch trình."}</Text>
       <View style={styles.doneTimelineCard}>
         <Text style={styles.doneTimelineOverline}>{en ? "Incident handling progress" : "Tiến trình xử lý sự cố"}</Text>
         {[
           en ? "Sent incident and affected schedule" : "Đã gửi sự cố và phần lịch bị ảnh hưởng",
           en ? "Sent your confirmed option" : "Đã gửi phương án bạn xác nhận",
           en ? "Saved updated itinerary" : "Đã lưu lịch trình mới"
-        ].map((stepLabel) => (
+        ].map((stepLabel, index, all) => (
           <View key={stepLabel} style={styles.doneStepRow}>
-            <View style={styles.doneStepDot}><MaterialIcons color={tokens.color.white} name="check" size={14} /></View>
+            <View style={styles.doneStepRail}>
+              <View style={styles.doneStepDot}><MaterialIcons color={tokens.color.verifiedGreen} name="check" size={15} /></View>
+              {index < all.length - 1 ? <View style={styles.doneStepLine} /> : null}
+            </View>
             <Text style={styles.doneStepLabel}>{stepLabel}</Text>
           </View>
         ))}
       </View>
-      <View style={styles.doneActions}>
-        <AppButton label={en ? "Back to itinerary" : "Quay lại lịch trình"} onPress={onBack} variant="primary" />
-        <AppButton label={en ? "Re-optimize itinerary" : "Tối ưu lại lịch trình"} onPress={onReplan} variant="outline" />
-      </View>
     </View> : null}
-  </View>;
+  </View></AppScreen>;
+}
+
+type FlatSlot = { day: number; slot: IncidentOption["itinerary"]["days"][number]["slots"][number] };
+
+/** Diff of an option against the saved itinerary: removed, added and same-day time moves. */
+function optionChanges(original: IncidentOption["itinerary"], revised: IncidentOption["itinerary"]) {
+  const flatten = (itinerary: IncidentOption["itinerary"]): FlatSlot[] => itinerary.days.flatMap((day) => day.slots.map((slot) => ({ day: day.day_number, slot })));
+  const place = (item: FlatSlot) => item.slot.poi_id ?? item.slot.poi_name;
+  const same = (a: FlatSlot, b: FlatSlot) => a.day === b.day && place(a) === place(b) && a.slot.start_time === b.slot.start_time && a.slot.end_time === b.slot.end_time;
+  const before = flatten(original);
+  const after = flatten(revised);
+  const gone = before.filter((item) => !after.some((other) => same(item, other)));
+  const fresh = after.filter((item) => !before.some((other) => same(item, other)));
+  const moved: Array<{ from: FlatSlot; to: FlatSlot }> = [];
+  for (const item of gone) {
+    const target = fresh.find((other) => other.day === item.day && place(other) === place(item) && !moved.some((pair) => pair.to === other));
+    if (target) moved.push({ from: item, to: target });
+  }
+  return {
+    removed: gone.filter((item) => !moved.some((pair) => pair.from === item)),
+    added: fresh.filter((item) => !moved.some((pair) => pair.to === item)),
+    moved
+  };
 }
 
 function OptionCard({ option, original, index, active, language, onPress }: { option: IncidentOption; original: IncidentOption["itinerary"]; index: number; active: boolean; language: UiLanguage; onPress?: () => void }) {
@@ -409,38 +440,44 @@ function OptionCard({ option, original, index, active, language, onPress }: { op
   const cost = option.cost_delta_vnd === null
     ? (en ? "Unverified" : "Chưa xác minh")
     : option.cost_delta_vnd.toLocaleString(en ? "en-US" : "vi-VN") + " ₫";
-  const flatten = (itinerary: IncidentOption["itinerary"]) => itinerary.days.flatMap((day) => day.slots.map((slot) => ({ day: day.day_number, slot })));
-  const before = flatten(original);
-  const after = flatten(option.itinerary);
-  const same = (a: typeof before[number], b: typeof before[number]) => a.day === b.day && (a.slot.poi_id ?? a.slot.poi_name) === (b.slot.poi_id ?? b.slot.poi_name) && a.slot.start_time === b.slot.start_time && a.slot.end_time === b.slot.end_time;
-  const removed = before.filter((item) => !after.some((other) => same(item, other)));
-  const added = after.filter((item) => !before.some((other) => same(item, other)));
+  const { removed, added, moved } = optionChanges(original, option.itinerary);
+  const multiDay = original.days.length > 1 || option.itinerary.days.length > 1;
+  const time = (item: FlatSlot) => `${item.slot.start_time.slice(0, 5)}–${item.slot.end_time.slice(0, 5)}`;
+  const dayTag = (item: FlatSlot) => multiDay ? (en ? ` · Day ${item.day}` : ` · Ngày ${item.day}`) : "";
+  const nameOf = (item: FlatSlot) => item.slot.poi_name ?? (en ? "Activity" : "Hoạt động");
+  const unchanged = !removed.length && !added.length && !moved.length;
+  const lockedReason = option.requires_booking_change
+    ? (en ? "Requires separate booking approval" : "Cần phê duyệt đặt chỗ riêng")
+    : !option.validation.is_valid ? (en ? "Option failed validation" : "Phương án chưa đạt kiểm tra") : null;
   return <Pressable accessibilityRole="radio" accessibilityState={{ checked: active, disabled: !onPress }} disabled={!onPress} onPress={onPress} style={[styles.option, active && styles.optionActive]} testID={"incident-option-" + option.option_id}>
     <View style={styles.cardHead}>
-      <Text style={styles.cardTitle}>{en ? `Option ${index + 1}` : `Phương án ${index + 1}`}</Text>
-      {index === 0 ? <Badge label={en ? "Recommended" : "Đề xuất"} tone="sky" /> : null}
-      {active ? <MaterialIcons color={tokens.color.lagoon} name="check-circle" size={20} /> : null}
+      <Text style={styles.optionTitle}>{en ? `Option ${index + 1}` : `Phương án ${index + 1}`}</Text>
+      {index === 0 ? <Badge label={en ? "Recommended" : "Đề xuất"} tone="sky" /> : unchanged ? <Badge label={en ? "No change" : "Không đổi"} tone="neutral" /> : null}
     </View>
-    {Object.entries(option.weather_status ?? {}).filter(([, status]) => status !== "available").map(([date]) => <Text key={date} style={styles.warning}>{en ? `Date ${date}: weather not verified.` : `Ngày ${date}: thời tiết chưa được xác minh.`}</Text>)}
-    {option.itinerary.days.map((day) => <View key={day.day_number}>
-      <Text style={styles.typeLabel}>{en ? `Day ${day.day_number}` : `Ngày ${day.day_number}`}</Text>
-      {[...day.slots.map((slot) => ({ slot, removed: false })), ...removed.filter((item) => item.day === day.day_number).map(({ slot }) => ({ slot, removed: true }))].sort((a, b) => a.slot.start_time.localeCompare(b.slot.start_time)).map(({ slot, removed: isRemoved }) => {
-        const isAdded = !isRemoved && added.some((item) => item.day === day.day_number && item.slot.slot_id === slot.slot_id);
-        const name = slot.poi_name ?? (en ? "Activity" : "Hoạt động");
-        return <View key={`${isRemoved ? "removed" : "current"}-${slot.slot_id}`} style={[styles.slotRow, isRemoved && styles.removedSlot]} accessibilityLabel={isRemoved ? (en ? `Removed: ${name}` : `Đã bỏ: ${name}`) : isAdded ? (en ? `Added: ${name}` : `Đã thêm: ${name}`) : undefined} accessible={isRemoved || isAdded}>
-          {isRemoved ? (
-            <MaterialIcons color={tokens.color.alertRed} name="remove-circle" size={18} />
-          ) : isAdded ? (
-            <MaterialIcons color={tokens.color.verifiedGreen} name="add-circle" size={18} />
-          ) : (
-            <Text style={styles.slotTime}>{slot.start_time.slice(0, 5)}</Text>
-          )}
-          <View style={styles.slotCopy}><Text style={[styles.slotPlace, isRemoved && styles.removedText, isAdded && styles.addedText]}>{isAdded ? "+ " : ""}{name} · {slot.start_time.slice(0, 5)}–{slot.end_time.slice(0, 5)}</Text>{!isRemoved ? <Text style={styles.typeCaption}>{en ? "Travel: " : "Di chuyển: "}{slot.travel_minutes_from_prev == null || slot.travel_status !== "verified" ? (en ? "Unverified" : "Chưa xác minh") : `${slot.travel_minutes_from_prev} ${en ? "min" : "phút"}`}</Text> : null}</View>
-        </View>;
-      })}
+    {removed.map((item) => <View accessibilityLabel={en ? `Removed: ${nameOf(item)}` : `Đã bỏ: ${nameOf(item)}`} accessible key={`removed-${item.day}-${item.slot.slot_id}`} style={styles.chg}>
+      <MaterialIcons color={tokens.color.alertRed} name="remove-circle" size={18} />
+      <Text style={styles.chgText}>{en ? `Remove ${nameOf(item)} (${time(item)}${dayTag(item)})` : `Bỏ ${nameOf(item)} (${time(item)}${dayTag(item)})`}</Text>
     </View>)}
-    <Text style={styles.factValue}>{en ? "Cost difference: " : "Chênh lệch chi phí: "}{cost}</Text>
-    {!option.requires_booking_change ? <Text style={styles.typeCaption}>{en ? "Confirmed bookings are protected." : "Đặt chỗ đã xác nhận được bảo vệ."}</Text> : null}
-    {option.requires_booking_change || !option.validation.is_valid ? <View style={styles.factRow}><MaterialIcons color={tokens.color.cautionAmber} name="warning" size={16} /><Text style={styles.warning}>{option.requires_booking_change ? (en ? "Requires separate booking approval" : "Cần phê duyệt đặt chỗ riêng") : (en ? "Option failed validation" : "Phương án chưa đạt kiểm tra")}</Text></View> : null}
+    {added.map((item) => <View accessibilityLabel={en ? `Added: ${nameOf(item)}` : `Đã thêm: ${nameOf(item)}`} accessible key={`added-${item.day}-${item.slot.slot_id}`} style={styles.chg}>
+      <MaterialIcons color={tokens.color.verifiedGreen} name="add-circle" size={18} />
+      <View style={styles.chgCopy}>
+        <Text style={styles.chgText}>{en ? `Add ${nameOf(item)} (${time(item)}${dayTag(item)})` : `Thêm ${nameOf(item)} (${time(item)}${dayTag(item)})`}</Text>
+        <Text style={styles.typeCaption}>{en ? "Travel: " : "Di chuyển: "}{item.slot.travel_minutes_from_prev == null || item.slot.travel_status !== "verified" ? (en ? "Unverified" : "Chưa xác minh") : `${item.slot.travel_minutes_from_prev} ${en ? "min" : "phút"}`}</Text>
+      </View>
+    </View>)}
+    {moved.map(({ from, to }) => <View accessibilityLabel={en ? `Moved: ${nameOf(to)}` : `Đã dời: ${nameOf(to)}`} accessible key={`moved-${to.day}-${to.slot.slot_id}`} style={styles.chg}>
+      <MaterialIcons color={tokens.color.roamBlue} name="swap-vert" size={18} />
+      <Text style={styles.chgText}>{en ? `${nameOf(to)} moves from ${from.slot.start_time.slice(0, 5)} to ${to.slot.start_time.slice(0, 5)}${dayTag(to)}` : `${nameOf(to)} dời từ ${from.slot.start_time.slice(0, 5)} sang ${to.slot.start_time.slice(0, 5)}${dayTag(to)}`}</Text>
+    </View>)}
+    {unchanged ? <Text style={styles.typeCaption}>{en ? "The itinerary stays as it is." : "Lịch trình giữ nguyên."}</Text> : null}
+    {Object.entries(option.weather_status ?? {}).filter(([, status]) => status !== "available").map(([date]) => <View key={date} style={styles.chg}>
+      <MaterialIcons color={tokens.color.cautionAmber} name="cloud-off" size={18} />
+      <Text style={styles.warning}>{en ? `Date ${date}: weather not verified.` : `Ngày ${date}: thời tiết chưa được xác minh.`}</Text>
+    </View>)}
+    <View style={styles.optionFooter}>
+      <Text style={styles.factValue}>{en ? "Cost difference: " : "Chênh lệch chi phí: "}{cost}</Text>
+      {!option.requires_booking_change ? <Text style={styles.typeCaption}>{en ? "Confirmed bookings are protected." : "Đặt chỗ đã xác nhận được bảo vệ."}</Text> : null}
+      {lockedReason ? <View style={styles.factRow}><MaterialIcons color={tokens.color.cautionAmber} name="warning" size={16} /><Text style={styles.warning}>{lockedReason}</Text></View> : null}
+    </View>
   </Pressable>;
 }

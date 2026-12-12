@@ -1,6 +1,6 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FlatList, Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { FlatList, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import { Map as MapIcon, MapPin } from "lucide-react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -35,8 +35,11 @@ const GREETING_CHIPS: Array<{ label: string; question: string; Icon?: typeof Map
   { label: "Lên kế hoạch", question: "Gợi ý điều chỉnh lịch trình hôm nay", Icon: MapIcon },
   { label: "Món ngon", question: "Gợi ý món ngon gần điểm tiếp theo" }
 ];
-/** 23-tro-ly-hanh-trinh follow-up chips under the transcript. */
-const FOLLOW_UPS = ["Tiếp theo tôi đi đâu?", "Hôm nay thời tiết thế nào?"];
+/** CMP-01 quick-question chips (`.chip.sm.soft` with icon) under the transcript. */
+const FOLLOW_UPS: Array<{ label: string; icon: "near-me" | "wb-cloudy" }> = [
+  { label: "Tiếp theo tôi đi đâu?", icon: "near-me" },
+  { label: "Hôm nay thời tiết thế nào?", icon: "wb-cloudy" }
+];
 const NEAR_BOTTOM = 90;
 const COMPOSER_GAP = 8;
 const LANGUAGE = "vi" as const;
@@ -312,7 +315,7 @@ export function TripCompanionScreen({ route, navigation }: Props) {
       </View> : undefined}
       ListHeaderComponent={<>
         {!running ? <ScrollView contentContainerStyle={styles.followUps} horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} style={styles.followUpScroll}>
-          {FOLLOW_UPS.map((label) => <Pressable accessibilityRole="button" key={label} onPress={() => void send(label)} style={styles.chip}><Text style={styles.chipText}>{label}</Text></Pressable>)}
+          {FOLLOW_UPS.map(({ label, icon }) => <Pressable accessibilityRole="button" key={label} onPress={() => void send(label)} style={styles.chip}><MaterialIcons color={tokens.color.roamBlue} name={icon} size={16} /><Text style={styles.chipText}>{label}</Text></Pressable>)}
         </ScrollView> : null}
         {thinking}
       </>}
@@ -357,16 +360,7 @@ export function TripCompanionScreen({ route, navigation }: Props) {
         />
         {nextStop ? (
           <View style={styles.next} testID="companion-next-stop">
-            {nextStop.image ? (
-              <VerifiedImage category={nextStop.category} compact fallbackLabel={nextStop.slot.poi_name ?? "Điểm tiếp theo"} fill image={nextStop.image} />
-            ) : (
-              <Image
-                accessibilityLabel={nextStop.slot.poi_name ?? "Điểm tiếp theo"}
-                resizeMode="cover"
-                source={{ uri: "https://statics.vinpearl.com/ho-than-tho-1_1689426743.jpg" }}
-                style={styles.nextFallbackImg}
-              />
-            )}
+            <VerifiedImage category={nextStop.category} compact fallbackLabel={nextStop.slot.poi_name ?? "Điểm tiếp theo"} fill image={nextStop.image} />
             <View pointerEvents="none" style={styles.nextScrim} />
             <View style={styles.nextBody}>
               <View style={styles.nextCopy}>

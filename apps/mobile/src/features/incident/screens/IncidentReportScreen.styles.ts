@@ -5,7 +5,10 @@ import { tokens } from "../../../theme/tokens";
 // Matches INC-01..INC-04 in docs/design/ui-redesign/05-on-trip.html.
 export const styles = StyleSheet.create({
   container: { gap: 14, paddingBottom: tokens.spacing.xl },
-  steps: { alignItems: "center", flexDirection: "row", gap: 12, marginBottom: 4 },
+  // `.topbar` (48px | centered title | 48px) above a full-width `.stepper`
+  topbar: { alignItems: "center", flexDirection: "row", gap: 4, marginTop: 4, minHeight: tokens.size.touchTarget },
+  topbarTitle: { color: tokens.color.inkSoft, flex: 1, fontFamily: tokens.font.bold, fontSize: 16, lineHeight: 24, textAlign: "center" },
+  topbarSpacer: { height: 44, width: 44 },
   backButton: {
     alignItems: "center",
     backgroundColor: tokens.color.card,
@@ -15,13 +18,6 @@ export const styles = StyleSheet.create({
     width: 44,
     ...tokens.shadow.card
   },
-  progress: { flex: 1 },
-  lead: {
-    color: tokens.color.slateMuted,
-    fontFamily: tokens.font.semibold,
-    fontSize: 13,
-    marginBottom: -8
-  },
   headline: {
     color: tokens.color.ink,
     fontFamily: tokens.font.extrabold,
@@ -29,7 +25,6 @@ export const styles = StyleSheet.create({
     letterSpacing: -0.75,
     lineHeight: 38
   },
-  headlineBold: { fontFamily: tokens.font.extrabold },
   // 2-col `.inc-type` grid (INC-01)
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   typeTile: {
@@ -163,11 +158,12 @@ export const styles = StyleSheet.create({
     borderColor: tokens.color.lagoon,
     borderWidth: 2
   },
-  slotRow: { alignItems: "flex-start", flexDirection: "row", gap: 8, paddingVertical: 5 },
-  removedSlot: { opacity: 0.65 },
-  removedText: { color: tokens.color.alertRed, textDecorationLine: "line-through" },
-  addedText: { color: tokens.color.verifiedGreen, fontFamily: tokens.font.semibold },
-  slotTime: { color: tokens.color.slateMuted, fontFamily: tokens.font.monoMedium, fontSize: 12, marginTop: 2, width: 44 },
+  optionTitle: { color: tokens.color.inkSoft, flex: 1, fontFamily: tokens.font.bold, fontSize: 15.5 },
+  // `.alt .chg` rows: 20px icon column + text
+  chg: { alignItems: "flex-start", flexDirection: "row", gap: 8, marginTop: 2 },
+  chgCopy: { flex: 1, gap: 2, minWidth: 0 },
+  chgText: { color: tokens.color.slate, flex: 1, fontFamily: tokens.font.regular, fontSize: 13.5, lineHeight: 19 },
+  optionFooter: { borderTopColor: tokens.color.mist, borderTopWidth: 1, gap: 4, marginTop: 6, paddingTop: 10 },
   slotCopy: { flex: 1, minWidth: 0 },
   slotPlace: { color: tokens.color.inkSoft, fontFamily: tokens.font.semibold, fontSize: 14.5 },
   factRow: { alignItems: "center", flexDirection: "row", gap: 8, minHeight: 26 },
@@ -200,15 +196,19 @@ export const styles = StyleSheet.create({
     letterSpacing: 0.8,
     textTransform: "uppercase"
   },
-  doneStepRow: { alignItems: "center", flexDirection: "row", gap: 12 },
+  // `.tl` timeline: 28px ok-wash dots joined by a 2px mist-track rail
+  doneStepRow: { flexDirection: "row", gap: 12 },
+  doneStepRail: { alignItems: "center", width: 28 },
   doneStepDot: {
     alignItems: "center",
-    backgroundColor: tokens.color.verifiedGreen,
-    borderRadius: 12,
-    height: 24,
+    backgroundColor: tokens.color.verifiedWash,
+    borderRadius: 14,
+    height: 28,
     justifyContent: "center",
-    width: 24
+    width: 28
   },
-  doneStepLabel: { color: tokens.color.inkSoft, flex: 1, fontFamily: tokens.font.semibold, fontSize: 13.5 },
-  doneActions: { gap: 10, marginTop: 8, width: "100%" }
+  doneStepLine: { backgroundColor: tokens.color.mistTrack, flex: 1, minHeight: 18, width: 2 },
+  doneStepLabel: { color: tokens.color.inkSoft, flex: 1, fontFamily: tokens.font.semibold, fontSize: 14, lineHeight: 20, paddingBottom: 18, paddingTop: 4 },
+  textButton: { alignItems: "center", justifyContent: "center", minHeight: 48 },
+  textButtonLabel: { color: tokens.color.roamBlue, fontFamily: tokens.font.bold, fontSize: 15 }
 });

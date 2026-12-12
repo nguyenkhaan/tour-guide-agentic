@@ -1,6 +1,11 @@
-import { StyleSheet } from "react-native";
+import { StyleSheet, type ViewStyle } from "react-native";
 
 import { tokens } from "../../../theme/tokens";
+
+// `.scrim` linear-gradient(to right, …) from CMP-01 (D-UI-3: RN 0.88 background image).
+const scrimGradient = {
+  experimental_backgroundImage: "linear-gradient(to right, rgba(15, 23, 42, 0.82), rgba(15, 23, 42, 0.3))"
+} as unknown as ViewStyle;
 
 export const styles = StyleSheet.create({
   fill: { flex: 1 },
@@ -10,7 +15,7 @@ export const styles = StyleSheet.create({
   next: {
     backgroundColor: tokens.color.ink,
     borderRadius: tokens.radius.sheet,
-    height: 112,
+    height: 120,
     marginBottom: 8,
     overflow: "hidden",
     position: "relative",
@@ -22,7 +27,7 @@ export const styles = StyleSheet.create({
     position: "absolute",
     right: 0,
     top: 0,
-    backgroundColor: "rgba(15, 23, 42, 0.52)"
+    ...scrimGradient
   },
   nextBody: {
     alignItems: "center",
@@ -34,15 +39,6 @@ export const styles = StyleSheet.create({
     position: "absolute",
     right: 0,
     top: 0
-  },
-  nextFallbackImg: {
-    bottom: 0,
-    height: 112,
-    left: 0,
-    position: "absolute",
-    right: 0,
-    top: 0,
-    width: "100%"
   },
   nextCopy: { flex: 1, minWidth: 0 },
   nextTitle: { color: tokens.color.white, fontFamily: tokens.font.extrabold, fontSize: 18, marginTop: 2 },

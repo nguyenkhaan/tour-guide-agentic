@@ -1,8 +1,10 @@
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useState } from "react";
 import { Linking, Modal, Pressable, ScrollView, Text, View } from "react-native";
 
 import type { CompanionAction, CompanionStep, Message } from "../../../api/client/tourGuideApi";
 import { AppButton } from "../../../components/AppButton";
+import { tokens } from "../../../theme/tokens";
 import { ThinkingSteps } from "./ThinkingSteps";
 import { styles } from "./CompanionMessage.styles";
 
@@ -120,12 +122,18 @@ export function CompanionMessage({ message, language, onAction, onResend, pendin
   const steps = readSteps(metadata.steps);
   const durationMs = typeof metadata.duration_ms === "number" ? metadata.duration_ms : undefined;
   const actions = readActions(metadata.actions);
-  return <View style={styles.assistant}>
-    <ThinkingSteps durationMs={durationMs} language={language} running={false} steps={steps} />
-    <Text selectable style={styles.answer}>{message.content}</Text>
-    {actions.length ? <View style={styles.actions}>
-      {actions.map((action, index) => <AppButton key={`${action.type}-${index}`} fullWidth={false} label={actionLabel(action)} onPress={() => onAction(action)} variant="soft" />)}
-    </View> : null}
-    <Sources citations={readCitations(message.citations_json)} />
+  return <View style={styles.assistantWrap}>
+    <View style={styles.aiHead}>
+      <View style={styles.avatar}><MaterialIcons color={tokens.color.white} name="smart-toy" size={14} /></View>
+      <Text style={styles.aiHeadText}>{language === "en" ? "Assistant" : "Trợ lý"}</Text>
+    </View>
+    <View style={styles.assistant}>
+      <ThinkingSteps durationMs={durationMs} language={language} running={false} steps={steps} />
+      <Text selectable style={styles.answer}>{message.content}</Text>
+      {actions.length ? <View style={styles.actions}>
+        {actions.map((action, index) => <AppButton key={`${action.type}-${index}`} fullWidth={false} label={actionLabel(action)} onPress={() => onAction(action)} variant="soft" />)}
+      </View> : null}
+      <Sources citations={readCitations(message.citations_json)} />
+    </View>
   </View>;
 }

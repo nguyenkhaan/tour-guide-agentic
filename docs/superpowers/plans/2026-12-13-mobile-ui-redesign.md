@@ -357,6 +357,7 @@ Mọi mục dưới đây đã được đối chiếu trực tiếp giữa HTML
 - [x] Redesign `TraceSummaryScreen` và `TraceRunSummary` khớp `TRC-01`.
 - [x] Chạy tests liên quan (`BookingScreen`, `IncidentReportScreen`, `TripCompanionScreen`, `TripCompanionComponents`, `useCompanionRun`, `TraceSummaryScreen` — 6/6 suites, 66/66 tests), `typecheck`, `lint`, `api:check-generated`.
 - [x] Tick `[x]` Task 6 và commit dưới tên người dùng (không coauthor).
+- [x] Review lại Task 6 so với `05-on-trip.html`: bỏ ảnh khách sạn/điểm đến giả (BK icon tile, CMP dùng `VerifiedImage` fallback theo category), bỏ đoán tên chỗ nghỉ theo giá, CTA dính đáy bằng `ActionDock` (`.dock` / `.dock.white`) cho BK-01..03 và INC-01..04, topbar căn giữa + stepper full-width cho INC, card phương án INC-03 dạng danh sách thay đổi (bỏ/thêm/dời), INC-04 `"Xem lịch trình"` + nút chữ `"Tối ưu lại lịch trình"`, avatar `smart_toy` cho tin nhắn trợ lý, TRC-01 dạng card theo run (run id mono, badge, 3 info tiles, timeline) với thẻ chuyến đi có `"Đổi"` và banner che dữ liệu ở cuối.
 
 ---
 

@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react-native";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react-native";
 
 import { UiLanguageContext } from "../src/config/uiLanguage";
 import { useAuth } from "../src/features/auth/AuthContext";
@@ -142,7 +142,9 @@ it("renders IncidentReportScreen in English when system language is en", async (
   expect(screen.getByText("Feeling tired")).toBeTruthy();
   expect(screen.getByText("Place closed")).toBeTruthy();
   expect(screen.getByText("Bad weather")).toBeTruthy();
-  expect(screen.getByText("Find adjustment options")).toBeTruthy();
+  fireEvent.press(screen.getByTestId("incident-type-delay"));
+  fireEvent.press(screen.getByTestId("incident-next-scope"));
+  expect(await screen.findByText("Find adjustment options")).toBeTruthy();
 });
 
 it("renders BookingScreen in English when system language is en", async () => {
@@ -192,7 +194,7 @@ it("renders TraceSummaryScreen in English including incident node label when sys
       api
     )
   );
-  expect(await screen.findByText("System transparency")).toBeTruthy();
+  expect(await screen.findByText("Activity trace")).toBeTruthy();
   expect(await screen.findByText("Incident handling")).toBeTruthy();
   expect(screen.getAllByText("Completed").length).toBeGreaterThanOrEqual(1);
 });
