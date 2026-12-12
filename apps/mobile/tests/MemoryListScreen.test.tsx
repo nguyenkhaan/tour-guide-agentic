@@ -302,3 +302,24 @@ it("clears private rows when the screen loses focus and reloads on return", asyn
   expect(await screen.findByText("Chưa ghi nhớ sở thích nào")).toBeTruthy();
   expect(fetchSpy).toHaveBeenCalledTimes(2);
 });
+
+it("keeps the text typed before choosing a kind and carries it when switching kinds", async () => {
+  jest.spyOn(global, "fetch").mockResolvedValueOnce(page([]));
+  await mount();
+  fireEvent.press(await screen.findByRole("button", { name: "Thêm sở thích" }));
+  const form = within(screen.getByTestId("memory-create-form"));
+  fireEvent.changeText(form.getByLabelText("Sở thích mới"), "Thích đi dạo hồ buổi sáng");
+
+  fireEvent.press(form.getByRole("button", { name: "Ghi chú chung" }));
+  expect(form.getByLabelText("Nội dung ghi chú").props.value).toBe("Thích đi dạo hồ buổi sáng");
+  expect(form.getByRole("button", { name: "Lưu sở thích" })).not.toBeDisabled();
+
+  fireEvent.changeText(form.getByLabelText("Nội dung ghi chú"), "Đi dạo hồ Xuân Hương lúc 6 giờ");
+  fireEvent.press(form.getByRole("button", { name: "Ăn uống" }));
+  expect(form.getByLabelText("Ghi chú (không bắt buộc)").props.value).toBe("Đi dạo hồ Xuân Hương lúc 6 giờ");
+
+  // A kind without a note field (pace) does not erase the original description.
+  fireEvent.press(form.getByRole("button", { name: "Nhịp độ" }));
+  fireEvent.press(form.getByRole("button", { name: "Ghi chú chung" }));
+  expect(form.getByLabelText("Nội dung ghi chú").props.value).toBe("Thích đi dạo hồ buổi sáng");
+});

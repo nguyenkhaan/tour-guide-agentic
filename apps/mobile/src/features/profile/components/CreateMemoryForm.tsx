@@ -38,6 +38,19 @@ const initialValues: Record<Kind, CreateMemory["value"]> = {
   mobility: { note: "" },
   visited_poi: { poi_id: "", visited_date: "" }
 };
+/** Kinds whose value has a free-text `note` field that can carry what the user already typed. */
+const NOTE_KINDS: ReadonlySet<Kind> = new Set<Kind>(["food_preference", "dietary_allergy", "general_note", "mobility"]);
+
+function noteOf(value: CreateMemory["value"] | null): string {
+  return value && "note" in value ? value.note ?? "" : "";
+}
+
+/** Fresh value for `kind`, keeping `text` in its note field so switching kinds never drops the user's words. */
+function valueFor(kind: Kind, text: string): CreateMemory["value"] {
+  const base = { ...initialValues[kind] };
+  return NOTE_KINDS.has(kind) && text ? { ...base, note: text } as CreateMemory["value"] : base;
+}
+
 const scopeLabels: Record<Scope, string> = { global: "Mọi chuyến đi", destination: "Theo điểm đến" };
 const sensitivityLabels = { normal: "Thông thường", sensitive: "Nhạy cảm" };
 
@@ -61,8 +74,10 @@ export function CreateMemoryForm({ catalogApi, busy, error, onCancel, onSave, on
 
   const changeKind = (next: Kind) => {
     if (next === kind) return;
+    // Carry the note already typed for the previous kind, else the free-text description from the first step.
+    const carried = noteOf(value).trim() ? noteOf(value) : statement.trim();
     setKind(next);
-    setValue({ ...initialValues[next] });
+    setValue(valueFor(next, carried));
     setSensitivity("normal");
   };
 
