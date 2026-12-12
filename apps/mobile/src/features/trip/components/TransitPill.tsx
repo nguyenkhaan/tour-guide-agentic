@@ -5,6 +5,7 @@ import {
   UNVERIFIED_TRAVEL_LABEL_VI
 } from "../models/itineraryContracts";
 import type { SlotContract } from "../models/itineraryContracts";
+import { useUiLanguage } from "../../../config/uiLanguage";
 import { tokens } from "../../../theme/tokens";
 
 interface TransitPillProps {
@@ -20,8 +21,12 @@ export function TransitPill({
   hydratedDistanceMeters = null,
   hydratedDurationMinutes = null
 }: TransitPillProps) {
+  const { language } = useUiLanguage();
+  const en = language === "en";
   const effectiveMinutes = slot.travel_minutes_from_prev ?? hydratedDurationMinutes ?? null;
-  const travelMinutesLabel = formatTravelMinutes(effectiveMinutes);
+  const travelMinutesLabel = effectiveMinutes !== null && en
+    ? `${effectiveMinutes} min`
+    : formatTravelMinutes(effectiveMinutes);
   const effectiveDistanceM =
     slot.travel_distance_m_from_prev ??
     slot.walking_distance_m_from_prev ??
@@ -41,11 +46,13 @@ export function TransitPill({
   const mode = slot.travel_mode || "car";
   const iconColor = isUnverified ? tokens.color.clay : tokens.color.muted;
   const Icon = mode === "walking" ? Footprints : mode === "motorcycle" ? Bike : Car;
-  const modeLabel = mode === "walking" ? "đi bộ" : mode === "motorcycle" ? "đi xe máy" : "đi xe";
+  const modeLabel = en
+    ? (mode === "walking" ? "walk" : mode === "motorcycle" ? "motorbike" : "drive")
+    : (mode === "walking" ? "đi bộ" : mode === "motorcycle" ? "đi xe máy" : "đi xe");
   const formattedDistance =
     effectiveDistanceM !== null
       ? effectiveDistanceM >= 1000
-        ? `${(Math.round((effectiveDistanceM / 1000) * 10) / 10).toString().replace(".", ",")} km`
+        ? `${(Math.round((effectiveDistanceM / 1000) * 10) / 10).toString().replace(".", en ? "." : ",")} km`
         : `${effectiveDistanceM} m`
       : null;
 
@@ -54,12 +61,11 @@ export function TransitPill({
     <View style={styles.row} testID="transit-pill">
       {isTravelUnknown ? <AlertTriangle size={16} color={tokens.color.clay} strokeWidth={1.9} /> : <Icon size={16} color={iconColor} strokeWidth={1.9} />}
       {isTravelUnknown ? (
-        <Text style={[styles.text, styles.warn]}>{UNVERIFIED_TRAVEL_LABEL_VI}</Text>
+        <Text style={[styles.text, styles.warn]}>{en ? "Unverified travel time" : UNVERIFIED_TRAVEL_LABEL_VI}</Text>
       ) : (
         <Text style={[styles.text, isUnverified && styles.warn]}>
           {`${travelMinutesLabel} ${modeLabel}`}
-          {isUnverified ? <>{" · "}<Text>Khoảng cách/tuyến đường chưa xác minh</Text></> : formattedDistance ? ` · ${formattedDistance}` : ""}
-          {!isUnverified && slot.route_verified_at ? ` · ${slot.route_source || "Nguồn chưa xác minh"}` : ""}
+          {isUnverified ? <>{" · "}<Text>{en ? "Unverified distance/route" : "Khoảng cách/tuyến đường chưa xác minh"}</Text></> : formattedDistance ? ` · ${formattedDistance}` : ""}
         </Text>
       )}
     </View>

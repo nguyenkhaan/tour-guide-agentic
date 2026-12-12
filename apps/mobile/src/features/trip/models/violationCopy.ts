@@ -6,13 +6,12 @@ import {
   CopyX,
   ListPlus,
   ListX,
-  Lock,
-  type LucideIcon
+  Lock
 } from "lucide-react-native";
 
-import { ruleIcons } from "../../../theme/icons";
+import { ruleIcons, type AppIcon } from "../../../theme/icons";
 
-export type RuleCopy = { title: string; hint: string; Icon: LucideIcon };
+export type RuleCopy = { title: string; hint: string; Icon: AppIcon };
 export type RuleTone = "danger" | "warning" | "info";
 
 /**
@@ -72,7 +71,7 @@ const ruleCopy: Record<string, Omit<RuleCopy, "Icon">> = {
 };
 
 /** Icons for rules that the shared `ruleIcons` vocabulary does not cover yet. */
-const extraRuleIcons: Record<string, LucideIcon> = {
+const extraRuleIcons: Record<string, AppIcon> = {
   weather_unavailable: CloudOff,
   invalid_slot_time: CalendarRange,
   duplicate_day: CopyX,

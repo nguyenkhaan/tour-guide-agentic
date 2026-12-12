@@ -2,24 +2,36 @@ import { StyleSheet } from "react-native";
 
 import { tokens } from "../../../theme/tokens";
 
+// PRO-03 in docs/design/ui-redesign/08-profile.html: bottom sheet with `.mem` summary.
 export const styles = StyleSheet.create({
-  backdrop: { alignItems: "center", backgroundColor: tokens.color.backdrop, flex: 1, justifyContent: "center", padding: tokens.spacing.md },
-  // 30-de-xuat-luu-so-thich: ivory dialog, lime 56px icon, h-lg title
-  card: { backgroundColor: tokens.color.bg, borderRadius: 28, maxHeight: "90%", maxWidth: 460, padding: 22, width: "100%", ...tokens.shadow.floating },
-  icon: { alignItems: "center", backgroundColor: tokens.color.lime, borderRadius: 28, height: 56, justifyContent: "center", width: 56 },
-  title: { color: tokens.color.ink, fontFamily: tokens.font.extrabold, fontSize: tokens.type.heading, letterSpacing: -0.4, lineHeight: 28.8, marginBottom: 6, marginTop: 14 },
+  backdrop: { backgroundColor: tokens.color.backdrop, flex: 1, justifyContent: "flex-end" },
+  card: { backgroundColor: tokens.color.card, borderTopLeftRadius: 32, borderTopRightRadius: 32, maxHeight: "90%", paddingBottom: 32, paddingHorizontal: 24, paddingTop: 12, width: "100%", ...tokens.shadow.nav },
+  grab: { alignSelf: "center", backgroundColor: tokens.color.mistTrack, borderRadius: 2, height: 4, marginBottom: 18, width: 40 },
+  header: { alignItems: "center", flexDirection: "row", gap: 12, marginBottom: 16 },
+  headerCopy: { flex: 1, minWidth: 0 },
+  icon: { alignItems: "center", backgroundColor: tokens.color.roamBlueWash, borderRadius: tokens.radius.sm, height: 44, justifyContent: "center", width: 44 },
+  title: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: tokens.type.title, lineHeight: 28 },
+  caption: { color: tokens.color.slateMuted, fontFamily: tokens.font.medium, fontSize: 12.5, lineHeight: 17 },
   content: { gap: 14 },
-  preview: { backgroundColor: tokens.color.card, borderRadius: tokens.radius.xl, paddingHorizontal: 14, paddingVertical: 4 },
-  kv: { borderBottomColor: tokens.color.line, borderBottomWidth: 1, flexDirection: "row", gap: 12, justifyContent: "space-between", paddingVertical: 13 },
-  kvLast: { borderBottomWidth: 0 },
-  kvKey: { color: tokens.color.muted, fontFamily: tokens.font.regular, fontSize: 14 },
-  kvValue: { color: tokens.color.ink, flexShrink: 1, fontFamily: tokens.font.semibold, fontSize: 14, textAlign: "right" },
-  summary: { color: tokens.color.text, fontFamily: tokens.font.bold, fontSize: 15, fontWeight: "700" },
-  text: { color: tokens.color.muted, fontFamily: tokens.font.regular, fontSize: 13.5, lineHeight: 20.9 },
-  quote: { color: tokens.color.ink, fontFamily: tokens.font.bold, fontSize: 13.5, lineHeight: 20.9 },
-  error: { color: tokens.color.danger, fontFamily: tokens.font.medium, fontSize: 14, lineHeight: 20 },
-  conflict: { backgroundColor: tokens.color.surface, borderColor: tokens.color.borderSubtle, borderRadius: tokens.radius.md, borderWidth: 1, gap: tokens.spacing.xs, minHeight: 44, padding: tokens.spacing.sm },
-  selected: { borderColor: tokens.color.green, backgroundColor: tokens.color.greenSoft },
-  actions: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 4 },
-  action: { flexBasis: 130, flexGrow: 1 }
+  // `.mem` / `.mem.sens`
+  mem: { backgroundColor: tokens.color.skyGround, borderRadius: tokens.radius.xl, paddingHorizontal: 16, paddingVertical: 14 },
+  memSensitive: { backgroundColor: tokens.color.alertWash },
+  memOverline: { alignItems: "center", flexDirection: "row", gap: 4 },
+  overline: { color: tokens.color.slateMuted, fontFamily: tokens.font.bold, fontSize: 11, letterSpacing: 0.8, lineHeight: 16, textTransform: "uppercase" },
+  overlineSensitive: { color: tokens.color.alertRed },
+  memTitle: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: 16, lineHeight: 24, marginBottom: 6, marginTop: 4 },
+  preview: { backgroundColor: tokens.color.skyGround, borderRadius: tokens.radius.xl, gap: 4, paddingHorizontal: 16, paddingVertical: 12 },
+  kv: { borderTopColor: "rgba(15,23,42,0.06)", borderTopWidth: 1, flexDirection: "row", gap: 12, justifyContent: "space-between", paddingVertical: 8 },
+  kvLast: {},
+  kvKey: { color: tokens.color.slateMuted, fontFamily: tokens.font.medium, fontSize: 13.5 },
+  kvValue: { color: tokens.color.inkSoft, flexShrink: 1, fontFamily: tokens.font.semibold, fontSize: 13.5, textAlign: "right" },
+  summary: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: 15 },
+  text: { color: tokens.color.slate, fontFamily: tokens.font.regular, fontSize: 14, lineHeight: 21 },
+  quote: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: 14, lineHeight: 21 },
+  error: { color: tokens.color.alertRed, fontFamily: tokens.font.medium, fontSize: 14, lineHeight: 20 },
+  // Replacement choice (`.opt` radio row)
+  conflict: { backgroundColor: tokens.color.skyGround, borderColor: "transparent", borderRadius: tokens.radius.md, borderWidth: 1.5, gap: 4, minHeight: 56, padding: 12 },
+  selected: { backgroundColor: tokens.color.lagoonWash, borderColor: tokens.color.lagoon },
+  actions: { gap: 8, marginTop: 6 },
+  action: {}
 });

@@ -1,15 +1,12 @@
-import { ChevronDown, ChevronLeft, ChevronUp, Clock, Play, Ticket, Timer, type LucideIcon } from "lucide-react-native";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useState, type ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 
 import type { DestinationPoiSummary, GuideEntryDetail, GuideLanguage } from "../../../api/client/tourGuideApi";
-import { Badge } from "../../../components/Badge";
-import { MonoLabel } from "../../../components/MonoLabel";
-import { SectionHeader } from "../../../components/SectionHeader";
 import { StatusRow } from "../../../components/StatusRow";
 import { VerifiedImage } from "../../../components/VerifiedImage";
 import { destinationLabel, uniqueImages } from "../../guide/guideCatalog";
-import { poiCategoryMeta } from "../../../theme/icons";
+import { poiCategoryMeta, type MaterialIconName } from "../../../theme/icons";
 import { tokens } from "../../../theme/tokens";
 import { styles } from "./PoiDetailContent.styles";
 
@@ -27,7 +24,7 @@ type Props = {
   heroRight?: ReactNode;
   /** Top inset so the overlay controls clear the status bar. */
   topInset?: number;
-  /** Floating lime play button on the sheet edge. */
+  /** Floating 64px blue play FAB overlapping the photo's bottom edge. */
   onPlay?: () => void;
   /** Rows rendered under the fact badges (narration / Q&A actions). */
   children?: ReactNode;
@@ -38,7 +35,7 @@ type Props = {
 const UNVERIFIED = "chưa xác minh";
 const COLLAPSE_AT = 420;
 
-/** 25-chi-tiet-dia-diem: full-bleed photo, ivory sheet with a floating lime play button. */
+/** GD-02 (06-guide.html): 340px full-bleed photo with glass controls and a floating play FAB. */
 export function PoiDetailContent({ entry, language, catalogPoi = null, category = null, showCorpus = true, onBack, heroRight, topInset = 0, onPlay, children, footer }: Props) {
   const poi = catalogPoi ?? entry.poi ?? null;
   const guideImages = uniqueImages([entry.poi?.primary_image, ...(entry.images ?? [])]);
@@ -52,41 +49,46 @@ export function PoiDetailContent({ entry, language, catalogPoi = null, category 
   const hasSources = entry.sources.length > 0;
   return (
     <View testID="poi-detail-content">
-      <View style={[styles.hero, { height: 330 + topInset }]}>
+      <View style={[styles.hero, { height: 340 + topInset }]}>
         <VerifiedImage category={poi?.category ?? category} fallbackLabel={name} fill image={hero} onLoadError={(url) => setFailedUrls((current) => current.includes(url) ? current : [...current, url])} testID="poi-hero-image" />
+        <View pointerEvents="none" style={styles.heroScrim} />
         {onBack || heroRight ? <View style={[styles.heroBar, { top: topInset + 12 }]}>
-          {onBack ? <Pressable accessibilityLabel="Quay lại cẩm nang" accessibilityRole="button" hitSlop={6} onPress={onBack} style={styles.iconButton}><ChevronLeft color={tokens.color.ink} size={22} strokeWidth={1.9} /></Pressable> : <View />}
-          {heroRight}
+          {onBack ? <Pressable accessibilityLabel="Quay lại cẩm nang" accessibilityRole="button" hitSlop={4} onPress={onBack} style={styles.iconHit}>
+            <View style={styles.glassButton}><MaterialIcons color={tokens.color.white} name="arrow-back-ios-new" size={18} /></View>
+          </Pressable> : <View />}
+          {heroRight ? <View style={styles.glassSwitch}>{heroRight}</View> : null}
         </View> : null}
+        {onPlay ? <Pressable accessibilityLabel="Phát thuyết minh" accessibilityRole="button" onPress={onPlay} style={styles.play} testID="guide-play-button"><MaterialIcons color={tokens.color.white} name="play-arrow" size={32} /></Pressable> : null}
       </View>
-      <View style={styles.sheet}>
-        {onPlay ? <Pressable accessibilityLabel="Phát thuyết minh" accessibilityRole="button" onPress={onPlay} style={styles.play} testID="guide-play-button"><Play color={tokens.color.ink} size={22} strokeWidth={1.9} /></Pressable> : null}
-        <MonoLabel>{`${destinationLabel(entry.destination_id)} · ${entry.kind === "topic" ? "Chủ đề địa phương" : categoryMeta.label}`}</MonoLabel>
+      <View style={styles.body}>
+        <Text style={styles.overline}>{`${destinationLabel(entry.destination_id)} · ${entry.kind === "topic" ? "Chủ đề địa phương" : categoryMeta.label}`.toUpperCase()}</Text>
         <Text accessibilityRole="header" style={styles.title}>{name}</Text>
         {description ? <Text style={styles.description}>{description}</Text> : null}
         <View style={styles.badges}>
+          {hasSources ? <View style={[styles.factBadge, styles.factBadgeOk]}><MaterialIcons color={tokens.color.verifiedGreen} name="verified" size={13} /><Text style={[styles.factText, styles.factTextOk]}>Có nguồn</Text></View> : null}
           {poi ? <>
-            <FactBadge Icon={Clock} label="Giờ mở cửa" testID="poi-fact-hours" value={openingHoursLabel(poi)} />
-            <FactBadge Icon={Ticket} label={poi.category === "restaurant" ? "Chi phí" : "Giá vé"} testID="poi-fact-price" value={priceLabel(poi)} />
-            <FactBadge Icon={Timer} label="Tham quan" testID="poi-fact-duration" value={durationLabel(poi)} />
+            <FactBadge icon="schedule" label="Giờ mở cửa" testID="poi-fact-hours" value={openingHoursLabel(poi)} />
+            <FactBadge icon="confirmation-number" label={poi.category === "restaurant" ? "Chi phí" : "Giá vé"} testID="poi-fact-price" value={priceLabel(poi)} />
+            <FactBadge icon="timer" label="Tham quan" testID="poi-fact-duration" value={durationLabel(poi)} />
           </> : null}
-          {hasSources ? <Badge label="Có nguồn" tone="green" /> : null}
         </View>
         {hero?.attribution || hero?.license ? <Text numberOfLines={1} style={styles.credit}>Ảnh: © {hero.attribution ?? hero.license}</Text> : null}
         {children}
+        {showCorpus ? entry.sections.map((section, index) => <CorpusSection content={section.content} heading={section.heading} key={`${section.heading}-${index}`} />) : null}
+        {showCorpus && !entry.sections.length ? <View style={styles.notice}><StatusRow label="Nội dung chi tiết chưa khả dụng" variant="muted" /></View> : null}
+        {footer}
       </View>
-      {showCorpus ? entry.sections.map((section, index) => <CorpusSection content={section.content} heading={section.heading} key={`${section.heading}-${index}`} />) : null}
-      {showCorpus && !entry.sections.length ? <View style={styles.notice}><StatusRow label="Nội dung chi tiết chưa khả dụng" variant="muted" /></View> : null}
-      {footer}
     </View>
   );
 }
 
-function FactBadge({ Icon, label, value, testID }: { Icon: LucideIcon; label: string; value: string | null; testID: string }) {
+/** `.badge.ok` for a verified fact; `.badge.mist` with "chưa xác minh" when the value is missing. */
+function FactBadge({ icon, label, value, testID }: { icon: MaterialIconName; label: string; value: string | null; testID: string }) {
+  const ok = value !== null;
   return (
-    <View style={[styles.factBadge, value === null && styles.factBadgeMuted]} testID={testID}>
-      <Icon color={tokens.color.ink} size={16} strokeWidth={1.9} />
-      <Text style={styles.factText}>{label}: <Text>{value ?? UNVERIFIED}</Text></Text>
+    <View accessibilityLabel={`${label}: ${value ?? UNVERIFIED}`} style={[styles.factBadge, ok ? styles.factBadgeOk : styles.factBadgeMuted]} testID={testID}>
+      <MaterialIcons color={ok ? tokens.color.verifiedGreen : tokens.color.slate} name={icon} size={13} />
+      <Text style={[styles.factText, ok ? styles.factTextOk : styles.factTextMuted]}>{ok ? value : <>{label}: <Text>{UNVERIFIED}</Text></>}</Text>
     </View>
   );
 }
@@ -94,14 +96,13 @@ function FactBadge({ Icon, label, value, testID }: { Icon: LucideIcon; label: st
 function CorpusSection({ heading, content }: { heading: string; content: string }) {
   const long = content.length > COLLAPSE_AT;
   const [expanded, setExpanded] = useState(false);
-  const Toggle = expanded ? ChevronUp : ChevronDown;
   return (
-    <View>
-      <SectionHeader spaced title={heading} />
-      <Text numberOfLines={long && !expanded ? 6 : undefined} style={styles.body}>{content}</Text>
+    <View style={styles.section}>
+      <Text style={styles.sectionTitle}>{heading}</Text>
+      <Text numberOfLines={long && !expanded ? 6 : undefined} style={styles.corpusText}>{content}</Text>
       {long ? <Pressable accessibilityRole="button" accessibilityState={{ expanded }} hitSlop={12} onPress={() => setExpanded((value) => !value)} style={styles.more}>
         <Text style={styles.moreText}>{expanded ? "Thu gọn" : "Xem thêm"}</Text>
-        <Toggle color={tokens.color.primary} size={16} />
+        <MaterialIcons color={tokens.color.roamBlue} name={expanded ? "expand-less" : "expand-more"} size={18} />
       </Pressable> : null}
     </View>
   );

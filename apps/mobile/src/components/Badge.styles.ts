@@ -4,25 +4,29 @@ import { tokens } from "../theme/tokens";
 import type { BadgeTone } from "./Badge";
 
 export const badgeTextColors: Record<BadgeTone, string> = {
-  green: tokens.color.greenDark,
-  lime: tokens.color.limeInk,
-  clay: tokens.color.clay,
-  red: tokens.color.red,
-  neutral: tokens.color.muted,
-  sky: tokens.color.sky,
-  white: tokens.color.ink,
+  green: tokens.color.verifiedGreen,
+  lime: tokens.color.roamBlueDeep,
+  clay: tokens.color.cautionAmber,
+  red: tokens.color.alertRed,
+  neutral: tokens.color.slate,
+  sky: tokens.color.lagoonInk,
+  blue: tokens.color.roamBlueDeep,
+  lagoon: tokens.color.lagoonInk,
+  white: tokens.color.inkSoft,
   ink: tokens.color.white
 };
 
 export const badgeToneStyles = StyleSheet.create({
-  green: { backgroundColor: tokens.color.greenSoft },
-  lime: { backgroundColor: tokens.color.limeSoft },
-  clay: { backgroundColor: tokens.color.claySoft },
-  red: { backgroundColor: tokens.color.redSoft },
-  neutral: { backgroundColor: tokens.color.sunk },
-  sky: { backgroundColor: tokens.color.skySoft },
+  green: { backgroundColor: tokens.color.verifiedWash },
+  lime: { backgroundColor: tokens.color.roamBlueWash },
+  clay: { backgroundColor: tokens.color.cautionWash },
+  red: { backgroundColor: tokens.color.alertWash },
+  neutral: { backgroundColor: tokens.color.mist },
+  sky: { backgroundColor: tokens.color.lagoonWash },
+  blue: { backgroundColor: tokens.color.roamBlueWash },
+  lagoon: { backgroundColor: tokens.color.lagoonWash },
   white: { backgroundColor: tokens.color.card },
-  ink: { backgroundColor: tokens.color.ink }
+  ink: { backgroundColor: tokens.color.roamBlue }
 });
 
 export const badgeLabelStyles = StyleSheet.create({
@@ -32,6 +36,8 @@ export const badgeLabelStyles = StyleSheet.create({
   red: { color: badgeTextColors.red },
   neutral: { color: badgeTextColors.neutral },
   sky: { color: badgeTextColors.sky },
+  blue: { color: badgeTextColors.blue },
+  lagoon: { color: badgeTextColors.lagoon },
   white: { color: badgeTextColors.white },
   ink: { color: badgeTextColors.ink }
 });
@@ -42,13 +48,14 @@ export const styles = StyleSheet.create({
     alignSelf: "flex-start",
     borderRadius: tokens.radius.pill,
     flexDirection: "row",
-    gap: 5,
+    gap: 4,
+    minHeight: 22,
     paddingHorizontal: 10,
-    paddingVertical: 5
+    paddingVertical: 4
   },
   label: {
-    fontFamily: tokens.font.semibold,
-    fontSize: 11.5
+    fontFamily: tokens.font.bold,
+    fontSize: tokens.type.overline,
+    lineHeight: 16
   }
 });
-

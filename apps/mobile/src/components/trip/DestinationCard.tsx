@@ -1,11 +1,11 @@
-import { Check } from "lucide-react-native";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { Pressable, Text, View } from "react-native";
 
 import type { components } from "../../api/generated/schema";
 import { tokens } from "../../theme/tokens";
 import { VerifiedImage } from "../VerifiedImage";
-import type { DestinationCover } from "./useDestinationCovers";
 import { styles } from "./DestinationCard.styles";
+import type { DestinationCover } from "./useDestinationCovers";
 
 export type DestinationCardDestination = components["schemas"]["DestinationSummary"];
 
@@ -17,38 +17,45 @@ type DestinationCardProps = {
   cover?: DestinationCover;
 };
 
+/** Full-width 240px destination photo card matching `.cat-card` in EXP-04 (02-explore.html). */
 export function DestinationCard({ destination, selected, onPress, cover }: DestinationCardProps) {
   return (
     <Pressable
+      accessibilityLabel={destination.name_vi}
       accessibilityRole="radio"
       accessibilityState={{ checked: selected }}
       onPress={onPress}
-      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+      style={({ pressed }) => [
+        styles.outer,
+        selected && styles.outerSelected,
+        pressed && styles.pressed
+      ]}
     >
-      <View style={styles.circleWrap}>
-        <View style={[styles.circleRing, selected && styles.circleRingSelected]}>
-          <View style={styles.circlePhoto}>
-            <VerifiedImage
-              aspectRatio={1}
-              category={cover?.category ?? "sightseeing"}
-              compact
-              fallbackLabel={destination.name_vi}
-              image={cover?.image}
-            />
-          </View>
-        </View>
+      <View style={styles.card}>
+        <VerifiedImage
+          category={cover?.category ?? "sightseeing"}
+          fallbackLabel={destination.name_vi}
+          fill
+          image={cover?.image}
+        />
+        <View pointerEvents="none" style={styles.scrim} />
+
         {selected ? (
           <View importantForAccessibility="no" style={styles.checkBadge}>
-            <Check color={tokens.color.ink} size={16} strokeWidth={2.5} />
+            <MaterialIcons color={tokens.color.white} name="check" size={18} />
           </View>
         ) : null}
+
+        <View style={styles.body}>
+          <View />
+          <View style={styles.copy}>
+            <Text numberOfLines={1} style={styles.destinationName}>{destination.name_vi}</Text>
+            <Text numberOfLines={1} style={styles.destinationDescription}>
+              {destination.name_en !== destination.name_vi ? destination.name_en : "Điểm đến được hỗ trợ"}
+            </Text>
+          </View>
+        </View>
       </View>
-      <Text style={styles.destinationName}>{destination.name_vi}</Text>
-      {destination.name_en !== destination.name_vi ? (
-        <Text style={styles.destinationDescription}>{destination.name_en}</Text>
-      ) : (
-        <Text style={styles.destinationDescription}>ĐƯỢC HỖ TRỢ</Text>
-      )}
     </Pressable>
   );
 }

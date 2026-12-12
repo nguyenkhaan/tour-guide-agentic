@@ -1,8 +1,10 @@
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { groupByRule } from "../models/violationCopy";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Image, Pressable, Text, TextInput, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { ChevronRight, MapPin, Route, Sparkles, Trash2, TriangleAlert } from "lucide-react-native";
+import { ChevronRight, MapPin, Route, Sparkles, TriangleAlert } from "lucide-react-native";
+import { fetchPoiCatalog } from "../../../api/client/poiCatalogCache";
 
 import { ApiClientError, asApiClientError } from "../../../api/client/errors";
 import type {
@@ -15,10 +17,11 @@ import { AppButton } from "../../../components/AppButton";
 import { AppScreen } from "../../../components/AppScreen";
 import { ChoiceChip, TextField } from "../../../components/FormControls";
 import { MonoLabel } from "../../../components/MonoLabel";
+import { SegmentedControl } from "../../../components/SegmentedControl";
 import { ScreenHeader } from "../../../components/ScreenHeader";
-import { ScreenLoader } from "../../../components/AsyncState";
 import type { RootStackParamList } from "../../../navigation/types";
 import { tokens } from "../../../theme/tokens";
+import { materialIcon } from "../../../theme/icons";
 import { useAuth } from "../../auth/AuthContext";
 import { useTripDraft } from "../TripDraftContext";
 import { AreaPoiCatalogModal } from "../components/AreaPoiCatalogModal";
@@ -32,6 +35,7 @@ import {
 } from "../models/itineraryContracts";
 import { styles } from "./ItineraryEditScreen.styles";
 import { remoteImageSource } from "../../../components/remoteImageSource";
+import { SkeletonBlock, SkeletonGroup, SkeletonRowCard } from "../../../components/Skeleton";
 
 type Props = NativeStackScreenProps<RootStackParamList, "ItineraryEdit">;
 type TopMode = "slot" | "add_slot" | "replan";
@@ -43,6 +47,8 @@ const LODGING_OPTIONS: Array<{ mode: LodgingMode; label: string }> = [
   { mode: "selected", label: "Chọn từ danh mục" },
   { mode: "none", label: "Không cần lưu trú" }
 ];
+
+const AutoAwesomeIcon = materialIcon("auto-awesome");
 
 const REPLAN_SECTIONS: Array<{
   id: ReplanSection;
@@ -129,7 +135,7 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
   const openPoiPickerParam = Boolean(route.params.openPoiPicker);
 
   const [status, setStatus] = useState<Status>("idle");
-  const [mode] = useState<TopMode>(() => resolveInitialMode(initialModeParam, initialSlotId));
+  const [mode, setMode] = useState<TopMode>(() => resolveInitialMode(initialModeParam, initialSlotId));
   const [selectedDayNumber, setSelectedDayNumber] = useState<number>(initialDayNumber ?? 1);
   const [selectedSlotId, setSelectedSlotId] = useState<string | null>(initialSlotId || null);
   const [note, setNote] = useState("");
@@ -235,7 +241,7 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
     setPoisLoading(true);
     setPoisError(null);
     try {
-      const response = await tripApi.getDestinationPois(destinationId);
+      const response = await fetchPoiCatalog(tripApi, destinationId);
       const merged = (response.items ?? []).map((item) =>
         mergeDestinationPoiSummary(destinationId, item, lookupCatalogPoi(destinationId, item.poi_id))
       );
@@ -360,12 +366,39 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
     );
   }, [endTime, mode, note, poiId, slot, startTime]);
 
+  const parseTimeToMinutes = (value: string): number | null => {
+    const trimmed = trimTime(value);
+    const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(trimmed);
+    if (!match) return null;
+    return Number(match[1]) * 60 + Number(match[2]);
+  };
+
+  const startMinutes = parseTimeToMinutes(startTime);
+  const endMinutes = parseTimeToMinutes(endTime);
+  const startTimeInvalid = trimTime(startTime).length > 0 && startMinutes === null;
+  const endTimeInvalid = trimTime(endTime).length > 0 && endMinutes === null;
+  const timeRangeInvalid = startMinutes !== null && endMinutes !== null && endMinutes <= startMinutes;
+  const timeValidationError = startTimeInvalid
+    ? "Giờ bắt đầu phải có dạng HH:MM (00:00 – 23:59)."
+    : endTimeInvalid
+      ? "Giờ kết thúc phải có dạng HH:MM (00:00 – 23:59)."
+      : timeRangeInvalid
+        ? "Giờ kết thúc phải sau giờ bắt đầu."
+        : null;
+
   const submitPatch = useCallback(async () => {
     if (!itinerary || isCompleted || !tripApi.patchItinerary) return;
     const start = trimTime(startTime);
     const end = trimTime(endTime);
-    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(start) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(end)) {
+    const parsedStart = parseTimeToMinutes(start);
+    const parsedEnd = parseTimeToMinutes(end);
+    if (parsedStart === null || parsedEnd === null) {
       setMessage("Giờ bắt đầu và kết thúc phải có dạng HH:MM.");
+      setStatus("error");
+      return;
+    }
+    if (parsedEnd <= parsedStart) {
+      setMessage("Giờ kết thúc phải sau giờ bắt đầu.");
       setStatus("error");
       return;
     }
@@ -490,7 +523,14 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
   if (status === "loading" || (!itinerary && !message)) {
     return (
       <AppScreen scroll={false}>
-        <ScreenLoader label="Đang tải lịch trình…" />
+        <ScreenHeader onBack={() => navigation.goBack()} title={mode === "replan" ? "Tối ưu lịch trình" : mode === "add_slot" ? "Thêm điểm dừng" : "Chỉnh sửa điểm dừng"} variant="centered" />
+        <SkeletonGroup label="Đang tải lịch trình…">
+          <SkeletonBlock height={52} radius={16} />
+          <SkeletonBlock height={18} width="45%" />
+          <SkeletonRowCard pill={false} tile={44} />
+          <SkeletonRowCard pill={false} tile={44} />
+          <SkeletonBlock height={120} radius={24} />
+        </SkeletonGroup>
       </AppScreen>
     );
   }
@@ -516,7 +556,23 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
         onBack={() => navigation.goBack()}
         subtitle={headerSubtitle}
         title={mode === "replan" ? "Tối ưu lịch trình" : mode === "add_slot" ? "Thêm điểm dừng" : "Chỉnh sửa điểm dừng"}
+        variant="centered"
       />
+
+      {mode !== "add_slot" ? (
+        <SegmentedControl
+          onChange={(next) => {
+            setMessage(null);
+            setMode(next);
+          }}
+          options={[
+            { id: "slot", label: "Điểm dừng" },
+            { id: "replan", label: "Toàn bộ lịch trình" }
+          ]}
+          style={styles.modeSwitch}
+          value={mode}
+        />
+      ) : null}
 
       <View>
         {mode !== "replan" ? (
@@ -584,8 +640,11 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
 
             {!isCompleted && (mode === "add_slot" || activeSlotAvailable) ? (
               <>
-                {/* 01 · Địa điểm */}
-                <MonoLabel>01 · Địa điểm</MonoLabel>
+                {/* Địa điểm */}
+                <View style={styles.secHeaderRow}>
+                  <MaterialIcons color={tokens.color.slateMuted} name="location-on" size={16} />
+                  <MonoLabel>Địa điểm</MonoLabel>
+                </View>
                 <Pressable
                   accessibilityRole="button"
                   onPress={() => {
@@ -613,21 +672,32 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
                   <ChevronRight color={tokens.color.faint} size={22} strokeWidth={1.9} />
                 </Pressable>
 
-                {/* 02 · Khung giờ */}
-                <MonoLabel style={styles.sectionGap}>02 · Khung giờ</MonoLabel>
+                {/* Khung giờ */}
+                <View style={[styles.secHeaderRow, styles.sectionGap]}>
+                  <MaterialIcons color={tokens.color.slateMuted} name="schedule" size={16} />
+                  <MonoLabel>Khung giờ</MonoLabel>
+                </View>
                 <View style={styles.timeRow}>
-                  <View style={styles.timeCard}>
+                  <View style={[styles.timeCard, (startTimeInvalid || timeRangeInvalid) && styles.timeCardInvalid]}>
                     <MonoLabel>Bắt đầu</MonoLabel>
                     <TextInput accessibilityLabel="Giờ bắt đầu" keyboardType="numbers-and-punctuation" maxLength={5} onChangeText={setStartTime} placeholder="09:00" placeholderTextColor={tokens.color.faint} style={styles.timeInput} testID="edit-start-time-input" value={startTime} />
                   </View>
-                  <View style={styles.timeCard}>
+                  <View style={[styles.timeCard, (endTimeInvalid || timeRangeInvalid) && styles.timeCardInvalid]}>
                     <MonoLabel>Kết thúc</MonoLabel>
                     <TextInput accessibilityLabel="Giờ kết thúc" keyboardType="numbers-and-punctuation" maxLength={5} onChangeText={setEndTime} placeholder="10:30" placeholderTextColor={tokens.color.faint} style={styles.timeInput} testID="edit-end-time-input" value={endTime} />
                   </View>
                 </View>
+                {timeValidationError ? (
+                  <Text accessibilityRole="alert" style={styles.timeErrorText} testID="edit-time-validation-error">
+                    {timeValidationError}
+                  </Text>
+                ) : null}
 
-                {/* 03 · Ghi chú */}
-                <MonoLabel style={styles.sectionGap}>03 · Ghi chú</MonoLabel>
+                {/* Ghi chú */}
+                <View style={[styles.secHeaderRow, styles.sectionGap]}>
+                  <MaterialIcons color={tokens.color.slateMuted} name="sticky-note-2" size={16} />
+                  <MonoLabel>Ghi chú</MonoLabel>
+                </View>
                 <TextInput accessibilityLabel="Ghi chú" maxLength={300} multiline onChangeText={setNote} placeholder="Ghi chú thêm" placeholderTextColor={tokens.color.faint} style={styles.noteInput} testID="edit-note-input" value={note} />
                 <MonoLabel style={styles.counter}>{`${note.length} / 300`}</MonoLabel>
 
@@ -650,18 +720,6 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
                   </View>
                 ) : null}
 
-                <View style={styles.actionRow}>
-                  <AppButton fullWidth={false} label="Hủy" onPress={() => navigation.goBack()} style={styles.cancelButton} variant="outline" />
-                  <AppButton
-                    disabled={!canSave || !isSlotDirty}
-                    fullWidth={false}
-                    label="Lưu thay đổi"
-                    loading={status === "saving"}
-                    onPress={() => void submitPatch()}
-                    style={styles.saveButton}
-                    testID="apply-itinerary-edit"
-                  />
-                </View>
                 {mode === "slot" && activeSlotAvailable ? (
                   <Pressable
                     accessibilityRole="button"
@@ -670,10 +728,23 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
                     style={styles.removeButton}
                     testID="remove-slot-button"
                   >
-                    <Trash2 color={tokens.color.red} size={16} strokeWidth={1.9} />
+                    <MaterialIcons color={tokens.color.alertRed} name="delete" size={18} />
                     <Text style={styles.removeButtonText}>Xóa điểm dừng này</Text>
                   </Pressable>
                 ) : null}
+
+                <View style={styles.actionRow}>
+                  <AppButton fullWidth={false} label="Hủy" onPress={() => navigation.goBack()} style={styles.cancelButton} variant="outline" />
+                  <AppButton
+                    disabled={!canSave || !isSlotDirty || Boolean(timeValidationError)}
+                    fullWidth={false}
+                    label="Lưu thay đổi"
+                    loading={status === "saving"}
+                    onPress={() => void submitPatch()}
+                    style={styles.saveButton}
+                    testID="apply-itinerary-edit"
+                  />
+                </View>
               </>
             ) : null}
           </>
@@ -788,18 +859,18 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
                 ))}
               </View>
               <TextField
-                hint="Tùy chọn: mô tả yêu cầu riêng của bạn"
                 label="Ghi chú thêm"
                 maxLength={1000}
                 multiline
                 onChangeText={setInstruction}
-                placeholder="Ví dụ: cần nghỉ giữa các điểm…"
+                placeholder="Tùy chọn: mô tả yêu cầu riêng của bạn"
                 value={instruction}
               />
             </View>
 
             <AppButton
               disabled={!canSave}
+              icon={AutoAwesomeIcon}
               label="Thực hiện tối ưu"
               loading={status === "saving"}
               onPress={submitReplan}

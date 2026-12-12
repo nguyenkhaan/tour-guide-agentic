@@ -5,12 +5,15 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ApiClientError } from "../src/api/client/errors";
 import type { AgentSession, DestinationPoiSummary, Message, NarrationResponse, NarrationRunResponse } from "../src/api/client/tourGuideApi";
 import { AuthProvider } from "../src/features/auth/AuthContext";
-import { NarrationSources, narrationCitations } from "../src/features/guide/components/NarrationSources";
-import { nearbyPoiIds } from "../src/features/guide/narrationLocation";
+import { formatNarrationCitations, NarrationSources, narrationCitations } from "../src/features/guide/components/NarrationSources";
+import { nearbyPois } from "../src/features/guide/narrationLocation";
 import { NarrationConversation } from "../src/features/guide/screens/NarrationChatScreen";
 import { memoryProposal, memorySuggestion } from "./fixtures/memorySuggestion";
 
-jest.mock("../src/features/guide/narrationLocation", () => ({ nearbyPoiIds: jest.fn() }));
+jest.mock("../src/features/guide/narrationLocation", () => {
+  const actual = jest.requireActual("../src/features/guide/narrationLocation");
+  return { ...actual, nearbyPois: jest.fn(), nearbyPoiIds: jest.fn() };
+});
 jest.mock("react-native-safe-area-context", () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   return require("react-native-safe-area-context/jest/mock").default;
@@ -83,10 +86,70 @@ it("puts the composer first, creates a session on first send and opens only serv
   expect(api.startNarrationRun).toHaveBeenCalledWith(expect.objectContaining({ destination_id: "da-lat", question: "Ga Đà Lạt hoàn thành năm nào?", language: "auto", agent_session_id: "session-1" }));
   expect(api.createSessionMessage).not.toHaveBeenCalled();
   expect(api.narrate).not.toHaveBeenCalled();
-  fireEvent.press(screen.getByLabelText("Xem nguồn (1)"));
+  fireEvent.press(screen.getByLabelText("Xem nguồn 1: Lịch sử"));
+  expect(await screen.findByText("Nguồn cho câu trả lời")).toBeTruthy();
+  expect(screen.queryByText(source.source_url)).toBeNull();
   fireEvent.press(await screen.findByLabelText("Mở nguồn 1: Lịch sử"));
   expect(open).toHaveBeenCalledWith(source.source_url);
   open.mockRestore();
+});
+
+it("shortens verified references in saved answers while keeping source details available", async () => {
+  const api = apiFixture();
+  api.listSessionMessages.mockResolvedValue({ items: [{ ...message, content: `Ga hoàn thành năm 1938. [${source.doc_id} §${source.section}]` }], has_more: false, next_cursor: null });
+  show(api, { agentSessionId: session.agent_session_id });
+  // `[doc §section]` becomes an inline `.cite` pill showing "1".
+  expect(await screen.findByText("Ga hoàn thành năm 1938. 1")).toBeTruthy();
+  expect(screen.queryByText(new RegExp(`${source.doc_id} §`))).toBeNull();
+  fireEvent.press(screen.getByLabelText("Xem nguồn 1: Lịch sử"));
+  expect(await screen.findByText(source.quote)).toBeTruthy();
+  expect(screen.getByLabelText("Mở nguồn 1: Lịch sử")).toBeTruthy();
+});
+
+it("opens only the selected source and keeps its original number", async () => {
+  const second = { ...source, chunk_id: "da-lat:chunk:2", section: "Kiến trúc", quote: "Chi tiết kiến trúc." };
+  const api = apiFixture();
+  api.listSessionMessages.mockResolvedValue({ items: [{ ...message, citations_json: [source, second] }], has_more: false, next_cursor: null });
+  show(api, { agentSessionId: session.agent_session_id });
+  fireEvent.press(await screen.findByLabelText("Xem nguồn 2: Kiến trúc"));
+  expect(await screen.findByText(second.quote)).toBeTruthy();
+  expect(screen.queryByText(source.quote)).toBeNull();
+  expect(screen.getByLabelText("Mở nguồn 2: Kiến trúc")).toBeTruthy();
+  fireEvent.press(screen.getByLabelText("Đóng nguồn"));
+  fireEvent.press(screen.getByLabelText("Xem nguồn 1: Lịch sử"));
+  expect(await screen.findByText(source.quote)).toBeTruthy();
+  expect(screen.queryByText(second.quote)).toBeNull();
+  expect(screen.getByLabelText("Mở nguồn 1: Lịch sử")).toBeTruthy();
+});
+
+it("maps references to their source numbers and preserves unmatched text", () => {
+  const other = { ...source, chunk_id: "da-lat:chunk:2", section: "Kiến trúc" };
+  const sameSection = { ...source, chunk_id: "da-lat:chunk:3" };
+  expect(formatNarrationCitations(`[${source.doc_id} §Lịch sử] [${source.doc_id} §Kiến trúc] [unknown §Khác]`, [source, other, sameSection]))
+    .toBe("[1, 3] [2] [unknown §Khác]");
+});
+
+it("clears the composer immediately while the answer is pending", async () => {
+  const api = apiFixture();
+  let finishRun!: (value: NarrationRunResponse) => void;
+  api.startNarrationRun.mockReturnValueOnce(new Promise((resolve) => { finishRun = resolve; }));
+  show(api);
+  await ask();
+  await waitFor(() => expect(api.startNarrationRun).toHaveBeenCalled());
+  expect(screen.getByLabelText("Câu hỏi về địa điểm").props.value).toBe("");
+  expect(screen.getByText("Ga Đà Lạt hoàn thành năm nào?")).toBeTruthy();
+  await act(async () => { finishRun(run()); });
+  expect(await screen.findByText(answer.answer!)).toBeTruthy();
+});
+
+it("restores the question if creating the session fails", async () => {
+  const api = apiFixture();
+  api.createAgentSession.mockRejectedValueOnce(new Error("offline"));
+  show(api);
+  await ask();
+  await waitFor(() => expect(screen.getByLabelText("Câu hỏi về địa điểm").props.value).toBe("Ga Đà Lạt hoàn thành năm nào?"));
+  fireEvent.press(screen.getByText("Thử lại câu hỏi"));
+  expect(await screen.findByText(answer.answer!)).toBeTruthy();
 });
 
 it("keeps catalog and advanced settings out of the initial chat", async () => {
@@ -135,14 +198,48 @@ it("allows manual POI selection and quick introduction without location", async 
   fireEvent.press(await screen.findByText("Ga Đà Lạt"));
   fireEvent.press(await screen.findByText("Giới thiệu nhanh"));
   await waitFor(() => expect(api.startNarrationRun).toHaveBeenCalledWith(expect.objectContaining({ poi_ids: [poi.poi_id], question: "Giới thiệu Ga Đà Lạt" })));
-  expect(nearbyPoiIds).not.toHaveBeenCalled();
+  expect(nearbyPois).not.toHaveBeenCalled();
 });
 
-it("requests location only after consent and preserves manual choice after denial", async () => {
-  jest.mocked(nearbyPoiIds).mockRejectedValue(new Error("denied"));
+it("opens dedicated location consent sheet without mixing manual POI list, and switches to manual on refusal", async () => {
+  show();
+  fireEvent.press(await screen.findByText("Tôi đang ở đây"));
+  expect(await screen.findByText("Xác định nơi bạn đang đứng")).toBeTruthy();
+  expect(screen.queryByLabelText("Tìm POI để hỏi")).toBeNull();
+  expect(screen.queryByText("Ga Đà Lạt")).toBeNull();
+  expect(nearbyPois).not.toHaveBeenCalled();
+  fireEvent.press(screen.getByText("Không, chọn thủ công"));
+  expect(nearbyPois).not.toHaveBeenCalled();
+  expect(await screen.findByLabelText("Tìm POI để hỏi")).toBeTruthy();
+  expect(screen.getByText("Ga Đà Lạt")).toBeTruthy();
+});
+
+it("shows nearby POIs with distance after consent and allows confirming one", async () => {
+  jest.mocked(nearbyPois).mockResolvedValue([{ poi_id: poi.poi_id, distance_meters: 120 }]);
+  show();
+  fireEvent.press(await screen.findByText("Tôi đang ở đây"));
+  fireEvent.press(await screen.findByText("Đồng ý dùng vị trí"));
+  expect(await screen.findByText("Bạn đang ở đây phải không?")).toBeTruthy();
+  expect(screen.getByText("~120 m")).toBeTruthy();
+  expect(screen.queryByLabelText("Tìm POI để hỏi")).toBeNull();
+  fireEvent.press(screen.getByLabelText("Có phải Ga Đà Lạt?"));
+  expect(await screen.findByText("Bạn muốn biết gì về Ga Đà Lạt?")).toBeTruthy();
+});
+
+it("shows a soft notice when user appears far from the selected destination", async () => {
+  jest.mocked(nearbyPois).mockResolvedValue([{ poi_id: poi.poi_id, distance_meters: 120_000 }]);
+  show();
+  fireEvent.press(await screen.findByText("Tôi đang ở đây"));
+  fireEvent.press(await screen.findByText("Đồng ý dùng vị trí"));
+  expect(await screen.findByText(/Có vẻ bạn đang ở xa Đà Lạt/)).toBeTruthy();
+  expect(screen.getByLabelText("Có phải Ga Đà Lạt?")).toBeTruthy();
+});
+
+it("requests location only after consent and falls back to manual choice after denial", async () => {
+  jest.mocked(nearbyPois).mockRejectedValue(new Error("denied"));
   const api = show(); await scope();
   fireEvent.press(await screen.findByText("Gợi ý địa điểm gần tôi"));
-  expect(nearbyPoiIds).not.toHaveBeenCalled();
+  expect(nearbyPois).not.toHaveBeenCalled();
   fireEvent.press(await screen.findByText("Đồng ý dùng vị trí"));
   expect(await screen.findByText(/Không lấy được vị trí/)).toBeTruthy();
   fireEvent.press(screen.getByText("Ga Đà Lạt"));
@@ -155,14 +252,14 @@ it("can refuse location before the OS prompt", async () => {
   show(); await scope();
   fireEvent.press(await screen.findByText("Gợi ý địa điểm gần tôi"));
   fireEvent.press(await screen.findByText("Không, chọn thủ công"));
-  expect(nearbyPoiIds).not.toHaveBeenCalled();
+  expect(nearbyPois).not.toHaveBeenCalled();
   expect(screen.getByLabelText("Tìm POI để hỏi")).toBeTruthy();
 });
 
 it("allows overriding automatic language and length", async () => {
   const api = show();
   fireEvent.press(await screen.findByLabelText("Tùy chọn"));
-  fireEvent.press(screen.getByText("English")); fireEvent.press(screen.getByText("Chi tiết")); fireEvent.press(screen.getByText("Đóng"));
+  fireEvent.press(screen.getByText("English")); fireEvent.press(screen.getByText("Chi tiết")); fireEvent.press(screen.getByLabelText("Đóng"));
   await ask("When was Ga Đà Lạt completed?");
   await waitFor(() => expect(api.startNarrationRun).toHaveBeenCalledWith(expect.objectContaining({ language: "en", mode: "detailed" })));
 });
@@ -199,7 +296,7 @@ it("shows no-answer without fabricating a source", async () => {
   api.listSessionMessages.mockResolvedValue({ items: [{ ...message, content: "Chưa đủ bằng chứng.", citations_json: [] }], has_more: false });
   show(api); await ask("Một chi tiết không có trong kho?");
   expect(await screen.findByText("Chưa đủ bằng chứng.")).toBeTruthy();
-  expect(screen.queryByLabelText("Xem nguồn (1)")).toBeNull();
+  expect(screen.queryByLabelText("Xem nguồn 1: Lịch sử")).toBeNull();
 });
 
 it("restores server POI context and continues in the same session", async () => {
@@ -275,7 +372,7 @@ it("keeps history refresh separate from re-generation after a saved answer", asy
   const api = apiFixture(); api.listSessionMessages.mockRejectedValueOnce(new Error("offline"));
   show(api); await ask();
   expect(await screen.findByText(/Không cần gửi lại câu hỏi đã trả lời/)).toBeTruthy();
-  expect(screen.getByLabelText("Xem nguồn (1)")).toBeTruthy();
+  expect(screen.getByLabelText("Xem nguồn 1: Lịch sử")).toBeTruthy();
   fireEvent.press(screen.getByText("Tải lại lịch sử"));
   expect(await screen.findByText(answer.answer!)).toBeTruthy();
   expect(api.startNarrationRun).toHaveBeenCalledTimes(1);
@@ -287,9 +384,9 @@ it("publishes one stable source component after history synchronization", async 
   api.listSessionMessages.mockReturnValueOnce(new Promise((resolve) => { finishHistory = resolve; }));
   show(api); await ask();
   await waitFor(() => expect(api.listSessionMessages).toHaveBeenCalled());
-  expect(screen.queryByLabelText("Xem nguồn (1)")).toBeNull();
+  expect(screen.queryByLabelText("Xem nguồn 1: Lịch sử")).toBeNull();
   await act(async () => { finishHistory({ items: [message], has_more: false }); });
-  fireEvent.press(await screen.findByLabelText("Xem nguồn (1)"));
+  fireEvent.press(await screen.findByLabelText("Xem nguồn 1: Lịch sử"));
   expect(await screen.findByText("Nguồn cho câu trả lời")).toBeTruthy();
   expect(api.startNarrationRun).toHaveBeenCalledTimes(1);
 });
@@ -438,4 +535,46 @@ it("loads only delta messages via last_cursor, syncs older plan state, and rende
   expect(api.listSessionMessages).toHaveBeenNthCalledWith(1, "session-1", { limit: 100 });
   expect(api.listSessionMessages).toHaveBeenNthCalledWith(2, "session-1", { limit: 100, cursor: "tail-cursor-1" });
   expect(getSessionPlanState).toHaveBeenCalledWith("session-1");
+});
+
+it("keeps server order when consecutive messages differ by microseconds", async () => {
+  const api = apiFixture();
+  const first = { ...message, message_id: "first", role: "user", content: "Câu hỏi cũ", created_at: "2026-11-22T00:00:00.000001Z" };
+  const question = { ...message, message_id: "z-question", role: "user", content: "Câu hỏi mới", created_at: "2026-11-22T00:00:01.123001Z" };
+  const reply = { ...message, message_id: "a-reply", content: "Câu trả lời mới", created_at: "2026-11-22T00:00:01.123002Z" };
+  api.listSessionMessages
+    .mockResolvedValueOnce({ items: [first], has_more: false, next_cursor: null, last_cursor: "cursor-1" })
+    .mockResolvedValueOnce({ items: [question, reply], has_more: false, next_cursor: null, last_cursor: "cursor-2" });
+  api.startNarrationRun.mockResolvedValue(run({ ...answer, answer: reply.content }));
+  show(api, { agentSessionId: session.agent_session_id });
+  await screen.findByText(first.content);
+  await ask(question.content);
+  await screen.findByText(reply.content);
+  await waitFor(() => expect(screen.UNSAFE_getByType(FlatList).props.data.map((item: Message) => item.message_id))
+    .toEqual([first.message_id, question.message_id, reply.message_id]));
+});
+
+it("keeps the sent question visible until the persisted answer replaces it (no shrink-then-grow jump)", async () => {
+  const api = apiFixture();
+  let releaseHistory: (value: unknown) => void = () => undefined;
+  api.listSessionMessages.mockReturnValue(new Promise((resolve) => { releaseHistory = resolve; }));
+  show(api);
+  await screen.findByText("Bạn muốn khám phá điều gì?");
+  await ask();
+  await waitFor(() => expect(api.listSessionMessages).toHaveBeenCalled());
+  // The run finished but history is still loading: the question bubble must not disappear.
+  expect(screen.getByText("Ga Đà Lạt hoàn thành năm nào?")).toBeTruthy();
+  const userMessage: Message = { ...message, message_id: "message-0", role: "user", content: "Ga Đà Lạt hoàn thành năm nào?", citations_json: [], created_at: "2026-11-21T23:59:59Z" };
+  await act(async () => { releaseHistory({ items: [userMessage, message], has_more: false, next_cursor: null }); });
+  expect(await screen.findByText(answer.answer!)).toBeTruthy();
+  expect(screen.getAllByText("Ga Đà Lạt hoàn thành năm nào?")).toHaveLength(1);
+});
+
+it("shows a withheld private message as a locked note, not the raw server placeholder", async () => {
+  const api = apiFixture();
+  const placeholder = "[Thông tin riêng tư chỉ được giữ tạm để bạn chọn cách sử dụng.]";
+  api.listSessionMessages.mockResolvedValue({ items: [{ ...message, message_id: "private-1", role: "user", content: placeholder, citations_json: [], created_at: "2026-11-21T23:00:00Z" }, message], has_more: false, next_cursor: null });
+  show(api, { agentSessionId: session.agent_session_id });
+  expect(await screen.findByText("Đã ẩn thông tin sức khỏe/cá nhân khỏi lịch sử trò chuyện")).toBeTruthy();
+  expect(screen.queryByText(placeholder)).toBeNull();
 });

@@ -1,16 +1,15 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { ActivityIndicator, FlatList, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
-import { Archive, History, LocateFixed, MapPin, MoreHorizontal, RefreshCw, Search, Send, SquarePen } from "lucide-react-native";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
+import { fetchPoiCatalog } from "../../../api/client/poiCatalogCache";
 
 import { asApiClientError } from "../../../api/client/errors";
 import type { MemoryProposal } from "../../../api/client/memoryApi";
 import type { AgentSession, ChatPlanJob, DestinationCatalog, DestinationPoiSummary, Message, NarrationRequest, NarrationResponse, NarrationRunResponse, SessionPlanState } from "../../../api/client/tourGuideApi";
 import { AppButton } from "../../../components/AppButton";
-import { Badge } from "../../../components/Badge";
 import { ChoiceChip } from "../../../components/FormControls";
-import { MonoLabel } from "../../../components/MonoLabel";
 import { VerifiedImage } from "../../../components/VerifiedImage";
 import { VoiceInputButton } from "../../../components/VoiceInputButton";
 import { useVoiceInput } from "../../../components/useVoiceInput";
@@ -20,21 +19,29 @@ import { ScreenHeader } from "../../../components/ScreenHeader";
 import { useDestinationCovers } from "../../../components/trip/useDestinationCovers";
 import { navigateFooterTab } from "../../../navigation/footerNavigation";
 import type { RootStackParamList } from "../../../navigation/types";
+import { materialIcon } from "../../../theme/icons";
 import { tokens } from "../../../theme/tokens";
 import { useAuth } from "../../auth/AuthContext";
 import { useMemoryDecisionMessages } from "../../profile/components/useMemoryDecisionMessages";
 import { useMemorySuggestion } from "../../profile/components/MemorySuggestionDialog";
+import { isPrivateInputPlaceholder, PRIVATE_INPUT_LABEL } from "../../profile/privateInput";
 import { TypingBubble } from "../../conversation/components/ChatParts";
 import { styles as bubbles } from "../../conversation/components/ChatParts.styles";
 import { PlanBoardCard } from "../../trip/components/PlanBoardCard";
 import { ChatPlanInterruption, ChatPlanProgressBanner } from "../components/ChatPlanProgressBanner";
 import { PlanMemoryRow } from "../components/PlanMemoryRow";
-import { NarrationSourceButton, narrationCitations } from "../components/NarrationSources";
+import { citedText, formatNarrationCitations, NarrationSourceButton, narrationCitations } from "../components/NarrationSources";
 import { useChatPlanJobs } from "../hooks/useChatPlanJobs";
-import { nearbyPoiIds } from "../narrationLocation";
+import { FAR_FROM_DESTINATION_METERS, formatNearbyDistance, nearbyPois, type NearbyPoiSuggestion } from "../narrationLocation";
 import { styles } from "./NarrationChatScreen.styles";
 
 type Props = NativeStackScreenProps<RootStackParamList, "NarrationChat">;
+const LocateIcon = materialIcon("my-location");
+const SearchIcon = materialIcon("search");
+const HistoryIcon = materialIcon("history");
+const NewChatIcon = materialIcon("edit-square");
+const RestoreIcon = materialIcon("restore");
+const NearMeIcon = materialIcon("near-me");
 export type NarrationOptions = NonNullable<RootStackParamList["NarrationChat"]>;
 type Stage = NonNullable<NarrationRunResponse["current_stage"]>;
 type PlanAction = NonNullable<NarrationRequest["action"]>;
@@ -80,9 +87,7 @@ function mergeMessages(existing: Message[], incoming: Message[]): Message[] {
       byId.set(item.message_id, item);
     }
   }
-  return [...byId.values()].sort(
-    (a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.message_id.localeCompare(b.message_id)
-  );
+  return [...byId.values()];
 }
 
 function applySessionPlanState(items: Message[], planState: SessionPlanState): Message[] {
@@ -165,12 +170,13 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
   const [dismissedApprovalJobs, setDismissedApprovalJobs] = useState<ReadonlySet<string>>(() => new Set());
   const [lastTurn, setLastTurn] = useState<{ question: string; result: NarrationResponse } | null>(null);
   const [pendingQuestion, setPendingQuestion] = useState("");
-  const [sheet, setSheet] = useState<"scope" | "settings" | null>(null);
+  const [sheet, setSheet] = useState<{ open: boolean; kind: "scope" | "location" | "settings" }>({ open: false, kind: "scope" });
   const [filter, setFilter] = useState("");
   const [switchDestination, setSwitchDestination] = useState<string | null>(null);
-  const [consent, setConsent] = useState(false);
+  const [locationStep, setLocationStep] = useState<"consent" | "locating" | "results">("consent");
+  const [locationGranted, setLocationGranted] = useState(false);
   const [locationBusy, setLocationBusy] = useState(false);
-  const [nearby, setNearby] = useState<string[]>([]);
+  const [nearby, setNearby] = useState<NearbyPoiSuggestion[]>([]);
   const [locationNote, setLocationNote] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [restoring, setRestoring] = useState(false);
@@ -188,6 +194,7 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
   const pendingRequest = useRef<NarrationRequest | null>(null);
   const transcript = useRef<ComponentRef<typeof FlatList<Message>>>(null);
   const followBottom = useRef(true);
+  const contentHeight = useRef(0);
   const preferredLanguage = useRef<"vi" | "en">(options.language ?? "vi");
   const jobSessionId = chatIntent === "auto" && !tripId ? session?.agent_session_id : undefined;
   const background = useChatPlanJobs(api, jobSessionId, focused);
@@ -322,24 +329,26 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
 
   useEffect(() => {
     let active = true;
-    locationEpoch.current++; setNearby([]); setLocationNote(""); setConsent(false); setPois([]); setCatalogError(false);
+    locationEpoch.current++; setNearby([]); setLocationNote(""); setLocationGranted(false); setLocationStep("consent"); setPois([]); setCatalogError(false);
     if (!destination) return;
     setCatalogLoading(true);
-    void api.getDestinationPois(destination).then((catalog) => { if (active) { setPois(catalog.items); setCatalogLoading(false); } })
+    void fetchPoiCatalog(api, destination).then((catalog) => { if (active) { setPois(catalog.items); setCatalogLoading(false); } })
       .catch(() => { if (active) { setCatalogError(true); setCatalogLoading(false); } });
     return () => { active = false; };
   }, [api, destination, catalogAttempt]);
 
   const finish = async (response: NarrationResponse, text: string, current: AgentSession, epoch: number) => {
     preferredLanguage.current = response.language;
-    activeRun.current = null; pendingRequest.current = null; setPendingQuestion("");
+    // Keep the pending user bubble until the persisted turn replaces it (cleared with `busy` in send's finally);
+    // clearing it here made the transcript shrink, then grow again after the history round trip.
+    activeRun.current = null; pendingRequest.current = null;
     if (response.plan_job) {
       background.track(response.plan_job);
       setBusy(false);
       sending.current = false;
     }
-    if (response.status === "generation_failed" && !response.plan_proposal && !response.created_plans?.length) { setError("Chưa tạo được câu trả lời hợp lệ. Đây là lỗi xử lý, không phải kết luận kho thiếu thông tin. Bạn có thể thử lại."); return; }
-    if (response.status === "provider_unavailable" && !response.created_plans?.length) { setError(response.error_code === "timeout" ? "Tạo câu trả lời quá thời gian chờ. Bạn có thể thử lại." : "Dịch vụ trả lời tạm thời gián đoạn hoặc đang giới hạn lượt gọi. Bạn có thể thử lại."); return; }
+    if (response.status === "generation_failed" && !response.plan_proposal && !response.created_plans?.length) { setQuestion((draft) => draft || text); setError("Chưa tạo được câu trả lời hợp lệ. Đây là lỗi xử lý, không phải kết luận kho thiếu thông tin. Bạn có thể thử lại."); return; }
+    if (response.status === "provider_unavailable" && !response.created_plans?.length) { setQuestion((draft) => draft || text); setError(response.error_code === "timeout" ? "Tạo câu trả lời quá thời gian chờ. Bạn có thể thử lại." : "Dịch vụ trả lời tạm thời gián đoạn hoặc đang giới hạn lượt gọi. Bạn có thể thử lại."); return; }
     const transientClarification = response.status === "needs_clarification" && response.persisted === false;
     const planningClarification = response.status === "needs_clarification" && chatIntent === "auto" &&
       !transientClarification && (response.persisted === true || Boolean(response.progress?.some((step) => step.stage === "clarifying")));
@@ -371,6 +380,7 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
 
   const send = async (text = pendingRequest.current?.question ?? question.trim(), scope = poiIds, nextMode = mode, planAction?: { action: PlanAction; proposal_id: string }) => {
     if (loading || initializationFailed || sending.current || !text || text.length > 500 || !destination || session?.status === "archived") return;
+    if (!planAction) setQuestion("");
     const epoch = beginHistoryScope();
     sending.current = true; setBusy(true); setError(null); setStage(null); setPlanProgress(null); followBottom.current = true;
     let current = session;
@@ -404,7 +414,9 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
           }
         }
         setStage(run.current_stage ?? null);
-        setPlanProgress(run.plan_progress ?? null);
+        // Same progress → same state object, so a poll without news does not re-render the transcript.
+        const nextProgress = run.plan_progress ?? null;
+        setPlanProgress((previous) => previous?.plan_index === nextProgress?.plan_index && previous?.plan_count === nextProgress?.plan_count ? previous : nextProgress);
         if (run.status !== "running") break;
         if (Date.now() > deadline) throw new Error("Polling deadline exceeded");
         await new Promise((resolve) => setTimeout(resolve, 650));
@@ -418,10 +430,11 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
       await finish(run.plan_job && !run.result.plan_job ? { ...run.result, plan_job: run.plan_job } : run.result, submitted.question, current, epoch);
     } catch (caught) {
       if (isCurrentHistory(epoch)) {
+        if (!planAction) setQuestion((draft) => draft || text);
         if ([404, 409].includes(asApiClientError(caught).status ?? 0)) { activeRun.current = null; pendingRequest.current = null; setPendingQuestion(""); }
         setError(errorCopy(caught));
       }
-    } finally { if (isCurrentHistory(epoch)) { sending.current = false; setBusy(false); } }
+    } finally { if (isCurrentHistory(epoch)) { sending.current = false; setBusy(false); setPendingQuestion(""); } }
   };
 
   const retryHistory = async () => {
@@ -446,12 +459,46 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
     }
   };
 
+  const openSheet = (kind: "scope" | "location" | "settings") => setSheet({ open: true, kind });
+  const closeSheet = () => {
+    locationEpoch.current++;
+    setLocationBusy(false);
+    setSheet((current) => ({ ...current, open: false }));
+  };
   const locate = async () => {
-    setConsent(false); setLocationBusy(true);
+    setLocationStep("locating"); setLocationBusy(true); setLocationNote("");
     const epoch = ++locationEpoch.current;
-    try { const ids = await nearbyPoiIds(pois); if (alive.current && epoch === locationEpoch.current) { setNearby(ids); setLocationNote("Hãy xác nhận địa điểm bạn muốn tìm hiểu. Vị trí chỉ dùng cho gợi ý trong phiên."); } }
-    catch { if (alive.current && epoch === locationEpoch.current) setLocationNote("Không lấy được vị trí hoặc bạn đã từ chối. Bạn vẫn có thể tìm và chọn địa điểm thủ công."); }
-    finally { if (alive.current) setLocationBusy(false); }
+    try {
+      const suggestions = await nearbyPois(pois);
+      if (alive.current && epoch === locationEpoch.current) {
+        setLocationGranted(true);
+        setNearby(suggestions);
+        setLocationStep("results");
+      }
+    } catch {
+      if (alive.current && epoch === locationEpoch.current) {
+        setLocationGranted(false);
+        setLocationNote("Không lấy được vị trí hoặc bạn đã từ chối. Bạn vẫn có thể tìm và chọn địa điểm thủ công.");
+        openSheet("scope");
+      }
+    } finally {
+      if (alive.current && epoch === locationEpoch.current) setLocationBusy(false);
+    }
+  };
+  const openLocationFlow = () => {
+    if (!pois.length || busy) return;
+    setLocationNote("");
+    openSheet("location");
+    if (locationGranted) {
+      void locate();
+    } else {
+      setLocationStep("consent");
+    }
+  };
+  const switchToManualScope = () => {
+    locationEpoch.current++;
+    setLocationBusy(false);
+    openSheet("scope");
   };
   const restore = async () => {
     if (!session || restoring) return;
@@ -460,7 +507,7 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
     catch (caught) { if (alive.current) setError(asApiClientError(caught).kind === "conflict" ? "Không thể khôi phục vì trạng thái đã thay đổi. Hãy tải lại danh sách hội thoại." : errorCopy(caught)); }
     finally { if (alive.current) setRestoring(false); }
   };
-  const choosePoi = (id: string) => { setPoiIds([id]); setSheet(null); setFilter(""); };
+  const choosePoi = (id: string) => { setPoiIds([id]); closeSheet(); setFilter(""); };
   const choice = (label: string, selected: boolean, action: () => void, disabled = false) => <Pressable key={label} accessibilityRole="button" accessibilityState={{ selected, disabled }} disabled={disabled} onPress={action} style={[styles.option, selected && styles.selected]}><Text style={styles.optionText}>{label}</Text></Pressable>;
   const selected = poiIds.map((id) => pois.find((item) => item.poi_id === id)).filter((item): item is DestinationPoiSummary => Boolean(item));
   const destinationName = destinations.find((item) => item.destination_id === destination)?.name_vi ?? "Chọn điểm đến";
@@ -517,8 +564,9 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
   };
   const renderAssistantTurn = (content: string, citations: ReturnType<typeof narrationCitations>, planning: PlanningFields, key?: string) => (
     <View key={key} style={styles.assistantTurn}>
+      <View style={styles.aiHead}><View style={styles.avatar}><MaterialIcons color={tokens.color.white} name="smart-toy" size={14} /></View><Text style={styles.aiHeadText}>Trợ lý</Text></View>
       <View style={[bubbles.bubble, bubbles.assistantBubble]}>
-        <Text selectable style={bubbles.assistantText}>{content}</Text>
+        <Text selectable style={bubbles.assistantText}>{citedText(formatNarrationCitations(content, citations))}</Text>
         <NarrationSourceButton citations={citations} />
         {renderProposal(planning.plan_proposal)}
         {renderPlanMemory(planning.plan_proposal)}
@@ -527,7 +575,9 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
     </View>
   );
   const renderMessage = (message: Message) => message.role === "user"
-    ? <View key={message.message_id} style={[bubbles.bubble, bubbles.userBubble]}><Text selectable style={bubbles.userText}>{message.content}</Text></View>
+    ? isPrivateInputPlaceholder(message.content)
+      ? <View key={message.message_id} accessibilityLabel={PRIVATE_INPUT_LABEL} style={[bubbles.bubble, bubbles.userBubble, styles.privateBubble]}><MaterialIcons color={tokens.color.slate} name="lock" size={16} /><Text style={styles.privateText}>{PRIVATE_INPUT_LABEL}</Text></View>
+      : <View key={message.message_id} style={[bubbles.bubble, bubbles.userBubble]}><Text selectable style={bubbles.userText}>{message.content}</Text></View>
     : renderAssistantTurn(message.content, narrationCitations(message.citations_json), message, message.message_id);
   const contextPhoto = selected[0]?.primary_image ?? null;
   const clarification = lastTurn?.result.status === "needs_clarification" ? lastTurn.result : null;
@@ -542,25 +592,33 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
   );
   const showWelcome = !loading && !initializationFailed && !messages.length && !lastTurn;
   const showQuickPoiChips = !archived && Boolean(selected.length) && !locked;
-  const hasListHeader = loading || archived || showWelcome || showQuickPoiChips;
+  const hasListHeader = loading || archived || showWelcome;
   const listHeader = hasListHeader ? (
     <View style={styles.transcriptSection}>
-      {loading ? <ActivityIndicator accessibilityLabel="Đang tải hội thoại" color={tokens.color.ink} /> : null}
-      {archived ? <View style={styles.archived}><Archive color={tokens.color.clayDark} size={22} strokeWidth={1.9} /><View style={styles.archivedCopy}><Text style={styles.archivedTitle}>Hội thoại đã lưu trữ</Text><Text style={styles.archivedText}>Khôi phục hội thoại để mở lại.</Text></View></View> : null}
-      {showWelcome ? <View style={styles.welcome}><Text style={styles.title}>{selected.length ? `Bạn muốn biết gì về ${selected.map((item) => item.name_vi).join(" và ")}?` : "Bạn muốn khám phá điều gì?"}</Text><Text style={styles.caption}>{chatIntent === "auto"
+      {loading ? <ActivityIndicator accessibilityLabel="Đang tải hội thoại" color={tokens.color.roamBlue} /> : null}
+      {archived ? <View style={styles.archived}><MaterialIcons color={tokens.color.cautionAmber} name="archive" size={20} /><View style={styles.archivedCopy}><Text style={styles.archivedTitle}>Hội thoại đã lưu trữ</Text><Text style={styles.archivedText}>Khôi phục hội thoại để mở lại.</Text></View></View> : null}
+      {showWelcome ? <View style={styles.welcome}><View style={styles.welcomeIcon}><MaterialIcons color={tokens.color.roamBlue} name="travel-explore" size={26} /></View><Text style={styles.welcomeTitle}>{selected.length ? `Bạn muốn biết gì về ${selected.map((item) => item.name_vi).join(" và ")}?` : "Bạn muốn khám phá điều gì?"}</Text><Text style={styles.welcomeText}>{chatIntent === "auto"
         ? "Hỏi về điểm đến hoặc cho tôi biết bạn muốn đi đâu để cùng lên kế hoạch."
-        : "Hỏi về lịch sử, văn hóa, kiến trúc hoặc so sánh các địa điểm. Không cần tạo chuyến đi để hỏi."}</Text><View style={styles.row}><ChoiceChip Icon={LocateFixed} label="Tôi đang ở đây" onPress={() => { if (!pois.length || busy) return; setSheet("scope"); setConsent(true); }} selected={false} /><ChoiceChip Icon={Search} label="Tìm địa điểm" onPress={() => setSheet("scope")} selected={false} /></View></View> : null}
-      {showQuickPoiChips ? <View style={styles.row}>{["Giới thiệu nhanh", "Lịch sử", "Kiến trúc"].map((label) => <ChoiceChip key={label} label={label} selected={false} onPress={() => { const titles = selected.map((item) => item.name_vi).join(" và "); const text = label === "Giới thiệu nhanh" ? `Giới thiệu ${titles}` : `${label} của ${titles} có gì nổi bật?`; setQuestion(text); void send(text, poiIds, label === "Giới thiệu nhanh" ? "short" : mode); }} />)}</View> : null}
+        : "Hỏi về lịch sử, văn hóa, kiến trúc hoặc so sánh các địa điểm. Không cần tạo chuyến đi để hỏi."}</Text><View style={[styles.row, styles.rowCenter]}><ChoiceChip Icon={LocateIcon} label="Tôi đang ở đây" onPress={openLocationFlow} selected={false} /><ChoiceChip Icon={SearchIcon} label="Tìm địa điểm" onPress={() => openSheet("scope")} selected={false} /></View></View> : null}
     </View>
   ) : undefined;
   const showDetailChip = !locked && !archived && messages.some((message) => message.role === "assistant" && narrationCitations(message.citations_json).length);
   const showPendingUser = Boolean(pendingQuestion && busy);
+  const askQuick = (label: string) => {
+    const titles = selected.map((item) => item.name_vi).join(" và ");
+    const text = label === "Giới thiệu nhanh" ? `Giới thiệu ${titles}` : `${label} của ${titles} có gì nổi bật?`;
+    setQuestion(text); void send(text, poiIds, label === "Giới thiệu nhanh" ? "short" : mode);
+  };
+  const askDetail = () => { setMode("detailed"); setQuestion("Chi tiết hơn"); void send("Chi tiết hơn", poiIds, "detailed"); };
+  const quickChips: Array<{ label: string; onPress: () => void }> = [
+    ...(showQuickPoiChips ? ["Giới thiệu nhanh", "Lịch sử", "Kiến trúc"].map((label) => ({ label, onPress: () => askQuick(label) })) : []),
+    ...(showDetailChip ? [{ label: "Chi tiết hơn", onPress: askDetail }] : [])
+  ];
   const showLastTurn = Boolean(lastTurn?.result.answer);
   const showClarificationRow = Boolean(lastTurn && (clarification?.clarification_options?.length || suggestedDestination));
-  const hasListFooter = showDetailChip || showPendingUser || showLastTurn || showClarificationRow || busy || historyError || Boolean(error);
+  const hasListFooter = showPendingUser || showLastTurn || showClarificationRow || busy || historyError || Boolean(error);
   const listFooter = hasListFooter ? (
     <View style={styles.transcriptSection}>
-      {showDetailChip ? <View style={styles.row}><ChoiceChip label="Chi tiết hơn" selected={false} onPress={() => { setMode("detailed"); setQuestion("Chi tiết hơn"); void send("Chi tiết hơn", poiIds, "detailed"); }} /></View> : null}
       {showPendingUser ? <View style={[bubbles.bubble, bubbles.userBubble]}><Text style={bubbles.userText}>{pendingQuestion}</Text></View> : null}
       {showLastTurn && lastTurn?.result.answer ? <><View style={[bubbles.bubble, bubbles.userBubble]}><Text style={bubbles.userText}>{lastTurn.question}</Text></View>{renderAssistantTurn(lastTurn.result.answer, narrationCitations(lastTurn.result.citations), lastTurn.result)}</> : null}
       {showClarificationRow ? <View style={styles.row}>{clarification?.clarification_options?.map((item) => <ChoiceChip key={item.poi_id} label={item.title} selected={false} onPress={() => { if (busy) return; choosePoi(item.poi_id); void send(lastTurn!.question, [item.poi_id], mode); }} />)}{suggestedDestination && onNew ? <AppButton label="Mở hội thoại ở điểm đến đó" onPress={() => onNew(suggestedDestination, lastTurn!.question)} /> : null}</View> : null}
@@ -570,11 +628,11 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
     </View>
   ) : undefined;
   return <AppScreen edges={footer ? ["top", "bottom"] : ["top"]} scroll={false} footer={footer}>{dialog}<KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={insets.top} style={styles.chatLayout}>
-    <ScreenHeader title={chatIntent === "auto" ? "Trợ lý du lịch" : "Hỏi đáp địa điểm"} subtitle={chatIntent === "auto" ? "Hỏi đáp · Lên kế hoạch" : destinations.length ? destinationName : undefined} onBack={onBack} variant="centered" right={<Pressable accessibilityRole="button" accessibilityLabel="Tùy chọn" testID="narration-more" onPress={() => setSheet("settings")} style={styles.headerAction}><MoreHorizontal size={22} strokeWidth={1.9} color={tokens.color.ink} /></Pressable>} />
-    <Pressable accessibilityRole="button" accessibilityLabel={`Đổi ngữ cảnh: ${contextLabel}`} disabled={locked} onPress={() => setSheet("scope")} style={styles.context}>
-      <View style={styles.contextPhoto}>{contextPhoto ? <VerifiedImage category={selected[0]?.category} compact fallbackLabel={selected[0]?.name_vi ?? destinationName} fill image={contextPhoto} /> : <MapPin color={tokens.color.green} size={20} strokeWidth={1.9} />}</View>
-      <View style={styles.contextCopy}><MonoLabel style={styles.contextEyebrow}>Bạn muốn hỏi về đâu?</MonoLabel><Text numberOfLines={1} style={styles.contextText}>{selected.length ? selected.map((item) => item.name_vi).join(" và ") : `Toàn điểm đến · ${destinationName}`}</Text></View>
-      <Badge label="Đổi" tone="neutral" />
+    <ScreenHeader title={chatIntent === "auto" ? "Trợ lý du lịch" : "Hỏi đáp địa điểm"} subtitle={chatIntent === "auto" ? "Hỏi đáp · Lên kế hoạch" : destinations.length ? destinationName : undefined} onBack={onBack} variant="centered" right={<Pressable accessibilityRole="button" accessibilityLabel="Tùy chọn" hitSlop={4} testID="narration-more" onPress={() => openSheet("settings")} style={styles.headerHit}><View style={styles.headerAction}><MaterialIcons color={tokens.color.inkSoft} name="more-horiz" size={22} /></View></Pressable>} />
+    <Pressable accessibilityRole="button" accessibilityLabel={`Đổi ngữ cảnh: ${contextLabel}`} disabled={locked} onPress={() => openSheet("scope")} style={styles.context}>
+      <View style={styles.contextPhoto}>{contextPhoto ? <VerifiedImage category={selected[0]?.category} compact fallbackLabel={selected[0]?.name_vi ?? destinationName} fill image={contextPhoto} /> : <MaterialIcons color={tokens.color.roamBlue} name="location-on" size={22} />}</View>
+      <View style={styles.contextCopy}><Text style={styles.contextEyebrow}>BẠN MUỐN HỎI VỀ ĐÂU?</Text><Text numberOfLines={1} style={styles.contextText}>{selected.length ? selected.map((item) => item.name_vi).join(" và ") : `Toàn điểm đến · ${destinationName}`}</Text></View>
+      <View style={styles.contextChange}><Text style={styles.contextChangeText}>Đổi</Text></View>
     </Pressable>
     <FlatList
       ref={transcript}
@@ -588,15 +646,19 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
       initialNumToRender={20}
       maxToRenderPerBatch={15}
       windowSize={11}
-      removeClippedSubviews={Platform.OS === "android"}
       keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
       keyboardShouldPersistTaps="handled"
       onScroll={(event) => { const n = event.nativeEvent; followBottom.current = n.contentOffset.y + n.layoutMeasurement.height >= n.contentSize.height - 90; }}
       scrollEventThrottle={100}
-      onContentSizeChange={() => { if (followBottom.current) transcript.current?.scrollToEnd({ animated: true }); }}
+      onContentSizeChange={(_, height) => {
+        // Follow only real growth: re-scrolling on every relayout (or when content shrinks) caused visible jumps.
+        const grew = height > contentHeight.current + 1;
+        contentHeight.current = height;
+        if (grew && followBottom.current) transcript.current?.scrollToEnd({ animated: true });
+      }}
       testID="narration-transcript"
     />
-    {archived ? <AppButton icon={RefreshCw} label="Khôi phục hội thoại" loading={restoring} onPress={() => void restore()} style={[styles.restore, !footer && { marginBottom: Math.max(insets.bottom, 14) }]} /> : <View style={[styles.composerWrap, !footer && { paddingBottom: keyboardOpen ? 8 : Math.max(insets.bottom, 14) }]} testID="narration-composer">
+    {archived ? <AppButton icon={RestoreIcon} label="Khôi phục hội thoại" loading={restoring} onPress={() => void restore()} style={[styles.restore, !footer && { marginBottom: Math.max(insets.bottom, 14) }]} /> : <View style={[styles.composerWrap, !footer && { paddingBottom: keyboardOpen ? 8 : Math.max(insets.bottom, 14) }]} testID="narration-composer">
       {background.interrupted && <ChatPlanInterruption onDismiss={background.dismissInterruption} />}
       {displayedJob && <ChatPlanProgressBanner
         job={displayedJob} cancelling={background.cancelling} cancelFailed={background.cancelFailed}
@@ -606,23 +668,83 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
       {voice.active ? <Text accessibilityLiveRegion="polite" style={styles.caption}>Đang nghe… Bấm micro để dừng rồi kiểm tra nội dung trước khi gửi.</Text> : null}
       {voice.error ? <Text accessibilityRole="alert" style={styles.error}>{voice.error}</Text> : null}
       {question.length > 400 ? <Text style={styles.caption}>{question.length}/500</Text> : null}
-      <View style={styles.composer}><VoiceInputButton active={voice.active} disabled={locked || loading || initializationFailed} onPress={() => void voice.toggle()} /><TextInput accessibilityLabel="Câu hỏi về địa điểm" placeholder={poiIds.length ? "Hỏi tiếp về nơi này…" : chatIntent === "auto" ? "Nhập tin nhắn của bạn…" : "Bạn muốn khám phá điều gì?"} placeholderTextColor={tokens.color.faint} multiline maxLength={500} style={styles.composerInput} value={question} onChangeText={setQuestion} editable={!locked && !voice.active} /><Pressable accessibilityRole="button" accessibilityLabel="Gửi" accessibilityState={{ disabled: sendDisabled, busy }} disabled={sendDisabled} onPress={() => void send()} style={[styles.send, sendDisabled && styles.sendDisabled]} testID="narration-send">{busy ? <ActivityIndicator color={tokens.color.white} size="small" /> : <Send color={tokens.color.white} size={22} strokeWidth={1.9} />}</Pressable></View>
+      {quickChips.length ? <ScrollView contentContainerStyle={styles.quickChips} horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false}>
+        {quickChips.map((chip) => <Pressable accessibilityRole="button" key={chip.label} onPress={chip.onPress} style={styles.quickChip}><Text style={styles.quickChipText}>{chip.label}</Text></Pressable>)}
+      </ScrollView> : null}
+      <View style={styles.composer}><TextInput accessibilityLabel="Câu hỏi về địa điểm" placeholder={poiIds.length ? "Hỏi tiếp về nơi này…" : chatIntent === "auto" ? "Nhập tin nhắn của bạn…" : "Bạn muốn khám phá điều gì?"} placeholderTextColor={tokens.color.slateMuted} multiline maxLength={500} style={styles.composerInput} value={question} onChangeText={setQuestion} editable={!locked && !voice.active} /><VoiceInputButton active={voice.active} disabled={locked || loading || initializationFailed} onPress={() => void voice.toggle()} /><Pressable accessibilityRole="button" accessibilityLabel="Gửi" accessibilityState={{ disabled: sendDisabled, busy }} disabled={sendDisabled} onPress={() => void send()} style={[styles.send, sendDisabled && styles.sendDisabled]} testID="narration-send">{busy ? <ActivityIndicator color={tokens.color.white} size="small" /> : <MaterialIcons color={tokens.color.white} name="arrow-upward" size={20} />}</Pressable></View>
     </View>}
-    <Modal visible={sheet !== null} transparent animationType="fade" onRequestClose={() => setSheet(null)}><View style={styles.overlay}><View style={styles.sheet}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.panel}>
-      <View style={styles.composerOptions}><Text style={styles.title}>{sheet === "scope" ? "Bạn muốn hỏi về đâu?" : "Tùy chọn trả lời"}</Text><AppButton label="Đóng" variant="soft" fullWidth={false} onPress={() => setSheet(null)} /></View>
-      {sheet === "scope" ? <>
+    <Modal visible={sheet.open} transparent animationType="slide" onRequestClose={closeSheet}><View style={styles.overlay}><View style={styles.sheet}><View style={styles.grab} /><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sheetBody}>
+      <View style={styles.composerOptions}><Text style={styles.sheetTitle}>{sheet.kind === "location" ? (locationStep === "consent" ? "Xác định nơi bạn đang đứng" : locationStep === "locating" ? "Đang định vị…" : "Bạn đang ở đây phải không?") : sheet.kind === "scope" ? "Bạn muốn hỏi về đâu?" : "Tùy chọn trả lời"}</Text><Pressable accessibilityRole="button" accessibilityLabel="Đóng" onPress={closeSheet} style={styles.sheetClose}><MaterialIcons color={tokens.color.inkSoft} name="close" size={20} /></Pressable></View>
+      {sheet.kind === "location" ? (
+        locationStep === "consent" ? (
+          <View style={styles.locationCenter}>
+            <View style={styles.locationIconWrap}><MaterialIcons color={tokens.color.roamBlue} name="my-location" size={26} /></View>
+            <Text style={styles.locationCopy}>Cho phép dùng vị trí trong phiên để gợi ý nơi gần bạn? Tọa độ chỉ xử lý trên thiết bị, không gửi vào câu hỏi hoặc lưu hội thoại.</Text>
+            <View style={styles.locationActions}>
+              <AppButton icon={NearMeIcon} label="Đồng ý dùng vị trí" onPress={() => void locate()} />
+              <AppButton label="Không, chọn thủ công" variant="outline" onPress={switchToManualScope} />
+            </View>
+          </View>
+        ) : locationStep === "locating" ? (
+          <View style={styles.locationCenter}>
+            <ActivityIndicator accessibilityLabel="Đang định vị địa điểm gần bạn" color={tokens.color.roamBlue} size="large" />
+            <Text style={styles.locationCopy}>Đang tìm địa điểm gần bạn tại {destinationName}…</Text>
+            <View style={styles.locationActions}>
+              <AppButton label="Chọn địa điểm thủ công" variant="outline" onPress={switchToManualScope} />
+            </View>
+          </View>
+        ) : (
+          <>
+            {nearby.length > 0 && nearby[0].distance_meters > FAR_FROM_DESTINATION_METERS ? (
+              <View style={styles.farNotice}><Text style={styles.farNoticeText}>Có vẻ bạn đang ở xa {destinationName}. Dưới đây là các địa điểm gần hướng của bạn nhất:</Text></View>
+            ) : (
+              <Text style={styles.caption}>Chọn địa điểm bạn đang đứng để bắt đầu hỏi đáp. Vị trí chỉ dùng trong phiên này.</Text>
+            )}
+            <View style={styles.nearbyList}>
+              {nearby
+                .map((entry) => {
+                  const item = pois.find((poi) => poi.poi_id === entry.poi_id);
+                  return item ? { item, distance_meters: entry.distance_meters } : null;
+                })
+                .filter((entry): entry is { item: DestinationPoiSummary; distance_meters: number } => Boolean(entry))
+                .map(({ item, distance_meters }) => {
+                  const isSelected = poiIds.includes(item.poi_id);
+                  return (
+                    <Pressable
+                      key={item.poi_id}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Có phải ${item.name_vi}?`}
+                      accessibilityState={{ selected: isSelected }}
+                      onPress={() => choosePoi(item.poi_id)}
+                      style={[styles.nearbyItem, isSelected && styles.selected]}
+                    >
+                      <View style={styles.nearbyItemLeft}>
+                        <MaterialIcons color={tokens.color.roamBlue} name="location-on" size={18} />
+                        <Text numberOfLines={1} style={styles.nearbyItemName}>{item.name_vi}</Text>
+                      </View>
+                      <Text style={styles.nearbyDistance}>{formatNearbyDistance(distance_meters)}</Text>
+                    </Pressable>
+                  );
+                })}
+            </View>
+            <View style={styles.locationActions}>
+              <AppButton label="Không thấy nơi bạn đứng? Chọn thủ công" variant="outline" onPress={switchToManualScope} />
+              <AppButton label="Định vị lại" variant="soft" disabled={locationBusy} onPress={() => void locate()} />
+            </View>
+          </>
+        )
+      ) : sheet.kind === "scope" ? <>
         <Text style={styles.caption}>Điểm đến</Text><View style={styles.row}>{destinations.map((item) => choice(item.name_vi, destination === item.destination_id, () => { if (item.destination_id === destination) return; if (session || tripId) setSwitchDestination(item.destination_id); else { setDestination(item.destination_id); setPoiIds([]); } }, busy))}</View>
         {switchDestination ? <View style={styles.panel}><Text style={styles.answer}>Mở hội thoại mới cho điểm đến này? Hội thoại hiện tại vẫn được giữ trong lịch sử.</Text><AppButton label="Mở hội thoại mới" onPress={() => onNew?.(switchDestination)} /><AppButton label="Giữ hội thoại hiện tại" variant="outline" onPress={() => setSwitchDestination(null)} /></View> : null}
-        {choice("Toàn điểm đến", !poiIds.length, () => { setPoiIds([]); setSheet(null); }, busy)}
+        {choice("Toàn điểm đến", !poiIds.length, () => { setPoiIds([]); closeSheet(); }, busy)}
         <TextInput accessibilityLabel="Tìm POI để hỏi" placeholder="Tìm địa điểm thủ công…" style={styles.input} value={filter} onChangeText={setFilter} />
+        <AppButton icon={LocateIcon} label="Gợi ý địa điểm gần tôi" variant="outline" disabled={!pois.length || locationBusy} loading={locationBusy} onPress={openLocationFlow} />
+        {locationNote ? <Text accessibilityLiveRegion="polite" style={styles.caption}>{locationNote}</Text> : null}
         {catalogLoading ? <ActivityIndicator accessibilityLabel="Đang tải địa điểm" /> : null}
         {catalogError ? <><Text style={styles.error}>Chưa tải được địa điểm. Bạn vẫn có thể hỏi toàn điểm đến.</Text><AppButton label="Tải lại địa điểm" variant="outline" onPress={() => setCatalogAttempt((value) => value + 1)} /></> : null}
-        {consent ? <View style={styles.panel}><Text style={styles.answer}>Cho phép dùng vị trí trong phiên để gợi ý nơi gần bạn? Tọa độ chỉ xử lý trên thiết bị, không gửi vào câu hỏi hoặc lưu hội thoại. Bạn vẫn có thể chọn thủ công.</Text><AppButton label="Đồng ý dùng vị trí" onPress={() => void locate()} /><AppButton label="Không, chọn thủ công" variant="outline" onPress={() => { setConsent(false); setLocationNote("Bạn có thể chọn địa điểm thủ công bên dưới."); }} /></View> : <AppButton label="Gợi ý địa điểm gần tôi" variant="outline" disabled={!pois.length || locationBusy} loading={locationBusy} onPress={() => setConsent(true)} />}
-        {locationNote ? <Text accessibilityLiveRegion="polite" style={styles.caption}>{locationNote}</Text> : null}
-        {nearby.map((id) => pois.find((item) => item.poi_id === id)).filter((item): item is DestinationPoiSummary => Boolean(item)).map((item) => choice(`Có phải ${item.name_vi}?`, poiIds.includes(item.poi_id), () => choosePoi(item.poi_id)))}
         <View style={styles.row}>{pois.filter((item) => `${item.name_vi} ${item.name_en}`.toLocaleLowerCase().includes(filter.toLocaleLowerCase())).map((item) => choice(item.name_vi, poiIds.includes(item.poi_id), () => choosePoi(item.poi_id)))}</View>
         {!catalogLoading && !catalogError && !pois.length ? <Text style={styles.caption}>Chưa có địa điểm. Bạn có thể hỏi toàn điểm đến.</Text> : null}
-      </> : <>{onHistory || onNew ? <View style={styles.row}>{onHistory ? <ChoiceChip Icon={History} label="Lịch sử hội thoại" onPress={() => { setSheet(null); onHistory(); }} selected={false} testID="assistant-history" /> : null}{onNew && !locked ? <ChoiceChip Icon={SquarePen} label="Hội thoại mới" onPress={() => { setSheet(null); onNew(destination); }} selected={false} /> : null}</View> : null}<Text style={styles.caption}>Ngôn ngữ trả lời</Text><View style={styles.row}>{choice("Theo câu hỏi", language === "auto", () => setLanguage("auto"))}{choice("Tiếng Việt", language === "vi", () => setLanguage("vi"))}{choice("English", language === "en", () => setLanguage("en"))}</View><Text style={styles.caption}>Độ dài</Text><View style={styles.row}>{choice("Ngắn", mode === "short", () => setMode("short"))}{choice("Chi tiết", mode === "detailed", () => setMode("detailed"))}</View><Text style={styles.caption}>Câu hỏi đơn giản được trả lời trực tiếp. Giới thiệu chi tiết bổ sung những thông tin có nguồn.</Text></>}
+      </> : <>{onHistory || onNew ? <View style={styles.row}>{onHistory ? <ChoiceChip Icon={HistoryIcon} label="Lịch sử hội thoại" onPress={() => { closeSheet(); onHistory(); }} selected={false} testID="assistant-history" /> : null}{onNew && !locked ? <ChoiceChip Icon={NewChatIcon} label="Hội thoại mới" onPress={() => { closeSheet(); onNew(destination); }} selected={false} /> : null}</View> : null}<Text style={styles.caption}>Ngôn ngữ trả lời</Text><View style={styles.row}>{choice("Theo câu hỏi", language === "auto", () => setLanguage("auto"))}{choice("Tiếng Việt", language === "vi", () => setLanguage("vi"))}{choice("English", language === "en", () => setLanguage("en"))}</View><Text style={styles.caption}>Độ dài</Text><View style={styles.row}>{choice("Ngắn", mode === "short", () => setMode("short"))}{choice("Chi tiết", mode === "detailed", () => setMode("detailed"))}</View><Text style={styles.caption}>Câu hỏi đơn giản được trả lời trực tiếp. Giới thiệu chi tiết bổ sung những thông tin có nguồn.</Text></>}
     </ScrollView></View></View></Modal>
   </KeyboardAvoidingView></AppScreen>;
 }

@@ -1,8 +1,11 @@
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useState } from "react";
 import { Linking, Modal, Pressable, ScrollView, Text, View } from "react-native";
 
 import type { CompanionAction, CompanionStep, Message } from "../../../api/client/tourGuideApi";
 import { AppButton } from "../../../components/AppButton";
+import { tokens } from "../../../theme/tokens";
+import { isPrivateInputPlaceholder, PRIVATE_INPUT_LABEL } from "../../profile/privateInput";
 import { ThinkingSteps } from "./ThinkingSteps";
 import { styles } from "./CompanionMessage.styles";
 
@@ -103,9 +106,12 @@ export function CompanionMessage({ message, language, onAction, onResend, pendin
     const runStatus = metadata.run_status;
     const note = runStatus === "cancelled" ? "Đã dừng" : runStatus === "failed" || interrupted ? "Chưa trả lời được" : null;
     return <View style={styles.userWrap}>
-      <View style={[styles.user, pending && styles.pending]}>
+      {isPrivateInputPlaceholder(message.content) ? <View accessibilityLabel={PRIVATE_INPUT_LABEL} style={[styles.user, styles.privateBubble]}>
+        <MaterialIcons color={tokens.color.slate} name="lock" size={16} />
+        <Text style={styles.privateText}>{PRIVATE_INPUT_LABEL}</Text>
+      </View> : <View style={[styles.user, pending && styles.pending]}>
         <Text selectable style={styles.userText}>{message.content}</Text>
-      </View>
+      </View>}
       {note ? <View style={styles.meta}>
         <Text style={styles.metaText}>{note}</Text>
         {canResend ? <>
@@ -120,12 +126,18 @@ export function CompanionMessage({ message, language, onAction, onResend, pendin
   const steps = readSteps(metadata.steps);
   const durationMs = typeof metadata.duration_ms === "number" ? metadata.duration_ms : undefined;
   const actions = readActions(metadata.actions);
-  return <View style={styles.assistant}>
-    <ThinkingSteps durationMs={durationMs} language={language} running={false} steps={steps} />
-    <Text selectable style={styles.answer}>{message.content}</Text>
-    {actions.length ? <View style={styles.actions}>
-      {actions.map((action, index) => <AppButton key={`${action.type}-${index}`} fullWidth={false} label={actionLabel(action)} onPress={() => onAction(action)} variant="soft" />)}
-    </View> : null}
-    <Sources citations={readCitations(message.citations_json)} />
+  return <View style={styles.assistantWrap}>
+    <View style={styles.aiHead}>
+      <View style={styles.avatar}><MaterialIcons color={tokens.color.white} name="smart-toy" size={14} /></View>
+      <Text style={styles.aiHeadText}>{language === "en" ? "Assistant" : "Trợ lý"}</Text>
+    </View>
+    <View style={styles.assistant}>
+      <ThinkingSteps durationMs={durationMs} language={language} running={false} steps={steps} />
+      <Text selectable style={styles.answer}>{message.content}</Text>
+      {actions.length ? <View style={styles.actions}>
+        {actions.map((action, index) => <AppButton key={`${action.type}-${index}`} fullWidth={false} label={actionLabel(action)} onPress={() => onAction(action)} variant="soft" />)}
+      </View> : null}
+      <Sources citations={readCitations(message.citations_json)} />
+    </View>
   </View>;
 }

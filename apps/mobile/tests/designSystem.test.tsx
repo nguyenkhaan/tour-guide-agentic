@@ -3,11 +3,14 @@ import { ArrowRight, Sparkles } from "lucide-react-native";
 import { Text } from "react-native";
 
 import { AppButton } from "../src/components/AppButton";
+import { RetryState } from "../src/components/AsyncState";
 import { Badge } from "../src/components/Badge";
+import { BottomNavigator } from "../src/components/BottomNavigator";
 import { ChoiceChip, TextField } from "../src/components/FormControls";
 import { FrostedSurface } from "../src/components/FrostedSurface";
 import { MonoLabel } from "../src/components/MonoLabel";
 import { PillOption } from "../src/components/PillOption";
+import { StepProgressBar } from "../src/components/StepProgressBar";
 import { SurfaceCard } from "../src/components/SurfaceCard";
 
 describe("00-bo-nhan-dien design system primitives", () => {
@@ -88,5 +91,33 @@ describe("00-bo-nhan-dien design system primitives", () => {
     fireEvent.press(screen.getByRole("button", { name: "Ẩm thực bản địa" }));
     expect(onChip).toHaveBeenCalledTimes(1);
     expect(onOption).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders floating BottomNavigator with 5 tabs, StepProgressBar, and RetryState recovery action", () => {
+    const onSelect = jest.fn();
+    const onRetry = jest.fn();
+
+    render(
+      <>
+        <StepProgressBar currentStep={2} totalSteps={5} />
+        <RetryState
+          actionLabel="Thử lại"
+          message="Dịch vụ tạm thời không khả dụng."
+          onRetry={onRetry}
+          title="Chưa tải được lịch trình"
+        />
+        <BottomNavigator activeTab="explore" onSelect={onSelect} />
+      </>
+    );
+
+    expect(screen.getByLabelText("Bước 2/5")).toBeTruthy();
+    expect(screen.getByText("Chưa tải được lịch trình")).toBeTruthy();
+    fireEvent.press(screen.getByRole("button", { name: "Thử lại" }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+
+    fireEvent.press(screen.getByTestId("bottom-tab-plan"));
+    fireEvent.press(screen.getByTestId("bottom-tab-profile"));
+    expect(onSelect).toHaveBeenNthCalledWith(1, "plan");
+    expect(onSelect).toHaveBeenNthCalledWith(2, "profile");
   });
 });

@@ -9,37 +9,43 @@ export const styles = StyleSheet.create({
     gap: 12,
     minHeight: 56
   },
-  checkCircle: {
+  checkBox: {
     alignItems: "center",
-    backgroundColor: tokens.color.sunk,
-    borderRadius: tokens.radius.pill,
-    height: 32,
+    backgroundColor: tokens.color.white,
+    borderColor: tokens.color.slateFaint,
+    borderRadius: 8,
+    borderWidth: 2,
+    height: 24,
     justifyContent: "center",
-    width: 32
+    width: 24
   },
-  checkCircleOn: {
-    backgroundColor: tokens.color.lime
+  checkBoxOn: {
+    backgroundColor: tokens.color.lagoon,
+    borderColor: tokens.color.lagoon
   },
   container: {
-    backgroundColor: tokens.color.card,
+    backgroundColor: tokens.color.skyGround,
     borderColor: "transparent",
-    borderRadius: tokens.radius.listItem,
-    borderWidth: 2,
+    borderRadius: tokens.radius.lg,
+    borderWidth: 1.5,
     gap: 8,
-    padding: 16,
-    ...tokens.shadow.card
+    padding: 12
   },
   reason: {
-    color: tokens.color.muted,
+    color: tokens.color.slate,
     fontFamily: tokens.font.regular,
-    fontSize: tokens.type.small,
-    lineHeight: 19
+    fontSize: 13,
+    lineHeight: 18
+  },
+  reasonSelected: {
+    color: tokens.color.lagoonInk
   },
   selected: {
-    borderColor: tokens.color.ink
+    backgroundColor: tokens.color.lagoonWash,
+    borderColor: tokens.color.lagoon
   },
   source: {
-    color: tokens.color.green,
+    color: tokens.color.roamBlue,
     fontFamily: tokens.font.semibold,
     fontSize: 12.5
   },
@@ -52,16 +58,16 @@ export const styles = StyleSheet.create({
   },
   text: {
     flex: 1,
-    gap: 4
+    gap: 3
   },
   title: {
-    color: tokens.color.ink,
+    color: tokens.color.inkSoft,
     fontFamily: tokens.font.bold,
-    fontSize: 15.5
+    fontSize: 15
   },
   unavailable: {
-    color: tokens.color.muted,
+    color: tokens.color.slateMuted,
     fontFamily: tokens.font.regular,
-    fontSize: 12.5
+    fontSize: 12
   }
 });

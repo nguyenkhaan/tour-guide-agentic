@@ -1,22 +1,7 @@
-import {
-  BedDouble,
-  CalendarDays,
-  CarFront,
-  CheckCircle2,
-  CircleAlert,
-  Gauge,
-  Heart,
-  ListChecks,
-  MapPin,
-  MessageCircleQuestion,
-  Pencil,
-  Sparkles,
-  Users,
-  Wallet,
-  type LucideIcon
-} from "lucide-react-native";
-import { useEffect, useState } from "react";
-import { Text, View } from "react-native";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
+import { CalendarDays, MessageCircleQuestion } from "lucide-react-native";
+import { useEffect, useMemo, useState, type ComponentProps } from "react";
+import { Image, Pressable, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { asApiClientError, type ApiErrorKind } from "../../../api/client/errors";
@@ -24,12 +9,13 @@ import type { TripPlanningMemories } from "../../../api/client/tourGuideApi";
 import { AppButton } from "../../../components/AppButton";
 import { AppScreen } from "../../../components/AppScreen";
 import { BottomNavigator } from "../../../components/BottomNavigator";
-import { IconBadge } from "../../../components/IconBadge";
-import { MonoLabel } from "../../../components/MonoLabel";
 import { ScreenHeader } from "../../../components/ScreenHeader";
 import { StepProgressBar } from "../../../components/StepProgressBar";
+import { VerifiedImage } from "../../../components/VerifiedImage";
+import { useDestinationCovers } from "../../../components/trip/useDestinationCovers";
 import { navigateFooterTab } from "../../../navigation/footerNavigation";
 import type { RootStackParamList } from "../../../navigation/types";
+import { materialIcon } from "../../../theme/icons";
 import { tokens } from "../../../theme/tokens";
 import { useAuth } from "../../auth/AuthContext";
 import { destinationLabel } from "../../guide/guideCatalog";
@@ -37,9 +23,11 @@ import { TripPlanningMemoryPanel } from "../components/TripPlanningMemoryPanel";
 import { lookupCatalogPoi } from "../data/poiCatalog";
 import { useTripDraft } from "../TripDraftContext";
 import { TRANSPORT_OPTIONS } from "../tripRequest";
+import daLatHero from "../../../../assets/auth/langbiang-login.jpg";
 import { styles } from "./TripProfileSummaryScreen.styles";
 
 type Props = NativeStackScreenProps<RootStackParamList, "TripProfileSummary">;
+const FOCUS_REFETCH_GAP_MS = 1000;
 type PlanningMemoryLoad = { key: string; data?: TripPlanningMemories; errorKind?: ApiErrorKind };
 const paceLabels = { relaxed: "Thong thả", moderate: "Cân bằng", packed: "Nhanh · Check-in" };
 const UNVERIFIED = "Chưa xác minh";
@@ -62,6 +50,27 @@ function formatDate(value: string | null | undefined): string {
   return `${day}/${month}/${year}`;
 }
 
+const AutoAwesomeIcon = materialIcon("auto-awesome");
+const NHA_TRANG_HERO_URI = "https://static.vinwonders.com/2022/07/nha-trang-beaches-5-1.jpg";
+const WEEKDAYS_SHORT_VI = ["CN", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7"];
+
+function formatHeroDateVi(iso?: string | null): string | null {
+  if (!iso) return null;
+  const d = new Date(`${iso}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return null;
+  const dd = String(d.getDate()).padStart(2, "0");
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  return `${WEEKDAYS_SHORT_VI[d.getDay()]}, ${dd}/${mm}`;
+}
+
+function computeDayCountIso(start?: string | null, end?: string | null): number | null {
+  if (!start || !end) return null;
+  const s = new Date(`${start}T00:00:00`);
+  const e = new Date(`${end}T00:00:00`);
+  if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime()) || e < s) return null;
+  return Math.round((e.getTime() - s.getTime()) / 86_400_000) + 1;
+}
+
 export function TripProfileSummaryScreen({ navigation }: Props) {
   const { draft, dirty, error, updateDraft } = useTripDraft();
   const { tripApi } = useAuth();
@@ -70,6 +79,9 @@ export function TripProfileSummaryScreen({ navigation }: Props) {
   const trip = draft.trip;
   const plan = !dirty && trip && draft.itinerary?.trip_id === trip.trip_id && draft.itinerary.version === trip.version ? draft.itinerary : null;
   const profile = plan?.planning_profile ?? trip?.profile;
+  const coverDestId = profile?.destination_id ?? draft.destination?.destination_id ?? "";
+  const coverIds = useMemo(() => (coverDestId ? [coverDestId] : []), [coverDestId]);
+  const covers = useDestinationCovers(tripApi, coverIds);
   const context = plan?.memory_context;
   const slots = plan?.itinerary.days.flatMap((day) => day.slots) ?? [];
   const hotels = [...new Set(slots.filter((slot) => slot.slot_role?.startsWith("lodging_")).map((slot) => slot.poi_name).filter(Boolean))];
@@ -104,11 +116,14 @@ export function TripProfileSummaryScreen({ navigation }: Props) {
   useEffect(() => {
     if (!memoryKey || !tripId || !getPlanningMemories) return;
     let controller: AbortController | undefined;
-    const load = () => {
+    let lastLoadAt = 0;
+    const load = (silent = false) => {
       controller?.abort();
       const request = new AbortController();
       controller = request;
-      setMemoryLoad({ key: memoryKey });
+      lastLoadAt = Date.now();
+      // A focus refresh keeps the rows on screen; only the first load shows the loading state.
+      if (!silent) setMemoryLoad({ key: memoryKey });
       void getPlanningMemories(tripId, request.signal)
         .then((data) => {
           if (request.signal.aborted) return;
@@ -119,11 +134,17 @@ export function TripProfileSummaryScreen({ navigation }: Props) {
           );
         })
         .catch((caught: unknown) => {
-          if (!request.signal.aborted) setMemoryLoad({ key: memoryKey, errorKind: asApiClientError(caught).kind });
+          if (request.signal.aborted) return;
+          // A failed background refresh keeps the rows that are already shown.
+          setMemoryLoad((current) => current?.key === memoryKey && current.data && silent ? current : { key: memoryKey, errorKind: asApiClientError(caught).kind });
         });
     };
     load();
-    const unsubscribe = navigation.addListener?.("focus", load);
+    // React Navigation also emits "focus" right after mount; skip that duplicate request.
+    const unsubscribe = navigation.addListener?.("focus", () => {
+      if (Date.now() - lastLoadAt < FOCUS_REFETCH_GAP_MS) return;
+      load(true);
+    });
     return () => {
       unsubscribe?.();
       controller?.abort();
@@ -177,97 +198,80 @@ export function TripProfileSummaryScreen({ navigation }: Props) {
     <AppScreen footer={<BottomNavigator activeTab="plan" onSelect={(tab) => navigateFooterTab(navigation, tab, "plan")} />}>
       <ScreenHeader
         onBack={() => navigation.goBack()}
-        right={!plan ? <MonoLabel color={tokens.color.ink}>4 / 4</MonoLabel> : undefined}
-        subtitle={
-          plan?.planning_profile
-            ? "Thông tin dùng để lập lịch trình"
-            : plan
-              ? "Hồ sơ hiện tại"
-              : "Bước 4 · Xem lại trước khi tạo"
+        right={
+          <Pressable
+            accessibilityLabel="Chỉnh sửa thông tin"
+            accessibilityRole="button"
+            onPress={() => navigation.navigate("TripBasic")}
+            style={styles.headerEditBtn}
+          >
+            <MaterialIcons color={tokens.color.inkSoft} name="edit" size={20} />
+          </Pressable>
         }
         title="Tổng quan hồ sơ"
       />
       <View style={styles.content}>
-        {!plan ? <StepProgressBar currentStep={4} totalSteps={4} /> : null}
+        {!plan ? <StepProgressBar currentStep={5} totalSteps={5} /> : null}
 
         <View style={styles.heroCard}>
-          <View style={styles.heroTopRow}>
-            <View style={styles.heroTag}>
-              <CalendarDays color={tokens.color.ink} size={13} />
-              <Text style={styles.heroTagText}>
-                {formatDate(profile?.start_date)} – {formatDate(profile?.end_date)}
-              </Text>
-            </View>
-          </View>
-          <View style={styles.heroLabelCard}>
-            <MapPin color={tokens.color.green} size={18} />
-            <View style={styles.heroCopy}>
-              <Text style={styles.destinationName}>{destName}</Text>
-              <Text style={styles.destinationDates}>{travelers}</Text>
-            </View>
+          {covers[coverDestId]?.image ? (
+            <VerifiedImage
+              category={covers[coverDestId]?.category}
+              fallbackLabel={destName}
+              fill
+              image={covers[coverDestId]?.image}
+            />
+          ) : (
+            <Image
+              accessibilityLabel={destName}
+              resizeMode="cover"
+              source={coverDestId === "nha-trang" ? { uri: NHA_TRANG_HERO_URI } : daLatHero}
+              style={styles.heroImageFallback}
+            />
+          )}
+          <View pointerEvents="none" style={styles.heroScrim} />
+          <View style={styles.heroOverlay}>
+            <Text style={styles.heroHeadline}>
+              {(() => {
+                const dc = computeDayCountIso(profile?.start_date, profile?.end_date);
+                return dc ? `${destName} · ${dc} ngày` : destName;
+              })()}
+            </Text>
+            <Text style={styles.heroDates}>
+              {(() => {
+                const s = formatHeroDateVi(profile?.start_date);
+                const e = formatHeroDateVi(profile?.end_date);
+                if (s && e) return s === e ? s : `${s} – ${e}`;
+                return `${formatDate(profile?.start_date)} – ${formatDate(profile?.end_date)}`;
+              })()}
+            </Text>
           </View>
         </View>
 
-        <View style={styles.statGrid}>
-          <View style={styles.statCard}>
-            <View style={styles.statTop}>
-              <IconBadge Icon={Wallet} size="sm" tone="green" />
-              <Text style={styles.statLabel}>Dự trù</Text>
-            </View>
-            <Text numberOfLines={1} style={styles.statValue}>
-              {budgetTotal == null ? "Chưa rõ" : `${Math.round(budgetTotal / 1000).toLocaleString("vi-VN")}k đ`}
-            </Text>
-          </View>
-          <View style={styles.statCard}>
-            <View style={styles.statTop}>
-              <IconBadge Icon={Gauge} size="sm" tone="lime" />
-              <Text style={styles.statLabel}>Nhịp đi</Text>
-            </View>
-            <Text numberOfLines={1} style={styles.statValue}>
-              {effectivePace ? paceLabels[effectivePace] : "Chưa rõ"}
-            </Text>
-          </View>
-          <View style={styles.statCard}>
-            <View style={styles.statTop}>
-              <IconBadge Icon={BedDouble} size="sm" tone="clay" />
-              <Text style={styles.statLabel}>Nơi ở</Text>
-            </View>
-            <Text numberOfLines={1} style={styles.statValue}>
-              {profile?.lodging?.mode === "selected"
-                ? "Đã chọn nơi ở"
-                : profile?.lodging?.mode === "auto"
-                  ? "Theo gợi ý"
-                  : profile?.lodging?.mode === "none"
-                    ? "Không cần đặt"
-                    : "Chưa rõ"}
-            </Text>
-          </View>
-          <View style={styles.statCard}>
-            <View style={styles.statTop}>
-              <IconBadge Icon={Heart} size="sm" tone="sky" />
-              <Text style={styles.statLabel}>Quan tâm</Text>
-            </View>
-            <Text numberOfLines={1} style={styles.statValue}>
-              {profile?.interests?.length ? `${profile.interests.length} chủ đề` : "Chưa chọn"}
-            </Text>
-          </View>
+        <View style={ready ? styles.readyNotice : styles.pendingNotice}>
+          <MaterialIcons
+            color={ready ? tokens.color.verifiedGreen : tokens.color.cautionAmber}
+            name={ready ? "check-circle" : "help"}
+            size={20}
+          />
+          <Text style={[styles.noticeText, !ready && styles.pendingNoticeText]}>{notice}</Text>
         </View>
 
         <View style={styles.rows}>
-          <ProfileRow Icon={Users} label="Người đi" value={travelers} />
-          <ProfileRow Icon={Wallet} label="Ngân sách" value={budgetTotal == null ? UNVERIFIED : `${budgetTotal.toLocaleString("vi-VN")} VND`} />
-          <ProfileRow Icon={Gauge} label="Nhịp độ" value={effectivePace ? paceLabels[effectivePace] + paceSource : UNVERIFIED} />
-          <ProfileRow Icon={CarFront} label="Phương tiện" value={transport} />
+          <ProfileRow iconName="group" label="Người đi" value={travelers} />
+          <ProfileRow iconName="payments" label="Ngân sách" value={budgetTotal == null ? UNVERIFIED : `${budgetTotal.toLocaleString("vi-VN")} VND`} />
+          <ProfileRow iconName="speed" label="Nhịp độ" value={effectivePace ? paceLabels[effectivePace] + paceSource : UNVERIFIED} />
+          <ProfileRow iconName="directions-car" label="Phương tiện" value={transport} />
           {routeModes.length > 0 ? (
             <ProfileRow
-              Icon={CarFront}
+              iconName="route"
               label="Cách tính tuyến di chuyển"
               value={routeModes.map((mode) => (mode === "foot-walking" ? "Tuyến đi bộ" : "Tuyến đường bộ cho xe")).join(", ")}
             />
           ) : null}
           {profile?.lodging ? (
             <ProfileRow
-              Icon={MapPin}
+              iconName="hotel"
               label="Chỗ nghỉ"
               value={
                 profile.lodging.mode === "none"
@@ -282,62 +286,62 @@ export function TripProfileSummaryScreen({ navigation }: Props) {
           ) : null}
           {profile?.lodging && profile.lodging.mode !== "none" ? (
             <ProfileRow
-              Icon={MapPin}
+              iconName="luggage"
               label="Gửi hành lý hoặc nhận phòng trước khi tham quan"
               value={profile.lodging.drop_off_or_checkin_before_sightseeing ? "Có" : "Không"}
             />
           ) : null}
           {profile?.budget_vnd?.includes?.length ? (
             <ProfileRow
-              Icon={Wallet}
+              iconName="receipt-long"
               label="Ngân sách bao gồm"
               value={profile.budget_vnd.includes.map((key) => categories[key]).join(", ")}
             />
           ) : null}
           {profile?.travelers?.child_heights_cm?.length ? (
             <ProfileRow
-              Icon={Users}
+              iconName="height"
               label="Chiều cao trẻ em"
               value={profile.travelers.child_heights_cm.map((height) => (height == null ? UNVERIFIED : `${height} cm`)).join(", ")}
             />
           ) : null}
           {profile?.travelers?.mobility_notes ? (
-            <ProfileRow Icon={Users} label="Lưu ý di chuyển" value={profile.travelers.mobility_notes} />
+            <ProfileRow iconName="accessible" label="Lưu ý di chuyển" value={profile.travelers.mobility_notes} />
           ) : null}
           {profile?.language ? (
-            <ProfileRow Icon={MessageCircleQuestion} label="Ngôn ngữ" value={profile.language === "en" ? "Tiếng Anh" : "Tiếng Việt"} />
+            <ProfileRow iconName="translate" label="Ngôn ngữ" value={profile.language === "en" ? "Tiếng Anh" : "Tiếng Việt"} />
           ) : null}
-          {preferredPois?.length ? <ProfileRow Icon={MapPin} label="Địa điểm ưu tiên" value={preferredPois.join(", ")} /> : null}
+          {preferredPois?.length ? <ProfileRow iconName="place" label="Địa điểm ưu tiên" value={preferredPois.join(", ")} /> : null}
           <ProfileRow
-            Icon={Heart}
+            iconName="favorite"
             label="Sở thích"
             value={profile?.interests?.length ? profile.interests.map((item) => interestLabels[item] ?? item).join(", ") : "Chưa cung cấp"}
           />
           <ProfileRow
-            Icon={ListChecks}
+            iconName="checklist"
             label="Ràng buộc"
             value={profile?.hard_constraints?.length ? profile.hard_constraints.join(" · ") : "Chưa có ràng buộc"}
           />
           {context?.max_activity_minutes_per_day != null ? (
-            <ProfileRow Icon={Gauge} label="Thời lượng hoạt động tối đa mỗi ngày" value={`${context.max_activity_minutes_per_day} phút`} />
+            <ProfileRow iconName="schedule" label="Thời lượng hoạt động tối đa mỗi ngày" value={`${context.max_activity_minutes_per_day} phút`} />
           ) : null}
           {context?.max_walking_distance_m_per_day != null ? (
             <ProfileRow
-              Icon={CarFront}
+              iconName="directions-walk"
               label="Giới hạn đi bộ theo nhịp độ mỗi ngày"
               value={`${context.max_walking_distance_m_per_day.toLocaleString("vi-VN")} m`}
             />
           ) : null}
           {context?.remembered_walking_limit_m_per_day != null ? (
             <ProfileRow
-              Icon={CarFront}
+              iconName="directions-walk"
               label="Giới hạn đi bộ từ sở thích đã lưu"
               value={`${context.remembered_walking_limit_m_per_day.toLocaleString("vi-VN")} m mỗi ngày`}
             />
           ) : null}
           {context ? (
             <ProfileRow
-              Icon={ListChecks}
+              iconName="psychology"
               label="Cá nhân hóa lịch trình"
               value={[
                 `${context.applied_memory_count ?? 0} sở thích đã áp dụng`,
@@ -355,11 +359,6 @@ export function TripProfileSummaryScreen({ navigation }: Props) {
           <TripPlanningMemoryPanel {...memoryPanel} mode="applied" tripPaceLabel={effectivePace ? paceLabels[effectivePace] : undefined} />
         ) : null}
 
-        <View style={ready ? styles.readyNotice : styles.pendingNotice}>
-          {ready ? <CheckCircle2 color={tokens.color.greenDark} size={20} /> : <CircleAlert color={tokens.color.clayDark} size={20} />}
-          <Text style={[styles.noticeText, !ready && styles.pendingNoticeText]}>{notice}</Text>
-        </View>
-
         <View style={styles.action}>
           {draft.itinerary ? (
             <AppButton icon={CalendarDays} label="Xem lịch trình" onPress={() => navigation.navigate("ItineraryResult")} variant="soft" />
@@ -369,25 +368,41 @@ export function TripProfileSummaryScreen({ navigation }: Props) {
           ) : null}
           <AppButton
             disabled={cannotPlan}
-            icon={Sparkles}
+            icon={AutoAwesomeIcon}
             label={planning ? "Đang tạo lịch trình…" : "Tạo lịch trình với AI"}
             onPress={startPlanning}
-            variant="lime"
+            variant="primary"
           />
           {trip?.status === "clarifying" ? (
             <AppButton icon={MessageCircleQuestion} label="Trả lời câu hỏi của AI" onPress={() => navigation.navigate("TripSuggestions")} variant="soft" />
           ) : null}
-          <AppButton icon={Pencil} label="Chỉnh sửa thông tin" onPress={() => navigation.navigate("TripBasic")} variant="outline" />
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => navigation.navigate("TripBasic")}
+            style={styles.editTextBtn}
+          >
+            <Text style={styles.editTextBtnLabel}>Chỉnh sửa thông tin</Text>
+          </Pressable>
         </View>
       </View>
     </AppScreen>
   );
 }
 
-function ProfileRow({ Icon, label, value }: { Icon: LucideIcon; label: string; value: string }) {
+function ProfileRow({
+  iconName,
+  label,
+  value
+}: {
+  iconName: ComponentProps<typeof MaterialIcons>["name"];
+  label: string;
+  value: string;
+}) {
   return (
     <View style={styles.row}>
-      <Icon color={tokens.color.green} size={18} />
+      <View style={styles.rowIconTile}>
+        <MaterialIcons color={tokens.color.roamBlue} name={iconName} size={18} />
+      </View>
       <View style={styles.rowCopy}>
         <Text style={styles.rowLabel}>{label}</Text>
         <Text style={[styles.rowValue, value === UNVERIFIED && styles.rowUnverified]}>{value}</Text>

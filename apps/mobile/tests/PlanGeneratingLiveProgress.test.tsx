@@ -581,7 +581,8 @@ describe("PlanGeneratingScreen live polling progress", () => {
       </AuthProvider>
     );
 
-    expect(screen.getByText("AI đang xây dựng chuyến đi Nha Trang cho bạn")).toBeTruthy();
+    expect(screen.getByText("Nha Trang")).toBeTruthy();
+    expect(screen.getByText("Đang lập kế hoạch")).toBeTruthy();
     expect(screen.getByText(/Mẹo hữu ích khi khám phá Nha Trang/)).toBeTruthy();
     await waitFor(() => expect(api.startItineraryRun).toHaveBeenCalledTimes(1));
   });

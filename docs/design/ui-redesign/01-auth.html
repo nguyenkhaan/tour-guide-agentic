@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tài khoản · Lang Thang</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..600,0..1,0&display=block" rel="stylesheet">
+<link rel="stylesheet" href="assets/ds.css">
+<style>
+  .auth-hero { height: 360px; margin-top: -36px; }
+  .auth-hero .brand { position: absolute; left: 24px; right: 24px; bottom: 48px; color: #fff; }
+  .auth-hero .mark { width: 48px; height: 48px; border-radius: 16px; background: rgba(255,255,255,.2); border: 1px solid rgba(255,255,255,.3); display: grid; place-items: center; backdrop-filter: blur(8px); margin-bottom: 16px; }
+  .auth-hero .mark svg { width: 24px; height: 24px; }
+  .auth-hero .loc { position: absolute; top: 52px; right: 20px; }
+  .auth-sheet { background: #fff; border-radius: 32px 32px 0 0; margin-top: -28px; position: relative; padding: 28px 24px 40px; flex: 1; display: flex; flex-direction: column; gap: 16px; }
+  .auth-small-hero { height: 220px; margin-top: -36px; }
+  /* onboarding */
+  .ob-splash { position: absolute; inset: 0; }
+  .ob-splash .scrim { background: linear-gradient(to bottom, rgba(15,23,42,.35) 0%, rgba(15,23,42,.15) 30%, rgba(15,23,42,.55) 55%, rgba(15,23,42,.92) 100%); }
+  .ob-splash .content { position: absolute; left: 24px; right: 24px; bottom: 44px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; color: #fff; }
+  .ob-mark { width: 64px; height: 64px; border-radius: 50%; background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.3); display: grid; place-items: center; backdrop-filter: blur(8px); }
+  .ob-mark svg { width: 28px; height: 28px; }
+  .ob-kicker { width: 40px; height: 3px; border-radius: 9999px; background: var(--blue-light); }
+  .ob-big { font-size: 44px; line-height: 48px; font-weight: 800; letter-spacing: -1.2px; text-transform: uppercase; margin: 0; }
+  .ob-big em { font-style: normal; color: var(--blue-light); display: block; }
+  .ob-tag { font-size: 15px; letter-spacing: 3px; text-transform: uppercase; font-weight: 500; color:#fff; }
+  .dots { display: flex; gap: 6px; justify-content: center; }
+  .dots i { width: 8px; height: 8px; border-radius: 9999px; background: rgba(148,163,184,.55); }
+  .dots i.on { width: 28px; background: var(--blue); }
+  .dots.light i { background: rgba(255,255,255,.4); } .dots.light i.on { background: #fff; }
+  .ob-page { padding: 8px 24px 0; display: flex; flex-direction: column; gap: 20px; flex: 1; }
+  .ob-title { font-size: 36px; line-height: 44px; font-weight: 800; letter-spacing: -0.9px; text-transform: uppercase; color: var(--blue); margin: 0; text-align: center; }
+  .ob-title span { color: var(--ink); display: block; }
+  .ob-art { height: 236px; border-radius: 32px; box-shadow: var(--sh-hero); }
+  .ob-art .chip-float { position: absolute; left: 14px; bottom: 14px; }
+  .ob-feat { background: #fff; border-radius: 24px; padding: 16px; display: flex; gap: 14px; align-items: flex-start; box-shadow: var(--sh-card); }
+  .ob-feat .t-over { color: var(--ink-soft); font-size: 13px; letter-spacing: .4px; }
+  .ob-feat p { margin: 4px 0 0; font-size: 13.5px; line-height: 20px; color: var(--slate); }
+  .ob-skip { position: absolute; top: 44px; right: 16px; z-index: 6; }
+</style>
+</head>
+<body>
+<main class="board">
+  <div class="board-head">
+    <h1>Tài khoản</h1>
+    <p>Đăng nhập, đăng ký và khôi phục mật khẩu bằng OTP qua email (D-28). Luồng, thông báo lỗi và kiểm tra dữ liệu giữ nguyên như <code>AuthScreen</code> và <code>PasswordResetScreen</code>; chỉ đổi bố cục: ảnh Đà Lạt ở trên, form nằm trong một tấm trắng ở nửa dưới, trong vùng ngón cái.</p>
+  </div>
+
+  <section class="flow">
+    <h2>Onboarding (mới, theo Figma)</h2>
+    <p class="flow-desc">Bổ sung theo yêu cầu: một màn Splash ảnh toàn màn hình và ba trang giới thiệu, theo bố cục của kit Figma ("Roamster Splash" và "Onboarding Modern Theme"): tiêu đề in hoa đậm, ảnh lớn bo 32px, hai thẻ tính năng và một nút xanh lớn. Nội dung nói đúng những gì app thật sự làm. Đây là màn hình mới: khi triển khai cần thêm route <code>Welcome</code> làm màn đầu của <code>AuthNavigator</code>. Màn này chỉ hiện khi chưa đăng nhập, không gọi API và không lưu gì.</p>
+    <div class="frames">
+
+      <figure class="shot">
+        <div class="shot-cap"><span class="code">OB-01</span><span class="name">Splash · Chào mừng</span></div>
+        <div class="phone dark-status">
+          <div class="ph ob-splash"><img src="../../../apps/mobile/assets/auth/xuan-huong-reset.jpg" alt=""><div class="scrim"></div></div>
+          <div class="screen"><div class="ob-splash" style="background:none">
+            <div class="content">
+              <div class="ob-mark"><i data-lucide="compass"></i></div>
+              <span class="ob-kicker"></span>
+              <span style="font-size:16px;font-weight:500;color:#fff">Đà Lạt · Nha Trang</span>
+              <h3 class="ob-big">Đi đâu cũng<em>có người dẫn</em></h3>
+              <span class="ob-tag">Lang Thang</span>
+              <div class="dots light mt8"><i class="on"></i><i></i><i></i><i></i></div>
+              <button class="btn btn-primary btn-block mt8" style="height:60px;font-size:17px;letter-spacing:1px;text-transform:uppercase">Bắt đầu<i data-lucide="arrow-right"></i></button>
+              <span style="font-size:14px;color:#fff">Đã có tài khoản? <a href="#" style="color:#fff;font-weight:700">Đăng nhập</a></span>
+            </div>
+          </div></div>
+        </div>
+        <div class="notes"><span class="tag">Từ Figma</span><ul><li>Ảnh tràn màn, chữ in hoa rất đậm, dòng thứ hai màu xanh sáng, chấm phân trang, nút lớn và link "Đã có tài khoản?".</li></ul><span class="tag">Luồng</span><ul><li>"Bắt đầu" → OB-02. "Đăng nhập" → AUTH-01. Ảnh: Hồ Xuân Hương, đã có trong <code>assets/auth</code>.</li></ul></div>
+      </figure>
+
+      <figure class="shot">
+        <div class="shot-cap"><span class="code">OB-02</span><span class="name">Giới thiệu 1 · Lịch trình đã kiểm</span></div>
+        <div class="phone">
+          <a class="btn btn-text ob-skip" href="#">Bỏ qua</a>
+          <div class="ob-page">
+            <div class="mt24"></div>
+            <h3 class="ob-title">Lịch trình<span>đã được kiểm</span></h3>
+            <p class="t-body center" style="color:var(--slate)">Bạn nói nhu cầu, AI xếp lịch trình rồi chạy validator và ba người kiểm tra.</p>
+            <div class="ph ob-art"><img src="https://homepage.momocdn.net/blogscontents/momo-upload-api-220815163232-637961779527631639.jpeg" alt=""><div class="scrim"></div><span class="pill white chip-float"><i data-lucide="map-pin"></i>Hồ Tuyền Lâm · Đà Lạt</span></div>
+            <div class="ob-feat"><span class="itile"><i data-lucide="shield-check"></i></span><div><span class="t-over">Ba người kiểm tra</span><p>Ngân sách, trải nghiệm địa phương và an toàn được rà trước khi bạn lưu.</p></div></div>
+            <div class="ob-feat"><span class="itile warn"><i data-lucide="badge-help"></i></span><div><span class="t-over">Không đoán số liệu</span><p>Giá và giờ mở cửa có nguồn. Thiếu dữ liệu thì ghi rõ "Chưa xác minh".</p></div></div>
+          </div>
+          <div class="dock" style="position:relative;background:none"><div class="dots"><i></i><i class="on"></i><i></i><i></i></div><button class="btn btn-primary btn-block">Tiếp tục<i data-lucide="arrow-right"></i></button></div>
+        </div>
+        <div class="notes"><span class="tag">Từ Figma</span><ul><li>Bố cục "Onboarding Modern Theme": tiêu đề in hoa xanh, ảnh bo 32px có bóng, hai thẻ có ô icon, CTA ở đáy.</li></ul><span class="tag">Điều chỉnh</span><ul><li>Tiêu đề hai màu (xanh + mực) thay vì chữ tô gradient; nội dung lấy từ năng lực thật (UC-02, UC-06).</li></ul></div>
+      </figure>
+
+      <figure class="shot">
+        <div class="shot-cap"><span class="code">OB-03</span><span class="name">Giới thiệu 2 · Thuyết minh có nguồn</span></div>
+        <div class="phone">
+          <a class="btn btn-text ob-skip" href="#">Bỏ qua</a>
+          <div class="ob-page">
+            <div class="mt24"></div>
+            <h3 class="ob-title">Hỏi gì cũng<span>có nguồn</span></h3>
+            <p class="t-body center" style="color:var(--slate)">Đứng trước một địa điểm, hỏi bằng giọng nói và nghe thuyết minh tiếng Việt hoặc tiếng Anh.</p>
+            <div class="ph ob-art"><img src="https://ik.imagekit.io/tvlk/blog/2022/07/thap-ba-Ponagar-1.jpg?tr=dpr-2" alt=""><div class="scrim"></div><span class="pill white chip-float"><i data-lucide="map-pin"></i>Tháp Bà Ponagar · Nha Trang</span></div>
+            <div class="ob-feat"><span class="itile"><i data-lucide="mic"></i></span><div><span class="t-over">Hỏi bằng giọng nói</span><p>Nói câu hỏi, xem lại bản nháp rồi mới gửi.</p></div></div>
+            <div class="ob-feat"><span class="itile lagoon"><i data-lucide="book-open-text"></i></span><div><span class="t-over">Trích dẫn rõ ràng</span><p>Mỗi câu trả lời kèm nguồn. Kho chưa có thông tin thì trợ lý nói thẳng.</p></div></div>
+          </div>
+          <div class="dock" style="position:relative;background:none"><div class="dots"><i></i><i></i><i class="on"></i><i></i></div><button class="btn btn-primary btn-block">Tiếp tục<i data-lucide="arrow-right"></i></button></div>
+        </div>
+        <div class="notes"><span class="tag">Luồng</span><ul><li>Vuốt ngang giữa các trang; "Bỏ qua" → OB-04.</li><li>Nội dung tương ứng UC-03 (thuyết minh/RAG) và STT/TTS đã có.</li></ul></div>
+      </figure>
+
+      <figure class="shot">
+        <div class="shot-cap"><span class="code">OB-04</span><span class="name">Giới thiệu 3 · Sự cố & bắt đầu</span></div>
+        <div class="phone">
+          <div class="ob-page">
+            <div class="mt24"></div>
+            <h3 class="ob-title">Gặp sự cố?<span>Có phương án</span></h3>
+            <p class="t-body center" style="color:var(--slate)">Mưa lớn, địa điểm đóng cửa hay bị trễ giờ, trợ lý đưa ra 1 đến 3 phương án thay thế.</p>
+            <div class="ph ob-art" style="height:200px"><img src="https://statics.vinpearl.com/ho-than-tho-1_1689426743.jpg" alt=""><div class="scrim"></div><span class="pill white chip-float"><i data-lucide="cloud-rain"></i>Mưa chiều · Đà Lạt</span></div>
+            <div class="ob-feat"><span class="itile ok"><i data-lucide="hand"></i></span><div><span class="t-over">Bạn quyết định</span><p>Lịch trình chỉ thay đổi sau khi bạn chọn phương án. Điểm đã đi được giữ nguyên.</p></div></div>
+          </div>
+          <div class="dock" style="position:relative;background:none"><div class="dots"><i></i><i></i><i></i><i class="on"></i></div><button class="btn btn-primary btn-block">Tạo tài khoản<i data-lucide="arrow-right"></i></button><button class="btn btn-outline btn-block">Tôi đã có tài khoản</button></div>
+        </div>
+        <div class="notes"><span class="tag">Luồng</span><ul><li>"Tạo tài khoản" → AUTH-02, "Tôi đã có tài khoản" → AUTH-01.</li><li>Nội dung tương ứng UC-04 (sự cố/resume).</li></ul></div>
+      </figure>
+    </div>
+  </section>
+
+  <section class="flow">
+    <h2>Đăng nhập & đăng ký</h2>
+    <p class="flow-desc">Ảnh điểm đến thật (Langbiang, Hồ Tuyền Lâm) chiếm phần trên; form trắng bo 32px trượt lên che mép ảnh như bottom sheet của kit. Một nút xanh duy nhất. Lỗi hiện ngay dưới ô nhập, lỗi máy chủ hiện thành banner trên form.</p>
+    <div class="frames">
+
+      <figure class="shot">
+        <div class="shot-cap"><span class="code">AUTH-01</span><span class="name">Đăng nhập</span></div>
+        <div class="phone dark-status">
+          <div class="ph auth-hero"><img src="../../../apps/mobile/assets/auth/langbiang-login.jpg" alt=""><div class="scrim top"></div>
+            <span class="pill glassy loc"><i data-lucide="map-pin"></i>Langbiang · Đà Lạt</span>
+            <div class="brand"><div class="mark"><i data-lucide="compass"></i></div><p class="t-display c-white">Lang Thang</p><p class="t-supp" style="color:#fff">Trợ lý du lịch có nguồn kiểm chứng</p></div>
+          </div>
+          <div class="auth-sheet">
+            <div><p class="t-headline">Chào mừng trở lại</p><p class="t-supp mt4">Đăng nhập để xem chuyến đi của bạn.</p></div>
+            <div class="field"><label>Email</label><div class="input"><i data-lucide="mail"></i><span>an.nguyen@gmail.com</span></div></div>
+            <div class="field"><label>Mật khẩu</label><div class="input focus"><i data-lucide="lock-keyhole"></i><span class="grow">••••••••••</span><i data-lucide="eye"></i></div></div>
+            <div class="row between"><span></span><a class="link" href="#">Quên mật khẩu?</a></div>
+            <button class="btn btn-primary btn-block">Đăng nhập</button>
+            <p class="t-supp center mt8">Chưa có tài khoản? <a class="link" href="#">Đăng ký</a></p>
+          </div>
+        </div>
+        <div class="notes"><span class="tag">Giữ nguyên</span><ul><li>Email + mật khẩu ≥8 ký tự, validate phía client như cũ.</li><li>Link "Quên mật khẩu?" → PasswordReset, "Đăng ký" → Register.</li></ul><span class="tag">Cải tiến UX</span><ul><li>Form ở nửa dưới (vùng ngón cái); nút xem mật khẩu.</li><li>Tiêu đề nói rõ mục đích thay cho slogan "bắt đầu từ đây".</li></ul></div>
+      </figure>
+
+      <figure class="shot">
+        <div class="shot-cap"><span class="code">AUTH-01b</span><span class="name">Đăng nhập · thông báo & lỗi</span></div>
+        <div class="phone dark-status">
+          <div class="ph auth-hero" style="height:300px"><img src="../../../apps/mobile/assets/auth/langbiang-login.jpg" alt=""><div class="scrim top"></div>
+            <div class="brand"><p class="t-display c-white">Lang Thang</p></div>
+          </div>
+          <div class="auth-sheet">
+            <div class="banner ok"><i data-lucide="circle-check"></i><div>Đăng ký thành công. Hãy đăng nhập để tiếp tục.</div></div>
+            <div class="banner bad"><i data-lucide="circle-alert"></i><div><b>Chưa đăng nhập được</b>Email hoặc mật khẩu không đúng.</div></div>
+            <div class="field"><label>Email</label><div class="input err"><i data-lucide="mail"></i><span>an.nguyen@gmail</span></div><span class="error"><i data-lucide="circle-alert"></i>Nhập email hợp lệ.</span></div>
+            <div class="field"><label>Mật khẩu</label><div class="input"><i data-lucide="lock-keyhole"></i><span class="grow">••••••••••</span><i data-lucide="eye"></i></div></div>
+            <button class="btn btn-primary btn-block"><span class="spinner"></span>Đang đăng nhập…</button>
+          </div>
+        </div>
+        <div class="notes"><span class="tag">Trạng thái phủ</span><ul><li>Banner xanh lá sau khi đăng ký / đổi mật khẩu thành công.</li><li>Banner đỏ cho lỗi 401, 5xx, mạng (giữ nguyên câu chữ từ <code>AuthScreen</code>).</li><li>Lỗi từng ô hiện ngay dưới ô; nút giữ nhãn + spinner khi gửi.</li></ul></div>
+      </figure>
+
+      <figure class="shot">
+        <div class="shot-cap"><span class="code">AUTH-02</span><span class="name">Đăng ký</span></div>
+        <div class="phone dark-status">
+          <div class="ph auth-small-hero"><img src="../../../apps/mobile/assets/auth/tuyen-lam-register.jpg" alt=""><div class="scrim top"></div>
+            <div class="row" style="position:absolute;top:44px;left:12px"><span class="icon-btn glass"><span><i data-lucide="chevron-left"></i></span></span></div>
+          </div>
+          <div class="auth-sheet">
+            <div><p class="t-headline">Tạo tài khoản</p><p class="t-supp mt4">Lưu chuyến đi và sở thích của bạn.</p></div>
+            <div class="field"><label>Họ và tên</label><div class="input"><i data-lucide="user-round"></i><span>Nguyễn Minh An</span></div></div>
+            <div class="field"><label>Email</label><div class="input"><i data-lucide="mail"></i><span>an.nguyen@gmail.com</span></div></div>
+            <div class="field"><label>Mật khẩu</label><div class="input"><i data-lucide="lock-keyhole"></i><span class="grow">••••••••••</span><i data-lucide="eye"></i></div><span class="help">Ít nhất 8 ký tự</span></div>
+            <div class="field"><label>Xác nhận mật khẩu</label><div class="input err"><i data-lucide="lock-keyhole"></i><span class="grow">•••••••</span></div><span class="error"><i data-lucide="circle-alert"></i>Mật khẩu xác nhận chưa khớp.</span></div>
+            <div class="opt on" style="background:none;border:0;padding:4px 0;color:var(--ink-soft);font-weight:500;font-size:13.5px"><span class="check" style="margin:0;background:var(--blue);border-color:var(--blue)"><i data-lucide="check"></i></span><span>Tôi đồng ý với <a class="link" href="#" style="font-size:13.5px">Điều khoản</a> và <a class="link" href="#" style="font-size:13.5px">Chính sách riêng tư</a></span></div>
+            <button class="btn btn-primary btn-block">Đăng ký</button>
+            <p class="t-supp center">Đã có tài khoản? <a class="link" href="#">Đăng nhập</a></p>
+          </div>
+        </div>
+        <div class="notes"><span class="tag">Giữ nguyên</span><ul><li>4 trường, đồng ý điều khoản bắt buộc ("Bạn cần đồng ý điều khoản để tạo tài khoản.").</li><li>Lỗi 409 "Email này đã được đăng ký…" hiện bằng banner như AUTH-01b.</li></ul><span class="tag">Cải tiến UX</span><ul><li>Gợi ý độ dài mật khẩu luôn hiện trước khi gõ sai.</li></ul></div>
+      </figure>
+    </div>
+  </section>
+
+  <section class="flow">
+    <h2>Khôi phục mật khẩu (3 bước)</h2>
+    <p class="flow-desc">Ba bước <code>requestPasswordReset → verifyPasswordReset → confirmPasswordReset</code> giữ nguyên. Thanh 3 đoạn cho biết đang ở bước nào; nút quay lại luôn ở góc trái và tôn trọng phím Back của Android.</p>
+    <div class="frames">
+      <figure class="shot">
+        <div class="shot-cap"><span class="code">AUTH-03</span><span class="name">Bước 1 · Nhập email</span></div>
+        <div class="phone">
+          <div class="topbar"><span class="icon-btn"><span><i data-lucide="chevron-left"></i></span></span><span class="ttl">Khôi phục tài khoản</span><span></span></div>
+          <div class="pad col g20 mt8">
+            <div><div class="stepper"><i class="on"></i><i></i><i></i></div><div class="steplabel"><span class="t-cap c-blue" style="font-weight:700">Email</span><span class="t-cap">Mã xác minh</span><span class="t-cap">Mật khẩu mới</span></div></div>
+            <div class="itile lg"><i data-lucide="mail"></i></div>
+            <div><p class="t-headline">Quên mật khẩu?</p><p class="t-body mt8" style="color:var(--slate)">Nhập email đã đăng ký để nhận mã xác minh.</p></div>
+            <div class="field"><label>Email</label><div class="input focus"><i data-lucide="mail"></i><span>an.nguyen@gmail.com</span></div></div>
+          </div>
+          <div class="dock"><button class="btn btn-primary btn-block">Gửi mã xác minh</button><button class="btn btn-text">Quay lại đăng nhập</button></div>
+        </div>
+        <div class="notes"><span class="tag">Trạng thái</span><ul><li>"Nhập email hợp lệ." dưới ô; "Không thể gửi mã lúc này…" bằng banner đỏ.</li></ul></div>
+      </figure>
+
+      <figure class="shot">
+        <div class="shot-cap"><span class="code">AUTH-04</span><span class="name">Bước 2 · Mã OTP</span></div>
+        <div class="phone">
+          <div class="topbar"><span class="icon-btn"><span><i data-lucide="chevron-left"></i></span></span><span class="ttl">Khôi phục tài khoản</span><span></span></div>
+          <div class="pad col g20 mt8">
+            <div><div class="stepper"><i class="done"></i><i class="on"></i><i></i></div><div class="steplabel"><span class="t-cap">Email</span><span class="t-cap c-blue" style="font-weight:700">Mã xác minh</span><span class="t-cap">Mật khẩu mới</span></div></div>
+            <div><p class="t-headline">Xác minh email</p><p class="t-body mt8" style="color:var(--slate)">Nếu <b>an.nguyen@gmail.com</b> đã được đăng ký, bạn sẽ nhận được mã gồm 6 chữ số. Kiểm tra cả thư rác.</p></div>
+            <div class="otp"><span>4</span><span>8</span><span>2</span><span>0</span><span class="on"></span><span></span></div>
+            <div class="row between"><span class="t-supp">Chưa nhận được? <a class="link" href="#">Gửi lại mã</a></span><a class="link" href="#">Thay đổi email</a></div>
+            <div class="banner bad"><i data-lucide="circle-alert"></i><div>Mã không đúng hoặc đã hết hạn. Hãy thử lại hoặc gửi mã mới.</div></div>
+          </div>
+          <div class="dock"><button class="btn btn-primary btn-block is-disabled">Xác minh</button><p class="hint">Nhập đầy đủ 6 chữ số để tiếp tục</p></div>
+        </div>
+        <div class="notes"><span class="tag">Cải tiến UX</span><ul><li>6 ô OTP riêng, tự nhảy ô; nút bị tắt kèm lý do thay vì báo lỗi sau khi bấm.</li><li>Email hiển thị đậm để người dùng biết đang xác minh địa chỉ nào.</li></ul></div>
+      </figure>
+
+      <figure class="shot">
+        <div class="shot-cap"><span class="code">AUTH-05</span><span class="name">Bước 3 · Mật khẩu mới</span></div>
+        <div class="phone">
+          <div class="topbar"><span class="icon-btn"><span><i data-lucide="chevron-left"></i></span></span><span class="ttl">Khôi phục tài khoản</span><span></span></div>
+          <div class="pad col g20 mt8">
+            <div><div class="stepper"><i class="done"></i><i class="done"></i><i class="on"></i></div><div class="steplabel"><span class="t-cap">Email</span><span class="t-cap">Mã xác minh</span><span class="t-cap c-blue" style="font-weight:700">Mật khẩu mới</span></div></div>
+            <div><p class="t-headline">Đặt mật khẩu mới</p><p class="t-body mt8" style="color:var(--slate)">Tạo mật khẩu ít nhất 8 ký tự để bảo vệ tài khoản.</p></div>
+            <div class="field"><label>Mật khẩu mới</label><div class="input"><i data-lucide="lock-keyhole"></i><span class="grow">•••••••••••</span><i data-lucide="eye"></i></div><span class="help">Từ 8 đến 256 ký tự</span></div>
+            <div class="field"><label>Xác nhận mật khẩu</label><div class="input focus"><i data-lucide="lock-keyhole"></i><span class="grow">•••••••••••</span></div></div>
+            <div class="banner mist"><i data-lucide="info"></i><div>Phiên xác minh có thời hạn. Nếu hết hạn, bạn sẽ được đưa về bước nhập mã.</div></div>
+          </div>
+          <div class="dock"><button class="btn btn-primary btn-block">Đổi mật khẩu</button><button class="btn btn-text">Quay lại nhập mã</button></div>
+        </div>
+        <div class="notes"><span class="tag">Giữ nguyên</span><ul><li>Thành công → về Đăng nhập với banner "Đổi mật khẩu thành công…" (AUTH-01b).</li><li>"Phiên xác minh đã hết hạn. Hãy nhập mã mới." đưa về bước 2.</li></ul></div>
+      </figure>
+    </div>
+  </section>
+</main>
+<script src="assets/board.js"></script>
+</body>
+</html>

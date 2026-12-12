@@ -22,6 +22,7 @@ function mountRenderer(html: string) {
   const markers: Array<{ options: { icon: { className: string } }; handlers: Record<string, Handler> }> = [];
   const circles: Array<{ center: unknown; options: unknown; popup?: string }> = [];
   const polygons: Array<{ points: unknown; options: unknown; popup?: string }> = [];
+  const lines: unknown[] = [];
   const layer = () => ({ addTo: jest.fn().mockReturnThis(), clearLayers: jest.fn(), on: jest.fn() });
   const tileLayer = { ...layer(), redraw: jest.fn(), on: jest.fn((event: string, handler: Handler) => { tileHandlers[event] = handler; }) };
   const map = {
@@ -32,7 +33,7 @@ function mountRenderer(html: string) {
   };
   const L = {
     map: () => map, tileLayer: () => tileLayer, layerGroup: layer,
-    latLngBounds: jest.fn(), polyline: layer, divIcon: (options: unknown) => options,
+    latLngBounds: jest.fn(), polyline: (points: unknown) => { lines.push(points); return layer(); }, divIcon: (options: unknown) => options,
     circle: (center: unknown, options: unknown) => {
       const entry: { center: unknown; options: unknown; popup?: string } = { center, options };
       circles.push(entry);
@@ -54,10 +55,27 @@ function mountRenderer(html: string) {
   const window = { addEventListener: jest.fn(), ReactNativeWebView: { postMessage }, __mapBridge: undefined as unknown as (command: unknown) => void };
   const script = html.slice(html.lastIndexOf("<script>") + "<script>".length, html.lastIndexOf("</script>"));
   new Function("L", "document", "window", script)(L, document, window);
-  return { document, tileHandlers, tileLayer, markers, circles, polygons, window, map, postMessage };
+  return { document, tileHandlers, tileLayer, markers, circles, polygons, lines, window, map, postMessage };
 }
 
 describe("Keyless Leaflet map", () => {
+  it("uses Voyager with attribution when a public CARTO key is configured", () => {
+    const html = buildOsmMapHtml(model(), null, "standard", "synthetic-public-key");
+    expect(html).toContain("basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=synthetic-public-key");
+    expect(html).toContain("https://carto.com/attribution/");
+    expect(html).toContain("OpenStreetMap contributors");
+    expect(html).toContain("https://tile.openstreetmap.org/{z}/{x}/{y}.png");
+    expect(buildOsmMapHtml(model(), null, "satellite", "synthetic-public-key")).toContain("World_Imagery");
+  });
+
+  it("draws verified road geometry over Voyager and omits unavailable routes", () => {
+    const data = buildMapViewModel(getScenarioBundle("da-lat", "valid"), mockPoiCatalog, 1, "standard", undefined, {
+      "da-lat:poi:001->da-lat:poi:002": [{ lat: 11.9028, lon: 108.4489 }, { lat: 11.9417, lon: 108.4549 }]
+    });
+    const runtime = mountRenderer(buildOsmMapHtml(data, null, "standard", "synthetic-public-key"));
+    expect(runtime.lines).toEqual([[[11.9028, 108.4489], [11.9417, 108.4549]], [[11.9028, 108.4489], [11.9417, 108.4549]]]);
+  });
+
   it.each([undefined, "", "   "])("uses real OSM tiles without a Google key (%s)", (key) => {
     const html = buildTripMapHtml(model(), null, "standard", key);
     expect(html).toContain("https://tile.openstreetmap.org/{z}/{x}/{y}.png");

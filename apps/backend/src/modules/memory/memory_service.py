@@ -84,13 +84,27 @@ _TRAVEL_PREFERENCE = re.compile(
     r"chup anh|tham quan|du lich|ghe|nghi|khach san|tro ve|thien nhien|lich su|van hoa|am thuc|bien|"
     r"photography|sightseeing|nature|history|culture|food|beach(?:es)?|slow pace|relaxed pace|packed pace|moderate pace)\b"
 )
+_TRIP_LOGISTICS = (
+    r"(?:\d+\s*(?:nguoi|ngay|dem|tuan|tuoi|trieu|tr|k|nghin|ngan|dong|vnd|usd)\b|"
+    r"gom\b|ngan sach\b|budget\b|"
+    r"(?:co|tam|khoang|chi co|du kien|du tinh|dinh chi)\s+(?:ngan sach|budget|\d)|"
+    r"co\s+(?:vo|chong|con|be|tre em|ban|bo me|ong ba)\b|"
+    r"(?:dinh|du dinh|tinh|len ke hoach)\s+(?:di|o|den|nghi|tham)\b|"
+    r"(?:xuat phat|khoi hanh|nghi lai|luu tru)\b|"
+    r"(?:la|deu la)\s+(?:cap doi|vo chong|gia dinh|nhom ban)\b|"
+    r"(?:are|is)\s+(?:a\s+)?(?:family|couple|group)\s+of\b|"
+    r"(?:have|has)\s+(?:a\s+)?(?:budget|\d+\s+(?:kids|children|people|adults|nights))\b)"
+)
 _TRIP_REQUEST = re.compile(
     r"^(?:co\s+\d+\s+(?:ngay|nguoi)|di\b|o\s+\S|den\b|se\s+(?:di|o|den)\b|"
     r"(?:muon|can)\s+(?:tim|hoi|biet|lap|xem|doi|dat)\b|(?:want|need)\s+to\s+(?:visit|stay|travel|plan|book)\b|"
     r"(?:muon|can)\s+(?:(?:mot|1)\s+)?(?:chuyen(?:\s+di)?|ke hoach|lich trinh|tour)\b|"
     r"(?:want|need)\s+(?:a\s+)?(?:trip|plan|itinerary|tour)\b|"
     r"(?:thich|khong thich|uu tien|like|dislike|prefer)\b|(?:am|are)\s+(?:visiting|traveling|travelling|planning)\b|"
-    r"(?:bi\s+(?:lac|tre)|mac\s+(?:gi|ao|quan)|am vegetarian|eat vegetarian|have\s+\d+\s+days)\b)"
+    r"(?:bi\s+(?:lac|tre)|mac\s+(?:gi|ao|quan)|am vegetarian|eat vegetarian|have\s+\d+\s+days)\b|"
+    # Trip logistics the planner needs (party size, children's ages, budget, duration, travel group).
+    # Health keywords are checked before this list, so "con toi 5 tuoi bi hen suyen" stays private.
+    rf"{_TRIP_LOGISTICS})"
 )
 _CONFIRMED_SOURCE = frozenset(
     {

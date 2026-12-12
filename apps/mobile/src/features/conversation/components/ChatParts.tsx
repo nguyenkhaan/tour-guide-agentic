@@ -1,11 +1,10 @@
 import type { ReactNode } from "react";
-import { FlaskConical, RefreshCw, Send } from "lucide-react-native";
+import { FlaskConical, Send } from "lucide-react-native";
 import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 
 import type { Message } from "../../../api/client/tourGuideApi";
 import { Badge } from "../../../components/Badge";
 import { IconBadge } from "../../../components/IconBadge";
-import { MonoLabel } from "../../../components/MonoLabel";
 import { featureIcons } from "../../../theme/icons";
 import { tokens } from "../../../theme/tokens";
 import { isDemoMessage } from "../conversation.demo";
@@ -32,9 +31,9 @@ export function ChatBubble({ message }: { message: Message }) {
 /** Pending assistant reply shown while a message is being answered. */
 export function TypingBubble({ label = "Đang soạn câu trả lời…" }: { label?: string }) {
   return (
-    <View accessibilityLabel="Trợ lý đang soạn câu trả lời" style={[styles.bubble, styles.assistantBubble, styles.typing]}>
-      <RefreshCw color={tokens.color.ink} size={22} strokeWidth={1.9} />
-      <MonoLabel>{label}</MonoLabel>
+    <View accessibilityLabel="Trợ lý đang soạn câu trả lời" style={styles.checking}>
+      <ActivityIndicator color={tokens.color.roamBlue} size="small" />
+      <Text style={styles.checkingText}>{label}</Text>
     </View>
   );
 }

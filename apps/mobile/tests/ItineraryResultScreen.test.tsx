@@ -140,14 +140,15 @@ function ScreenWithDraft({
   );
 }
 
-it("shows unavailable review/alert status without inventing reports or warnings after provider failure", async () => {
+it("keeps the itinerary visible without a generic status banner after provider failure", async () => {
   const api = createMockTripApi({
     getTripReviews: jest.fn().mockRejectedValue(new ApiClientError("unavailable", "Synthetic outage")),
     getTripAlerts: jest.fn().mockRejectedValue(new ApiClientError("unavailable", "Synthetic outage")),
   });
   render(<ScreenWithDraft customApi={api} />);
   await waitFor(() => expect(api.getTripReviews).toHaveBeenCalled());
-  expect(await screen.findByText(/^Một số trạng thái chưa khả dụng\./)).toBeTruthy();
+  await waitFor(() => expect(screen.queryByText("Đang cập nhật trạng thái chuyến đi")).toBeNull());
+  expect(screen.queryByText(/^Một số trạng thái chưa khả dụng\./)).toBeNull();
   expect(screen.queryByTestId("trip-review-summary")).toBeNull();
   expect(screen.queryByText(/Kết quả kiểm tra và cảnh báo minh hoạ/)).toBeNull();
 });
@@ -677,7 +678,9 @@ describe("Itinerary save navigation", () => {
     fireEvent.press(screen.getByTestId("acknowledge-review-findings"));
     fireEvent.press(screen.getByTestId("confirm-itinerary-button"));
     await waitFor(() => expect(confirmItinerary).toHaveBeenLastCalledWith("trip-1", 2, true));
-    await waitFor(() => expect(dispatch).toHaveBeenCalled());
+    // Saving keeps the user on the itinerary (3b5b863): the save sheet closes, no navigation.
+    await waitFor(() => expect(screen.queryByTestId("save-itinerary-screen")).toBeNull());
+    expect(dispatch).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -827,7 +830,7 @@ describe("Itinerary save navigation", () => {
     await waitFor(() => expect(confirmItinerary).toHaveBeenLastCalledWith("trip-1", 7));
   });
 
-  it("returns to the Explore tab after saving a draft itinerary", async () => {
+  it("stays on the itinerary screen and closes the save modal after saving a draft itinerary", async () => {
     const confirmItinerary = jest.fn().mockResolvedValue({
       trip_id: "trip-1",
       destination_id: "da-lat",
@@ -843,14 +846,8 @@ describe("Itinerary save navigation", () => {
     fireEvent.press(screen.getByTestId("confirm-itinerary-button"));
 
     await waitFor(() => expect(confirmItinerary).toHaveBeenCalledWith("trip-1", 2));
-    await waitFor(() => {
-      expect(dispatch).toHaveBeenCalledWith(
-        expect.objectContaining({
-          type: "JUMP_TO",
-          payload: expect.objectContaining({ name: "ExploreTab" })
-        })
-      );
-    });
+    await waitFor(() => expect(screen.queryByTestId("save-itinerary-screen")).toBeNull());
+    expect(dispatch).not.toHaveBeenCalled();
   });
 
   it("stays on the itinerary screen when saving fails", async () => {
@@ -909,7 +906,7 @@ describe("Fix Round 3: EmptyState, getTrip hydration, unverified prices, no fake
       customApi
     );
 
-    expect(screen.getByText("Đang tải và tối ưu lịch trình AI...")).toBeTruthy();
+    expect(screen.getByLabelText("Đang tải và tối ưu lịch trình AI...")).toBeTruthy();
 
     await waitFor(() => expect(screen.getByText("Thác Datanla")).toBeTruthy());
     expect(getTrip).toHaveBeenCalledWith("trip-hydrate-1");
@@ -1112,6 +1109,13 @@ describe("Fix Round 3: EmptyState, getTrip hydration, unverified prices, no fake
     );
     expect(slotView.queryByText(/01\/11\/2026/)).toBeNull();
     expect(slotView.queryByText(/15\/11\/2026/)).toBeNull();
+  });
+
+  it("shows travel time and distance without the routing provider in the transit pill", () => {
+    const slot = { ...getItineraryFixture("valid", "da-lat").itinerary.days[0].slots[1], travel_minutes_from_prev: 8, travel_distance_m_from_prev: 3400, route_status: "verified", route_source: "openrouteservice", route_verified_at: "2026-11-15T00:00:00Z" } as SlotContract;
+    const view = render(<TransitPill slot={slot} />);
+    expect(view.getByText(/8 phút.*3,4 km/)).toBeTruthy();
+    expect(view.queryByText(/openrouteservice/)).toBeNull();
   });
 
   it("resets stale activeDayNumber when itinerary shrinks from 3-day valid to 1-day null_prices and avoids 0h fallback", () => {
@@ -1541,15 +1545,15 @@ describe("AC 4 & AC 5 Entrypoints: Day Tabs Order, Header Edit, Card-Body Detail
     };
     collect(view.toJSON());
 
+    const actionsIdx = collectedTestIds.indexOf("itinerary-quick-actions");
     const dayTabsIdx = collectedTestIds.indexOf("day-tab-1");
     const mapTabIdx = collectedTestIds.indexOf("open-trip-map");
     const timelineIdx = collectedTestIds.indexOf("timeline-slot-card");
-    const actionsIdx = collectedTestIds.indexOf("itinerary-quick-actions");
 
-    expect(dayTabsIdx).toBeGreaterThan(-1);
+    expect(actionsIdx).toBeGreaterThan(-1);
+    expect(dayTabsIdx).toBeGreaterThan(actionsIdx);
     expect(mapTabIdx).toBeGreaterThan(dayTabsIdx);
     expect(timelineIdx).toBeGreaterThan(mapTabIdx);
-    expect(actionsIdx).toBeGreaterThan(timelineIdx);
   });
 
   it("navigates to ItineraryEdit from header edit button, add-slot button, and slot replace-POI button", () => {

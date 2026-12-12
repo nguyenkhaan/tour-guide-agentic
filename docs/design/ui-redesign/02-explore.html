@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Khám phá · Lang Thang</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..600,0..1,0&display=block" rel="stylesheet">
+<link rel="stylesheet" href="assets/ds.css">
+<style>
+  .home-head { padding: 12px 24px 0; display: flex; justify-content: space-between; align-items: flex-start; }
+  .home-head .brand { font-size: 30px; line-height: 38px; font-weight: 800; letter-spacing: -0.75px; color: var(--ink); margin: 0; }
+  .home-head .tag { font-size: 16px; font-weight: 500; color: var(--ink-soft); margin-top: 2px; }
+  .avatar-btn { width: 48px; height: 48px; border-radius: 50%; background: var(--blue-wash); color: var(--blue); display: grid; place-items: center; box-shadow: 0 6px 14px -6px rgba(37,99,235,.35); }
+  .avatar-btn .ms { font-size: 24px; }
+  .sec-title { display: flex; justify-content: space-between; align-items: baseline; padding: 0 24px; }
+  .trip-hero { height: 400px; margin: 0 24px; }
+  .trip-hero .glass .row .itile { background: rgba(255,255,255,.22); color: #fff; }
+  .promo { margin: 0 24px; border-radius: 32px; padding: 22px; color: #fff; position: relative; overflow: hidden; background: linear-gradient(135deg, var(--blue) 0%, var(--blue-deep) 100%); box-shadow: var(--sh-cta); }
+  .promo .deco { position: absolute; right: -24px; bottom: -30px; font-size: 150px; color: rgba(255,255,255,.13); }
+  .promo h3 { font-size: 24px; line-height: 30px; font-weight: 800; margin: 0; letter-spacing: -0.4px; max-width: 230px; }
+  .promo p { font-size: 14px; line-height: 20px; color:#fff; margin: 8px 0 16px; max-width: 240px; }
+  .promo .btn { background: #fff; color: var(--blue); height: 44px; font-size: 14px; border-radius: 24px; padding: 0 18px; box-shadow: none; }
+  .food { width: 172px; flex: none; background: linear-gradient(120deg, #fff 3%, #F5F7FA 94%); border: 1px solid var(--mist); border-radius: 20px; padding: 4px; box-shadow: 0 4px 10px rgba(151,160,178,.17); }
+  .food .ph { height: 100px; border-radius: 16px; }
+  .food .ph .pill { position: absolute; right: 6px; bottom: 6px; height: 22px; font-size: 11px; padding: 0 8px; border: 2px solid #fff; letter-spacing: .3px; }
+  .food .b { padding: 8px 6px 6px; }
+  .food .b .n { font-size: 14px; font-weight: 700; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .food .b .m { font-size: 12px; font-weight: 600; color: var(--ok); display: flex; gap: 4px; align-items: center; margin-top: 2px; }
+  .food .b .m .ms { font-size: 13px; }
+  .qa { display: flex; gap: 10px; padding: 0 24px; }
+  .qa .q { flex: 1; background: #fff; border-radius: 20px; padding: 12px 8px; display: flex; flex-direction: column; align-items: center; gap: 8px; box-shadow: var(--sh-card); font-size: 12.5px; font-weight: 700; color: var(--ink-soft); text-align: center; }
+  .cat-card { height: 240px; border-radius: 32px; box-shadow: var(--sh-hero); }
+  .cat-card.sel { outline: 3px solid var(--blue); outline-offset: 3px; }
+  .cat-card .body { position: absolute; inset: 0; padding: 18px; display: flex; flex-direction: column; justify-content: space-between; color: #fff; }
+  .cat-card .check { position: absolute; top: 16px; right: 16px; width: 32px; height: 32px; border-radius: 50%; background: var(--blue); color: #fff; display: grid; place-items: center; border: 2px solid #fff; }
+</style>
+</head>
+<body>
+<main class="board">
+  <div class="board-head">
+    <h1>Khám phá</h1>
+    <p>Tab đầu tiên sau khi đăng nhập (<code>HomeScreen</code>) và bước chọn điểm đến (<code>TripCatalogScreen</code>/<code>CreateTripScreen</code>). Bố cục theo màn "Home Dashboard" và "My Journeys" của Figma. Dữ liệu vẫn lấy từ <code>getDestinations</code> và <code>listTrips</code>; các nhánh hiển thị giữ nguyên: chuyến ưu tiên, chưa có chuyến, lỗi và hết phiên.</p>
+  </div>
+
+  <section class="flow">
+    <h2>Trang chủ</h2>
+    <p class="flow-desc">Từ trên xuống: lời chào kèm avatar, ô hỏi trợ lý có micro, chuyến đi ưu tiên dạng card ảnh lớn có lớp kính, lối tắt, carousel điểm đến, món nên thử, và chuyến đi của tôi. Chỉ một hành động chính trên mỗi trạng thái: khi đang có chuyến là "Xem lịch trình hôm nay", khi chưa có chuyến là "Lên kế hoạch".</p>
+    <div class="frames">
+
+      <figure class="shot">
+        <div class="shot-cap"><span class="code">EXP-01</span><span class="name">Trang chủ · đang có chuyến</span></div>
+        <div class="phone" data-nav="explore">
+          <div class="home-head"><div><p class="brand">Chào An,</p><p class="tag">Hôm nay mình đi đâu?</p></div><span class="avatar-btn"><i class="ms">person</i></span></div>
+          <div class="pad mt20"><div class="search"><i class="ms o">search</i><span class="sp">Hỏi bất cứ điều gì về chuyến đi…</span><span class="mic"><i class="ms">mic</i></span></div></div>
+
+          <div class="sec-title mt24"><p class="t-title">Chuyến đi của bạn</p><a class="link" href="#">Xem tất cả</a></div>
+          <div class="ph hero-card trip-hero mt12"><img src="https://homepage.momocdn.net/blogscontents/momo-upload-api-220815163232-637961779527631639.jpeg" alt=""><div class="scrim"></div>
+            <div class="body">
+              <div class="col g12">
+                <span class="pill" style="align-self:flex-start">Đang diễn ra</span>
+                <span class="row g8" style="font-size:12.5px;font-weight:600;color:#fff"><i class="ms" style="font-size:16px">calendar_month</i>12 – 14/12 · Ngày 2/3</span>
+                <h3 class="t-display c-white" style="color:#fff">Đà Lạt cuối tuần</h3>
+                <span class="row g8" style="font-size:13px;color:#fff"><i class="ms" style="font-size:17px">partly_cloudy_day</i>19°C · Mây rải rác · Open-Meteo</span>
+              </div>
+              <div class="col g12">
+                <div class="glass row g12"><span class="itile sm"><i class="ms">near_me</i></span><div class="grow"><span class="t-over">Điểm tiếp theo · 14:00</span><div style="font-size:16px;font-weight:700;margin-top:2px">Hồ Tuyền Lâm</div></div><i class="ms" style="color:rgba(255,255,255,.8)">chevron_right</i></div>
+                <button class="btn btn-primary btn-block"><i class="ms">map</i>Xem lịch trình hôm nay</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="qa mt24">
+            <div class="q"><span class="itile"><i class="ms">menu_book</i></span>Cẩm nang</div>
+            <div class="q"><span class="itile lagoon"><i class="ms">forum</i></span>Hỏi địa điểm</div>
+            <div class="q"><span class="itile ok"><i class="ms">psychology</i></span>Sở thích</div>
+            <div class="q"><span class="itile warn"><i class="ms">report</i></span>Báo sự cố</div>
+          </div>
+
+          <div class="sec-title mt32"><p class="t-title">Điểm đến</p><span class="t-cap">2 điểm được hỗ trợ</span></div>
+          <div class="chips nowrap pad mt12"><span class="chip on">Tất cả</span><span class="chip"><i class="ms">landscape</i>Cao nguyên</span><span class="chip"><i class="ms">beach_access</i>Biển</span></div>
+          <div class="hscroll mt16" style="padding-bottom:28px">
+            <div class="ph dest-card"><img src="../../../apps/mobile/assets/auth/langbiang-login.jpg" alt=""><div class="scrim"></div>
+              <div class="body"><div class="row between"><span class="pill white"><i class="ms">verified</i>Đã kiểm duyệt</span><span class="pill glassy"><i class="ms">partly_cloudy_day</i>19°</span></div>
+                <div><p class="t-headline c-white" style="color:#fff">Đà Lạt</p><p style="margin:2px 0 0;font-size:13px;color:#fff">Cao nguyên · hồ · rừng thông</p></div></div></div>
+            <div class="ph dest-card"><img src="https://static.vinwonders.com/2022/07/nha-trang-beaches-5-1.jpg" alt=""><div class="scrim"></div>
+              <div class="body"><div class="row between"><span class="pill white"><i class="ms">verified</i>Đã kiểm duyệt</span></div>
+                <div><p class="t-headline" style="color:#fff">Nha Trang</p><p style="margin:2px 0 0;font-size:13px;color:#fff">Biển · đảo · di sản Chăm</p></div></div></div>
+          </div>
+
+          <div class="sec-title mt8"><p class="t-title">Món nên thử ở Đà Lạt</p><a class="link" href="#">Cẩm nang</a></div>
+          <div class="hscroll mt12">
+            <div class="food"><div class="ph"><img src="https://static.vinwonders.com/production/banh-uot-long-ga-da-lat-1.jpg" alt=""><span class="pill">Quán ăn</span></div><div class="b"><div class="n">Bánh ướt lòng gà LONG</div><div class="m"><i class="ms">schedule</i>06:30 – 18:00</div></div></div>
+            <div class="food"><div class="ph"><img src="https://thuanchay.vn/wp-content/uploads/2024/09/mon-chay-thanh-dam-2.webp" alt=""><span class="pill">Chay</span></div><div class="b"><div class="n">Cơm chay Thanh Đạm</div><div class="m"><i class="ms">schedule</i>08:00 – 21:00</div></div></div>
+          </div>
+
+          <div class="sec-title mt32"><p class="t-title">Chuyến đi của tôi</p><a class="link" href="#">Kế hoạch</a></div>
+          <div class="col g12 pad mt12">
+            <div class="list-row"><div class="ph thumb"><img src="https://static.vinwonders.com/2022/07/nha-trang-beaches-5-1.jpg" alt=""></div><div class="grow col g4"><span class="pill blue" style="align-self:flex-start;height:22px;font-size:11px">Sắp khởi hành</span><span class="t-sub">Nha Trang 4 ngày</span><span class="t-cap">03 – 06/01 · 14 điểm dừng</span></div><i class="ms chev">chevron_right</i></div>
+            <div class="list-row"><div class="ph thumb"><img src="https://static.vinwonders.com/production/biet-thu-hang-nga-1.jpg" alt=""></div><div class="grow col g4"><span class="pill mist" style="align-self:flex-start;height:22px;font-size:11px">Bản nháp</span><span class="t-sub">Đà Lạt cùng gia đình</span><span class="t-cap">Chưa có lịch trình</span></div><i class="ms chev">chevron_right</i></div>
+          </div>
+          <div class="scroll-end"></div>
+        </div>
+        <div class="notes"><span class="tag">Giữ nguyên logic</span><ul><li>Chuyến ưu tiên: Đang đi › Sắp khởi hành › Bản nháp (<code>PriorityTripCard</code>).</li><li>Bộ lọc Tất cả / Cao nguyên / Biển; ô hỏi → NarrationChat; món nên thử lấy từ POI nhà hàng.</li><li>Thời tiết từ Open-Meteo; không có dự báo thì ẩn chip, không ghi số.</li></ul><span class="tag">Theo Figma</span><ul><li>Header chữ lớn + nút avatar tròn xanh nhạt; card hành trình "My Journeys" có pill trạng thái, lớp kính và CTA; carousel "Trending Hotspots"; card nhỏ "Recommended".</li></ul></div>
+      </figure>
+
+      <figure class="shot">
+        <div class="shot-cap"><span class="code">EXP-02</span><span class="name">Trang chủ · lần đầu, chưa có chuyến</span></div>
+        <div class="phone" data-nav="explore">
+          <div class="home-head"><div><p class="brand">Chào An,</p><p class="tag">Bắt đầu chuyến đầu tiên nhé.</p></div><span class="avatar-btn"><i class="ms">person</i></span></div>
+          <div class="pad mt20"><div class="search"><i class="ms o">search</i><span class="sp">Hỏi bất cứ điều gì về chuyến đi…</span><span class="mic"><i class="ms">mic</i></span></div></div>
+          <div class="promo mt24"><i class="ms deco">travel_explore</i>
+            <h3>Để AI lên lịch trình cho bạn</h3>
+            <p>Chọn điểm đến, kể nhu cầu, nhận lịch trình đã qua ba người kiểm tra.</p>
+            <button class="btn">Lên kế hoạch<i class="ms">arrow_forward</i></button>
+          </div>
+          <div class="sec-title mt32"><p class="t-title">Điểm đến</p><span class="t-cap">2 điểm được hỗ trợ</span></div>
+          <div class="chips nowrap pad mt12"><span class="chip on">Tất cả</span><span class="chip"><i class="ms">landscape</i>Cao nguyên</span><span class="chip"><i class="ms">beach_access</i>Biển</span></div>
+          <div class="hscroll mt16" style="padding-bottom:28px">
+            <div class="ph dest-card"><img src="../../../apps/mobile/assets/auth/langbiang-login.jpg" alt=""><div class="scrim"></div>
+              <div class="body"><div class="row between"><span class="pill white"><i class="ms">verified</i>Đã kiểm duyệt</span></div>
+                <div><p class="t-headline" style="color:#fff">Đà Lạt</p><p style="margin:2px 0 10px;font-size:13px;color:#fff">Cao nguyên · hồ · rừng thông</p><span class="btn btn-sm" style="background:#fff;color:var(--blue);border-radius:20px">Lên kế hoạch</span></div></div></div>
+            <div class="ph dest-card"><img src="https://static.vinwonders.com/2022/07/nha-trang-beaches-5-1.jpg" alt=""><div class="scrim"></div>
+              <div class="body"><div class="row between"><span class="pill white"><i class="ms">verified</i>Đã kiểm duyệt</span></div>
+                <div><p class="t-headline" style="color:#fff">Nha Trang</p><p style="margin:2px 0 10px;font-size:13px;color:#fff">Biển · đảo · di sản Chăm</p></div></div></div>
+          </div>
+          <div class="pad mt8"><div class="card empty" style="padding:24px 16px"><span class="itile lg mist"><i class="ms">luggage</i></span><p class="t-sub">Chưa có chuyến đi đang hoạt động</p><p class="t-supp">Chọn một điểm đến ở trên hoặc nhấn "Lên kế hoạch" để tạo lịch trình đầu tiên.</p></div></div>
+          <div class="scroll-end"></div>
+        </div>
+        <div class="notes"><span class="tag">Trạng thái</span><ul><li>Không có trip → banner gradient xanh thay chỗ card chuyến đi (giống promo "Zero luggage" của Figma, chữ trắng trên nền #2563EB → #1D4ED8 đạt 5.2:1 trở lên).</li><li>Câu chữ empty state giữ từ <code>HomeScreen</code>.</li></ul></div>
+      </figure>
+
+      <figure class="shot">
+        <div class="shot-cap"><span class="code">EXP-03</span><span class="name">Trang chủ · đang tải / lỗi</span></div>
+        <div class="phone" data-nav="explore">
+          <div class="home-head"><div><div class="sk" style="width:150px;height:34px"></div><div class="sk mt8" style="width:200px;height:18px"></div></div><span class="avatar-btn"><i class="ms">person</i></span></div>
+          <div class="pad mt20"><div class="sk" style="height:52px;border-radius:9999px"></div></div>
+          <div class="pad mt24"><div class="sk" style="height:200px;border-radius:40px"></div></div>
+          <div class="pad mt24"><div class="banner bad"><i class="ms">cloud_off</i><div><b>Chưa tải được trang chủ</b>Không thể tải chuyến đi và điểm đến. Hãy thử tải lại.<br><a class="act" href="#"><i class="ms" style="font-size:18px">refresh</i>Thử kết nối lại</a></div></div></div>
+          <div class="pad mt12"><div class="banner warn"><i class="ms">lock_clock</i><div><b>Cần đăng nhập lại</b>Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại để xem chuyến đi của bạn.<br><a class="act" href="#">Đăng nhập lại</a></div></div></div>
+        </div>
+        <div class="notes"><span class="tag">Trạng thái</span><ul><li>Skeleton đúng hình khối thay cho "Đang chuẩn bị trang chủ…" với spinner giữa màn.</li><li>Lỗi mạng/5xx và hết phiên (401) có hành động riêng, câu chữ giữ nguyên.</li></ul></div>
+      </figure>
+    </div>
+  </section>
+
+  <section class="flow">
+    <h2>Chọn điểm đến</h2>
+    <p class="flow-desc">Bước mở đầu của luồng tạo chuyến (route <code>CreateTrip</code>, dùng ở cả tab Khám phá và tab Kế hoạch). Mỗi điểm đến là một card ảnh lớn; chạm để chọn, rồi bấm "Tiếp tục" ở đáy để sang Bước 1. Danh sách lấy từ registry nên không có nhánh code riêng cho từng thành phố.</p>
+    <div class="frames">
+      <figure class="shot">
+        <div class="shot-cap"><span class="code">EXP-04</span><span class="name">Bạn muốn đi đâu?</span></div>
+        <div class="phone" data-nav="plan">
+          <div class="topbar"><span class="icon-btn"><span><i class="ms">arrow_back_ios_new</i></span></span><span class="ttl">Tạo chuyến đi</span><span></span></div>
+          <div class="pad col g16 mt4">
+            <div class="stepper"><i class="on"></i><i></i><i></i><i></i><i></i></div>
+            <h3 class="t-display">Bạn muốn<br>đi đâu?</h3>
+            <div class="search" style="box-shadow:none"><i class="ms o">search</i><span class="sp">Tìm kiếm điểm đến…</span></div>
+            <div class="ph cat-card sel"><img src="../../../apps/mobile/assets/auth/langbiang-login.jpg" alt=""><div class="scrim"></div><span class="check"><i class="ms" style="font-size:18px">check</i></span>
+              <div class="body"><span></span><div><p class="t-headline" style="color:#fff">Đà Lạt</p><p style="margin:2px 0 8px;font-size:13px;color:#fff">Cao nguyên, hồ và rừng thông</p><div class="row g8"><span class="pill glassy"><i class="ms">place</i>27 địa điểm</span><span class="pill glassy"><i class="ms">hotel</i>15 nơi ở</span></div></div></div></div>
+            <div class="ph cat-card"><img src="https://static.vinwonders.com/2022/07/nha-trang-beaches-5-1.jpg" alt=""><div class="scrim"></div>
+              <div class="body"><span></span><div><p class="t-headline" style="color:#fff">Nha Trang</p><p style="margin:2px 0 8px;font-size:13px;color:#fff">Biển, đảo và di sản Chăm</p><div class="row g8"><span class="pill glassy"><i class="ms">place</i>27 địa điểm</span><span class="pill glassy"><i class="ms">hotel</i>15 nơi ở</span></div></div></div></div>
+           
+          </div>
+          <div class="scroll-end" style="height:200px"></div>
+          <div class="dock" style="bottom:92px;padding-bottom:16px"><button class="btn btn-primary btn-block">Tiếp tục với Đà Lạt<i class="ms">arrow_forward</i></button></div>
+        </div>
+        <div class="notes"><span class="tag">Giữ nguyên</span><ul><li>Tìm kiếm, trạng thái rỗng ("Không tìm thấy điểm đến"), lỗi tải (giữ nội dung đã nhập).</li><li>"Tiếp tục" → <code>resetForDestination</code> + <code>startTripFlow</code> → TripBasic.</li></ul><span class="tag">Cải tiến UX</span><ul><li>Nút nêu tên điểm đến đã chọn; card hiện số POI/nơi ở thật từ manifest thay cho mô tả chung.</li><li>Thanh 5 đoạn báo trước độ dài luồng.</li></ul></div>
+      </figure>
+    </div>
+  </section>
+</main>
+<script src="assets/board.js"></script>
+</body>
+</html>

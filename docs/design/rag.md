@@ -87,7 +87,7 @@ UC-03 chỉ nhận câu hỏi kiến thức địa điểm. Service không lấy
 
 UI hiển thị stage từ job server; lỗi mạng tiếp tục kiểm job cũ, không tự tạo lượt mới.
 Phân biệt thiếu bằng chứng, lỗi provider và lỗi generation/checker.
-Nguồn thu gọn sau nút **Xem nguồn**, mở đoạn trích và URL HTTP(S) từ response/history server; không mở scheme lạ.
+Mỗi nhãn nguồn mở riêng đoạn trích và URL HTTP(S) tương ứng từ response/history server; không mở scheme lạ.
 
 Theo D-26 cập nhật ngày 29/11/2026, TTS chỉ chạy trên thiết bị hoặc trình duyệt trong màn **Thuyết minh**, đọc bản sao câu trả lời đã kiểm chứng sau khi bỏ marker trích dẫn và URL, bằng giọng đúng ngôn ngữ Việt/Anh.
 Nội dung lấy từ cache không tự phát; giọng đọc dừng khi rời màn hình hoặc app chuyển về nền, và không tự phát khi app đã ở nền hoặc tab đang ẩn.

@@ -1,0 +1,120 @@
+% =============================================================================
+%  Báo cáo đồ án SE373 - Phát triển hệ thống Agentic AI
+%  Build: `make` (hoặc `latexmk`) trong thư mục report/ -> build/main.pdf
+% =============================================================================
+\documentclass[a4paper, oneside]{project}
+
+% ---------------------------------------------------------------- Packages ---
+\usepackage{placeins}
+\usepackage{amsfonts}
+\usepackage{amssymb}
+\usepackage{amsmath}
+\usepackage{mathtools}
+\usepackage{textcomp}
+\usepackage{dblfloatfix}
+\usepackage{subfig}
+\usepackage{lineno}
+\usepackage{tabularx,booktabs}
+\usepackage{longtable}
+\usepackage{graphicx}
+\usepackage{lscape}
+\usepackage{caption}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{makecell}
+\usepackage{csquotes}
+% biber không chạy trên máy build hiện tại -> dùng backend bibtex; chuỗi tiếng Việt trong vietnamese.lbx
+\usepackage[backend=bibtex, sorting=nyt]{biblatex}
+\usepackage{hyperref}
+
+% Thư mục hình ảnh: figures/<chuong>/<ten-hinh>
+\graphicspath{{figures/}}
+
+% Ghi chú mục chưa viết: \placeholder in dòng xám dưới các mục trống.
+% Đặt \showplaceholderfalse khi nộp bản cuối (khi đó mọi mục phải đã có nội dung).
+\newif\ifshowplaceholder
+\showplaceholdertrue
+\newcommand{\placeholder}{\ifshowplaceholder\par\noindent{\small\itshape\color{gray}[Nội dung đang được biên soạn]}\par\fi}
+
+% Tài liệu tham khảo
+\addbibresource{references.bib}
+
+% Liên kết
+\hypersetup{urlcolor=blue,linkcolor=black,citecolor=black,colorlinks=true}
+\DeclarePairedDelimiter\bra{\langle}{\rvert}
+\DeclarePairedDelimiter\ket{\lvert}{\rangle}
+\DeclarePairedDelimiterX\braket[2]{\langle}{\rangle}{#1 \delimsize\vert #2}
+
+% ------------------------------------------------------- Thông tin trang bìa ---
+\upperuniname{ĐẠI HỌC QUỐC GIA THÀNH PHỐ HỒ CHÍ MINH}
+\uniname{TRƯỜNG ĐẠI HỌC CÔNG NGHỆ THÔNG TIN}
+\deptname{KHOA CÔNG NGHỆ PHẦN MỀM}
+\stumajor{KỸ THUẬT PHẦN MỀM}
+\reporttype{BÁO CÁO ĐỒ ÁN MÔN HỌC\\SE373 -- PHÁT TRIỂN HỆ THỐNG AGENTIC AI}
+\title{TGA LANG THANG:\\TRỢ LÝ DU LỊCH AGENTIC\\ĐỒNG HÀNH CÙNG DU KHÁCH}
+\titleen{TGA LANG THANG: AN AGENTIC AI TOUR GUIDE ASSISTANT}
+\supervisor{GIẢNG VIÊN HƯỚNG DẪN}
+\supervisorname{HỌC VỊ VÀ HỌ TÊN GVHD} % TODO: điền tên giảng viên hướng dẫn
+\stunamewithid{%
+  NGUYỄN KHẢ AN -- 24520059\\
+  NGUYỄN ĐĂNG KHÁNH -- 24520790\\
+  TRẦN HOÀI NHÂN -- 24521240\\
+  THÂN NHẬT MINH -- 24521085\\
+  PHẠM HOÀNG THÁI -- 24521596}
+\reporttime{NĂM 2026}
+
+% ================================================================ Document ===
+\begin{document}
+
+\coverpage
+
+% ---------------------------------------------------------- Phần đầu (i, ii) ---
+\frontmatter
+\input{sections/front/thanks}
+\clearpage
+\tableofcontents
+\clearpage
+\listoffigures
+\clearpage
+\listoftables
+\clearpage
+\input{sections/front/abbreviations}
+
+% --------------------------------------------------------------- Nội dung ---
+\counterwithin{equation}{section}
+\counterwithin{table}{section}
+\counterwithin{figure}{section}
+\setcounter{secnumdepth}{3}
+\mainmatter
+\fancyhf{}
+\fancyfoot[C]{\thepage}
+\input{sections/front/summary}
+\input{sections/chapters/00-introduction}
+
+% Header: tên mục hiện tại
+\makeatletter
+\if@twoside
+  \fancyhead[EL,OR]{\bfseries\nouppercase\rightmark}
+\else
+  \fancyhead[R]{\bfseries\nouppercase\rightmark}
+\fi
+\makeatother
+
+\input{sections/chapters/01-overview}
+\input{sections/chapters/02-background}
+\input{sections/chapters/03-requirements}
+\input{sections/chapters/04-system-design}
+\input{sections/chapters/05-use-cases/index}
+\input{sections/chapters/06-data-privacy-safety}
+\input{sections/chapters/07-evaluation}
+\input{sections/chapters/08-deployment-demo}
+
+% Kết luận
+\input{sections/chapters/09-conclusion}
+
+% ----------------------------------------------------- Tài liệu tham khảo ---
+% TODO: xóa \nocite{*} khi các chương đã \cite đủ tài liệu.
+\nocite{*}
+\printbibliography[heading=bibintoc, title={Tài liệu tham khảo}]
+
+\end{document}

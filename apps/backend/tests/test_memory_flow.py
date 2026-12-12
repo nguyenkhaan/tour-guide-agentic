@@ -93,6 +93,34 @@ class PrepareMemoryInputTests(unittest.TestCase):
                 self.assertEqual(prepared.safe_text, "")
                 self.assertEqual(prepared.candidates, ())
 
+    def test_first_person_trip_logistics_reach_the_planner(self):
+        # Party size, children's ages, budget and duration are planning input, not private disclosures.
+        for text in (
+            "Gia đình tôi gồm 4 người",
+            "Mình tầm 5 triệu thôi",
+            "Tôi có 2 con nhỏ",
+            "Con tôi 5 tuổi",
+            "Tôi định đi 3 ngày 2 đêm",
+            "Tôi có ngân sách 6 triệu",
+            "We are a family of 4",
+        ):
+            with self.subTest(text=text):
+                prepared = prepare_memory_input(text, "da-lat")
+                self.assertEqual(prepared.safe_text, text)
+                self.assertFalse(prepared.needs_clarification)
+                self.assertFalse(prepared.redacted)
+
+    def test_logistics_wording_does_not_hide_health_or_unknown_disclosures(self):
+        for text in (
+            "Con tôi 5 tuổi bị hen suyễn",
+            "Tôi có 2 con bị dị ứng",
+            "Tôi là người theo đạo Phật",
+        ):
+            with self.subTest(text=text):
+                prepared = prepare_memory_input(text, "da-lat")
+                self.assertEqual(prepared.safe_text, "")
+                self.assertTrue(prepared.redacted)
+
     def test_private_reason_does_not_become_a_normal_pace_proposal(self):
         prepared = prepare_memory_input("Tôi thích đi chậm vì bị vảy nến")
         self.assertEqual(prepared.safe_text, "")

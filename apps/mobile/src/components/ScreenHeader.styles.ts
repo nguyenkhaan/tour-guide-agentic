@@ -3,52 +3,64 @@ import { StyleSheet } from "react-native";
 import { tokens } from "../theme/tokens";
 
 export const styles = StyleSheet.create({
-  // `.top{margin:2px 0 18px;gap:12px}`
-  row: { alignItems: "center", flexDirection: "row", gap: 12, marginBottom: 18, marginTop: 2, minHeight: 44 },
-  rowCentered: { marginBottom: 14 },
+  row: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: tokens.spacing.ms,
+    marginBottom: tokens.spacing.md,
+    marginTop: 4,
+    minHeight: tokens.size.touchTarget
+  },
+  rowCentered: { marginBottom: tokens.spacing.ms },
+  backHit: {
+    alignItems: "center",
+    height: tokens.size.touchTarget,
+    justifyContent: "center",
+    width: tokens.size.touchTarget
+  },
   back: {
     alignItems: "center",
     backgroundColor: tokens.color.card,
+    borderColor: tokens.color.mist,
     borderRadius: tokens.radius.pill,
-    height: 44,
+    borderWidth: 1,
+    height: 40,
     justifyContent: "center",
-    width: 44,
-    ...tokens.shadow.card
+    width: 40,
+    ...tokens.shadow.hairline
   },
   copy: { flex: 1, minWidth: 0 },
   copyCentered: { alignItems: "center" },
   title: {
-    color: tokens.color.ink,
+    color: tokens.color.inkSoft,
     fontFamily: tokens.font.bold,
-    fontSize: tokens.type.title,
-    letterSpacing: -0.2
+    fontSize: tokens.type.subtitle,
+    lineHeight: 24
   },
-  titleCentered: { fontSize: 16, textAlign: "center" },
+  titleCentered: { fontSize: tokens.type.subtitle, textAlign: "center" },
   subtitle: {
-    color: tokens.color.muted,
-    fontFamily: tokens.font.monoSemibold,
-    fontSize: 10.5,
-    letterSpacing: 1.05,
-    textTransform: "uppercase"
+    color: tokens.color.slateMuted,
+    fontFamily: tokens.font.medium,
+    fontSize: tokens.type.caption,
+    lineHeight: 16
   },
   right: { flexShrink: 0 },
-  spacer: { height: 44, width: 44 },
-  // Tab roots: `font-size:34px;font-weight:800;letter-spacing:-.8px;margin:10px 0 4px` + `.t-muted` (margin-bottom 16)
-  largeWrap: { marginBottom: 16, marginTop: 10 },
-  largeRow: { alignItems: "center", flexDirection: "row", gap: 12, justifyContent: "space-between" },
+  spacer: { height: tokens.size.touchTarget, width: tokens.size.touchTarget },
+  largeWrap: { marginBottom: tokens.spacing.md, marginTop: tokens.spacing.sm },
+  largeRow: { alignItems: "center", flexDirection: "row", gap: tokens.spacing.ms, justifyContent: "space-between" },
   largeTitle: {
     color: tokens.color.ink,
     flex: 1,
     fontFamily: tokens.font.extrabold,
-    fontSize: 34,
-    letterSpacing: -0.8,
-    lineHeight: 42
+    fontSize: tokens.type.display,
+    letterSpacing: -0.75,
+    lineHeight: 38
   },
   largeSubtitle: {
-    color: tokens.color.muted,
-    fontFamily: tokens.font.regular,
+    color: tokens.color.slateMuted,
+    fontFamily: tokens.font.medium,
     fontSize: tokens.type.supporting,
-    lineHeight: 21.7,
-    marginTop: 4
+    lineHeight: 20,
+    marginTop: 2
   }
 });

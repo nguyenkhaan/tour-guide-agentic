@@ -2,11 +2,11 @@ import { StyleSheet } from "react-native";
 
 import { tokens } from "../../../theme/tokens";
 
+// `.dialog` in docs/design/ui-redesign/assets/ds.css.
 export const styles = StyleSheet.create({
-  backdrop: { alignItems: "center", backgroundColor: tokens.color.backdrop, flex: 1, justifyContent: "center", padding: tokens.spacing.md },
-  card: { alignItems: "center", backgroundColor: tokens.color.surface, borderRadius: 28, gap: tokens.spacing.md, maxWidth: 420, padding: tokens.spacing.lg, width: "100%", ...tokens.shadow.floating },
-  title: { color: tokens.color.text, fontFamily: tokens.font.bold, fontSize: tokens.type.title, fontWeight: "700", textAlign: "center" },
-  message: { color: tokens.color.textSecondary, fontFamily: tokens.font.regular, fontSize: 14, lineHeight: 21, textAlign: "center" },
-  actions: { alignSelf: "stretch", flexDirection: "row", flexWrap: "wrap", gap: tokens.spacing.sm },
-  action: { flexBasis: 120, flexGrow: 1 }
+  backdrop: { alignItems: "center", backgroundColor: tokens.color.backdrop, flex: 1, justifyContent: "center", padding: tokens.spacing.lg },
+  card: { alignItems: "flex-start", backgroundColor: tokens.color.card, borderRadius: tokens.radius.sheet, maxWidth: 420, padding: 24, width: "100%", ...tokens.shadow.hero },
+  title: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: tokens.type.title, lineHeight: 28, marginTop: 16 },
+  message: { color: tokens.color.slate, fontFamily: tokens.font.regular, fontSize: 15, lineHeight: 22, marginTop: 8 },
+  actions: { alignSelf: "stretch", gap: 8, marginTop: 20 }
 });

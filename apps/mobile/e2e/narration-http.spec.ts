@@ -48,7 +48,7 @@ test("HTTP + PostgreSQL: manual POI, Vietnamese/English, citation link, no-answe
   const vi = await submit(page, "Ga Đà Lạt hoàn thành năm nào?", "completed");
   expect(vi.language).toBe("vi");
   await expect(page.getByText(vi.answer, { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: `Xem nguồn (${vi.citations.length})`, exact: true }).click();
+  await page.getByRole("button", { name: `Xem nguồn 1: ${vi.citations[0].section}`, exact: true }).click();
   const source = page.getByRole("link", { name: `Mở nguồn 1: ${vi.citations[0].section}`, exact: true });
   const opened = context.waitForEvent("page", { timeout: 15_000 });
   await source.click();
@@ -63,7 +63,7 @@ test("HTTP + PostgreSQL: manual POI, Vietnamese/English, citation link, no-answe
   const absent = await submit(page, "An unknown detail about Ga Đà Lạt?", "insufficient_evidence");
   expect(absent.citations).toEqual([]);
   await expect(page.getByText(absent.answer, { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Xem nguồn (1)", exact: true })).toHaveCount(2);
+  await expect(page.getByRole("button", { name: /^Xem nguồn 1:/ })).toHaveCount(2);
   await page.screenshot({ path: testInfo.outputPath("narration-http-no-answer.png") });
 
   // Synthetic coordinates exist only in browser memory; only a selected POI may enter HTTP.

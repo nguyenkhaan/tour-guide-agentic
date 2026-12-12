@@ -1,3 +1,4 @@
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useState, type ReactNode } from "react";
 import {
   Platform,
@@ -10,8 +11,8 @@ import {
   type TextStyle,
   type ViewStyle
 } from "react-native";
-import { ChevronLeft, Eye, EyeOff, type LucideIcon } from "lucide-react-native";
 
+import type { AppIcon } from "../theme/icons";
 import { tokens } from "../theme/tokens";
 import { styles } from "./FormControls.styles";
 
@@ -67,7 +68,7 @@ export function TextField({
           setFocused(true);
           onFocus?.(event);
         }}
-        placeholderTextColor={tokens.color.faint}
+        placeholderTextColor={tokens.color.slateMuted}
         secureTextEntry={isPasswordField ? !passwordVisible : secureTextEntry}
         style={[
           styles.input,
@@ -86,7 +87,11 @@ export function TextField({
           onPress={() => setPasswordVisible((visible) => !visible)}
           style={styles.passwordToggle}
         >
-          {passwordVisible ? <EyeOff color={tokens.color.faint} size={18} /> : <Eye color={tokens.color.faint} size={18} />}
+          <MaterialIcons
+            color={tokens.color.slateMuted}
+            name={passwordVisible ? "visibility-off" : "visibility"}
+            size={20}
+          />
         </Pressable>
       ) : null}
     </View>
@@ -108,7 +113,10 @@ export function TextField({
         fieldControl
       )}
       {error ? (
-        <Text style={[styles.error, isGlass && styles.errorGlass]}>{error}</Text>
+        <View style={styles.errorRow}>
+          <MaterialIcons color={isGlass ? tokens.color.glassErrorText : tokens.color.alertRed} name="error" size={14} />
+          <Text style={[styles.error, isGlass && styles.errorGlass]}>{error}</Text>
+        </View>
       ) : hint ? (
         <Text style={[styles.hint, isGlass && styles.hintGlass]}>{hint}</Text>
       ) : null}
@@ -116,21 +124,22 @@ export function TextField({
   );
 }
 
-type ChoiceChipProps = { label: string; selected: boolean; onPress: () => void; testID?: string; Icon?: LucideIcon };
+type ChoiceChipProps = { label: string; selected: boolean; onPress: () => void; testID?: string; Icon?: AppIcon; disabled?: boolean };
 
-export function ChoiceChip({ label, selected, onPress, testID, Icon }: ChoiceChipProps) {
+export function ChoiceChip({ label, selected, onPress, testID, Icon, disabled = false }: ChoiceChipProps) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ selected }}
+      accessibilityState={{ selected, disabled }}
+      disabled={disabled}
       hitSlop={4}
       onPress={onPress}
-      style={({ pressed }) => [styles.chip, selected && styles.chipSelected, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.chip, selected && styles.chipSelected, pressed && styles.pressed, disabled && styles.chipDisabled]}
       testID={testID}
     >
       {Icon ? (
         <View importantForAccessibility="no">
-          <Icon color={selected ? tokens.color.white : tokens.color.ink} size={16} strokeWidth={2} />
+          <Icon color={selected ? tokens.color.white : tokens.color.inkSoft} size={16} strokeWidth={2} />
         </View>
       ) : null}
       <Text style={[styles.chipLabel, selected && styles.chipLabelSelected]}>{label}</Text>
@@ -142,8 +151,10 @@ type BackButtonProps = { onPress: () => void; label?: string };
 
 export function BackButton({ onPress, label = "Quay lại" }: BackButtonProps) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} hitSlop={8} onPress={onPress} style={styles.back}>
-      <ChevronLeft color={tokens.color.ink} size={24} strokeWidth={2} />
+    <Pressable accessibilityRole="button" accessibilityLabel={label} hitSlop={4} onPress={onPress} style={styles.backHit}>
+      <View style={styles.back}>
+        <MaterialIcons color={tokens.color.inkSoft} name="arrow-back-ios-new" size={18} />
+      </View>
     </Pressable>
   );
 }

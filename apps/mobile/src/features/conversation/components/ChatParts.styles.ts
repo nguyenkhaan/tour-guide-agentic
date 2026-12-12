@@ -2,13 +2,16 @@ import { StyleSheet } from "react-native";
 
 import { tokens } from "../../../theme/tokens";
 
-// Chat atoms from 00-bo-nhan-dien: `.bub`, `.cite`, `.chip`, floating `.composer`.
+// Chat atoms from 09-kit / 06-guide.html: `.msg.me`, `.msg.ai`, `.checking`, `.chip`, `.composer`.
 export const styles = StyleSheet.create({
-  bubble: { borderRadius: 22, gap: 8, maxWidth: "84%", paddingHorizontal: 15, paddingVertical: 12 },
-  userBubble: { alignSelf: "flex-end", backgroundColor: tokens.color.ink, borderBottomRightRadius: 8 },
-  assistantBubble: { alignSelf: "flex-start", backgroundColor: tokens.color.card, borderBottomLeftRadius: 8, ...tokens.shadow.card },
-  userText: { color: tokens.color.white, fontFamily: tokens.font.regular, fontSize: 14, lineHeight: 21.7 },
-  assistantText: { color: tokens.color.ink, fontFamily: tokens.font.regular, fontSize: 14, lineHeight: 21.7 },
+  bubble: { borderRadius: 20, gap: 8, maxWidth: "86%", paddingHorizontal: 14, paddingVertical: 12 },
+  userBubble: { alignSelf: "flex-end", backgroundColor: tokens.color.roamBlue, borderBottomRightRadius: 6 },
+  assistantBubble: { alignSelf: "flex-start", backgroundColor: tokens.color.card, borderBottomLeftRadius: 6, ...tokens.shadow.card },
+  userText: { color: tokens.color.white, fontFamily: tokens.font.regular, fontSize: 14.5, lineHeight: 21 },
+  assistantText: { color: tokens.color.inkSoft, fontFamily: tokens.font.regular, fontSize: 14.5, lineHeight: 21 },
+  // `.checking`: real stage label in a white pill with a blue spinner
+  checking: { alignItems: "center", alignSelf: "flex-start", backgroundColor: tokens.color.card, borderColor: tokens.color.mistTrack, borderRadius: tokens.radius.pill, borderWidth: 1, flexDirection: "row", gap: 8, minHeight: 34, paddingHorizontal: 14 },
+  checkingText: { color: tokens.color.slate, fontFamily: tokens.font.semibold, fontSize: 12.5 },
   demoTag: { alignItems: "center", alignSelf: "flex-start", backgroundColor: tokens.color.greenSoft, borderRadius: tokens.radius.pill, flexDirection: "row", gap: 4, paddingHorizontal: 8, paddingVertical: 3 },
   demoTagText: { color: tokens.color.greenDark, fontFamily: tokens.font.semibold, fontSize: 11.5 },
   citations: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 2 },

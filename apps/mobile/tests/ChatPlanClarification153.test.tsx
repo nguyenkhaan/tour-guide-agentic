@@ -244,7 +244,7 @@ it.each(["auto", "knowledge"] as const)("keeps local narration clarification and
   await send("Which station should I visit?");
 
   expect(api.listSessionMessages).toHaveBeenCalledTimes(1);
-  expect(composer()).toHaveDisplayValue("Which station should I visit?");
+  expect(composer()).toHaveDisplayValue("");
   expect(screen.getByRole("button", { name: scopedContext })).toBeVisible();
   if (intent === "auto") expect(approve()).toBeEnabled();
   expect(screen.getAllByText(reply)).toHaveLength(1);

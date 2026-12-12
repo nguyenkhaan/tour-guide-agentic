@@ -1,4 +1,5 @@
 import type { MapLayerFilter, MapViewModel } from "../models/mapViewModel";
+import { CARTO_MAPS_API_KEY } from "../../../config/environment";
 import { LEAFLET_CSS, LEAFLET_JS } from "./vendor/leafletAsset";
 
 interface SerializedPin {
@@ -44,7 +45,7 @@ interface TileLayerConfig {
 
 const OSM_ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>';
 
-function resolveTileLayerConfig(activeLayer: MapLayerFilter): TileLayerConfig {
+function resolveTileLayerConfig(activeLayer: MapLayerFilter, cartoKey: string): TileLayerConfig {
   switch (activeLayer) {
     case "satellite":
     case "terrain":
@@ -70,11 +71,11 @@ function resolveTileLayerConfig(activeLayer: MapLayerFilter): TileLayerConfig {
     default:
       return {
         id: "standard",
-        template: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+        template: cartoKey ? `https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=${encodeURIComponent(cartoKey)}` : "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
         fallbackTemplate: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
         canvasBg: "#E6EFF9",
         tileFilter: "none",
-        attributionHtml: OSM_ATTRIBUTION
+        attributionHtml: cartoKey ? OSM_ATTRIBUTION + ' · &copy; <a href="https://carto.com/attribution/" target="_blank" rel="noopener noreferrer">CARTO</a>' : OSM_ATTRIBUTION
       };
   }
 }
@@ -108,7 +109,8 @@ function safeFinite(value: number | null | undefined, fallback: number): number 
 export function buildOsmMapHtml(
   model: MapViewModel,
   selectedPinId: string | null,
-  activeLayer: MapLayerFilter
+  activeLayer: MapLayerFilter,
+  cartoKey = CARTO_MAPS_API_KEY.trim()
 ): string {
   const verifiedPins: SerializedPin[] = [];
   const pinByOrder = new Map<number, SerializedPin>();
@@ -193,7 +195,7 @@ export function buildOsmMapHtml(
   );
   const zoomHint = safeFinite(model.zoomHint, 13);
 
-  const layerConfig = resolveTileLayerConfig(activeLayer);
+  const layerConfig = resolveTileLayerConfig(activeLayer, cartoKey);
   const routingAttribution = model.attribution.routing
     ? ` · ${escapeHtmlText(model.attribution.routing).replace(/openrouteservice/g, '<a href="https://openrouteservice.org/" target="_blank" rel="noopener noreferrer">openrouteservice</a>')}`
     : "";
@@ -300,7 +302,7 @@ export function buildOsmMapHtml(
       height: 30px;
       border-radius: 8px;
       background: #FFFFFF;
-      border: 1.5px solid #16201B;
+      border: 1.5px solid #1E293B;
       transform: none;
       display: flex;
       align-items: center;
@@ -314,15 +316,15 @@ export function buildOsmMapHtml(
       border-color: #D64545;
     }
     .pin-teardrop.is-selected {
-      background: #2F6B45;
-      border-color: #2F6B45;
+      background: #2563EB;
+      border-color: #2563EB;
       transform: scale(1.08);
       box-shadow: 0 0 0 4px rgba(47, 107, 69, 0.22), 0 5px 14px rgba(22, 32, 27, 0.25);
     }
     .pin-teardrop.is-selected .pin-num { color: #FFFFFF; }
     .pin-num {
       transform: none;
-      color: #16201B;
+      color: #1E293B;
       font-family: "JetBrains Mono", ui-monospace, monospace;
       font-size: 13px;
       font-weight: 600;
@@ -686,7 +688,7 @@ export function buildOsmMapHtml(
           }).addTo(routeLayerGroup);
 
           var innerLine = L.polyline(points, {
-            color: "#C45A32",
+            color: "#2563EB",
             weight: isHighlighted ? 4 : 3,
             opacity: 0.96,
             dashArray: "6 6",
@@ -716,7 +718,7 @@ export function buildOsmMapHtml(
               html:
                 '<div class="seg-chevron" style="transform: rotate(' + Math.round(angleDeg) + 'deg);">' +
                   '<svg width="12" height="12" viewBox="0 0 12 12" xmlns="http://www.w3.org/2000/svg">' +
-                    '<path d="M2 2 L10 6 L2 10 L4.5 6 Z" fill="#FFFFFF" stroke="#C45A32" stroke-width="1"/>' +
+                    '<path d="M2 2 L10 6 L2 10 L4.5 6 Z" fill="#FFFFFF" stroke="#2563EB" stroke-width="1"/>' +
                   '</svg>' +
                 '</div>'
             });

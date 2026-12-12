@@ -1,0 +1,201 @@
+\chapter{Cơ sở lý thuyết và công nghệ sử dụng - An}
+\label{chap:background}
+
+Chương này trình bày các khái niệm nền tảng của hệ thống agentic AI theo tám mảng kiến thức K1--K8 của đề bài, sau đó giới thiệu các công nghệ được nhóm lựa chọn để hiện thực TGA Lang Thang. Với mỗi khái niệm, chương chỉ nêu phần lý thuyết cần thiết và cách hệ thống áp dụng ở mức tổng quan; chi tiết thiết kế được trình bày ở Chương~\ref{chap:system-design} và Chương~\ref{chap:use-cases}.
+
+\section{Cơ sở lý thuyết về hệ thống Agentic AI}
+\subsection{Mô hình ngôn ngữ lớn, structured output và agent loop (K1)}
+\label{sec:bg-k1}
+Để hiểu một agent hoạt động thế nào, trước hết cần làm rõ vai trò của mô hình ngôn ngữ lớn (LLM) và tại sao hệ thống lại yêu cầu đầu ra có cấu trúc. LLM là mô hình sinh văn bản được huấn luyện trên kho ngữ liệu lớn, có khả năng hiểu yêu cầu bằng ngôn ngữ tự nhiên, cung cấp khả năng suy luận nhiều bước dựa trên dữ liệu học được. Tuy nhiên ở một số trường hợp, LLM có thể sinh nội dung nghe hợp lý nhưng sai sự thật (hallucination). Trong bài toán du lịch, một giờ mở cửa hay giá vé bịa ra sẽ gây hại trực tiếp cho du khách. 
+Để hạn chế rủi ro này, hệ thống được thiết kế theo mô hình \emph{model + harness}: model đảm nhận phần suy luận, còn harness là lớp phần mềm bao quanh, gồm tool, validator, state, guardrail và trace, có nhiệm vụ giới hạn và kiểm chứng hành vi của model~\cite{anthropic2024agents}.
+
+\emph{Structured output} là kỹ thuật buộc model trả về dữ liệu theo một lược đồ (JSON Schema) định trước thay vì văn bản tự do. Cấu trúc JSON schema do lập trình viên quy định. 
+Có hai cách phổ biến: dùng chế độ JSON Schema nghiêm ngặt khi nhà cung cấp hỗ trợ, hoặc mô tả lược đồ dưới dạng một tool để model ``gọi''. Trong hệ thống, mọi lần gọi model đều khai báo lược đồ đầu ra, và kết quả được kiểm tra lại bằng Pydantic ở phía server. Đầu ra sai lược đồ bị coi là dữ liệu không hợp lệ và không được dùng tiếp.
+
+\emph{Agent loop} là vòng lặp trong đó model quan sát trạng thái, quyết định hành động (gọi tool hoặc trả lời), nhận kết quả rồi tiếp tục cho đến khi đạt mục tiêu. Mô hình ReAct~\cite{yao2023react} kết hợp suy luận và hành động trong cùng một vòng lặp như vậy. Hình~\ref{fig:bg-agent-loop} minh họa vòng lặp được nhóm áp dụng: kết quả của model luôn đi qua bước kiểm tra lược đồ và validator xác định. Khi kiểm tra thất bại, tùy từng luồng, kết quả được trả lại để model sửa với số vòng giới hạn hoặc phần không đạt bị loại bỏ.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+      box/.style={draw, rounded corners=2pt, align=center, font=\small, text width=2.5cm, minimum height=1.1cm, inner sep=3pt},
+      arr/.style={->, >=stealth, thick},
+      lbl/.style={font=\footnotesize, align=center}
+    ]
+    \node[box] (user) at (0,0) {Yêu cầu đã xác thực của người dùng};
+    \node[box, fill=gray!12] (model) at (3.9,0) {Model (LLM)};
+    \node[box] (gate) at (8.3,0) {Tool gateway\\(kiểm quyền, schema)};
+    \node[box] (tools) at (12.2,0) {Tool: POI, thời tiết, tuyến đường, tri thức};
+    \node[box] (schema) at (3.9,-2.8) {Structured output\\+ kiểm lược đồ};
+    \node[box] (valid) at (8.3,-2.8) {Validator\\xác định};
+    \node[box] (out) at (12.2,-2.8) {Lưu state, trả kết quả hoặc hỏi lại};
+    \node[draw, dashed, rounded corners=2pt, font=\small, minimum width=14.6cm, minimum height=0.8cm] (trace) at (6.1,-4.8) {Trace và audit (đã che dữ liệu nhạy cảm) ghi lại mọi bước};
+
+    \draw[arr] (user) -- (model);
+    \draw[arr] ([yshift=5pt]model.east) -- node[lbl, above] {gọi tool} ([yshift=5pt]gate.west);
+    \draw[arr] ([yshift=-5pt]gate.west) -- node[lbl, below] {kết quả} ([yshift=-5pt]model.east);
+    \draw[arr] ([yshift=5pt]gate.east) -- ([yshift=5pt]tools.west);
+    \draw[arr] ([yshift=-5pt]tools.west) -- ([yshift=-5pt]gate.east);
+    \draw[arr] (model) -- (schema);
+    \draw[arr] (schema) -- (valid);
+    \draw[arr] (valid) -- node[lbl, above] {đạt} (out);
+    \draw[arr] (valid.north) -- (8.3,-1.45) -- node[lbl, above, pos=0.4] {lỗi: sửa lại hoặc loại bỏ} (4.5,-1.45) -- (4.5,0 |- model.south);
+    \draw[dashed] (schema.south) -- (schema.south |- trace.north);
+    \draw[dashed] (valid.south) -- (valid.south |- trace.north);
+    \draw[dashed] (out.south) -- (out.south |- trace.north);
+  \end{tikzpicture}
+  \caption{Agent loop với harness bao quanh model}
+  \label{fig:bg-agent-loop}
+\end{figure}
+
+\subsection{Tool use và skill (K2)}
+Model tương tác với thế giới bên ngoài qua tool, còn các quy trình được nhóm đóng gói thành skill. \emph{Tool use} (hay function calling) cho phép model yêu cầu gọi một hàm có tên, mô tả và lược đồ tham số rõ ràng; ứng dụng sẽ thực thi hàm rồi trả kết quả lại cho model. 
+LLM có thể học cách quyết định khi nào và gọi công cụ nào~\cite{schick2023toolformer}. Nhờ đó, các thông tin cần độ chính xác như dữ liệu địa điểm, giờ mở cửa, dự báo thời tiết hay thời gian di chuyển được lấy từ nguồn có kiểm soát thay vì từ trí nhớ của model.
+
+Trong hệ thống, tool không được trao trực tiếp cho model mà đi qua một \emph{tool gateway}. Gateway gắn ngữ cảnh đã xác thực vào lời gọi và kiểm tra quyền, tham số trước khi thực thi, nên model không thể tự đưa danh tính người dùng hay mã phê duyệt vào tham số tool. Thiết kế chi tiết của gateway được trình bày ở Mục~\ref{sec:harness}.
+
+\emph{Skill} là một gói tri thức quy trình mô tả cách hoàn thành một loại nhiệm vụ. Cấu trúc một skill bao gồm các phần: tên skill, mô tả (giúp model hiểu được khi nào dùng), đầu vào, đầu ra, các bước và danh sách tool được phép. Nhóm cài đặt skill dưới dạng \emph{contract khai báo}: một tài liệu hướng dẫn kèm một tệp lược đồ được duyệt trước, không chứa mã thực thi và không mở rộng quyền so với tool registry. Ví dụ, skill lập lịch trình mô tả trình tự thu thập dữ liệu địa điểm, sở thích đã đồng ý, dự báo thời tiết và kiểm tra lịch trình ứng viên cho planner của UC-02 (Mục~\ref{sec:uc02}).
+
+\subsection{Retrieval-Augmented Generation (K3)}
+RAG là kỹ thuật nền tảng của chức năng thuyết minh có trích dẫn. Retrieval-Augmented Generation (RAG) bổ sung cho model các đoạn tài liệu được truy xuất từ kho tri thức ngoài trước khi sinh câu trả lời~\cite{lewis2020rag}. Cách làm này giúp câu trả lời bám vào nguồn có thể kiểm chứng, cập nhật tri thức mà không cần huấn luyện lại model và cho phép gắn trích dẫn cho từng khẳng định.
+
+Pipeline RAG gồm hai giai đoạn (Hình~\ref{fig:bg-rag-pipeline}). Ở giai đoạn nạp dữ liệu, tài liệu song ngữ được chia thành các đoạn (chunk), mỗi đoạn giữ metadata về điểm đến, tài liệu, mục, nguồn và giấy phép. Sau đó các đoạn được chuyển thành vector bằng mô hình embedding đa ngôn ngữ và lưu vào vector store. Ở giai đoạn truy vấn, câu hỏi được embedding bằng cùng mô hình, rồi hệ thống tìm các đoạn gần nhất theo độ tương đồng vector (dense retrieval) với bộ lọc bắt buộc theo điểm đến. Vì embedding đa ngôn ngữ đặt câu hỏi và tài liệu ở hai ngôn ngữ khác nhau vào cùng một không gian vector, câu hỏi tiếng Việt vẫn có thể truy xuất được tài liệu tiếng Anh và ngược lại.
+
+Dense retrieval có thể bỏ sót các truy vấn chứa tên riêng hoặc từ khóa hiếm. BM25 là hàm xếp hạng từ vựng dựa trên tần suất từ và độ dài văn bản~\cite{robertson2009bm25}. Để kết hợp danh sách xếp hạng dense và BM25, nhóm dùng Reciprocal Rank Fusion (RRF)~\cite{cormack2009rrf}. RRF cộng điểm cho mỗi đoạn dựa trên thứ hạng của nó trong từng danh sách, nên đoạn xếp cao ở cả hai danh sách sẽ được đẩy lên đầu mà không cần chuẩn hóa điểm số giữa hai phương pháp. Bước cuối có thể là \emph{reranking} bằng cross-encoder: mô hình nhận đồng thời câu hỏi và từng đoạn ứng viên để chấm mức liên quan chính xác hơn, đổi lại chi phí tính toán cao hơn~\cite{nogueira2019passage}. Bảng~\ref{tab:bg-retrieval-config} tóm tắt ba cấu hình truy xuất mà hệ thống hỗ trợ. Kết quả so sánh giữa các cấu hình được trình bày ở Chương~\ref{chap:evaluation}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Các cấu hình truy xuất được hỗ trợ trong hệ thống}
+  \label{tab:bg-retrieval-config}
+  \small
+  \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    \textbf{Cấu hình} & \textbf{Cách xếp hạng} & \textbf{Tham số chính} \\
+    \midrule
+    Dense & Độ tương đồng vector, lọc theo điểm đến (và địa điểm nếu biết) & Lấy 5 đoạn \\
+    Hybrid BM25 + RRF & Hợp nhất danh sách dense và BM25 trên cùng tập đoạn đã lọc & Mỗi nhánh lấy 20 ứng viên; giữ 5 đoạn sau khi hợp nhất \\
+    Hybrid + reranking & Thêm cross-encoder chấm lại các ứng viên sau RRF & Cross-encoder đa ngôn ngữ bge-reranker-v2-m3 (khởi tạo từ BGE-M3~\cite{chen2024bgem3}), chạy trên GPU; giữ 5 đoạn \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+      box/.style={draw, rounded corners=2pt, align=center, font=\small, text width=2.7cm, minimum height=1.1cm, inner sep=3pt},
+      arr/.style={->, >=stealth, thick},
+      lane/.style={font=\small\bfseries, anchor=west}
+    ]
+    \node[lane] at (-1.5,1.6) {Nạp dữ liệu (offline)};
+    \node[box] (c1) at (0,0) {Kho tri thức song ngữ có nguồn, giấy phép};
+    \node[box] (c2) at (4,0) {Chia đoạn, gắn metadata};
+    \node[box] (c3) at (8,0) {Embedding đa ngôn ngữ};
+    \node[box, fill=gray!12] (db) at (12,0) {Vector store\\(theo phiên bản)};
+    \draw[arr] (c1) -- (c2);
+    \draw[arr] (c2) -- (c3);
+    \draw[arr] (c3) -- (db);
+
+    \node[lane] at (-1.5,-1.5) {Truy vấn (online)};
+    \node[box] (q1) at (0,-2.7) {Câu hỏi của du khách};
+    \node[box] (q2) at (4,-2.7) {Embedding câu hỏi};
+    \node[box] (q3) at (8,-2.7) {Tìm vector, lọc theo điểm đến};
+    \node[box] (q4) at (12,-2.7) {BM25 + RRF, reranking (tùy cấu hình)};
+    \node[box] (g1) at (12,-4.9) {Top-5 đoạn kèm mã đoạn};
+    \node[box] (g2) at (8,-4.9) {Model sinh JSON, mỗi ý trích mã đoạn};
+    \node[box] (g3) at (4,-4.9) {Kiểm tra trích dẫn và bằng chứng};
+    \node[box] (g4) at (0,-4.9) {Trả lời có nguồn hoặc báo thiếu thông tin};
+    \draw[arr] (q1) -- (q2);
+    \draw[arr] (q2) -- (q3);
+    \draw[arr] (q3) -- (q4);
+    \draw[arr] (q4) -- (g1);
+    \draw[arr] (g1) -- (g2);
+    \draw[arr] (g2) -- (g3);
+    \draw[arr] (g3) -- (g4);
+    \draw[arr, dashed] (db) -- (q3.north east);
+  \end{tikzpicture}
+  \caption{Pipeline RAG của chức năng thuyết minh}
+  \label{fig:bg-rag-pipeline}
+\end{figure}
+
+\subsection{Memory, state và context compaction (K4)}
+Ba khái niệm thường bị dùng lẫn cần được phân biệt rõ: state của một phiên làm việc, memory dài hạn và việc quản lý cửa sổ ngữ cảnh. LLM không tự nhớ giữa các lần gọi, nên mọi thông tin cần duy trì phải được ứng dụng lưu lại và đưa vào ngữ cảnh khi cần~\cite{packer2023memgpt}.
+
+\emph{State} là trạng thái có cấu trúc của một chuyến đi đang xử lý: hồ sơ chuyến đi, lịch trình hiện hành, sự cố và các quyết định đang chờ. \emph{Checkpoint} là bản lưu state tại những điểm quan trọng, chẳng hạn trước khi dừng để chờ người dùng hoặc trước một bước có tác dụng phụ. Nhờ đó workflow có thể tiếp tục đúng điểm dừng sau khi bị ngắt. Trong hệ thống, checkpoint được lưu trong PostgreSQL kèm số phiên bản để hai lần tiếp tục đồng thời không ghi đè lên nhau (Mục~\ref{sec:uc04}).
+
+\emph{Memory dài hạn} lưu sở thích của người dùng qua nhiều chuyến đi. Mỗi mục memory thuộc về đúng một người dùng, có mức độ nhạy cảm, thời hạn hết hạn và có thể được xem, sửa, xóa. Memory nhạy cảm chỉ được ghi khi người dùng đồng ý (Mục~\ref{sec:uc07}). \emph{Context compaction} là việc tóm tắt hoặc lược bớt lịch sử khi ngữ cảnh tiến gần giới hạn. Hệ thống đặt một ngân sách token cho mỗi lần gọi model và compact khi đầu vào tiến gần ngân sách đó; bản tóm tắt phải giữ nguyên các thông tin bắt buộc của chuyến đi để quyết định sau compaction không sai lệch. Ngưỡng cụ thể được trình bày ở Mục~\ref{sec:harness}.
+
+\subsection{Workflow và human-in-the-loop (K5)}
+Khi xây dựng hệ thống agentic, cần chọn giữa workflow và agent tự trị, đồng thời xác định vai trò của con người trong vòng lặp. Theo cách phân loại phổ biến~\cite{anthropic2024agents}, \emph{workflow} là hệ thống trong đó LLM và tool được điều phối theo các đường đi định nghĩa trước bằng mã, còn \emph{agent} để model tự quyết định trình tự hành động. Workflow dễ kiểm soát, dễ kiểm thử và phù hợp với miền có rủi ro cao như du lịch. Nhóm biểu diễn mỗi luồng agentic thành một đồ thị trạng thái với các node (bước xử lý) và cạnh điều kiện. Model chỉ được dùng ở những node cần hiểu ngôn ngữ hoặc sinh nội dung. Các thao tác xác định như xác thực, kiểm quyền, validator, cổng phê duyệt và lưu trữ vẫn là mã thông thường.
+
+\emph{Human-in-the-loop} (HITL) là cơ chế dừng workflow để con người cung cấp thông tin hoặc phê duyệt trước khi tiếp tục. Hệ thống áp dụng HITL ở ba dạng. Thứ nhất, khi hồ sơ chuyến đi thiếu hoặc mâu thuẫn, agent hỏi lại người dùng bằng câu hỏi có cấu trúc (Mục~\ref{sec:uc01}). Thứ hai, khi điều chỉnh lịch trình do sự cố, phương án mới được lưu thành quyết định chờ duyệt và chỉ áp dụng khi người dùng chấp nhận (Mục~\ref{sec:uc04}). Thứ ba, mọi thao tác xác nhận hoặc hủy đặt chỗ giả lập đều đi qua \emph{approval gate}: chỉ thực hiện khi người dùng đã phê duyệt đúng hành động và mức giá được hiển thị.
+
+\subsection{Hệ đa agent (K6)}
+Hệ đa agent chia một nhiệm vụ cho nhiều agent, mỗi agent có vai trò, chỉ dẫn và công cụ riêng, rồi phối hợp qua một giao thức trao đổi thông điệp~\cite{wu2023autogen}. Ưu điểm là mỗi agent tập trung vào một góc nhìn hẹp nên dễ kiểm soát hơn. Đổi lại, hệ thống tốn thêm lượt gọi model và cần giao thức rõ ràng để tránh vòng lặp vô hạn hay xung đột kết quả.
+
+Hệ thống dùng mẫu \emph{planner--reviewer}. Planner tạo lịch trình, sau đó ba reviewer độc lập kiểm tra theo ba góc nhìn: chuyên gia địa phương, kiểm tra ngân sách và an toàn. Mỗi reviewer trả về một báo cáo theo lược đồ chung, chỉ ra vấn đề gắn với từng hoạt động cụ thể trong lịch trình. Reviewer chỉ có quyền đọc: không được đặt chỗ, ghi state hay ghi memory. Số vòng sửa giữa planner và reviewer cũng có giới hạn (Mục~\ref{sec:uc06}). Đề bài xếp Model Context Protocol (MCP) vào cùng mảng K6; hệ thống hiện không triển khai MCP server, dữ liệu điểm đến được cung cấp qua các tool nội bộ của backend.
+
+\subsection{Kiểm chứng và đánh giá agent (K7)}
+Chất lượng của agent được bảo đảm qua hai lớp: kiểm chứng trong lúc chạy và đánh giá ngoại tuyến. \emph{Kiểm chứng} là bước kiểm tra kết quả của model ngay trong workflow trước khi đưa tới người dùng. Ví dụ, validator lịch trình là mã xác định kiểm tra giờ mở cửa, thời gian di chuyển, ngân sách và nhịp độ, cho kết quả lặp lại được và không phụ thuộc vào model (Mục~\ref{sec:uc02}). Bộ kiểm trích dẫn của chức năng thuyết minh kết hợp một lớp quy tắc xác định với một lớp dùng model để xác nhận mỗi khẳng định được chính các đoạn trích hỗ trợ; khẳng định chỉ được giữ lại khi qua cả hai lớp (Mục~\ref{sec:uc03}).
+
+\emph{Đánh giá} (evaluation) đo chất lượng của cả hệ thống trên bộ dữ liệu có đáp án được giấu khỏi agent khi chạy. Eval harness của nhóm đăng ký các bộ eval theo từng use case, mỗi bộ có chỉ số và ngưỡng đạt riêng. 
+Phương pháp và kết quả được trình bày ở Chương~\ref{chap:evaluation}.
+
+\subsection{Bảo mật và khả năng quan sát (K8)}
+Ứng dụng LLM có những rủi ro bảo mật đặc thù, đồng thời cần được quan sát chặt chẽ khi vận hành. Rủi ro nổi bật nhất là \emph{prompt injection}: kẻ tấn công chèn chỉ dẫn vào đầu vào của người dùng hoặc vào dữ liệu mà agent đọc được, như tài liệu truy xuất hay review, để điều khiển model làm việc ngoài ý muốn~\cite{greshake2023injection,owasp2025llm}. Vì không thể bảo đảm model luôn bỏ qua chỉ dẫn độc hại, hệ thống coi mọi đầu vào của người dùng, tài liệu, review và phản hồi API ngoài là dữ liệu không tin cậy.
+
+Biện pháp chính là \emph{quyền tối thiểu} (least privilege). Danh tính người dùng chỉ lấy từ JWT đã xác thực, không bao giờ lấy từ tham số do model hay client cung cấp. Mọi truy vấn đều lọc theo chủ sở hữu và điểm đến. Mỗi tool được phân loại đọc hoặc ghi, và thao tác ghi cần quyết định của người dùng được server gắn vào lời gọi. Với cách này, ngay cả khi model bị thao túng, nó cũng không có quyền thực hiện hành động gây hại. Chi tiết mô hình mối đe dọa và các case tấn công nằm ở Chương~\ref{chap:data-privacy-safety}.
+
+\emph{Khả năng quan sát} (observability) cho phép tái dựng điều agent đã làm trong một lượt chạy. Mỗi lượt chạy có một mã định danh. Các sự kiện như gọi node, gọi tool, gọi model, checkpoint và lỗi được ghi thành trace kèm thời lượng, trạng thái, token và điểm đến. Trace chỉ nhận metadata trong danh sách cho phép và không lưu prompt thô hay dữ liệu nhạy cảm (Chương~\ref{chap:data-privacy-safety}).
+
+\section{Công nghệ sử dụng}
+% Nguồn: docs/product/decisions.md D-01..D-19, docs/product/spec.md §4
+Bảng~\ref{tab:bg-tech-stack} tóm tắt các công nghệ chính và vai trò của từng thành phần. Nguyên tắc chung là ứng dụng di động chỉ giao tiếp với backend của nhóm; mọi lời gọi tới model, cơ sở dữ liệu, vector store và API bên ngoài đều do backend thực hiện.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Công nghệ sử dụng theo từng lớp của hệ thống}
+  \label{tab:bg-tech-stack}
+  \small
+  \begin{tabularx}{\linewidth}{@{}p{2.8cm}>{\raggedright\arraybackslash}p{4.6cm}>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    \textbf{Lớp} & \textbf{Công nghệ} & \textbf{Vai trò} \\
+    \midrule
+    Ứng dụng di động & Expo, React Native, TypeScript, Bun & Giao diện, bản đồ, quyền vị trí, gọi API qua client sinh từ OpenAPI \\
+    Backend & Python 3.12, FastAPI, Pydantic, SQLAlchemy async & API, xác thực JWT, phân quyền, lưu trữ, điều phối agent \\
+    Agentic & LangGraph, LangChain & Đồ thị workflow, lớp model đa nhà cung cấp, structured output \\
+    Cơ sở dữ liệu & Supabase (PostgreSQL managed) & Dữ liệu ứng dụng, state/checkpoint, memory, trace \\
+    RAG & Gemini Embedding 2, Qdrant Cloud & Vector 768 chiều, tìm kiếm có lọc metadata \\
+    Dịch vụ ngoài & Open-Meteo, Google Routes, openrouteservice & Dự báo thời tiết, thời gian và quãng đường di chuyển \\
+    Bản đồ & OpenStreetMap, Leaflet; Google Maps JS (khi có khóa) & Hiển thị địa điểm và lịch trình trên bản đồ \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Ứng dụng di động: Expo, React Native và TypeScript}
+Mọi tương tác của người dùng với hệ thống được thực hiện qua ứng dụng di động. React Native cho phép viết một mã nguồn TypeScript chạy trên cả Android và iOS, hỗ trợ xây dựng ứng dụng đa nền tảng. Expo cung cấp bộ công cụ build và các mô-đun dùng sẵn như vị trí và đọc văn bản thành giọng nói~\cite{expo}; nhận dạng giọng nói dùng một thư viện cộng đồng tương thích Expo. 
+
+Ứng dụng không gọi model hay LLM một cách trực tiếp mà giao tiếp với backend thông qua API. Mọi kiểu dữ liệu request/response được sinh tự động từ đặc tả OpenAPI của backend. Vì vậy, khi API thay đổi, lỗi lệch contract sẽ lộ ra ngay ở bước kiểm tra kiểu.
+
+\subsection{Backend: FastAPI, Pydantic và SQLAlchemy async}
+Backend là lớp sở hữu toàn bộ dữ liệu, quyền truy cập và các luồng agentic, được xây dựng từ ba thư viện chính. FastAPI là framework xây dựng backend của ngôn ngữ lập trình Python. Pydantic dùng để khai báo DTO và kiểm tra dữ liệu ở cả HTTP API lẫn đầu ra của model~\cite{pydantic}. SQLAlchemy ở chế độ async giúp truy cập và thao tác với CSDL PostgreSQL.
+Backend tự quản đăng ký, đăng nhập và phát JWT; quy ước API và cơ chế xác thực được trình bày ở Mục~\ref{sec:harness} và Chương~\ref{chap:system-design}. Toàn bộ backend (depedencies, cách khởi động, tổ chức...) được quản lý bằng bộ công cụ uv.
+
+\subsection{LangGraph và LangChain}
+LangGraph và LangChain là hai thư viện dùng để xây phần agentic bên trong backend. LangGraph biểu diễn mỗi luồng thành đồ thị trạng thái có node, cạnh điều kiện và state có kiểu~\cite{langgraph}. Nhóm dùng LangGraph cho các luồng thu thập hồ sơ, lập lịch trình, thuyết minh, xử lý sự cố và review đa agent. Graph chạy trong cùng tiến trình FastAPI, nhận ngữ cảnh đã xác thực từ lớp ứng dụng. Checkpoint không dùng checkpointer có sẵn của LangGraph mà dùng kho state riêng trong PostgreSQL có kiểm soát phiên bản, để gắn với chủ sở hữu, điểm đến và chính sách lưu giữ của hệ thống.
+
+LangChain cung cấp lớp trừu tượng thống nhất cho nhiều nhà cung cấp model~\cite{langchain}. Nhờ đó, việc đổi giữa các nhà cung cấp như: OpenAI, Anthropic hay OpenRouter chỉ cần thay cấu hình môi trường của backend, không phải sửa workflow. Lớp model chọn cách lấy structured output phù hợp với từng nhà cung cấp, đồng thời ghi nhận token, độ trễ và chi phí cho mỗi lời gọi.
+
+\subsection{Supabase PostgreSQL}
+Supabase là dịch vụ PostgreSQL managed~\cite{supabase}; đóng vài trò làm Cơ sở dũ liệu cho hệ thống. Backend giữ thông tin kết nối đến Cơ sở dữ liệu. Mọi bảng chứa dữ liệu người dùng đều có cột chủ sở hữu và được phân quyền truy vấn và thao tác, tùy theo vai trò của tài khoản trong hệ thống.
+
+\subsection{Qdrant Cloud và Gemini Embedding 2}
+Hai dịch vụ này hỗ trợ cho phần truy xuất của RAG. Gemini Embedding 2 là mô hình embedding đa ngôn ngữ của Google~\cite{geminiembedding}; nhóm dùng vector 768 chiều và dùng cùng mô hình, cùng số chiều cho cả tài liệu lẫn câu hỏi. Qdrant là vector database hỗ trợ lọc theo payload~\cite{qdrant}. Mỗi đoạn tài liệu được lưu kèm metadata về điểm đến, tài liệu, mục, ngôn ngữ, nguồn và giấy phép, và mọi truy vấn đều bắt buộc lọc theo điểm đến.
+
+Collection trên Qdrant được đánh phiên bản và được coi là chỉ mục có thể dựng lại. Bản gốc của kho tri thức nằm trong kho mã nguồn. Khi đổi mô hình embedding hoặc số chiều, nhóm tạo collection phiên bản mới và nạp lại toàn bộ. Chỉ nội dung công khai đã kiểm giấy phép mới được gửi đi embedding; dữ liệu cá nhân, tọa độ chính xác và memory riêng không bao giờ được gửi.
+
+\subsection{Dịch vụ ngoài: Open-Meteo, openrouteservice và Google Routes}
+Việc lập lịch cần dữ liệu thời tiết theo thời gian thực từ các API bên ngoài. Open-Meteo cung cấp dự báo thời tiết theo tọa độ. Backend chỉ gửi tọa độ tâm vùng của điểm đến. Thời gian và quãng đường di chuyển lấy từ Google Routes API làm nguồn chính~\cite{googleroutes}. Khi nguồn chính không dùng được, hệ thống thử openrouteservice~\cite{openrouteservice}, sau cùng mới dùng ma trận di chuyển đã tính toán sẵn. Kết quả tuyến đường được cache 7 ngày.
+
+Khi mọi nguồn đều không trả được dữ liệu, hệ thống ghi rõ trạng thái \emph{không khả dụng} hoặc \emph{chưa xác minh} với giá trị rỗng, không điền con số ước đoán. Để kiểm thử, nhóm có dịch vụ thời tiết và đặt chỗ giả lập cho phép bơm lỗi (Chương~\ref{chap:evaluation}).
+
+\subsection{Bản đồ: OpenStreetMap và Leaflet}
+Bản đồ giúp du khách theo dõi vị trí các địa điểm và thứ tự hoạt động trong lịch trình. Khi không cấu hình khóa Google Maps, ứng dụng hiển thị bản đồ nền OpenStreetMap~\cite{osm} bằng thư viện Leaflet~\cite{leaflet}. Leaflet là thư viện bản đồ JavaScript mã nguồn mở, được đóng gói sẵn trong ứng dụng và chạy trong một WebView. Bản đồ luôn hiển thị ghi công và liên kết bản quyền của OpenStreetMap theo yêu cầu giấy phép. Khi có khóa Google Maps, ứng dụng dùng Google Maps JavaScript thay thế.

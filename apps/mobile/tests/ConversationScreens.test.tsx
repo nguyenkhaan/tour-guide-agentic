@@ -4,6 +4,8 @@ import { ApiClientError } from "../src/api/client/errors";
 import type { TourGuideApi } from "../src/api/client/tourGuideApi";
 import { AuthProvider } from "../src/features/auth/AuthContext";
 import { AgentSessionsScreen } from "../src/features/conversation/screens/AgentSessionsScreen";
+import { UiLanguageContext } from "../src/config/uiLanguage";
+import { relativeDate } from "../src/features/conversation/conversationCopy";
 
 function createApi(overrides: Partial<jest.Mocked<TourGuideApi>> = {}): jest.Mocked<TourGuideApi> {
   return {
@@ -25,6 +27,24 @@ function createApi(overrides: Partial<jest.Mocked<TourGuideApi>> = {}): jest.Moc
 }
 
 describe("AgentSessionsScreen", () => {
+  it("renders conversation labels and relative time in English without translating the user title", async () => {
+    const updated = new Date(Date.now() - 4 * 60 * 60 * 1000).toISOString();
+    const api = createApi({ listAgentSessions: jest.fn().mockResolvedValue({ items: [{ agent_session_id: "one", title: "Hỏi về Đà Lạt", destination_id: "da-lat", trip_id: null, status: "active", updated_at: updated }] }) });
+    const navigation = { navigate: jest.fn(), push: jest.fn(), getParent: jest.fn(), canGoBack: jest.fn().mockReturnValue(false) };
+    render(<AuthProvider api={api}><UiLanguageContext.Provider value={{ language: "en", setLanguage: jest.fn() }}><AgentSessionsScreen navigation={navigation as never} route={{ key: "sessions", name: "AgentSessions" } as never} /></UiLanguageContext.Provider></AuthProvider>);
+    expect(await screen.findByText("4 hours ago")).toBeTruthy();
+    expect(screen.getByText("Place questions")).toBeTruthy();
+    expect(screen.getByText("Hỏi về Đà Lạt")).toBeTruthy();
+  });
+
+  it("formats relative dates in both languages, including singular and invalid values", () => {
+    const now = new Date("2026-11-22T12:00:00Z");
+    expect(relativeDate("2026-11-22T11:00:00Z", now, "en")).toBe("1 hour ago");
+    expect(relativeDate("2026-11-22T08:00:00Z", now, "en")).toBe("4 hours ago");
+    expect(relativeDate("2026-11-21T12:00:00Z", now, "en")).toBe("Yesterday");
+    expect(relativeDate("invalid", now, "en")).toBe("Unknown time");
+    expect(relativeDate("2026-11-22T08:00:00Z", now)).toBe("4 giờ trước");
+  });
   function renderList(api: jest.Mocked<TourGuideApi>) {
     const navigation = { navigate: jest.fn(), push: jest.fn(), getParent: jest.fn(), canGoBack: jest.fn().mockReturnValue(true), goBack: jest.fn() };
     render(<AuthProvider api={api}><AgentSessionsScreen navigation={navigation as never} route={{ key: "sessions", name: "AgentSessions" } as never} /></AuthProvider>);
@@ -70,6 +90,69 @@ describe("AgentSessionsScreen", () => {
 
     expect(navigation.navigate).not.toHaveBeenCalled();
     expect(await screen.findByText("Khôi phục hội thoại để mở lại.")).toBeTruthy();
+  });
+
+  it("archives on long press and undoes from the floating snackbar", async () => {
+    const active = { agent_session_id: "rag-1", title: "Hỏi về Đà Lạt", destination_id: "da-lat", trip_id: null, status: "active", updated_at: "2026-11-22T00:00:00Z" };
+    const updateAgentSession = jest.fn()
+      .mockResolvedValueOnce({ ...active, status: "archived" })
+      .mockResolvedValueOnce(active);
+    const api = createApi({ listAgentSessions: jest.fn().mockResolvedValue({ items: [active] }), updateAgentSession } as never);
+    renderList(api);
+    fireEvent(await screen.findByText("Hỏi về Đà Lạt"), "longPress");
+    fireEvent.press(await screen.findByTestId("sessions-action-archive"));
+    expect(await screen.findByText("Đã lưu trữ hội thoại")).toBeTruthy();
+    expect(updateAgentSession).toHaveBeenCalledWith("rag-1", { status: "archived" });
+    expect(screen.queryByText("Hỏi về Đà Lạt")).toBeNull();
+    fireEvent.press(screen.getByText("Hoàn tác"));
+    await waitFor(() => expect(updateAgentSession).toHaveBeenLastCalledWith("rag-1", { status: "active" }));
+    expect(await screen.findByText("Hỏi về Đà Lạt")).toBeTruthy();
+    expect(screen.queryByText("Đã lưu trữ hội thoại")).toBeNull();
+  });
+
+  it("renames a conversation from the long-press sheet without archiving it", async () => {
+    const active = { agent_session_id: "rag-1", title: "Hỏi đáp địa điểm", destination_id: "da-lat", trip_id: null, status: "active", summary: "Lịch sử ga", updated_at: "2026-11-22T00:00:00Z" };
+    const updateAgentSession = jest.fn()
+      .mockRejectedValueOnce(new ApiClientError("unavailable", "private detail", 503))
+      .mockResolvedValueOnce({ ...active, title: "Đà Lạt tháng 12" });
+    const api = createApi({ listAgentSessions: jest.fn().mockResolvedValue({ items: [active] }), updateAgentSession } as never);
+    renderList(api);
+    fireEvent(await screen.findByText("Lịch sử ga"), "longPress");
+    fireEvent.press(await screen.findByTestId("sessions-action-rename"));
+    // The kind label is not a user title, so the field starts empty and saving is disabled.
+    expect(screen.getByTestId("sessions-rename-input").props.value).toBe("");
+    fireEvent.press(screen.getByTestId("sessions-rename-save"));
+    expect(updateAgentSession).not.toHaveBeenCalled();
+
+    fireEvent.changeText(screen.getByTestId("sessions-rename-input"), "  Đà Lạt tháng 12  ");
+    fireEvent.press(screen.getByTestId("sessions-rename-save"));
+    expect(await screen.findByText("Chưa đổi được tên hội thoại. Hãy thử lại.")).toBeTruthy();
+    expect(screen.queryByText("private detail")).toBeNull();
+
+    fireEvent.press(screen.getByTestId("sessions-rename-save"));
+    await waitFor(() => expect(updateAgentSession).toHaveBeenLastCalledWith("rag-1", { title: "Đà Lạt tháng 12" }));
+    expect(await screen.findByText("Đà Lạt tháng 12")).toBeTruthy();
+    expect(updateAgentSession).not.toHaveBeenCalledWith("rag-1", { status: "archived" });
+  });
+
+  it("asks for confirmation before restoring and explains a companion 409 conflict", async () => {
+    const archived = { agent_session_id: "companion-old", kind: "trip_companion", title: "Trợ lý hành trình", destination_id: "da-lat", trip_id: "trip-1", status: "archived", summary: null, updated_at: "2026-11-27T00:00:00Z" };
+    const updateAgentSession = jest.fn().mockRejectedValue(new ApiClientError("conflict", "private detail", 409));
+    const api = createApi({ listAgentSessions: jest.fn().mockResolvedValue({ items: [archived] }), updateAgentSession } as never);
+    renderList(api);
+    fireEvent.press(await screen.findByText("Đã lưu trữ"));
+    expect(await screen.findByText("Nhấn giữ một hội thoại để khôi phục.")).toBeTruthy();
+
+    fireEvent(await screen.findByText("Trò chuyện xuyên suốt chuyến đi."), "longPress");
+    expect(await screen.findByText("Khôi phục hội thoại?")).toBeTruthy();
+    fireEvent.press(screen.getByText("Hủy"));
+    expect(updateAgentSession).not.toHaveBeenCalled();
+
+    fireEvent(screen.getByText("Trò chuyện xuyên suốt chuyến đi."), "longPress");
+    fireEvent.press(await screen.findByTestId("sessions-restore-confirm"));
+    await waitFor(() => expect(updateAgentSession).toHaveBeenCalledWith("companion-old", { status: "active" }));
+    expect(await screen.findByText(/Chuyến đi này đang có một cuộc trò chuyện với trợ lý hành trình/)).toBeTruthy();
+    expect(screen.queryByText("private detail")).toBeNull();
   });
 
   it("shows labeled demo sessions when the session API fails with a server error", async () => {
@@ -124,7 +207,7 @@ describe("AgentSessionsScreen", () => {
       now.mockReturnValue(1_010_000);
       listAgentSessions.mockRejectedValueOnce(new ApiClientError("unavailable", "offline", 503));
       act(() => listeners.forEach((listener) => listener()));
-      expect(screen.queryByText("Đang tải hội thoại…")).toBeNull();
+      expect(screen.queryByLabelText("Đang tải hội thoại…")).toBeNull();
       await waitFor(() => expect(listAgentSessions).toHaveBeenCalledTimes(2));
       expect(screen.getByText(session.title)).toBeTruthy();
       expect(screen.queryByText("Chưa tải được hội thoại")).toBeNull();

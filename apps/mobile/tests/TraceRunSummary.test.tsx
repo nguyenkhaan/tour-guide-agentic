@@ -34,7 +34,7 @@ it("shows guidance without fetching for an unselected route", () => {
 
 it("loads the selected trip and renders safe event metadata with unknown measurements", async () => {
   render(view({ tripId: "trip-1", destinationId: "da-lat" }));
-  expect(screen.getByText("Đang tải tiến trình…")).toBeTruthy();
+  expect(screen.getByLabelText("Đang tải tiến trình…")).toBeTruthy();
   expect(await screen.findByText("Bước: Lập kế hoạch")).toBeTruthy();
   expect(mockApi.getTraceSummary).toHaveBeenCalledWith({ trip_id: "trip-1", destination_id: "da-lat" });
   for (const label of ["Công cụ: Tra cứu thời tiết", "Lỗi: Hết thời gian chờ", "Lần thực hiện: 2 · Số lần thử lại: 1", "Phương án dự phòng: Có", "Dữ liệu: Bộ nhớ đệm", "Bản tóm tắt đã rút gọn; chưa hiển thị đầy đủ các bước."]) {

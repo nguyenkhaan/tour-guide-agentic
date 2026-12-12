@@ -70,7 +70,7 @@ test("conversation hub and POI reader keep sources and continue the same UC03 se
   await page.screenshot({ path: info.outputPath("narration-voice-settings.png") });
   await page.getByRole("button", { name: "Xong", exact: true }).click();
   await expect(page.getByRole("button", { name: "Tốc độ 1.25x", exact: true })).toHaveCount(0);
-  await expect(page.getByText("1.25x · Giọng Việt kiểm thử", { exact: true })).toBeVisible();
+  await expect(page.getByText("1.25x", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Giọng đọc · Tốc độ", exact: true }).click();
   await page.getByRole("button", { name: "Đóng cấu hình giọng đọc", exact: true }).click({ position: { x: 5, y: 5 } });
   await expect(page.getByRole("button", { name: "Xong", exact: true })).toHaveCount(0);

@@ -1,5 +1,5 @@
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import type { ReactNode } from "react";
-import { ChevronLeft } from "lucide-react-native";
 import { Pressable, Text, View } from "react-native";
 
 import { tokens } from "../theme/tokens";
@@ -7,16 +7,14 @@ import { styles } from "./ScreenHeader.styles";
 
 type ScreenHeaderProps = {
   title: string;
-  /** Mono eyebrow above the title (`.top .tt small`); for `large` it is the muted description below. */
   subtitle?: string;
   onBack?: () => void;
   backLabel?: string;
   right?: ReactNode;
-  /** `large` is the tab-root title (34px, `Hội thoại`, `Cẩm nang`); `centered` is the chat top bar. */
   variant?: "default" | "centered" | "large";
 };
 
-/** One header per screen: optional back, a single title (never repeated below), optional action. */
+/** One header per screen: matches `.tab-head` (`large`) and `.topbar` (`default`/`centered`) in 09-kit.html. */
 export function ScreenHeader({ title, subtitle, onBack, backLabel = "Quay lại", right, variant = "default" }: ScreenHeaderProps) {
   if (variant === "large") {
     return (
@@ -33,7 +31,7 @@ export function ScreenHeader({ title, subtitle, onBack, backLabel = "Quay lại"
   const centered = variant === "centered";
   return (
     <View style={[styles.row, centered && styles.rowCentered]}>
-      {onBack ? <BackButton label={backLabel} onPress={onBack} /> : null}
+      {onBack ? <BackButton label={backLabel} onPress={onBack} /> : centered && right ? <View style={styles.spacer} /> : null}
       <View style={[styles.copy, centered && styles.copyCentered]}>
         {subtitle ? <Text numberOfLines={1} style={styles.subtitle}>{subtitle}</Text> : null}
         <Text accessibilityRole="header" numberOfLines={1} style={[styles.title, centered && styles.titleCentered]}>{title}</Text>
@@ -45,8 +43,10 @@ export function ScreenHeader({ title, subtitle, onBack, backLabel = "Quay lại"
 
 function BackButton({ label, onPress }: { label: string; onPress: () => void }) {
   return (
-    <Pressable accessibilityLabel={label} accessibilityRole="button" hitSlop={8} onPress={onPress} style={styles.back}>
-      <ChevronLeft color={tokens.color.ink} size={22} strokeWidth={1.9} />
+    <Pressable accessibilityLabel={label} accessibilityRole="button" hitSlop={4} onPress={onPress} style={styles.backHit}>
+      <View style={styles.back}>
+        <MaterialIcons color={tokens.color.inkSoft} name="arrow-back-ios-new" size={18} />
+      </View>
     </Pressable>
   );
 }
