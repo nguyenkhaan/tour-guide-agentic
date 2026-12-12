@@ -1,177 +1,186 @@
-import { StyleSheet } from "react-native";
+import { StyleSheet, type ViewStyle } from "react-native";
 
 import { tokens } from "../../../theme/tokens";
 
+const heroScrimGradient = {
+  experimental_backgroundImage:
+    "linear-gradient(to bottom, rgba(15,23,42,0.55) 0%, rgba(15,23,42,0) 35%, rgba(15,23,42,0) 55%, rgba(15,23,42,0.72) 100%)"
+} as unknown as ViewStyle;
+
 export const styles = StyleSheet.create({
-  backgroundImage: {
-    bottom: 0,
-    height: "100%",
-    left: 0,
-    position: "absolute",
-    right: 0,
-    top: 0,
-    width: "100%"
-  },
-  brandBadge: {
-    alignItems: "center",
-    backgroundColor: tokens.color.lime,
-    borderRadius: tokens.radius.pill,
-    height: 36,
-    justifyContent: "center",
-    width: 36
-  },
-  brandLabel: {
-    color: tokens.color.white,
-    fontFamily: tokens.font.bold,
-    fontSize: 15
-  },
-  brandLockup: {
-    alignItems: "center",
-    flexDirection: "row",
-    gap: 8
-  },
-  cardSubtitle: {
-    color: "rgba(255,255,255,0.85)",
-    fontFamily: tokens.font.regular,
-    fontSize: 13,
-    marginBottom: 10,
-    marginTop: 4
-  },
-  cardTitle: {
-    color: tokens.color.white,
-    fontFamily: tokens.font.bold,
-    fontSize: 20
-  },
-  column: {
-    alignSelf: "center",
-    flexGrow: 1,
-    maxWidth: 440,
-    paddingBottom: 14,
-    paddingHorizontal: 14,
-    paddingTop: 10,
-    width: "100%"
-  },
-  demoAccountText: {
-    color: "rgba(255,255,255,0.85)",
-    fontFamily: tokens.font.regular,
-    fontSize: 12,
-    lineHeight: 18,
-    marginTop: 14,
-    textAlign: "center"
-  },
-  errorBanner: {
-    backgroundColor: "rgba(168,48,48,0.88)",
-    borderColor: tokens.color.glassErrorBorder,
-    borderRadius: 14,
-    borderWidth: 1,
-    marginBottom: 12,
-    padding: 10
-  },
-  errorBannerText: {
-    color: tokens.color.white,
-    fontFamily: tokens.font.semibold,
-    fontSize: 13,
-    lineHeight: 18
-  },
-  forgotLink: {
-    color: tokens.color.white,
-    fontFamily: tokens.font.bold,
-    fontSize: 13
-  },
-  glassCard: {
-    borderRadius: tokens.radius.sheet,
-    marginTop: "auto",
-    paddingBottom: 18,
-    paddingHorizontal: 18,
-    paddingTop: 22
-  },
-  heroTitle: {
-    color: tokens.color.white,
-    fontFamily: tokens.font.medium,
-    fontSize: tokens.type.hero,
-    letterSpacing: -0.6,
-    lineHeight: 38
-  },
-  heroTitleBold: {
-    fontFamily: tokens.font.extrabold
-  },
-  heroWrap: {
-    marginBottom: 20,
-    marginHorizontal: 6,
-    marginTop: 26
-  },
-  inputs: {
-    gap: 6
-  },
-  keyboard: { flex: 1 },
-  linkHit: {
-    justifyContent: "center",
-    minHeight: 40
-  },
-  linksRow: {
-    alignItems: "center",
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-    justifyContent: "space-between",
-    marginBottom: 12,
-    marginTop: 8,
-    paddingHorizontal: 4
-  },
-  locationPill: {
-    alignItems: "center",
-    borderRadius: tokens.radius.pill,
-    flexDirection: "row",
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 6
-  },
-  locationText: {
-    color: tokens.color.white,
-    fontFamily: tokens.font.semibold,
-    fontSize: 12
-  },
   root: {
-    backgroundColor: tokens.color.photoFallback,
+    backgroundColor: tokens.color.card,
     flex: 1
   },
-  safeArea: { flex: 1 },
-  scrim: {
-    backgroundColor: tokens.color.photoScrim,
-    bottom: 0,
-    left: 0,
-    position: "absolute",
-    right: 0,
-    top: 0
-  },
+  keyboard: { flex: 1 },
   scrollContent: {
     flexGrow: 1
   },
+  hero: {
+    backgroundColor: tokens.color.ink,
+    height: 324,
+    overflow: "hidden",
+    position: "relative"
+  },
+  heroCompact: {
+    height: 264
+  },
+  heroImage: {
+    ...StyleSheet.absoluteFill,
+    height: "100%",
+    width: "100%"
+  },
+  heroScrim: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: "rgba(15,23,42,0.34)",
+    ...heroScrimGradient
+  },
+  heroSafe: {
+    flex: 1,
+    justifyContent: "space-between",
+    paddingBottom: 44,
+    paddingHorizontal: tokens.spacing.lg
+  },
+  locationRow: {
+    alignItems: "flex-end",
+    paddingTop: 12
+  },
+  locationPill: {
+    alignItems: "center",
+    backgroundColor: "rgba(255,255,255,0.20)",
+    borderRadius: tokens.radius.pill,
+    flexDirection: "row",
+    gap: 5,
+    minHeight: 28,
+    paddingHorizontal: 12,
+    paddingVertical: 5
+  },
+  locationText: {
+    color: tokens.color.white,
+    fontFamily: tokens.font.bold,
+    fontSize: tokens.type.overline,
+    letterSpacing: 0.6,
+    textTransform: "uppercase"
+  },
+  brandBlock: {
+    gap: 4,
+    marginTop: "auto"
+  },
+  brandMark: {
+    alignItems: "center",
+    backgroundColor: "rgba(255,255,255,0.20)",
+    borderColor: "rgba(255,255,255,0.30)",
+    borderRadius: tokens.radius.md,
+    borderWidth: 1,
+    height: 48,
+    justifyContent: "center",
+    marginBottom: 12,
+    width: 48
+  },
+  brandTitle: {
+    color: tokens.color.white,
+    fontFamily: tokens.font.extrabold,
+    fontSize: tokens.type.display,
+    letterSpacing: -0.75,
+    lineHeight: 38
+  },
+  brandSubtitle: {
+    color: tokens.color.white,
+    fontFamily: tokens.font.medium,
+    fontSize: tokens.type.supporting,
+    lineHeight: 20
+  },
+  sheet: {
+    backgroundColor: tokens.color.card,
+    borderTopLeftRadius: tokens.radius.sheet,
+    borderTopRightRadius: tokens.radius.sheet,
+    flex: 1,
+    gap: tokens.spacing.md,
+    marginTop: -28,
+    paddingBottom: 32,
+    paddingHorizontal: tokens.spacing.lg,
+    paddingTop: 28
+  },
+  sheetHeader: {
+    gap: 4
+  },
+  sheetTitle: {
+    color: tokens.color.ink,
+    fontFamily: tokens.font.bold,
+    fontSize: tokens.type.headline,
+    letterSpacing: -0.4,
+    lineHeight: 32
+  },
+  sheetSubtitle: {
+    color: tokens.color.slateMuted,
+    fontFamily: tokens.font.medium,
+    fontSize: tokens.type.supporting,
+    lineHeight: 20
+  },
   successBanner: {
-    backgroundColor: tokens.color.greenSoft,
-    borderRadius: 16,
-    marginBottom: 10,
-    padding: 12
+    alignItems: "flex-start",
+    backgroundColor: tokens.color.verifiedWash,
+    borderRadius: tokens.radius.lg,
+    flexDirection: "row",
+    gap: 12,
+    padding: 14
   },
-  successText: {
-    color: tokens.color.greenDark,
-    fontFamily: tokens.font.semibold,
-    fontSize: 13,
-    lineHeight: 18
+  errorBanner: {
+    alignItems: "flex-start",
+    backgroundColor: tokens.color.alertWash,
+    borderRadius: tokens.radius.lg,
+    flexDirection: "row",
+    gap: 12,
+    padding: 14
   },
-  switchAction: {
-    color: tokens.color.lime,
-    fontFamily: tokens.font.bold
+  bannerCopy: {
+    flex: 1,
+    gap: 2
+  },
+  errorBannerTitle: {
+    color: tokens.color.alertRed,
+    fontFamily: tokens.font.bold,
+    fontSize: tokens.type.supporting,
+    lineHeight: 20
+  },
+  bannerText: {
+    color: tokens.color.inkSoft,
+    flex: 1,
+    fontFamily: tokens.font.medium,
+    fontSize: 13.5,
+    lineHeight: 20
+  },
+  inputs: {
+    gap: 14
+  },
+  forgotRow: {
+    alignItems: "flex-end"
+  },
+  forgotHit: {
+    justifyContent: "center",
+    minHeight: 36
+  },
+  forgotLink: {
+    color: tokens.color.roamBlue,
+    fontFamily: tokens.font.bold,
+    fontSize: tokens.type.supporting,
+    lineHeight: 20
+  },
+  switchHit: {
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 4,
+    minHeight: tokens.size.touchTarget
   },
   switchPrompt: {
-    color: "rgba(255,255,255,0.9)",
-    fontFamily: tokens.font.regular,
-    fontSize: 13
+    color: tokens.color.slateMuted,
+    fontFamily: tokens.font.medium,
+    fontSize: tokens.type.supporting,
+    lineHeight: 20,
+    textAlign: "center"
   },
-  topBar: {
-    alignItems: "center",
-    flexDirection: "row",
-    justifyContent: "space-between",
-    paddingHorizontal: 6
+  switchAction: {
+    color: tokens.color.roamBlue,
+    fontFamily: tokens.font.bold
   }
 });

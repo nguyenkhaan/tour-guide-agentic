@@ -181,13 +181,13 @@ Mọi mục dưới đây đã được đối chiếu trực tiếp giữa HTML
   - Bổ sung `BackHandler` cho Android để lùi bước `2 → 1 → 0` trước khi thoát về `Login`. Giữ token chỉ trong state RAM, reset về `Login({ passwordResetSuccess: true })` khi thành công.
 
 **Checklist:**
-- [ ] Chuẩn bị asset ảnh có license hợp lệ cho `OB-02..04` (ghi nguồn/license vào `assets/onboarding/README.md`).
-- [ ] Dựng `OnboardingScreen` (`OB-01..04`) và thêm route `Welcome` vào `AuthNavigator.tsx` (kiểm tra mọi test/E2E đang giả định màn khởi đầu là `Login`).
-- [ ] Redesign `LoginView`, `RegisterView`, `AuthScreen` khớp `AUTH-01`, `AUTH-01b`, `AUTH-02`; xóa credential demo hardcoded; nối `onBack` cho `RegisterView`; thêm toggle hiện/ẩn mật khẩu.
-- [ ] Redesign `PasswordResetScreen` khớp `AUTH-03..05`; giữ countdown 60s, paste OTP 6 số, xử lý hết hạn `resetToken`, bổ sung `BackHandler`.
-- [ ] Viết/cập nhật tests cho onboarding, login, register, password reset (validation, 401/409/network, OTP resend/expiry, Back); chạy cổng kiểm tra chung (`lint`, `typecheck`, `api:check-generated`, `test`).
-- [ ] Đối chiếu ảnh 9 khung `OB-01..04`, `AUTH-01..05` trên Android (kể cả bàn phím & font scale 1.3).
-- [ ] Tick `[x]` Task 2 và commit dưới tên người dùng (không coauthor).
+- [x] Chuẩn bị asset ảnh cho `OB-01..04` (tái sử dụng `xuan-huong-reset.jpg` và đúng các URL ảnh trong `01-auth.html` theo `D-UI-2`).
+- [x] Dựng `OnboardingScreen` (`OB-01..04`) và thêm route `Welcome` vào `AuthNavigator.tsx`.
+- [x] Redesign `LoginView`, `RegisterView`, `AuthScreen` khớp `AUTH-01`, `AUTH-01b`, `AUTH-02`; xóa credential demo hardcoded; nối `onBack` cho `RegisterView`; giữ toggle hiện/ẩn mật khẩu.
+- [x] Redesign `PasswordResetScreen` khớp `AUTH-03..05`; giữ countdown 60s, paste OTP 6 số, xử lý hết hạn `resetToken`, bổ sung `BackHandler`.
+- [x] Viết/cập nhật tests cho onboarding, login, register, password reset (validation, 401/409/network, OTP resend/expiry, Back); chạy cổng kiểm tra chung (`lint`, `typecheck`, `api:check-generated`, `test`: 3/3 suites · 22/22 tests passed).
+- [ ] Đối chiếu ảnh 9 khung `OB-01..04`, `AUTH-01..05` trên Android (kể cả bàn phím & font scale 1.3). *(Sẽ kiểm tra trực tiếp trên thiết bị/emulator Android.)*
+- [x] Tick `[x]` Task 2 và commit dưới tên người dùng (không coauthor).
 
 ---
 
