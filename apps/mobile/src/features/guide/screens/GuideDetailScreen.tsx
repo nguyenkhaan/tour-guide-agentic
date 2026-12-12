@@ -1,6 +1,6 @@
-import { MessageSquare, Volume1 } from "lucide-react-native";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useContext, useEffect, useState } from "react";
-import { Linking, Text, View } from "react-native";
+import { Linking, Pressable, Text, View } from "react-native";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
@@ -11,10 +11,7 @@ import { AppScreen } from "../../../components/AppScreen";
 import { BottomNavigator, type FooterTab } from "../../../components/BottomNavigator";
 import { RetryState, ScreenLoader } from "../../../components/AsyncState";
 import { DemoBanner } from "../../../components/DemoBanner";
-import { IconBadge } from "../../../components/IconBadge";
-import { ListItem } from "../../../components/ListItem";
 import { ScreenHeader } from "../../../components/ScreenHeader";
-import { SectionHeader } from "../../../components/SectionHeader";
 import { StatusRow } from "../../../components/StatusRow";
 import { navigateFooterTab } from "../../../navigation/footerNavigation";
 import type { RootStackParamList } from "../../../navigation/types";
@@ -83,7 +80,7 @@ export function GuideDetailScreen({ navigation, route }: Props) {
   if (!showContent) {
     return (
       <AppScreen footer={<BottomNavigator activeTab="guide" onSelect={selectTab} />}>
-        <ScreenHeader backLabel="Quay lại cẩm nang" onBack={() => navigation.goBack()} right={languageSwitch} title="Chi tiết địa điểm" />
+        <ScreenHeader backLabel="Quay lại cẩm nang" onBack={() => navigation.goBack()} right={languageSwitch} title="Chi tiết địa điểm" variant="centered" />
         <View style={styles.container} testID="guide-detail-screen">
           {state === "loading" ? <ScreenLoader label="Đang mở nội dung địa điểm…" /> : null}
           {errorState ? <RetryState actionLabel="Tải lại" message={errorState === "unauthorized" ? "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại." : "Không thể tải nội dung địa điểm lúc này."} onRetry={() => setAttempt((value) => value + 1)} title={errorState === "unauthorized" ? "Cần đăng nhập" : "Chi tiết chưa khả dụng"} /> : null}
@@ -100,16 +97,22 @@ export function GuideDetailScreen({ navigation, route }: Props) {
           category={demoCategory}
           entry={entry}
           footer={sources.length ? <>
-            <SectionHeader spaced title="Nguồn tham khảo" />
+            <Text style={styles.sourcesTitle}>Nguồn tham khảo</Text>
             <View style={styles.sources}>
-              {sources.map((source, index) => <ListItem
+              {sources.map((source, index) => <Pressable
                 accessibilityLabel={`Nguồn ${index + 1}: ${hostOf(source.url)}`}
-                caption={`Giấy phép: ${source.license ?? "chưa xác nhận"}`}
+                accessibilityRole="link"
                 key={source.source_id}
-                leading={<View style={styles.sourceIndex}><Text style={styles.sourceIndexText}>{String(index + 1).padStart(2, "0")}</Text></View>}
                 onPress={() => void Linking.openURL(source.url)}
-                title={hostOf(source.url)}
-              />)}
+                style={styles.source}
+              >
+                <View style={styles.sourceIndex}><Text style={styles.sourceIndexText}>{index + 1}</Text></View>
+                <View style={styles.sourceCopy}>
+                  <Text numberOfLines={1} style={styles.sourceHost}>{hostOf(source.url)}</Text>
+                  <Text numberOfLines={1} style={styles.sourceLicense}>{`Giấy phép: ${source.license ?? "chưa xác nhận"}`}</Text>
+                </View>
+                <MaterialIcons color={tokens.color.slateMuted} name="open-in-new" size={18} />
+              </Pressable>)}
             </View>
           </> : null}
           heroRight={languageSwitch}
@@ -121,23 +124,22 @@ export function GuideDetailScreen({ navigation, route }: Props) {
         >
           {state === "demo" ? <View style={styles.notice}><DemoBanner actionLabel="Thử kết nối lại" onAction={() => setAttempt((value) => value + 1)} /></View> : null}
           {state === "basic" ? <View style={styles.notice}><StatusRow consequence="Đang hiển thị thông tin cơ bản" label={noDoc ? "Chưa có bài cẩm nang cho địa điểm này" : "Nội dung chi tiết chưa tải được"} variant="info" /></View> : null}
-          {openNarration ? <ListItem
-            caption="Ngắn / Chi tiết · có giọng đọc"
-            dark
-            leading={<View style={styles.limeIcon}><Volume1 color={tokens.color.ink} size={21} strokeWidth={1.9} /></View>}
-            onPress={openNarration}
-            style={styles.firstAction}
-            testID="guide-narrate-button"
-            title="Thuyết minh"
-          /> : null}
-          {state !== "demo" ? <ListItem
-            caption="Trả lời kèm nguồn"
-            end="chevron"
-            leading={<IconBadge Icon={MessageSquare} tone="green" />}
-            onPress={openQa}
-            style={openNarration ? styles.action : styles.firstAction}
-            title="Đặt câu hỏi về địa điểm"
-          /> : null}
+          {openNarration ? <Pressable accessibilityLabel="Thuyết minh" accessibilityRole="button" onPress={openNarration} style={({ pressed }) => [styles.narrCard, pressed && styles.pressed]} testID="guide-narrate-button">
+            <View style={styles.narrIcon}><MaterialIcons color={tokens.color.white} name="volume-up" size={22} /></View>
+            <View style={styles.rowCopy}>
+              <Text style={styles.narrTitle}>Thuyết minh</Text>
+              <Text style={styles.narrCaption}>Ngắn / Chi tiết · có giọng đọc</Text>
+            </View>
+            <MaterialIcons color={tokens.color.white} name="chevron-right" size={22} />
+          </Pressable> : null}
+          {state !== "demo" ? <Pressable accessibilityLabel="Đặt câu hỏi về địa điểm" accessibilityRole="button" onPress={openQa} style={({ pressed }) => [styles.askRow, pressed && styles.pressed]}>
+            <View style={styles.askIcon}><MaterialIcons color={tokens.color.lagoonInk} name="forum" size={22} /></View>
+            <View style={styles.rowCopy}>
+              <Text style={styles.askTitle}>Đặt câu hỏi về địa điểm</Text>
+              <Text style={styles.askCaption}>Trả lời kèm nguồn</Text>
+            </View>
+            <MaterialIcons color={tokens.color.slateFaint} name="chevron-right" size={22} />
+          </Pressable> : null}
         </PoiDetailContent>
       </View>
     </AppScreen>

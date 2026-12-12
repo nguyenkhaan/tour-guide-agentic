@@ -387,12 +387,13 @@ Mọi mục dưới đây đã được đối chiếu trực tiếp giữa HTML
   - Floating dark player (`#0F172A`, bo 32px): nút Play/Pause xanh 52px, tiến trình thật (từ `onBoundary`/chunk completion, không bịa giây giả), nút `"Nghe lại"`, pill tốc độ (`1.0×`) + mở modal chọn giọng/tốc độ lọc đúng ngôn ngữ.
 
 **Checklist:**
-- [ ] Mở rộng tests cho `GuideList` (partial error, fallback `basic`/`demo`), `GuideDetail` (null hours/price, corpus collapse), `NarrationChat` (từ chối vị trí, STT draft-only, citation, chat-plan jobs, memory row), `NarrationReader` (manual generate, lệch ngôn ngữ, thiếu giọng TTS).
-- [ ] Redesign `GuideListScreen`, `GuideLanguageSwitch`, `GuideDetailScreen`, `PoiDetailContent` khớp `GD-01`, `GD-02`.
-- [ ] Redesign `NarrationChatScreen`, `NarrationSources`, `ChatPlanProgressBanner`, `PlanMemoryRow` và 3 sheets (`scope`, `location`, `settings`) khớp `NAR-01`, `NAR-02`.
-- [ ] Redesign `NarrationReaderScreen` và `NarrationPlayer` khớp `NAR-03`.
-- [ ] Chạy tests liên quan, `bun run test:e2e -- e2e/narration-chat.spec.ts`, `bun run test:e2e -- e2e/narration-reader.spec.ts`, `bun run test:e2e -- e2e/chat-plan-creation.spec.ts`, cổng kiểm tra chung và so ảnh `GD-01..02`, `NAR-01..03` trên Android.
-- [ ] Tick `[x]` Task 7 và commit dưới tên người dùng (không coauthor).
+- [x] Mở rộng tests cho `GuideList` (partial error, fallback `basic`/`demo`), `GuideDetail` (null hours/price, corpus collapse), `NarrationChat` (từ chối vị trí, STT draft-only, citation, chat-plan jobs, memory row), `NarrationReader` (manual generate, lệch ngôn ngữ, thiếu giọng TTS).
+- [x] Redesign `GuideListScreen`, `GuideLanguageSwitch`, `GuideDetailScreen`, `PoiDetailContent` khớp `GD-01`, `GD-02`.
+- [x] Redesign `NarrationChatScreen`, `NarrationSources`, `ChatPlanProgressBanner`, `PlanMemoryRow` và 3 sheets (`scope`, `location`, `settings`) khớp `NAR-01`, `NAR-02`.
+- [x] Redesign `NarrationReaderScreen` và `NarrationPlayer` khớp `NAR-03`.
+- [ ] (Đã chạy unit tests liên quan + lint/typecheck/`api:check-generated`/secret scan; **chưa** chạy E2E và chưa so ảnh Android) Chạy tests liên quan, `bun run test:e2e -- e2e/narration-chat.spec.ts`, `bun run test:e2e -- e2e/narration-reader.spec.ts`, `bun run test:e2e -- e2e/chat-plan-creation.spec.ts`, cổng kiểm tra chung và so ảnh `GD-01..02`, `NAR-01..03` trên Android.
+- [x] Tick `[x]` Task 7 và commit dưới tên người dùng (không coauthor).
+- [x] Sửa giật màn Hỏi đáp khi câu trả lời về: giữ bong bóng câu hỏi tới khi lịch sử đã lưu thay thế (trước đây xoá sớm rồi chờ tải lịch sử → co rồi giãn), chỉ `scrollToEnd` khi nội dung thật sự tăng, bỏ `removeClippedSubviews`, không đổi state `plan_progress` khi polling không có gì mới; có test hồi quy.
 
 ---
 

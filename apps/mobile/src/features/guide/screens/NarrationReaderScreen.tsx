@@ -1,20 +1,21 @@
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useEffect, useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import type { NarrationRequest, NarrationResponse } from "../../../api/client/tourGuideApi";
 import { AppButton } from "../../../components/AppButton";
 import { AppScreen } from "../../../components/AppScreen";
 import { ScreenHeader } from "../../../components/ScreenHeader";
-import { Badge } from "../../../components/Badge";
-import { SectionHeader } from "../../../components/SectionHeader";
 import { SegmentedControl } from "../../../components/SegmentedControl";
 import { asApiClientError } from "../../../api/client/errors";
 import type { RootStackParamList } from "../../../navigation/types";
+import { materialIcon } from "../../../theme/icons";
 import { tokens } from "../../../theme/tokens";
 import { useAuth } from "../../auth/AuthContext";
 import { NarrationPlayer } from "../components/NarrationPlayer";
-import { formatNarrationCitations, NarrationSources } from "../components/NarrationSources";
+import { citedText, formatNarrationCitations, NarrationSources } from "../components/NarrationSources";
+import { destinationLabel } from "../guideCatalog";
 
 type Props = NativeStackScreenProps<RootStackParamList, "NarrationReader">;
 type Mode = "short" | "detailed";
@@ -108,45 +109,66 @@ function Reader({ route, navigation }: Props) {
 
   const locked = busy || Boolean(pending.current);
   const showPlayer = result?.status === "completed" && Boolean(result.answer) && result.language === language;
-  const destinationName = destinationId === "nha-trang" ? "Nha Trang" : destinationId === "da-lat" ? "Đà Lạt" : "Điểm đến";
+  const destinationName = destinationLabel(destinationId);
+  const modeLabel = mode === "short" ? "Ngắn" : "Chi tiết";
 
-  // 27-thuyet-minh: segmented length, source + language badges, 17px reading text, ink player pinned at the bottom.
-  return <AppScreen footer={showPlayer && result?.answer ? <View style={styles.playerDock}><NarrationPlayer key={`${language}:${mode}:${result.run_id}`} answer={result.answer} autoPlay={autoRead} language={language} initialRate={speechPreferences.current.rate} initialVoice={speechPreferences.current.voices[language]} onPreferencesChange={(rate, voice) => { speechPreferences.current.rate = rate; speechPreferences.current.voices[language] = voice; }} /></View> : undefined}>
-    <ScreenHeader backLabel="Quay lại địa điểm" onBack={() => navigation.goBack()} subtitle={`Thuyết minh · ${destinationName}`} title={title} />
+  // NAR-03 (06-guide.html): `.seg` length, citation + language badges, 18/30 reading text, floating ink `.player`.
+  return <AppScreen footer={showPlayer && result?.answer ? <View style={styles.playerDock}><NarrationPlayer key={`${language}:${mode}:${result.run_id}`} answer={result.answer} autoPlay={autoRead} language={language} modeLabel={modeLabel} initialRate={speechPreferences.current.rate} initialVoice={speechPreferences.current.voices[language]} onPreferencesChange={(rate, voice) => { speechPreferences.current.rate = rate; speechPreferences.current.voices[language] = voice; }} /></View> : undefined}>
+    <ScreenHeader
+      backLabel="Quay lại địa điểm"
+      onBack={() => navigation.goBack()}
+      right={<Pressable accessibilityLabel={language === "vi" ? "Chuyển sang English" : "Chuyển sang Tiếng Việt"} accessibilityRole="button" accessibilityState={{ disabled: locked }} disabled={locked} hitSlop={4} onPress={() => select(language === "vi" ? "en" : "vi", mode)} style={styles.iconHit}>
+        <View style={styles.iconButton}><MaterialIcons color={tokens.color.inkSoft} name="translate" size={20} /></View>
+      </Pressable>}
+      subtitle={`THUYẾT MINH · ${destinationName.toUpperCase()}`}
+      title={title}
+      variant="centered"
+    />
     <View style={styles.content} testID="narration-reader">
       <SegmentedControl disabled={locked} onChange={(next) => select(language, next)} options={[{ id: "short", label: "Ngắn" }, { id: "detailed", label: "Chi tiết" }]} value={mode} />
       <View style={styles.badges}>
-        <Badge label="Có trích dẫn nguồn" tone="green" />
-        {(["vi", "en"] as const).map((item) => <Pressable accessibilityRole="button" accessibilityState={{ selected: language === item, disabled: locked }} disabled={locked} key={item} onPress={() => select(item, mode)} style={[styles.langBadge, language === item && styles.langBadgeOn]}><Text style={[styles.langText, language === item && styles.langTextOn]}>{item === "vi" ? "Tiếng Việt" : "English"}</Text></Pressable>)}
+        <View style={styles.citeBadge}><MaterialIcons color={tokens.color.roamBlueDeep} name="verified" size={13} /><Text style={styles.citeBadgeText}>Có trích dẫn nguồn</Text></View>
+        {(["vi", "en"] as const).map((item) => <Pressable accessibilityRole="button" accessibilityState={{ selected: language === item, disabled: locked }} disabled={locked} hitSlop={8} key={item} onPress={() => select(item, mode)} style={[styles.langBadge, language === item && styles.langBadgeOn]}><Text style={[styles.langText, language === item && styles.langTextOn]}>{item === "vi" ? "Tiếng Việt" : "English"}</Text></Pressable>)}
       </View>
-      {busy ? <Text accessibilityLiveRegion="polite" style={styles.caption}>{stage || "Đang chuẩn bị thuyết minh…"}</Text> : null}
+      {busy ? <View accessibilityLiveRegion="polite" style={styles.checking}><ActivityIndicator color={tokens.color.roamBlue} size="small" /><Text style={styles.checkingText}>{stage || "Đang chuẩn bị thuyết minh…"}</Text></View> : null}
       {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
-      {!result ? <AppButton label={error ? "Thử lại thuyết minh" : "Tạo thuyết minh"} loading={busy} onPress={() => void generate()} /> : null}
+      {!result ? <AppButton icon={GenerateIcon} label={error ? "Thử lại thuyết minh" : "Tạo thuyết minh"} loading={busy} onPress={() => void generate()} /> : null}
       {result?.status === "completed" && result.language !== language ? <Text accessibilityRole="alert" style={styles.error}>Ngôn ngữ kết quả không khớp lựa chọn. App không tự đọc bằng ngôn ngữ khác; nội dung và nguồn vẫn hiển thị bên dưới.</Text> : null}
       {result ? <>
         {result.status !== "completed" ? <Text accessibilityRole="header" style={styles.heading}>Chưa đủ bằng chứng</Text> : null}
-        <Text selectable style={styles.answer}>{formatNarrationCitations(result.answer ?? "Chưa có đủ thông tin đã kiểm chứng cho địa điểm này.", result.citations)}</Text>
+        <Text selectable style={styles.answer}>{citedText(formatNarrationCitations(result.answer ?? "Chưa có đủ thông tin đã kiểm chứng cho địa điểm này.", result.citations))}</Text>
         {result.status === "completed" && result.citations.length ? <>
-          <SectionHeader spaced title="Nguồn" />
+          <Text style={styles.sectionTitle}>Nguồn</Text>
           <NarrationSources citations={result.citations} />
         </> : null}
       </> : null}
-      <AppButton label={`Hỏi thêm về ${title}`} variant="outline" disabled={locked} onPress={followUp} style={styles.followUp} />
+      <AppButton icon={ForumIcon} label={`Hỏi thêm về ${title}`} variant="outline" disabled={locked} onPress={followUp} style={styles.followUp} />
     </View>
   </AppScreen>;
 }
 
+const GenerateIcon = materialIcon("auto-awesome");
+const ForumIcon = materialIcon("forum");
+
 const styles = StyleSheet.create({
-  content: { alignSelf: "center", maxWidth: 760, paddingBottom: 24, width: "100%" },
-  badges: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginVertical: 14 },
-  langBadge: { backgroundColor: tokens.color.sunk, borderRadius: tokens.radius.pill, justifyContent: "center", minHeight: 26, paddingHorizontal: 10, paddingVertical: 5 },
-  langBadgeOn: { backgroundColor: tokens.color.ink },
-  langText: { color: tokens.color.muted, fontFamily: tokens.font.semibold, fontSize: 11.5 },
-  langTextOn: { color: tokens.color.white },
-  heading: { color: tokens.color.ink, fontFamily: tokens.font.bold, fontSize: tokens.type.title, marginBottom: 8 },
-  answer: { color: tokens.color.ink, fontFamily: tokens.font.regular, fontSize: 17, letterSpacing: -0.1, lineHeight: 29.75 },
-  caption: { color: tokens.color.muted, fontFamily: tokens.font.regular, fontSize: 13, lineHeight: 20, marginBottom: 10 },
-  error: { color: tokens.color.red, fontFamily: tokens.font.medium, lineHeight: 22, marginBottom: 10 },
-  followUp: { marginTop: 22 },
-  playerDock: { paddingBottom: 14, paddingHorizontal: 12, paddingTop: 6 }
+  content: { alignSelf: "center", gap: 16, maxWidth: 760, paddingBottom: 24, paddingTop: 8, width: "100%" },
+  iconHit: { alignItems: "center", height: tokens.size.touchTarget, justifyContent: "center", width: tokens.size.touchTarget },
+  iconButton: { alignItems: "center", backgroundColor: tokens.color.card, borderColor: tokens.color.mist, borderRadius: 20, borderWidth: 1, height: 40, justifyContent: "center", width: 40, ...tokens.shadow.hairline },
+  badges: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  citeBadge: { alignItems: "center", backgroundColor: tokens.color.roamBlueWash, borderRadius: tokens.radius.pill, flexDirection: "row", gap: 4, minHeight: 22, paddingHorizontal: 9, paddingVertical: 3 },
+  citeBadgeText: { color: tokens.color.roamBlueDeep, fontFamily: tokens.font.bold, fontSize: 11 },
+  langBadge: { backgroundColor: "transparent", borderColor: tokens.color.mistTrack, borderRadius: tokens.radius.pill, borderWidth: 1, justifyContent: "center", minHeight: 22, paddingHorizontal: 9, paddingVertical: 3 },
+  langBadgeOn: { backgroundColor: tokens.color.mist, borderColor: tokens.color.mist },
+  langText: { color: tokens.color.slateMuted, fontFamily: tokens.font.bold, fontSize: 11 },
+  langTextOn: { color: tokens.color.slate },
+  // `.checking` pill with the real run stage
+  checking: { alignItems: "center", alignSelf: "flex-start", backgroundColor: tokens.color.card, borderColor: tokens.color.mistTrack, borderRadius: tokens.radius.pill, borderWidth: 1, flexDirection: "row", gap: 8, minHeight: 34, paddingHorizontal: 14 },
+  checkingText: { color: tokens.color.slate, fontFamily: tokens.font.semibold, fontSize: 12.5 },
+  heading: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: tokens.type.title, lineHeight: 28 },
+  // `.reader`
+  answer: { color: tokens.color.inkSoft, fontFamily: tokens.font.regular, fontSize: 18, lineHeight: 30 },
+  sectionTitle: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: tokens.type.title, lineHeight: 28, marginTop: 8 },
+  error: { color: tokens.color.alertRed, fontFamily: tokens.font.medium, lineHeight: 22 },
+  followUp: { marginTop: 6 },
+  playerDock: { paddingBottom: 10, paddingHorizontal: 16, paddingTop: 6 }
 });

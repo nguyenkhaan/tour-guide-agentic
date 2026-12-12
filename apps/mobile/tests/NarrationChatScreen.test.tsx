@@ -87,7 +87,7 @@ it("puts the composer first, creates a session on first send and opens only serv
   expect(api.createSessionMessage).not.toHaveBeenCalled();
   expect(api.narrate).not.toHaveBeenCalled();
   fireEvent.press(screen.getByLabelText("Xem nguồn 1: Lịch sử"));
-  expect(await screen.findByText("[Link]")).toBeTruthy();
+  expect(await screen.findByText("Nguồn cho câu trả lời")).toBeTruthy();
   expect(screen.queryByText(source.source_url)).toBeNull();
   fireEvent.press(await screen.findByLabelText("Mở nguồn 1: Lịch sử"));
   expect(open).toHaveBeenCalledWith(source.source_url);
@@ -98,7 +98,9 @@ it("shortens verified references in saved answers while keeping source details a
   const api = apiFixture();
   api.listSessionMessages.mockResolvedValue({ items: [{ ...message, content: `Ga hoàn thành năm 1938. [${source.doc_id} §${source.section}]` }], has_more: false, next_cursor: null });
   show(api, { agentSessionId: session.agent_session_id });
-  expect(await screen.findByText("Ga hoàn thành năm 1938. [1]")).toBeTruthy();
+  // `[doc §section]` becomes an inline `.cite` pill showing "1".
+  expect(await screen.findByText("Ga hoàn thành năm 1938. 1")).toBeTruthy();
+  expect(screen.queryByText(new RegExp(`${source.doc_id} §`))).toBeNull();
   fireEvent.press(screen.getByLabelText("Xem nguồn 1: Lịch sử"));
   expect(await screen.findByText(source.quote)).toBeTruthy();
   expect(screen.getByLabelText("Mở nguồn 1: Lịch sử")).toBeTruthy();
@@ -550,4 +552,20 @@ it("keeps server order when consecutive messages differ by microseconds", async 
   await screen.findByText(reply.content);
   await waitFor(() => expect(screen.UNSAFE_getByType(FlatList).props.data.map((item: Message) => item.message_id))
     .toEqual([first.message_id, question.message_id, reply.message_id]));
+});
+
+it("keeps the sent question visible until the persisted answer replaces it (no shrink-then-grow jump)", async () => {
+  const api = apiFixture();
+  let releaseHistory: (value: unknown) => void = () => undefined;
+  api.listSessionMessages.mockReturnValue(new Promise((resolve) => { releaseHistory = resolve; }));
+  show(api);
+  await screen.findByText("Bạn muốn khám phá điều gì?");
+  await ask();
+  await waitFor(() => expect(api.listSessionMessages).toHaveBeenCalled());
+  // The run finished but history is still loading: the question bubble must not disappear.
+  expect(screen.getByText("Ga Đà Lạt hoàn thành năm nào?")).toBeTruthy();
+  const userMessage: Message = { ...message, message_id: "message-0", role: "user", content: "Ga Đà Lạt hoàn thành năm nào?", citations_json: [], created_at: "2026-11-21T23:59:59Z" };
+  await act(async () => { releaseHistory({ items: [userMessage, message], has_more: false, next_cursor: null }); });
+  expect(await screen.findByText(answer.answer!)).toBeTruthy();
+  expect(screen.getAllByText("Ga Đà Lạt hoàn thành năm nào?")).toHaveLength(1);
 });
