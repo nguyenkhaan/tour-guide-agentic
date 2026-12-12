@@ -51,10 +51,10 @@ export const styles = StyleSheet.create({
   largeTitle: {
     color: tokens.color.ink,
     flex: 1,
-    fontFamily: tokens.font.extrabold,
+    fontFamily: tokens.font.bold,
     fontSize: tokens.type.display,
     letterSpacing: -0.75,
-    lineHeight: 38
+    lineHeight: 33
   },
   largeSubtitle: {
     color: tokens.color.slateMuted,

@@ -8,7 +8,7 @@ export const styles = StyleSheet.create({
   listContent: { paddingBottom: 100, paddingHorizontal: tokens.spacing.lg, paddingTop: 10 },
   header: { alignItems: "flex-start", flexDirection: "row", justifyContent: "space-between", marginBottom: 14, marginTop: 8 },
   headerTextCol: { flex: 1, gap: 2 },
-  navTitle: { color: tokens.color.ink, fontFamily: tokens.font.extrabold, fontSize: tokens.type.display, letterSpacing: -0.75, lineHeight: 38 },
+  navTitle: { color: tokens.color.ink, fontFamily: tokens.font.bold, fontSize: tokens.type.display, letterSpacing: -0.75, lineHeight: 33 },
   headerSub: { color: tokens.color.slateMuted, fontFamily: tokens.font.medium, fontSize: 13.5 },
   sortButton: {
     alignItems: "center",
@@ -136,7 +136,7 @@ export const styles = StyleSheet.create({
     marginBottom: 4,
     width: 52
   },
-  deleteModalTitle: { color: tokens.color.ink, fontFamily: tokens.font.extrabold, fontSize: tokens.type.title },
+  deleteModalTitle: { color: tokens.color.ink, fontFamily: tokens.font.bold, fontSize: tokens.type.title },
   deleteModalMessage: { color: tokens.color.slate, fontFamily: tokens.font.regular, fontSize: tokens.type.supporting, lineHeight: 21, marginBottom: 8 },
   deleteModalActions: { gap: 10 },
   deleteCancelBtn: {

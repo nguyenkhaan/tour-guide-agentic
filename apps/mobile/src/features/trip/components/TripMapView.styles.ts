@@ -295,8 +295,8 @@ export const styles = StyleSheet.create({
     justifyContent: "space-between"
   },
   layerSheetTitle: {
-    fontFamily: tokens.font.extrabold,
-    fontSize: 18,
+    fontFamily: tokens.font.bold,
+    fontSize: 17,
     color: tokens.color.ink
   },
   layerCloseBtn: {
@@ -373,7 +373,7 @@ export const styles = StyleSheet.create({
   fullscreenTitle: {
     flex: 1,
     fontFamily: tokens.font.bold,
-    fontSize: 17,
+    fontSize: 16,
     color: tokens.color.ink
   },
   fullscreenHeaderActions: {

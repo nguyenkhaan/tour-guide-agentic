@@ -386,8 +386,8 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     color: tokens.color.text,
-    fontSize: 18,
-    fontWeight: "800"
+    fontSize: 17,
+    fontWeight: "700"
   },
   headerSubtitle: {
     color: tokens.color.muted,
@@ -522,7 +522,7 @@ const styles = StyleSheet.create({
   poiNameVi: {
     color: tokens.color.text,
     fontSize: 16,
-    fontWeight: "800"
+    fontWeight: "700"
   },
   poiNameEn: {
     color: tokens.color.muted,

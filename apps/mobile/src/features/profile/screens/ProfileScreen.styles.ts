@@ -20,12 +20,12 @@ export const styles = StyleSheet.create({
   identityRow: { alignItems: "center", flexDirection: "row", gap: 12 },
   identityCopy: { flex: 1, minWidth: 0 },
   avatar: { alignItems: "center", backgroundColor: tokens.color.white, borderColor: "rgba(255,255,255,0.4)", borderRadius: 32, borderWidth: 3, height: 64, justifyContent: "center", width: 64 },
-  initial: { color: tokens.color.roamBlue, fontFamily: tokens.font.extrabold, fontSize: 26 },
+  initial: { color: tokens.color.roamBlue, fontFamily: tokens.font.bold, fontSize: 23 },
   name: { color: tokens.color.white, fontFamily: tokens.font.bold, fontSize: tokens.type.title, lineHeight: 28 },
   email: { color: tokens.color.white, fontFamily: tokens.font.regular, fontSize: 13.5 },
   stats: { flexDirection: "row", gap: 8, marginTop: 18 },
   stat: { backgroundColor: "rgba(15,23,42,0.18)", borderRadius: tokens.radius.lg, flex: 1, paddingHorizontal: 12, paddingVertical: 10 },
-  statValue: { color: tokens.color.white, fontFamily: tokens.font.extrabold, fontSize: 22, lineHeight: 28 },
+  statValue: { color: tokens.color.white, fontFamily: tokens.font.bold, fontSize: 20, lineHeight: 28 },
   statSkeleton: { backgroundColor: "rgba(255,255,255,0.35)", borderRadius: 6, height: 22, marginVertical: 3, width: 28 },
   statLabel: { color: tokens.color.white, fontFamily: tokens.font.regular, fontSize: 12 },
   // `.t-over.grp-title`
@@ -58,7 +58,7 @@ export const styles = StyleSheet.create({
 export const preferenceStyles = StyleSheet.create({
   group: { backgroundColor: tokens.color.surfaceSoft, borderRadius: tokens.radius.md, gap: tokens.spacing.sm, marginBottom: tokens.spacing.sm, padding: tokens.spacing.sm + tokens.spacing.xs },
   groupHeader: { alignItems: "center", flexDirection: "row", gap: tokens.spacing.sm, justifyContent: "space-between" },
-  key: { color: tokens.color.text, flexShrink: 1, fontSize: 14, fontWeight: "800" },
+  key: { color: tokens.color.text, flexShrink: 1, fontSize: 14, fontWeight: "700" },
   iconButton: { alignItems: "center", height: 32, justifyContent: "center", width: 32 },
   badges: { flexDirection: "row", flexWrap: "wrap", gap: tokens.spacing.xs + 2 },
   badge: { alignItems: "center", backgroundColor: tokens.color.primarySoft, borderRadius: tokens.radius.pill, flexDirection: "row", gap: tokens.spacing.xs, maxWidth: "100%", minHeight: 32, paddingHorizontal: tokens.spacing.sm + tokens.spacing.xs },

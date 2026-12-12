@@ -650,7 +650,7 @@ const styles = StyleSheet.create({
   headerTitleCol: {
     flex: 1
   },
-  titleVi: { color: tokens.color.ink, fontFamily: tokens.font.extrabold, fontSize: tokens.type.heading, letterSpacing: -0.4, lineHeight: 28.8, marginTop: -6 },
+  titleVi: { color: tokens.color.ink, fontFamily: tokens.font.bold, fontSize: tokens.type.heading, letterSpacing: -0.4, lineHeight: 28.8, marginTop: -6 },
   titleEn: { color: tokens.color.muted, fontFamily: tokens.font.regular, fontSize: 13, marginTop: -10 },
   closeBtn: {
     minWidth: 44,

@@ -246,8 +246,8 @@ const styles = StyleSheet.create({
     marginTop: 2
   },
   tempText: {
-    fontFamily: tokens.font.extrabold,
-    fontSize: 20,
+    fontFamily: tokens.font.bold,
+    fontSize: 18,
     color: tokens.color.green
   },
   tempRangeText: {

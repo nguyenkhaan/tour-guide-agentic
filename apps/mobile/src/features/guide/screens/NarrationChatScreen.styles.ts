@@ -31,7 +31,7 @@ export const styles = StyleSheet.create({
   // Empty state: centered `.itile.lg` + headline + supporting text
   welcome: { alignItems: "center", gap: 12, paddingTop: 24, paddingBottom: 8 },
   welcomeIcon: { alignItems: "center", backgroundColor: tokens.color.roamBlueWash, borderRadius: tokens.radius.md, height: 56, justifyContent: "center", width: 56 },
-  welcomeTitle: { color: tokens.color.ink, fontFamily: tokens.font.bold, fontSize: tokens.type.headline, letterSpacing: -0.4, lineHeight: 32, textAlign: "center" },
+  welcomeTitle: { color: tokens.color.ink, fontFamily: tokens.font.bold, fontSize: tokens.type.headline, letterSpacing: -0.4, lineHeight: 29, textAlign: "center" },
   welcomeText: { color: tokens.color.slateMuted, fontFamily: tokens.font.medium, fontSize: 14, lineHeight: 20, textAlign: "center" },
   progress: { flexDirection: "row", gap: 10, alignItems: "center", padding: 12 },
   // `.banner.warn`

@@ -66,7 +66,7 @@ export const styles = StyleSheet.create({
   destinationName: {
     color: tokens.color.inkSoft,
     fontFamily: tokens.font.bold,
-    fontSize: 17
+    fontSize: 16
   },
   divider: {
     backgroundColor: tokens.color.mist,
@@ -85,13 +85,13 @@ export const styles = StyleSheet.create({
   fieldContent: { flex: 1 },
   heroHeadline: {
     color: tokens.color.roamBlue,
-    fontFamily: tokens.font.extrabold,
+    fontFamily: tokens.font.bold,
     fontSize: tokens.type.display,
     letterSpacing: -0.75,
-    lineHeight: 38
+    lineHeight: 33
   },
   heroHeadlineBold: {
-    fontFamily: tokens.font.extrabold
+    fontFamily: tokens.font.bold
   },
   pillStack: {
     gap: 8

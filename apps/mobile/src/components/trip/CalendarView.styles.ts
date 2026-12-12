@@ -60,7 +60,7 @@ export const styles = StyleSheet.create({
   },
   monthButtonDisabled: { opacity: 0.5 },
   monthControls: { alignItems: "center", flexDirection: "row", justifyContent: "space-between", marginBottom: tokens.spacing.md },
-  monthLabel: { color: tokens.color.ink, fontFamily: tokens.font.bold, fontSize: 18 },
+  monthLabel: { color: tokens.color.ink, fontFamily: tokens.font.bold, fontSize: 17 },
   overlay: { backgroundColor: tokens.color.backdrop, flex: 1, justifyContent: "flex-end" },
   overlayTablet: { alignItems: "center", justifyContent: "center", padding: tokens.spacing.lg },
   sheet: {
@@ -70,7 +70,7 @@ export const styles = StyleSheet.create({
     padding: tokens.spacing.lg
   },
   sheetHeader: { alignItems: "center", flexDirection: "row", justifyContent: "space-between", marginBottom: tokens.spacing.md },
-  sheetTitle: { color: tokens.color.ink, fontFamily: tokens.font.extrabold, fontSize: 20 },
+  sheetTitle: { color: tokens.color.ink, fontFamily: tokens.font.bold, fontSize: 18 },
   trigger: {
     alignItems: "center",
     backgroundColor: tokens.color.card,

@@ -6,10 +6,10 @@ export const styles = StyleSheet.create({
   action: { gap: 10, marginTop: "auto", paddingTop: tokens.spacing.md },
   blueTitle: {
     color: tokens.color.roamBlue,
-    fontFamily: tokens.font.extrabold,
+    fontFamily: tokens.font.bold,
     fontSize: tokens.type.display,
     letterSpacing: -0.75,
-    lineHeight: 38
+    lineHeight: 33
   },
   leadSub: {
     color: tokens.color.slate,
@@ -76,7 +76,7 @@ export const styles = StyleSheet.create({
   messageTitle: {
     color: tokens.color.ink,
     fontFamily: tokens.font.bold,
-    fontSize: 18,
+    fontSize: 17,
     lineHeight: 25
   },
   notice: {
@@ -94,7 +94,7 @@ export const styles = StyleSheet.create({
   },
   sectionTitle: {
     color: tokens.color.roamBlue,
-    fontFamily: tokens.font.extrabold,
+    fontFamily: tokens.font.bold,
     fontSize: tokens.type.headline,
     letterSpacing: -0.4
   }

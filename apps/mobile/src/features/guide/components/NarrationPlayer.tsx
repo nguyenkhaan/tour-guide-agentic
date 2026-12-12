@@ -238,7 +238,7 @@ const styles = StyleSheet.create({
   voice: { backgroundColor: tokens.color.skyGround, borderColor: "transparent", borderRadius: tokens.radius.md, borderWidth: 1.5, minHeight: 48, justifyContent: "center", padding: 12 },
   selected: { backgroundColor: tokens.color.roamBlue, borderColor: tokens.color.roamBlue },
   selectedText: { color: tokens.color.white, fontFamily: tokens.font.bold, fontSize: 15 },
-  sheetTitle: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: 18 },
+  sheetTitle: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: 17 },
   link: { color: tokens.color.inkSoft, fontFamily: tokens.font.semibold, fontSize: 14 },
   caption: { color: tokens.color.slateMuted, fontFamily: tokens.font.regular, fontSize: 13, lineHeight: 20 },
   player: { backgroundColor: tokens.color.ink, borderRadius: 32, gap: 6, paddingBottom: 10, paddingLeft: 12, paddingRight: 16, paddingTop: 12, ...tokens.shadow.hero },

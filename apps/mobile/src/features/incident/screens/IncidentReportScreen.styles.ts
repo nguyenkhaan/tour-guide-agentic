@@ -20,10 +20,10 @@ export const styles = StyleSheet.create({
   },
   headline: {
     color: tokens.color.ink,
-    fontFamily: tokens.font.extrabold,
+    fontFamily: tokens.font.bold,
     fontSize: tokens.type.display,
     letterSpacing: -0.75,
-    lineHeight: 38
+    lineHeight: 33
   },
   // 2-col `.inc-type` grid (INC-01)
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
@@ -179,7 +179,7 @@ export const styles = StyleSheet.create({
     justifyContent: "center",
     width: 60
   },
-  doneTitle: { color: tokens.color.ink, fontFamily: tokens.font.extrabold, fontSize: tokens.type.headline, textAlign: "center" },
+  doneTitle: { color: tokens.color.ink, fontFamily: tokens.font.bold, fontSize: tokens.type.headline, textAlign: "center" },
   doneText: { color: tokens.color.slate, fontFamily: tokens.font.regular, fontSize: 14, lineHeight: 21, textAlign: "center" },
   doneTimelineCard: {
     backgroundColor: tokens.color.card,

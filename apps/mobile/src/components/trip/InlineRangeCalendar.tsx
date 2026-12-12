@@ -259,7 +259,7 @@ const styles = StyleSheet.create({
   },
   rangeInput: {
     color: tokens.color.ink,
-    fontFamily: tokens.font.extrabold,
+    fontFamily: tokens.font.bold,
     fontSize: 16,
     minHeight: 24,
     padding: 0,
@@ -351,7 +351,7 @@ const styles = StyleSheet.create({
   },
   dayTextEdge: {
     color: tokens.color.white,
-    fontFamily: tokens.font.extrabold
+    fontFamily: tokens.font.bold
   },
   errorText: {
     color: tokens.color.alertRed,

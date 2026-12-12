@@ -62,7 +62,7 @@ export const styles = StyleSheet.create({
     flex: 1,
     padding: 14
   },
-  timeInput: { color: tokens.color.ink, fontFamily: tokens.font.bold, fontSize: 18, marginTop: 4, padding: 0 },
+  timeInput: { color: tokens.color.ink, fontFamily: tokens.font.bold, fontSize: 17, marginTop: 4, padding: 0 },
   noteInput: {
     backgroundColor: tokens.color.card,
     borderColor: tokens.color.mistTrack,

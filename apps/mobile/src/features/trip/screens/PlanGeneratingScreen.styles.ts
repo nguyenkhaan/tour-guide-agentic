@@ -82,7 +82,7 @@ export const styles = StyleSheet.create({
   },
   title: {
     color: tokens.color.ink,
-    fontFamily: tokens.font.extrabold,
+    fontFamily: tokens.font.bold,
     fontSize: tokens.type.headline,
     letterSpacing: -0.4,
     textAlign: "center"

@@ -35,8 +35,8 @@ export const styles = StyleSheet.create({
   },
   value: {
     color: tokens.color.ink,
-    fontFamily: tokens.font.extrabold,
-    fontSize: 17,
+    fontFamily: tokens.font.bold,
+    fontSize: 16,
     minWidth: 22,
     textAlign: "center"
   },

@@ -21,7 +21,7 @@ export const styles = StyleSheet.create({
   play: { alignItems: "center", backgroundColor: tokens.color.roamBlue, borderColor: tokens.color.skyGround, borderRadius: 32, borderWidth: 4, bottom: -28, height: 64, justifyContent: "center", position: "absolute", right: 24, width: 64, zIndex: 3, ...tokens.shadow.cta },
   body: { gap: 12, paddingTop: 24 },
   overline: { color: tokens.color.slateMuted, fontFamily: tokens.font.bold, fontSize: 11, letterSpacing: 0.8, lineHeight: 16 },
-  title: { color: tokens.color.ink, fontFamily: tokens.font.extrabold, fontSize: tokens.type.display, letterSpacing: -0.75, lineHeight: 38 },
+  title: { color: tokens.color.ink, fontFamily: tokens.font.bold, fontSize: tokens.type.display, letterSpacing: -0.75, lineHeight: 33 },
   description: { color: tokens.color.slate, fontFamily: tokens.font.regular, fontSize: 15, lineHeight: 22 },
   badges: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   factBadge: { alignItems: "center", borderRadius: tokens.radius.pill, flexDirection: "row", gap: 4, maxWidth: "100%", minHeight: 22, paddingHorizontal: 9, paddingVertical: 3 },

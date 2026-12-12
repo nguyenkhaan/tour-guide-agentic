@@ -552,8 +552,8 @@ const styles = StyleSheet.create({
   },
   statVal: {
     color: tokens.color.ink,
-    fontFamily: tokens.font.extrabold,
-    fontSize: 17
+    fontFamily: tokens.font.bold,
+    fontSize: 16
   },
   statValOk: {
     color: tokens.color.verifiedGreen
@@ -596,7 +596,7 @@ const styles = StyleSheet.create({
   },
   secTitle: {
     color: tokens.color.ink,
-    fontFamily: tokens.font.extrabold,
+    fontFamily: tokens.font.bold,
     fontSize: tokens.type.title,
     letterSpacing: -0.3
   },
@@ -661,7 +661,7 @@ const styles = StyleSheet.create({
   },
   hotelPrice: {
     color: tokens.color.ink,
-    fontFamily: tokens.font.extrabold,
+    fontFamily: tokens.font.bold,
     fontSize: 16
   },
   policyPill: {
@@ -714,8 +714,8 @@ const styles = StyleSheet.create({
   },
   totalPrice: {
     color: tokens.color.roamBlue,
-    fontFamily: tokens.font.extrabold,
-    fontSize: 28,
+    fontFamily: tokens.font.bold,
+    fontSize: 24,
     letterSpacing: -0.6
   },
   dangerTextBtn: {
@@ -743,7 +743,7 @@ const styles = StyleSheet.create({
   },
   confirmedTitle: {
     color: tokens.color.ink,
-    fontFamily: tokens.font.extrabold,
+    fontFamily: tokens.font.bold,
     fontSize: tokens.type.headline
   },
   confirmedSub: {

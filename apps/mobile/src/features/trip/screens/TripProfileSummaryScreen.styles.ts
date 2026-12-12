@@ -18,8 +18,8 @@ export const styles = StyleSheet.create({
   destinationName: {
     color: tokens.color.ink,
     flexShrink: 1,
-    fontFamily: tokens.font.extrabold,
-    fontSize: 20
+    fontFamily: tokens.font.bold,
+    fontSize: 18
   },
   heroCard: {
     backgroundColor: tokens.color.roamBlue,
@@ -56,7 +56,7 @@ export const styles = StyleSheet.create({
   },
   heroHeadline: {
     color: tokens.color.white,
-    fontFamily: tokens.font.extrabold,
+    fontFamily: tokens.font.bold,
     fontSize: tokens.type.headline,
     letterSpacing: -0.4,
     lineHeight: 30

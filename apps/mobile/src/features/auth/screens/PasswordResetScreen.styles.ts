@@ -51,7 +51,7 @@ export const styles = StyleSheet.create({
     fontFamily: tokens.font.bold,
     fontSize: tokens.type.headline,
     letterSpacing: -0.4,
-    lineHeight: 32
+    lineHeight: 29
   },
   description: {
     color: tokens.color.slate,
@@ -87,7 +87,7 @@ export const styles = StyleSheet.create({
   otpDigit: {
     color: tokens.color.ink,
     fontFamily: tokens.font.bold,
-    fontSize: 22,
+    fontSize: 20,
     lineHeight: 28
   },
   otpHiddenInput: {

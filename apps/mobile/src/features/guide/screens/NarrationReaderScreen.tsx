@@ -166,7 +166,7 @@ const styles = StyleSheet.create({
   checkingText: { color: tokens.color.slate, fontFamily: tokens.font.semibold, fontSize: 12.5 },
   heading: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: tokens.type.title, lineHeight: 28 },
   // `.reader`
-  answer: { color: tokens.color.inkSoft, fontFamily: tokens.font.regular, fontSize: 18, lineHeight: 30 },
+  answer: { color: tokens.color.inkSoft, fontFamily: tokens.font.regular, fontSize: 17, lineHeight: 30 },
   sectionTitle: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: tokens.type.title, lineHeight: 28, marginTop: 8 },
   error: { color: tokens.color.alertRed, fontFamily: tokens.font.medium, lineHeight: 22 },
   followUp: { marginTop: 6 },

@@ -77,7 +77,7 @@ export const styles = StyleSheet.create({
   },
   screen: { paddingHorizontal: 20 },
   title: {
-    fontFamily: tokens.font.extrabold,
+    fontFamily: tokens.font.bold,
     fontSize: tokens.type.heading,
     letterSpacing: -0.4,
     marginTop: 18,

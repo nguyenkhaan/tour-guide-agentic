@@ -45,7 +45,7 @@ export const styles = StyleSheet.create({
   inputInvalid: { borderColor: tokens.color.alertRed },
   fieldError: { color: tokens.color.alertRed, fontFamily: tokens.font.medium, fontSize: 12.5, lineHeight: 18 },
   hint: { color: tokens.color.slateMuted, fontFamily: tokens.font.regular, fontSize: 12.5, lineHeight: 18, marginTop: 10 },
-  createTitle: { color: tokens.color.inkSoft, flex: 1, fontFamily: tokens.font.bold, fontSize: 17, lineHeight: 24 },
+  createTitle: { color: tokens.color.inkSoft, flex: 1, fontFamily: tokens.font.bold, fontSize: 16, lineHeight: 24 },
   input: { backgroundColor: tokens.color.skyGround, borderColor: tokens.color.mistTrack, borderRadius: tokens.radius.md, borderWidth: 1, color: tokens.color.inkSoft, fontFamily: tokens.font.regular, fontSize: 14.5, minHeight: 48, paddingHorizontal: 14, paddingVertical: 10 },
   errorText: { color: tokens.color.alertRed, fontFamily: tokens.font.medium, fontSize: 13.5 }
 });

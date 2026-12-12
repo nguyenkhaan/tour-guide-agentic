@@ -41,7 +41,7 @@ export const styles = StyleSheet.create({
     top: 0
   },
   nextCopy: { flex: 1, minWidth: 0 },
-  nextTitle: { color: tokens.color.white, fontFamily: tokens.font.extrabold, fontSize: 18, marginTop: 2 },
+  nextTitle: { color: tokens.color.white, fontFamily: tokens.font.bold, fontSize: 17, marginTop: 2 },
   nextGo: {
     alignItems: "center",
     backgroundColor: "rgba(255, 255, 255, 0.22)",
@@ -64,8 +64,8 @@ export const styles = StyleSheet.create({
   },
   chipText: { color: tokens.color.roamBlue, fontFamily: tokens.font.bold, fontSize: 13 },
   greeting: { color: tokens.color.ink, fontFamily: tokens.font.medium, fontSize: tokens.type.heading, letterSpacing: -0.4, lineHeight: 28.8, textAlign: "center" },
-  greetingAccent: { color: tokens.color.roamBlue, fontFamily: tokens.font.extrabold },
-  greetingBold: { fontFamily: tokens.font.extrabold },
+  greetingAccent: { color: tokens.color.roamBlue, fontFamily: tokens.font.bold },
+  greetingBold: { fontFamily: tokens.font.bold },
   thinking: { paddingTop: 2 },
   empty: { gap: 18, paddingHorizontal: 20, paddingTop: 10 },
   emptyTitle: { color: tokens.color.text, fontFamily: tokens.font.bold, fontSize: tokens.type.title, fontWeight: "700" },

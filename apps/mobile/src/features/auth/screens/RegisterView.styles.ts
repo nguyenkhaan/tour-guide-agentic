@@ -71,7 +71,7 @@ export const styles = StyleSheet.create({
     fontFamily: tokens.font.bold,
     fontSize: tokens.type.headline,
     letterSpacing: -0.4,
-    lineHeight: 32
+    lineHeight: 29
   },
   sheetSubtitle: {
     color: tokens.color.slateMuted,
