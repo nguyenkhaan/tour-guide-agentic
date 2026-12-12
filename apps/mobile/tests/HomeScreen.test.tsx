@@ -61,7 +61,7 @@ it("renders EXP-01 sections: priority trip, destinations count, food to try, and
   expect(screen.getByText("Chuyến đi của bạn")).toBeTruthy();
   expect(screen.getByText("Xem tất cả")).toBeTruthy();
   expect(screen.getByText("2 điểm được hỗ trợ")).toBeTruthy();
-  expect(await screen.findByText("Món nên thử ở Đà Lạt")).toBeTruthy();
+  expect(await screen.findByText("Địa điểm nên trải nghiệm")).toBeTruthy();
   expect(screen.getByText("Bánh ướt lòng gà LONG")).toBeTruthy();
   expect(screen.getByText("Chuyến đi của tôi")).toBeTruthy();
   expect(screen.getByText("Nha Trang 4 ngày")).toBeTruthy();

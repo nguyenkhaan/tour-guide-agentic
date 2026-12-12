@@ -199,7 +199,7 @@ export function HomeScreen({ navigation }: Props) {
   const shortName = fullName.split(/\s+/).slice(-1)[0] || fullName;
   const featuredDestination = destinations.find((item) => item.destination_id === priorityTrip?.destination_id) ?? destinations[0] ?? null;
   const weather = useTodayWeather(state === "ready" ? api : null, featuredDestination?.destination_id ?? null);
-  const foodPois = useFoodPois(state === "ready" ? api : null, featuredDestination?.destination_id ?? null);
+  const featuredPois = useFeaturedPois(state === "ready" ? api : null, featuredDestination?.destination_id ?? null);
 
   const openAssistant = (initialQuestion?: string, chatIntent: "auto" | "knowledge" = "knowledge") =>
     navigation.getParent()?.dispatch(TabActions.jumpTo("SessionsTab", {
@@ -400,12 +400,12 @@ export function HomeScreen({ navigation }: Props) {
               </ScrollView>
             )}
 
-            {/* Section 3 (EXP-01): Food to try ("Món nên thử ở <Điểm đến>" + "Cẩm nang") */}
-            {priorityTrip && featuredDestination && foodPois.length > 0 ? (
+            {/* Section 3: Places to experience ("Địa điểm nên trải nghiệm" + "Cẩm nang") */}
+            {featuredDestination && featuredPois.length > 0 ? (
               <>
                 <View style={styles.secTitleRowSm}>
                   <Text accessibilityRole="header" style={styles.secTitle}>
-                    {en ? `Food to try in ${destinationLabel(featuredDestination)}` : `Món nên thử ở ${destinationLabel(featuredDestination)}`}
+                    {en ? "Places to experience" : "Địa điểm nên trải nghiệm"}
                   </Text>
                   <Pressable accessibilityRole="button" hitSlop={8} onPress={() => navigation.navigate("GuideList")}>
                     <Text style={styles.secLink}>{en ? "Guide" : "Cẩm nang"}</Text>
@@ -413,8 +413,8 @@ export function HomeScreen({ navigation }: Props) {
                 </View>
 
                 <ScrollView contentContainerStyle={styles.foodList} horizontal showsHorizontalScrollIndicator={false} style={styles.bleed}>
-                  {foodPois.map((poi) => (
-                    <FoodCard
+                  {featuredPois.map((poi) => (
+                    <FeaturedPoiCard
                       en={en}
                       key={poi.poi_id}
                       onPress={() =>
@@ -510,14 +510,22 @@ export function HomeScreen({ navigation }: Props) {
   );
 }
 
-function FoodCard({ poi, en, onPress }: { poi: DestinationPoiSummary; en: boolean; onPress: () => void }) {
+function poiCategoryBadge(category: string, en: boolean): string {
+  if (category === "sightseeing") return en ? "Sightseeing" : "Tham quan";
+  if (category === "restaurant") return en ? "Dining" : "Quán ăn";
+  if (category === "cafe") return en ? "Cafe" : "Cà phê";
+  if (category === "accommodation") return en ? "Stay" : "Lưu trú";
+  return en ? "Place" : "Địa điểm";
+}
+
+function FeaturedPoiCard({ poi, en, onPress }: { poi: DestinationPoiSummary; en: boolean; onPress: () => void }) {
   const firstImage = poi.images?.[0];
   const image = firstImage?.url
     ? { url: firstImage.url, image_status: "verified" as const }
     : undefined;
   const label = (en ? poi.name_en : poi.name_vi) || poi.name_vi || poi.name_en;
   const verifiedHours = poi.opening_hours_status === "verified" && poi.opening_hours ? poi.opening_hours : null;
-  const tag = poi.category === "cafe" ? (en ? "Cafe" : "Cà phê") : (en ? "Dining" : "Quán ăn");
+  const tag = poiCategoryBadge(poi.category, en);
 
   return (
     <Pressable
@@ -525,7 +533,7 @@ function FoodCard({ poi, en, onPress }: { poi: DestinationPoiSummary; en: boolea
       accessibilityRole="button"
       onPress={onPress}
       style={({ pressed }) => [styles.foodCard, pressed && styles.pressed]}
-      testID={`home-food-${poi.poi_id}`}
+      testID={`home-poi-${poi.poi_id}`}
     >
       <View style={styles.foodPhotoWrap}>
         <VerifiedImage category={poi.category} compact fallbackLabel={label} fill image={image} />
@@ -550,7 +558,7 @@ function FoodCard({ poi, en, onPress }: { poi: DestinationPoiSummary; en: boolea
   );
 }
 
-function useFoodPois(
+function useFeaturedPois(
   api: { getDestinationPois?: (destinationId: string) => Promise<{ items: DestinationPoiSummary[] }> } | null,
   destinationId: string | null
 ): DestinationPoiSummary[] {
@@ -564,10 +572,10 @@ function useFoodPois(
       .then(() => load.call(api, destinationId))
       .then((res) => {
         if (!active) return;
-        const food = (res?.items ?? [])
-          .filter((poi) => poi.category === "restaurant" || poi.category === "cafe")
-          .slice(0, 6);
-        setItems(food);
+        const all = (res?.items ?? []).filter((poi) => poi.category !== "accommodation");
+        const withImages = all.filter((poi) => Boolean(poi.images?.[0]?.url));
+        const picked = (withImages.length > 0 ? withImages : all).slice(0, 5);
+        setItems(picked);
       })
       .catch(() => undefined);
     return () => { active = false; };
