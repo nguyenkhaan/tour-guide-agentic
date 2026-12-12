@@ -3,14 +3,167 @@
 
 \section{Môi trường và cài đặt}
 % Nguồn: README.md, docs/deployment-guide.md, D-12
-\placeholder
+Mục này mô tả các công cụ nền tảng, biến môi trường và quy trình lệnh đã được kiểm chứng (quyết định D-12) để cài đặt, kiểm tra chất lượng và khởi chạy hệ thống TGA Lang Thang trên máy phát triển.
+
+\subsection{Yêu cầu công cụ và phiên bản}
+Để đảm bảo tính tái lập giữa các thành viên và môi trường CI, dự án khóa chặt phiên bản công cụ và tệp khóa phụ thuộc (\texttt{uv.lock} cho backend và \texttt{bun.lock} cho ứng dụng di động), không sử dụng Node.js hay npm (D-16). Bảng~\ref{tab:env-requirements} liệt kê các yêu cầu môi trường cần chuẩn bị trước khi cài đặt.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Yêu cầu môi trường và công cụ phát triển của dự án}
+  \label{tab:env-requirements}
+  \small
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{2.8cm}>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    \textbf{Thành phần} & \textbf{Phiên bản / Công cụ} & \textbf{Vai trò} \\
+    \midrule
+    Backend API \& Agentic & Python 3.12, \texttt{uv} & Quản lý môi trường ảo, cài thư viện theo \texttt{uv.lock}, chạy FastAPI và LangGraph \\
+    Ứng dụng di động & Bun 1.3.14, Expo & Quản lý gói theo \texttt{bun.lock}, chạy Expo server, kiểm thử và sinh client OpenAPI \\
+    Thiết bị chạy thử & Expo Go / Emulator & Chạy ứng dụng trên điện thoại thật (quét mã QR), Android Emulator hoặc iOS Simulator \\
+    Công cụ hỗ trợ & Git, \texttt{ripgrep} (\texttt{rg}) & Quản lý phiên bản và quét rò rỉ khóa bảo mật qua \texttt{scripts/check-secrets.sh} \\
+    Dịch vụ đám mây & Supabase, Qdrant Cloud & Lưu trữ PostgreSQL managed và cơ sở dữ liệu vector cho RAG \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Cấu hình biến môi trường}
+Mọi khóa API, chuỗi kết nối cơ sở dữ liệu và khóa ký JWT chỉ được lưu trong các tệp \texttt{.env} cục bộ (bị chặn bởi \texttt{.gitignore}) và tuyệt đối không đưa vào kho mã nguồn. Các tệp mẫu \texttt{.env.example} chỉ liệt kê tên biến. Bảng~\ref{tab:env-vars} tổng hợp các nhóm biến môi trường chính cho hai ứng dụng backend và di động.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Danh mục biến môi trường chính của Backend và Mobile}
+  \label{tab:env-vars}
+  \small
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{5.0cm}>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    \textbf{Thành phần} & \textbf{Nhóm biến môi trường} & \textbf{Mục đích sử dụng} \\
+    \midrule
+    Backend (bắt buộc) & \texttt{DATABASE\_URL}, \texttt{ACCESS\_SECRET}, \texttt{REFRESH\_SECRET}, \texttt{JWT\_ALGORITHM}, \texttt{CORS\_ALLOWED\_ORIGINS} & Kết nối Supabase PostgreSQL, ký và xác thực JWT độc lập, cấu hình origin cho phép gọi API \\
+    Backend (LLM) & \texttt{SUPPORTED\_PROVIDERS}, \texttt{AGENT\_MODEL\_PROVIDER}, \texttt{AGENT\_MODEL}, \texttt{AGENT\_API\_KEY}, \texttt{AGENT\_CONTEXT\_WINDOW\_TOKENS} & Chọn nhà cung cấp/mô hình LangChain và khai báo cửa sổ ngữ cảnh cho cơ chế compaction (D-13) \\
+    Backend (RAG \& bản đồ) & \texttt{GEMINI\_API\_KEY}, \texttt{QDRANT\_URL}, \texttt{QDRANT\_API\_KEY}, \texttt{ORS\_API\_KEY}, \texttt{GOOGLE\_MAPS\_API\_KEY} & Nhúng vector Gemini Embedding 2 (768 chiều), truy xuất Qdrant Cloud và tính thời gian di chuyển trực tiếp \\
+    Backend (tùy chọn) & Nhóm \texttt{SMTP\_*}, nhóm \texttt{STORAGE\_*} & Gửi email OTP khôi phục mật khẩu (Mailpit/SMTP TLS) và lưu tệp media tương thích S3 (MinIO/R2) \\
+    Mobile (\texttt{apps/mobile/.env}) & \texttt{EXPO\_PUBLIC\_API\_BASE\_URL}, \texttt{EXPO\_PUBLIC\_GOOGLE\_MAPS\_API\_KEY}, \texttt{EXPO\_PUBLIC\_CARTO\_MAPS\_API\_KEY} & Trỏ địa chỉ máy chủ FastAPI (LAN/Emulator) và khóa bản đồ phía client (để trống dùng Leaflet + OpenStreetMap) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Các lệnh cài đặt, kiểm tra và khởi chạy}
+Từ thư mục gốc kho mã nguồn, quá trình cài đặt phụ thuộc, chạy kiểm tra CI và khởi động hệ thống được chuẩn hóa bằng các lệnh đã kiểm chứng trong D-12 (Bảng~\ref{tab:setup-commands}).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Các lệnh cài đặt, kiểm chứng và khởi động hệ thống (theo D-12)}
+  \label{tab:setup-commands}
+  \small
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.8cm}>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    \textbf{Mục đích} & \textbf{Lệnh thực thi} \\
+    \midrule
+    Cài thư viện Backend & \texttt{cd apps/backend \&\& uv sync --locked} \\
+    Cài thư viện Mobile & \texttt{cd apps/mobile \&\& bun install --frozen-lockfile} \\
+    Chạy đồng thời Dev & \texttt{./scripts/run-dev.sh} (khởi chạy FastAPI cổng 4000 và Expo server) \\
+    Chạy riêng Backend & \texttt{cd apps/backend \&\& uv run python main.py} \\
+    Chạy riêng Mobile & \texttt{cd apps/mobile \&\& bun run start} \\
+    Kiểm tra CI \& bảo mật & \texttt{./scripts/check-secrets.sh} và \texttt{./scripts/run-ci.sh} \\
+    Chạy toàn bộ bộ Eval & \texttt{cd apps/backend \&\& uv run --locked python ../../scripts/run\_eval.py --all} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
 
 \section{Triển khai hệ thống}
-\placeholder
+Trong phạm vi vận hành và trình diễn đồ án, hệ thống áp dụng mô hình triển khai lai (\emph{hybrid}): máy chủ FastAPI và Expo server chạy cục bộ để thuận tiện kiểm soát quá trình demo, kết nối trực tiếp tới các dịch vụ dữ liệu và AI được quản lý trên đám mây (Supabase PostgreSQL, Qdrant Cloud, nhà cung cấp LLM và các API công khai). Sơ đồ triển khai thực tế được trình bày trong Hình~\ref{fig:deploy-topology}.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+      box/.style={draw, rounded corners=2pt, align=center, font=\footnotesize\linespread{1.08}\selectfont, text width=3.9cm, minimum height=1.15cm, inner sep=4pt},
+      arr/.style={->, >=stealth, thick},
+      lbl/.style={font=\footnotesize\linespread{1.05}\selectfont, align=center}
+    ]
+    \node[box, fill=gray!8] (mob) at (0,0) {\textbf{Ứng dụng di động}\\React Native (Expo Go / Emulator)\\Phân phối qua Expo server};
+    \node[box, fill=gray!14, text width=4.6cm] (api) at (5.8,0) {\textbf{FastAPI Backend (Local :4000)}\\Auth JWT $\cdot$ REST API (\texttt{/api})\\LangGraph Workflows $\cdot$ Harness\\Dữ liệu \texttt{data/} \& \texttt{skills/}};
+    \node[box, text width=4.1cm] (db) at (11.5,2.2) {\textbf{Supabase PostgreSQL}\\(Managed Cloud)\\\texttt{trip\_states}, \texttt{memory\_items}, \texttt{trace\_events}};
+    \node[box, text width=4.1cm] (qdr) at (11.5,0) {\textbf{Qdrant Cloud}\\Vector store RAG\\(Gemini Embedding 2, 768 chiều)};
+    \node[box, text width=4.1cm] (ext) at (11.5,-2.2) {\textbf{Dịch vụ AI \& API ngoài}\\LLM Provider (LangChain)\\Open-Meteo $\cdot$ Google Routes / ORS};
+
+    \draw[arr] (mob) -- node[lbl, above] {HTTP /\\JWT} (api);
+    \draw[arr] (api.east) -- ++(0.55,0) |- (db.west);
+    \draw[arr] (api.east) -- (qdr.west);
+    \draw[arr] (api.east) -- ++(0.55,0) |- (ext.west);
+  \end{tikzpicture}
+  \caption{Mô hình triển khai thực tế của hệ thống TGA Lang Thang trong giai đoạn demo}
+  \label{fig:deploy-topology}
+\end{figure}
+
+Các đặc điểm chính của mô hình triển khai bao gồm:
+\begin{itemize}
+  \item \textbf{Máy chủ API và tác tử cục bộ:} FastAPI chạy ở cổng \texttt{4000}, cung cấp endpoint kiểm tra sức khỏe \texttt{GET /api/health/liveness} và \texttt{GET /api/health/readiness} (xác minh kết nối cơ sở dữ liệu, Qdrant và cấu hình xác thực). Đây là thành phần duy nhất nắm giữ khóa API và kết nối cơ sở dữ liệu; ứng dụng di động tuyệt đối không gọi trực tiếp mô hình ngôn ngữ hay kho dữ liệu.
+  \item \textbf{Dữ liệu đám mây được quản lý:} Trạng thái chuyến đi, bộ nhớ sở thích, lịch sử hội thoại và vết thực thi lưu trên \textbf{Supabase PostgreSQL} (sử dụng thuần PostgreSQL, không dùng Supabase Auth theo D-18). Kho tri thức song ngữ của Đà Lạt và Nha Trang được nhúng bằng \textbf{Gemini Embedding 2} và lập chỉ mục trên \textbf{Qdrant Cloud}.
+  \item \textbf{Phân phối ứng dụng di động qua Expo server:} Ứng dụng React Native được phục vụ bằng Expo server (\texttt{bun run start}) để thiết bị thật cài đặt Expo Go (cùng mạng LAN) hoặc máy ảo kết nối trực tiếp tới backend qua biến \texttt{EXPO\_PUBLIC\_API\_BASE\_URL}.
+  \item \textbf{Sẵn sàng đóng gói sản phẩm:} Bên cạnh cấu hình chạy demo, kho mã nguồn đã chuẩn bị sẵn hồ sơ biên dịch gói cài đặt Android APK trên Expo EAS (\texttt{apps/mobile/eas.json} với hai profile \texttt{preview} và \texttt{production-apk}, định danh gói \texttt{com.cloudian.tourguideagent} trong \texttt{app.json}) cùng quy trình triển khai backend lên hạ tầng PaaS, trong đó lưu ý hai ràng buộc kiến trúc quan trọng: thư mục gốc triển khai phải là thư mục gốc kho mã nguồn (\texttt{.}) để đọc \texttt{data/} và \texttt{skills/}, và tiến trình Uvicorn chạy \texttt{--workers 1} do bộ đệm trạng thái polling của các tác vụ nền nằm trong bộ nhớ tiến trình.
+\end{itemize}
 
 \section{Kết quả giao diện}
-\placeholder
+Giao diện ứng dụng di động được thiết kế xuyên suốt theo hành trình thực tế của du khách từ trước chuyến đi đến trong chuyến đi, đảm bảo hiển thị đầy đủ tiến trình tác tử, nhãn minh bạch cho dữ liệu chưa xác minh và các điểm xác nhận của người dùng cho cả 6 use case nộp cùng chức năng đặt chỗ giả lập.
+
+Các nhóm màn hình chính cần minh họa cho toàn bộ hành trình gồm:
+\begin{enumerate}
+  \item \textbf{Xác thực và khám phá điểm đến:} Màn hình đăng nhập/đăng ký, màn hình chính (\texttt{HomeScreen}) chọn điểm đến Đà Lạt hoặc Nha Trang từ \texttt{DestinationRegistry} và tab \texttt{Cẩm nang}.
+  \item \textbf{Thu thập nhu cầu và hồ sơ chuyến đi (UC-01):} Giao diện tạo chuyến đi (\texttt{CreateTripScreen} / \texttt{TripBasicScreen} / \texttt{TripPreferencesScreen}), hộp thoại hỏi làm rõ thông tin thiếu/mâu thuẫn và màn hình tổng hợp hồ sơ \texttt{TripProfileSummaryScreen}.
+  \item \textbf{Lập lịch trình, bản đồ và rà soát đa tác tử (UC-02 \& UC-06):} Màn hình tiến trình 5 bước (\texttt{PlanGeneratingScreen}), màn hình lịch trình nhiều ngày kèm bản đồ OpenStreetMap/Leaflet (\texttt{ItineraryResultScreen}), bảng tổng hợp nhận xét từ 3 tác tử rà soát (\texttt{ReviewSummary}) và màn hình chỉnh sửa/lập lại lịch (\texttt{ItineraryEditScreen}).
+  \item \textbf{Thuyết minh song ngữ có trích dẫn (UC-03):} Giao diện Trợ lý hỏi đáp kiến thức điểm tham quan Việt--Anh hiển thị trích dẫn nguồn, trạng thái từ chối khi thiếu bằng chứng và tùy chọn đọc thuyết minh.
+  \item \textbf{Ứng phó sự cố và đặt chỗ giả lập (UC-04 \& Booking):} Màn hình báo sự cố, chọn phương án thay thế có khả năng khôi phục sau ngắt phiên, cùng màn hình xác nhận đặt chỗ giả lập hiển thị giá, chính sách hủy và ngân sách còn lại trước khi phê duyệt.
+  \item \textbf{Quản lý bộ nhớ và quyền riêng tư (UC-07):} Màn hình xem, sửa, xóa từng mục sở thích đã lưu, bật/tắt đồng thuận dữ liệu nhạy cảm và kiểm soát quyền truy cập vị trí.
+\end{enumerate}
+
+% TODO: chèn bộ ảnh chụp màn hình giao diện ứng dụng thực tế vào report/figures/08-deployment-demo/ sau khi người dùng cung cấp ảnh.
+% \begin{figure}[htbp]
+%   \centering
+%   \includegraphics[width=0.31\linewidth]{08-deployment-demo/ui-home.png}
+%   \hfill
+%   \includegraphics[width=0.31\linewidth]{08-deployment-demo/ui-itinerary.png}
+%   \hfill
+%   \includegraphics[width=0.31\linewidth]{08-deployment-demo/ui-map.png}
+%   \caption{Một số màn hình giao diện chính của ứng dụng di động TGA Lang Thang}
+%   \label{fig:demo-ui-overview}
+% \end{figure}
 
 \section{Video demo và trace mẫu}
 % Nguồn: docs/traces/
-\placeholder
+Mục này trình bày kịch bản trình diễn video demo (thời lượng tối đa 15 phút theo yêu cầu học phần) và danh mục các tệp trace mẫu đã che dữ liệu nhạy cảm được lưu trữ trong kho mã nguồn.
+
+\subsection{Kịch bản và liên kết video demo}
+Video demo trình diễn trực tiếp ứng dụng di động kết nối máy chủ FastAPI, đi qua trọn vẹn 6 use case chấm điểm và cơ chế an toàn cốt lõi trên dữ liệu Đà Lạt và Nha Trang:
+\begin{enumerate}
+  \item Đăng nhập tài khoản, chọn điểm đến và mô tả nhu cầu tự nhiên có thiếu thông tin để kiểm chứng luồng hỏi làm rõ và tạo \texttt{TripProfile} (UC-01).
+  \item Kích hoạt lập lịch nhiều ngày, theo dõi tiến trình 5 bước, xem lịch trình trên bản đồ, kiểm tra nhãn \texttt{unverified} và xem báo cáo của ba tác tử rà soát Local Expert -- Budget -- Safety trước khi xác nhận (UC-02 và UC-06).
+  \item Mở giao diện Trợ lý tại một điểm tham quan, đặt câu hỏi song ngữ Việt--Anh kiểm tra trích dẫn nguồn và thử một câu hỏi ngoài kho tri thức để xác nhận cơ chế từ chối suy đoán (UC-03).
+  \item Báo sự cố mưa lớn/đóng cửa trong chuyến đi, đóng ứng dụng giữa chừng rồi mở lại để chứng minh khôi phục đúng điểm chờ chọn phương án mà không mất trạng thái (UC-04).
+  \item Thực hiện quy trình giữ chỗ và xác nhận đặt chỗ giả lập qua cổng phê duyệt dùng một lần, hiển thị rõ ngân sách còn lại.
+  \item Kiểm tra màn hình bộ nhớ sở thích, xóa hoặc cập nhật một mục và bắt đầu chuyến đi mới để xác nhận khả năng cá nhân hóa có kiểm soát (UC-07).
+\end{enumerate}
+
+% TODO: bổ sung đường dẫn video demo cuối cùng (YouTube / Google Drive) sau khi người dùng gửi link.
+
+\subsection{Danh mục trace mẫu đã che dữ liệu}
+Toàn bộ các use case đã nộp đều có tệp trace mẫu ở định dạng JSON Lines lưu trong thư mục \texttt{docs/traces/}. Mọi tệp trace đều đã qua bước che dữ liệu nhạy cảm: không chứa khóa bí mật, mã thông báo xác thực, nội dung nhắc lệnh chứa dữ liệu cá nhân hay tọa độ chính xác của người dùng. Bảng~\ref{tab:sample-traces} liệt kê các nhóm tệp trace mẫu hiện có trong kho mã nguồn.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Danh mục các tệp trace mẫu đã che dữ liệu trong \texttt{docs/traces/}}
+  \label{tab:sample-traces}
+  \small
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.3cm}>{\raggedright\arraybackslash}p{5.5cm}>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    \textbf{Phạm vi} & \textbf{Tệp trace trong \texttt{docs/traces/}} & \textbf{Nội dung minh họa} \\
+    \midrule
+    UC-01 & \texttt{UC-01-trip-profile.jsonl}, \texttt{PS3.1.6-UC01-\{da-lat,nha-trang\}.jsonl} & Luồng thu thập nhu cầu, phát hiện thiếu/mâu thuẫn và định tuyến nhánh \\
+    UC-02 & \texttt{UC-02-itinerary.jsonl}, \texttt{PS3.1.6-UC02-\{da-lat,nha-trang\}.jsonl}, \texttt{PS3.1.6-UC02-repair-*.jsonl} & Nạp kỹ năng, gọi công cụ dữ kiện, vòng lặp validator và sửa lỗi thời tiết/khung giờ \\
+    UC-03 & \texttt{UC-03-narration.jsonl}, \texttt{PS3.1.6-UC03-\{da-lat,nha-trang\}.jsonl} & Truy xuất RAG theo \texttt{destination\_id}, kiểm chứng trích dẫn và kiểm tra thiếu bằng chứng \\
+    UC-04 & \texttt{UC-04-incident.jsonl}, \texttt{PS3.1.6-UC04-\{da-lat,nha-trang\}.jsonl} & Phân loại sự cố, ghi checkpoint, đề xuất phương án và khôi phục sau ngắt phiên \\
+    UC-06 & \texttt{UC-06-review.jsonl}, \texttt{PS3.1.3-uc06-controlled.jsonl}, \texttt{PS3.1.6-UC06-*.jsonl} & Phối hợp Planner và 3 tác tử rà soát chỉ đọc, hội tụ sau vòng sửa \\
+    UC-07 & \texttt{UC-07-memory.jsonl}, \texttt{PS3.1.6-UC07-*.jsonl} & Đọc/ghi bộ nhớ sở thích theo \texttt{user\_id} và tái sử dụng ở chuyến đi kế tiếp \\
+    Booking (dùng chung) & \texttt{PS3.1.6-BOOKING-\{confirmed,cancelled\}-*.jsonl} & Quy trình giữ chỗ, cấp \texttt{approval\_id} dùng một lần, xác nhận và hủy đặt chỗ giả lập \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
