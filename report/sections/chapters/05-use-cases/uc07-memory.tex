@@ -165,6 +165,23 @@ UC-07 hiện diện nhất quán trên ứng dụng di động ở ba điểm ch
   \item \textbf{Kiểm soát trước và sau khi lập lịch:} tại màn hình ``Tổng quan hồ sơ'', khu vực ``Sở thích sẽ dùng cho chuyến này'' đặt ngay trên nút tạo lịch cho phép người dùng bỏ chọn từng mục riêng lẻ cho lần lập lịch đó. Khi mở lại hồ sơ từ lịch trình đã tạo, khu vực ``Sở thích đã dùng'' hiển thị đúng các mục đã áp dụng và giải thích rõ nếu nhịp độ của chuyến đi đã được ưu tiên hơn sở thích lưu từ trước.
 \end{itemize}
 
+\begin{figure}[htbp]
+  \centering
+  \begin{minipage}[t]{0.42\linewidth}
+    \centering
+    {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=\dimexpr\linewidth-0.8pt\relax]{04-system-design/memory-list-page.png}}}\\[2pt]
+    {\small (a) Danh sách sở thích đã ghi nhớ và nhãn độ nhạy cảm}
+  \end{minipage}\hspace{0.06\linewidth}
+  \begin{minipage}[t]{0.42\linewidth}
+    \centering
+    {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=\dimexpr\linewidth-0.8pt\relax]{04-system-design/privacy-center-page.png}}}\\[2pt]
+    {\small (b) Trung tâm quyền riêng tư và kiểm soát dữ liệu}
+  \end{minipage}
+  \caption{Giao diện quản lý sở thích đã ghi nhớ và quyền riêng tư của UC-07}
+  \label{fig:uc07-ui}
+\end{figure}
+\FloatBarrier
+
 \subsection{Trace minh họa}
 Tệp trace mẫu đã che dữ liệu nhạy cảm (\emph{UC-07-memory.jsonl}) ghi lại hai lượt chạy tổng hợp (\emph{synthetic}) minh họa đồng thời hai đặc tính cốt lõi của UC-07: áp dụng sở thích sang chuyến đi thứ hai cùng điểm đến (\emph{uc07-second-trip} tại Đà Lạt) và cô lập phạm vi điểm đến khi chuyển sang địa phương khác (\emph{uc07-other-destination} tại Nha Trang). Bảng~\ref{tab:uc07-trace} tóm tắt tiến trình chuẩn hóa của mỗi lượt chạy.
 

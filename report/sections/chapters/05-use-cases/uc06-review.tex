@@ -197,6 +197,23 @@ Trên ứng dụng di động, kết quả đánh giá của hội đồng đư�
   \item \textbf{Bước xác nhận có chủ đích:} trước khi chốt lịch trình chính thức, nếu còn cảnh báo mức cao, ứng dụng yêu cầu người dùng xác nhận đã xem xét các lưu ý này để gửi kèm phiên bản hiện tại lên máy chủ.
 \end{itemize}
 
+\begin{figure}[htbp]
+  \centering
+  \begin{minipage}[t]{0.42\linewidth}
+    \centering
+    {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=\dimexpr\linewidth-0.8pt\relax]{04-system-design/itinerary-result-page.png}}}\\[2pt]
+    {\small (a) Bản nháp lịch trình}
+  \end{minipage}\hspace{0.06\linewidth}
+  \begin{minipage}[t]{0.42\linewidth}
+    \centering
+    {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=\dimexpr\linewidth-0.8pt\relax]{04-system-design/trace-summary-page.png}}}\\[2pt]
+    {\small (b) Màn hình tiến trình xử lý}
+  \end{minipage}
+  \caption{Giao diện theo dõi kết quả kiểm tra lịch trình và tiến trình xử lý của UC-06}
+  \label{fig:uc06-ui}
+\end{figure}
+\FloatBarrier
+
 \subsection{Trace minh họa}
 Chuỗi sự kiện trong Bảng~\ref{tab:uc06-trace} minh họa một lượt phối hợp hai vòng giữa Planner và hội đồng ba reviewer cho chuyến đi Đà Lạt (ngân sách 8.000.000 đồng, có trẻ 6 tuổi và ghi chú hạn chế leo dốc), trích từ tệp trace mẫu đã che dữ liệu nhạy cảm (\emph{UC-06-review.jsonl}). Tương tự các tệp trace mẫu khác trong kho tài liệu, đây là trace tổng hợp dùng để minh họa trình tự sự kiện và cấu trúc ghi nhận; kết quả đo thực tế trên 13 kịch bản cài lỗi và 6 cặp so sánh có/không có reviewer được trình bày chi tiết tại Chương~\ref{chap:evaluation}.
 
