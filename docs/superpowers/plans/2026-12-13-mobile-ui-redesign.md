@@ -387,7 +387,7 @@ Mọi mục dưới đây đã được đối chiếu trực tiếp giữa HTML
   - Floating dark player (`#0F172A`, bo 32px): nút Play/Pause xanh 52px, tiến trình thật (từ `onBoundary`/chunk completion, không bịa giây giả), nút `"Nghe lại"`, pill tốc độ (`1.0×`) + mở modal chọn giọng/tốc độ lọc đúng ngôn ngữ.
 
 **Checklist:**
-- [x] Mở rộng tests cho `GuideList` (partial error, fallback `basic`/`demo`), `GuideDetail` (null hours/price, corpus collapse), `NarrationChat` (từ chối vị trí, STT draft-only, citation, chat-plan jobs, memory row), `NarrationReader` (manual generate, lệch ngôn ngữ, thiếu giọng TTS).
+- [ ] (Mới thêm test hồi quy cho NarrationChat và cập nhật test theo UI mới; chưa mở rộng cho GuideList/GuideDetail/NarrationReader) Mở rộng tests cho `GuideList` (partial error, fallback `basic`/`demo`), `GuideDetail` (null hours/price, corpus collapse), `NarrationChat` (từ chối vị trí, STT draft-only, citation, chat-plan jobs, memory row), `NarrationReader` (manual generate, lệch ngôn ngữ, thiếu giọng TTS).
 - [x] Redesign `GuideListScreen`, `GuideLanguageSwitch`, `GuideDetailScreen`, `PoiDetailContent` khớp `GD-01`, `GD-02`.
 - [x] Redesign `NarrationChatScreen`, `NarrationSources`, `ChatPlanProgressBanner`, `PlanMemoryRow` và 3 sheets (`scope`, `location`, `settings`) khớp `NAR-01`, `NAR-02`.
 - [x] Redesign `NarrationReaderScreen` và `NarrationPlayer` khớp `NAR-03`.
