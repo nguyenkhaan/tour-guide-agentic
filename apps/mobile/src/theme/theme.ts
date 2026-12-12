@@ -7,10 +7,10 @@ export const theme = {
     ...DefaultTheme,
     colors: {
       ...DefaultTheme.colors,
-      background: tokens.color.bg,
+      background: tokens.color.skyGround,
       card: tokens.color.card,
-      border: tokens.color.line,
-      primary: tokens.color.green,
+      border: tokens.color.mist,
+      primary: tokens.color.roamBlue,
       text: tokens.color.ink
     }
   }

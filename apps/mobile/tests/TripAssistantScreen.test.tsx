@@ -3,7 +3,10 @@ import { AuthProvider } from "../src/features/auth/AuthContext";
 import { TripAssistantScreen } from "../src/features/conversation/screens/TripAssistantScreen";
 import { memoryProposal, memorySuggestion } from "./fixtures/memorySuggestion";
 
-jest.mock("../src/features/guide/narrationLocation", () => ({ nearbyPoiIds: jest.fn() }));
+jest.mock("../src/features/guide/narrationLocation", () => {
+  const actual = jest.requireActual("../src/features/guide/narrationLocation");
+  return { ...actual, nearbyPois: jest.fn(), nearbyPoiIds: jest.fn() };
+});
 afterEach(() => { cleanup(); jest.restoreAllMocks(); });
 
 function fixture() {

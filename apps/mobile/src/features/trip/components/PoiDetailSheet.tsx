@@ -1,3 +1,4 @@
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useEffect, useState } from "react";
 import { Image, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import {
@@ -12,14 +13,10 @@ import {
   ShieldAlert,
   Sparkles,
   Ticket,
-  Timer,
   TreePine,
   Utensils,
   Waves,
-  ChevronLeft,
-  MoreHorizontal,
-  Route,
-  Volume1
+  Route
 } from "lucide-react-native";
 import type { DestinationRestrictionSummary } from "../../../api/client/tourGuideApi";
 import type { PoiDisplayInfo, PoiMetadata } from "../models/itineraryContracts";
@@ -44,6 +41,7 @@ interface PoiDetailSheetProps {
   onOpenGuide?: (poi: PoiDisplayInfo) => void;
   onAsk?: (poi: PoiDisplayInfo) => void;
   onNarrate?: (poi: PoiDisplayInfo) => void;
+  onEdit?: (poi: PoiDisplayInfo) => void;
   onCheckNearbyRestrictions?: (poi: PoiDisplayInfo, radiusM: number) => Promise<DestinationRestrictionSummary[]>;
 }
 
@@ -89,6 +87,7 @@ export function PoiDetailSheet({
   onOpenGuide,
   onAsk,
   onNarrate,
+  onEdit,
   onCheckNearbyRestrictions
 }: PoiDetailSheetProps) {
   const [imageLoadFailed, setImageLoadFailed] = useState(false);
@@ -176,12 +175,15 @@ export function PoiDetailSheet({
           )}
           <View style={styles.heroBar}>
             <Pressable accessibilityLabel="Đóng" accessibilityRole="button" onPress={onClose} style={styles.iconButton} testID="poi-detail-close-btn">
-              <ChevronLeft color={tokens.color.ink} size={22} strokeWidth={1.9} />
+              <MaterialIcons color={tokens.color.inkSoft} name="arrow-back-ios-new" size={18} />
             </Pressable>
-            <View style={styles.heroTag}><Text numberOfLines={1} style={styles.heroTagText}>{poi.name_vi}</Text></View>
+            <View style={styles.heroTag}>
+              {poi.source_url ? <MaterialIcons color={tokens.color.verifiedGreen} name="verified" size={14} /> : null}
+              <Text numberOfLines={1} style={styles.heroTagText}>{poi.name_vi}</Text>
+            </View>
             {onOpenGuide ? (
               <Pressable accessibilityLabel="Xem trong Cẩm nang" accessibilityRole="button" onPress={() => onOpenGuide(poi)} style={styles.iconButton} testID="poi-open-guide-btn">
-                <MoreHorizontal color={tokens.color.ink} size={22} strokeWidth={1.9} />
+                <MaterialIcons color={tokens.color.inkSoft} name="more-horiz" size={22} />
               </Pressable>
             ) : <View style={styles.iconSpacer} />}
           </View>
@@ -191,33 +193,53 @@ export function PoiDetailSheet({
           <View style={styles.grab} />
           <ScrollView contentContainerStyle={styles.sheetContent} showsVerticalScrollIndicator={false}>
             <View style={styles.metaRow}>
-              <View style={styles.placeRow}><MapPin color={tokens.color.muted} size={16} strokeWidth={1.9} /><Text style={styles.placeText}>{categoryVi} · {poi.destination_id === "nha-trang" ? "Nha Trang" : "Đà Lạt"}</Text></View>
+              <View style={styles.placeRow}>
+                <MaterialIcons color={tokens.color.slateMuted} name="location-on" size={16} />
+                <Text style={styles.placeText}>{categoryVi} · {poi.destination_id === "nha-trang" ? "Nha Trang" : "Đà Lạt"}</Text>
+              </View>
               {poi.source_url ? <Badge label="Có nguồn" tone="green" /> : null}
             </View>
             <Text accessibilityRole="header" style={styles.titleVi}>{poi.name_vi}</Text>
             {poi.name_en ? <Text style={styles.titleEn}>{poi.name_en}</Text> : null}
             {description ? <Text style={styles.description}>{description}</Text> : null}
-            <View style={styles.badgeRow}>
-              <Badge Icon={Clock} label={isHoursVerified ? (poi.opening_hours ?? "") : "Giờ mở cửa: chưa xác minh"} style={styles.shadowBadge} tone="white" />
-              <Badge label={priceBadge} tone={isPriceVerified ? "green" : "red"} />
-              {accessStatusLabel ? <View style={styles.accessBadge} testID="poi-access-status-badge"><Text style={styles.accessBadgeText}>{accessStatusLabel}</Text></View> : null}
-            </View>
-            <View style={styles.ctaRow}>
-              {onNarrate ? (
-                <Pressable accessibilityLabel="Đọc thuyết minh địa điểm" accessibilityRole="button" onPress={() => onNarrate(poi)} style={[styles.cta, styles.ctaOutline]} testID="poi-narrate-btn">
-                  <Volume1 color={tokens.color.ink} size={20} strokeWidth={1.9} /><Text style={styles.ctaText}>Thuyết minh</Text>
-                </Pressable>
-              ) : null}
-              {hasValidCoords ? (
-                <Pressable accessibilityLabel="Chỉ đường trên Google Maps" accessibilityRole="button" onPress={openDirections} style={[styles.cta, styles.ctaLime]} testID="poi-open-google-maps-btn">
-                  <Route color={tokens.color.ink} size={20} strokeWidth={1.9} /><Text style={styles.ctaText}>Chỉ đường</Text>
-                </Pressable>
-              ) : null}
+
+            {/* 3 info-tiles matching ITI-03 */}
+            <View style={styles.infoTiles}>
+              <View style={styles.infoTile}>
+                <Text style={styles.infoTileLabel}>GIỜ MỞ</Text>
+                <Text numberOfLines={2} style={[styles.infoTileVal, !isHoursVerified && styles.infoTileWarn]}>
+                  {isHoursVerified ? (poi.opening_hours ?? "Chưa xác minh") : "Chưa xác minh"}
+                </Text>
+              </View>
+              <View style={styles.infoTile}>
+                <Text style={styles.infoTileLabel}>GIÁ VÉ</Text>
+                <Text numberOfLines={2} style={[styles.infoTileVal, !isPriceVerified && styles.infoTileWarn]}>
+                  {isPriceVerified ? priceBadge : "Chưa xác minh"}
+                </Text>
+              </View>
+              <View style={styles.infoTile}>
+                <Text style={styles.infoTileLabel}>THỜI LƯỢNG</Text>
+                <Text numberOfLines={2} style={styles.infoTileVal}>
+                  {visitDurationLabel ?? "Chưa xác minh"}
+                </Text>
+              </View>
             </View>
 
+            {accessStatusLabel ? (
+              <View style={styles.badgeRow}>
+                <View style={styles.accessBadge} testID="poi-access-status-badge">
+                  <Text style={styles.accessBadgeText}>{accessStatusLabel}</Text>
+                </View>
+              </View>
+            ) : null}
+
             <View style={styles.secondaryActions}>
-              {onLocateOnMap ? <Pressable accessibilityLabel="Định vị trên bản đồ" accessibilityRole="button" onPress={() => onLocateOnMap(poi)} style={styles.secondaryChip}><MapPin color={tokens.color.ink} size={16} strokeWidth={1.9} /><Text style={styles.secondaryChipText}>Định vị trên bản đồ</Text></Pressable> : null}
-              {onAsk ? <Pressable accessibilityLabel="Hỏi về địa điểm này" accessibilityRole="button" onPress={() => onAsk(poi)} style={styles.secondaryChip} testID="poi-ask-btn"><Sparkles color={tokens.color.ink} size={16} strokeWidth={1.9} /><Text style={styles.secondaryChipText}>Hỏi về địa điểm này</Text></Pressable> : null}
+              {hasValidCoords ? (
+                <Pressable accessibilityLabel="Chỉ đường trên Google Maps" accessibilityRole="button" onPress={openDirections} style={styles.secondaryChip} testID="poi-open-google-maps-btn">
+                  <Route color={tokens.color.roamBlue} size={16} strokeWidth={2} /><Text style={styles.secondaryChipText}>Chỉ đường</Text>
+                </Pressable>
+              ) : null}
+              {onLocateOnMap ? <Pressable accessibilityLabel="Định vị trên bản đồ" accessibilityRole="button" onPress={() => onLocateOnMap(poi)} style={styles.secondaryChip}><MapPin color={tokens.color.roamBlue} size={16} strokeWidth={2} /><Text style={styles.secondaryChipText}>Định vị trên bản đồ</Text></Pressable> : null}
               {onCheckNearbyRestrictions ? (
                 <Pressable
                   accessibilityLabel="Kiểm tra giới hạn hoặc nguy hiểm trong bán kính 50m"
@@ -227,7 +249,7 @@ export function PoiDetailSheet({
                   style={[styles.secondaryChip, styles.restrictionChip]}
                   testID="poi-check-nearby-restrictions-btn"
                 >
-                  <ShieldAlert color={tokens.color.red} size={16} strokeWidth={1.9} />
+                  <ShieldAlert color={tokens.color.alertRed} size={16} strokeWidth={2} />
                   <Text style={[styles.secondaryChipText, styles.restrictionChipText]}>
                     {checkingRestrictions ? "Đang kiểm tra (50m)..." : "Giới hạn / nguy hiểm (50m)"}
                   </Text>
@@ -400,19 +422,7 @@ export function PoiDetailSheet({
                 </View>
               </View>
 
-              {/* Visit duration if available */}
-              {visitDurationLabel ? (
-                <>
-                  <View style={styles.rowDivider} />
-                  <View style={styles.infoRow}>
-                    <Timer size={16} color={tokens.color.primary} />
-                    <View style={styles.infoCol}>
-                      <Text style={styles.infoLabel}>Thời lượng tham quan</Text>
-                      <Text style={styles.infoValue}>{visitDurationLabel}</Text>
-                    </View>
-                  </View>
-                </>
-              ) : null}
+              {/* Visit duration is shown once, in the THỜI LƯỢNG summary tile above. */}
 
               {/* Best time to visit if available */}
               {poi.best_time_to_visit ? (
@@ -503,9 +513,48 @@ export function PoiDetailSheet({
               </Text>
             </View>
           </ScrollView>
-          <Pressable accessibilityLabel="Đóng chi tiết địa điểm" accessibilityRole="button" onPress={onClose} style={styles.closeActionBtn}>
-            <Text style={styles.closeActionBtnText}>Đóng</Text>
-          </Pressable>
+
+          {/* Bottom CTA row matching ITI-03: Primary Thuyết minh + Tonal Forum + Tonal Edit */}
+          <View style={styles.bottomCtaRow}>
+            {onNarrate ? (
+              <Pressable
+                accessibilityLabel="Đọc thuyết minh địa điểm"
+                accessibilityRole="button"
+                onPress={() => onNarrate(poi)}
+                style={styles.narratePrimaryBtn}
+                testID="poi-narrate-btn"
+              >
+                <MaterialIcons color={tokens.color.white} name="headphones" size={20} />
+                <Text style={styles.narratePrimaryText}>Thuyết minh</Text>
+              </Pressable>
+            ) : (
+              <Pressable accessibilityLabel="Đóng chi tiết địa điểm" accessibilityRole="button" onPress={onClose} style={styles.closeActionBtn}>
+                <Text style={styles.closeActionBtnText}>Đóng</Text>
+              </Pressable>
+            )}
+            {onAsk ? (
+              <Pressable
+                accessibilityLabel="Hỏi về địa điểm này"
+                accessibilityRole="button"
+                onPress={() => onAsk(poi)}
+                style={styles.tonalSquareBtn}
+                testID="poi-ask-btn"
+              >
+                <MaterialIcons color={tokens.color.roamBlue} name="forum" size={22} />
+              </Pressable>
+            ) : null}
+            {onEdit ? (
+              <Pressable
+                accessibilityLabel="Chỉnh sửa điểm dừng này"
+                accessibilityRole="button"
+                onPress={() => onEdit(poi)}
+                style={styles.tonalSquareBtn}
+                testID="poi-edit-btn"
+              >
+                <MaterialIcons color={tokens.color.roamBlue} name="edit" size={22} />
+              </Pressable>
+            ) : null}
+          </View>
         </View>
       </View>
     </Modal>
@@ -521,8 +570,35 @@ const styles = StyleSheet.create({
   iconSpacer: { height: 44, width: 44 },
   heroTag: { backgroundColor: tokens.color.card, borderRadius: tokens.radius.pill, flexShrink: 1, marginHorizontal: 10, paddingHorizontal: 12, paddingVertical: 6 },
   heroTagText: { color: tokens.color.ink, fontFamily: tokens.font.semibold, fontSize: 12 },
-  sheet: { backgroundColor: tokens.color.bg, borderTopLeftRadius: 32, borderTopRightRadius: 32, flex: 1, marginTop: -32, paddingBottom: 20, paddingHorizontal: 20, paddingTop: 12 },
-  grab: { alignSelf: "center", backgroundColor: tokens.color.grabber, borderRadius: 99, height: 5, marginBottom: 16, width: 44 },
+  sheet: { backgroundColor: tokens.color.card, borderTopLeftRadius: tokens.radius.sheet, borderTopRightRadius: tokens.radius.sheet, flex: 1, marginTop: -32, paddingBottom: 24, paddingHorizontal: 20, paddingTop: 12 },
+  grab: { alignSelf: "center", backgroundColor: tokens.color.mistTrack, borderRadius: 99, height: 4, marginBottom: 16, width: 40 },
+  infoTiles: { flexDirection: "row", gap: 8 },
+  infoTile: { backgroundColor: tokens.color.skyGround, borderRadius: tokens.radius.lg, flex: 1, gap: 4, minWidth: 0, padding: 12 },
+  infoTileLabel: { color: tokens.color.slateMuted, fontFamily: tokens.font.bold, fontSize: 10.5, letterSpacing: 0.7, textTransform: "uppercase" },
+  infoTileVal: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: 14, lineHeight: 19 },
+  infoTileWarn: { color: tokens.color.cautionAmber },
+  bottomCtaRow: { flexDirection: "row", gap: 8, paddingTop: 12 },
+  narratePrimaryBtn: {
+    alignItems: "center",
+    backgroundColor: tokens.color.roamBlue,
+    borderRadius: tokens.radius.md,
+    flex: 1,
+    flexDirection: "row",
+    gap: 10,
+    height: 56,
+    justifyContent: "center",
+    paddingHorizontal: 20,
+    ...tokens.shadow.cta
+  },
+  narratePrimaryText: { color: tokens.color.white, fontFamily: tokens.font.bold, fontSize: 16 },
+  tonalSquareBtn: {
+    alignItems: "center",
+    backgroundColor: tokens.color.roamBlueWash,
+    borderRadius: tokens.radius.md,
+    height: 56,
+    justifyContent: "center",
+    width: 56
+  },
   sheetContent: { gap: 14, paddingBottom: 12 },
   metaRow: { alignItems: "center", flexDirection: "row", justifyContent: "space-between" },
   placeRow: { alignItems: "center", flexDirection: "row", flexShrink: 1, gap: 4 },

@@ -3,7 +3,7 @@ import { View } from "react-native";
 import type { TripResponse } from "../../api/client/tourGuideApi";
 import { MonoLabel } from "../MonoLabel";
 import { styles } from "./StopStrip.styles";
-import { useUiLanguage } from "../../config/uiLanguage";
+import { useUiLanguage, type UiLanguage } from "../../config/uiLanguage";
 
 type Slot = NonNullable<TripResponse["itinerary"]>["days"][number]["slots"][number];
 export type StopPreview = { slot_id: string; poi_name?: string | null; completed?: boolean };
@@ -15,11 +15,15 @@ export function tripStops(trip: Pick<TripResponse, "itinerary">): Slot[] {
   return (trip.itinerary?.days ?? []).flatMap((day) => day.slots).filter((slot) => !slot.slot_role || !LODGING_ROLES.has(slot.slot_role));
 }
 
-/** `3 ngày · 11 điểm dừng` from the saved itinerary; null when no itinerary exists yet. */
-export function tripStopSummary(trip: Pick<TripResponse, "itinerary">): string | null {
+/** `3 ngày · 11 điểm dừng` / `3 days · 11 stops` from the saved itinerary; null when no itinerary exists yet. */
+export function tripStopSummary(trip: Pick<TripResponse, "itinerary">, language: UiLanguage = "vi"): string | null {
   const days = trip.itinerary?.days.length ?? 0;
   if (!days) return null;
-  return `${days} ngày · ${tripStops(trip).length} điểm dừng`;
+  const stops = tripStops(trip).length;
+  if (language === "en") {
+    return `${days} ${days === 1 ? "day" : "days"} · ${stops} ${stops === 1 ? "stop" : "stops"}`;
+  }
+  return `${days} ngày · ${stops} điểm dừng`;
 }
 
 /** Three-letter mono code from a POI name: initials of the words (`Hồ Xuân Hương` → `HXH`). */

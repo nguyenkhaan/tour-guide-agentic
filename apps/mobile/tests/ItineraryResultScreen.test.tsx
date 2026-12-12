@@ -678,7 +678,9 @@ describe("Itinerary save navigation", () => {
     fireEvent.press(screen.getByTestId("acknowledge-review-findings"));
     fireEvent.press(screen.getByTestId("confirm-itinerary-button"));
     await waitFor(() => expect(confirmItinerary).toHaveBeenLastCalledWith("trip-1", 2, true));
-    await waitFor(() => expect(dispatch).toHaveBeenCalled());
+    // Saving keeps the user on the itinerary (3b5b863): the save sheet closes, no navigation.
+    await waitFor(() => expect(screen.queryByTestId("save-itinerary-screen")).toBeNull());
+    expect(dispatch).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -828,7 +830,7 @@ describe("Itinerary save navigation", () => {
     await waitFor(() => expect(confirmItinerary).toHaveBeenLastCalledWith("trip-1", 7));
   });
 
-  it("returns to the Explore tab after saving a draft itinerary", async () => {
+  it("stays on the itinerary screen and closes the save modal after saving a draft itinerary", async () => {
     const confirmItinerary = jest.fn().mockResolvedValue({
       trip_id: "trip-1",
       destination_id: "da-lat",
@@ -844,14 +846,8 @@ describe("Itinerary save navigation", () => {
     fireEvent.press(screen.getByTestId("confirm-itinerary-button"));
 
     await waitFor(() => expect(confirmItinerary).toHaveBeenCalledWith("trip-1", 2));
-    await waitFor(() => {
-      expect(dispatch).toHaveBeenCalledWith(
-        expect.objectContaining({
-          type: "JUMP_TO",
-          payload: expect.objectContaining({ name: "ExploreTab" })
-        })
-      );
-    });
+    await waitFor(() => expect(screen.queryByTestId("save-itinerary-screen")).toBeNull());
+    expect(dispatch).not.toHaveBeenCalled();
   });
 
   it("stays on the itinerary screen when saving fails", async () => {
@@ -910,7 +906,7 @@ describe("Fix Round 3: EmptyState, getTrip hydration, unverified prices, no fake
       customApi
     );
 
-    expect(screen.getByText("Đang tải và tối ưu lịch trình AI...")).toBeTruthy();
+    expect(screen.getByLabelText("Đang tải và tối ưu lịch trình AI...")).toBeTruthy();
 
     await waitFor(() => expect(screen.getByText("Thác Datanla")).toBeTruthy());
     expect(getTrip).toHaveBeenCalledWith("trip-hydrate-1");
@@ -1549,15 +1545,15 @@ describe("AC 4 & AC 5 Entrypoints: Day Tabs Order, Header Edit, Card-Body Detail
     };
     collect(view.toJSON());
 
+    const actionsIdx = collectedTestIds.indexOf("itinerary-quick-actions");
     const dayTabsIdx = collectedTestIds.indexOf("day-tab-1");
     const mapTabIdx = collectedTestIds.indexOf("open-trip-map");
     const timelineIdx = collectedTestIds.indexOf("timeline-slot-card");
-    const actionsIdx = collectedTestIds.indexOf("itinerary-quick-actions");
 
-    expect(dayTabsIdx).toBeGreaterThan(-1);
+    expect(actionsIdx).toBeGreaterThan(-1);
+    expect(dayTabsIdx).toBeGreaterThan(actionsIdx);
     expect(mapTabIdx).toBeGreaterThan(dayTabsIdx);
     expect(timelineIdx).toBeGreaterThan(mapTabIdx);
-    expect(actionsIdx).toBeGreaterThan(timelineIdx);
   });
 
   it("navigates to ItineraryEdit from header edit button, add-slot button, and slot replace-POI button", () => {

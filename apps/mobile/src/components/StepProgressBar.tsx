@@ -4,14 +4,29 @@ import { styles } from "./StepProgressBar.styles";
 
 type StepProgressBarProps = { currentStep: number; totalSteps?: number; label?: string };
 
+/** Segmented progress stepper matching `.stepper` in docs/design/ui-redesign/assets/ds.css. */
 export function StepProgressBar({ currentStep, totalSteps = 4, label }: StepProgressBarProps) {
-  const safeStep = Math.max(0, Math.min(currentStep, totalSteps));
-  const percent = `${(safeStep / totalSteps) * 100}%` as const;
+  const safeTotal = Math.max(1, totalSteps);
+  const safeStep = Math.max(0, Math.min(currentStep, safeTotal));
   return (
-    <View accessibilityLabel={label ?? `Bước ${safeStep}/${totalSteps}`} style={styles.wrapper}>
+    <View accessibilityLabel={label ?? `Bước ${safeStep}/${safeTotal}`} style={styles.wrapper}>
       {label ? <Text style={styles.label}>{label}</Text> : null}
       <View style={styles.track}>
-        <View style={[styles.indicator, { width: percent }]} />
+        {Array.from({ length: safeTotal }, (_, index) => {
+          const stepNumber = index + 1;
+          const isActive = stepNumber === safeStep;
+          const isDone = stepNumber < safeStep;
+          return (
+            <View
+              key={stepNumber}
+              style={[
+                styles.segment,
+                isDone && styles.segmentDone,
+                isActive && styles.segmentActive
+              ]}
+            />
+          );
+        })}
       </View>
     </View>
   );

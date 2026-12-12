@@ -38,6 +38,8 @@ Khi một mã dùng riêng cho chuyến hết hạn hoặc access JWT thay đổ
 
 Cập nhật 07/12/2026 (D-26, chờ nhóm xác nhận): trong luồng tạo lịch trình của **Cuộc trò chuyện mới**, sở thích thông thường được dùng ngay cho bản nháp nhưng gợi ý lưu được hoãn. Server chỉ ghi `message_id` của các tin có sở thích và tạo proposal mới (với JWT hiện tại) ở lượt đưa ra đề xuất; ứng dụng hiện một dòng **Lưu / Không** dưới đề xuất, mục nhạy cảm hoặc có xung đột mở hộp thoại xác nhận hiện có. Nội dung sức khỏe/nhạy cảm, `needs_clarification` và các lượt hỏi đáp RAG vẫn trả `memory_suggestion` ngay ở lượt đó.
 
+Cập nhật 13/12/2026: câu ngôi thứ nhất mô tả **hậu cần chuyến đi** (số người, tuổi trẻ em, ngân sách, số ngày/đêm, nhóm đi cùng) được chuyển nguyên văn cho planner thay vì bị coi là tiết lộ cá nhân; từ khóa sức khỏe và mẫu "bị/mắc…" vẫn được kiểm tra trước nên câu như "con tôi 5 tuổi bị hen suyễn" vẫn bị giữ lại. Khi `memory_suggestion` không có mục nào để chọn (`needs_clarification`/`unavailable`), hội thoại hiển thị thông báo thành một dòng của trợ lý thay vì hộp thoại chặn màn hình; tin nhắn người dùng đã bị giữ lại hiển thị nhãn "Đã ẩn thông tin sức khỏe/cá nhân khỏi lịch sử trò chuyện" thay cho chuỗi placeholder của server.
+
 ## 2. Điều kiện chấp nhận (Acceptance Criteria)
 
 - Ở **Tổng quan hồ sơ**, mục **Sở thích sẽ dùng cho chuyến này** ngay trên nút tạo lịch cho phép bỏ chọn từng mục cho lần lập lịch. Khi mở lại hồ sơ từ lịch trình, **Sở thích đã dùng** hiển thị kết quả thực tế và giải thích nếu nhịp độ của chuyến được ưu tiên hơn sở thích đã lưu.

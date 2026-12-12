@@ -3,74 +3,81 @@ import { StyleSheet } from "react-native";
 import { tokens } from "../theme/tokens";
 
 export const styles = StyleSheet.create({
-  action: { alignSelf: "stretch" },
+  action: { alignSelf: "stretch", marginTop: tokens.spacing.sm },
+  card: {
+    alignItems: "center",
+    backgroundColor: tokens.color.card,
+    borderColor: tokens.color.skyGround,
+    borderRadius: tokens.radius.xl,
+    borderWidth: 1,
+    gap: 10,
+    paddingHorizontal: tokens.spacing.ml,
+    paddingVertical: 28,
+    width: "100%",
+    ...tokens.shadow.card
+  },
   container: {
     alignItems: "center",
     flex: 1,
-    gap: 10,
     justifyContent: "center",
-    paddingHorizontal: tokens.spacing.lg,
-    paddingVertical: tokens.spacing.xl
+    paddingHorizontal: tokens.spacing.md,
+    paddingVertical: tokens.spacing.lg
   },
-  // 34-trong / 35-loi: 150px tinted circle, h-lg title, muted copy, full-width ink button
-  heroCircle: {
+  iconTile: {
     alignItems: "center",
-    borderRadius: 75,
-    height: 150,
+    borderRadius: tokens.radius.md,
+    height: 56,
     justifyContent: "center",
-    width: 150
+    width: 56
   },
   loaderCaption: {
-    color: tokens.color.muted,
-    fontFamily: tokens.font.monoSemibold,
-    fontSize: tokens.type.mono,
-    letterSpacing: 1.1,
+    color: tokens.color.slateMuted,
+    fontFamily: tokens.font.bold,
+    fontSize: tokens.type.overline,
+    letterSpacing: 0.8,
     textAlign: "center",
     textTransform: "uppercase"
   },
-  // 33-dang-tai: skeleton that follows the home layout
   loaderContainer: {
     flex: 1,
-    paddingTop: 8
+    paddingTop: tokens.spacing.sm
   },
   loaderFooter: {
     alignItems: "center",
     marginTop: 18
   },
   message: {
-    color: tokens.color.muted,
-    fontFamily: tokens.font.regular,
+    color: tokens.color.slateMuted,
+    fontFamily: tokens.font.medium,
     fontSize: tokens.type.supporting,
-    lineHeight: 21.7,
-    marginBottom: 26,
-    marginTop: 8,
+    lineHeight: 20,
     textAlign: "center"
   },
   skelBar: {
-    backgroundColor: tokens.color.skeleton,
-    borderRadius: 14,
-    height: 36,
+    backgroundColor: tokens.color.mist,
+    borderRadius: tokens.radius.sm,
+    height: 32,
     maxWidth: "100%"
   },
   skelBarLg: { marginBottom: 8, width: 260 },
   skelBarMd: { marginBottom: 20, width: 200 },
-  skelBarSm: { height: 22, marginBottom: 14, marginTop: 30, width: 160 },
+  skelBarSm: { height: 20, marginBottom: 12, marginTop: 24, width: 160 },
   skelCard: {
-    backgroundColor: tokens.color.skeleton,
+    backgroundColor: tokens.color.mist,
     borderRadius: tokens.radius.xl,
-    height: 110,
+    height: 88,
     width: "100%"
   },
   skelLargeCard: {
-    backgroundColor: tokens.color.skeleton,
+    backgroundColor: tokens.color.mist,
     borderRadius: tokens.radius.xl,
-    height: 240,
+    height: 220,
     width: "100%"
   },
   skelPill: {
-    backgroundColor: tokens.color.skeleton,
+    backgroundColor: tokens.color.mist,
     borderRadius: tokens.radius.pill,
-    height: 44
+    height: 40
   },
   skelPillShort: { width: 90 },
   skelPillWide: { width: 150 },
@@ -78,15 +85,13 @@ export const styles = StyleSheet.create({
   skelTopRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    marginBottom: 18
+    marginBottom: 16
   },
   title: {
-    color: tokens.color.ink,
-    fontFamily: tokens.font.extrabold,
-    fontSize: tokens.type.heading,
-    letterSpacing: -0.4,
-    lineHeight: 28.8,
-    marginTop: 26,
+    color: tokens.color.inkSoft,
+    fontFamily: tokens.font.bold,
+    fontSize: tokens.type.title,
+    lineHeight: 28,
     textAlign: "center"
   }
 });

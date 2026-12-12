@@ -122,15 +122,18 @@ export function AuthProvider({ children, api, tripApi, memoryApi, bookingApi }: 
     };
   }, [api, tripApi, memoryApi, bookingApi, refreshAccessToken, sessionVersion]);
 
+  // Keyed by the signed-in user, not the identity object: a token refresh only changes `expires_at`
+  // and must not refetch the profile.
+  const identityKey = identity?.email ?? null;
   useEffect(() => {
-    if (!identity || typeof clients.api.getProfile !== "function") return;
+    if (!identityKey || typeof clients.api.getProfile !== "function") return;
     const version = languageVersion.current;
     let active = true;
     void clients.api.getProfile().then((profile) => {
       if (active && version === languageVersion.current) setLanguage(profile.locale === "en" ? "en" : "vi");
     }).catch(() => undefined);
     return () => { active = false; };
-  }, [clients.api, identity, setLanguage]);
+  }, [clients.api, identityKey, setLanguage]);
 
   const authenticate = useCallback(async (request: () => Promise<AuthTokens>) => {
     clearTokens();
@@ -222,7 +225,8 @@ export function AuthProvider({ children, api, tripApi, memoryApi, bookingApi }: 
     logout
   ]);
 
-  return <AuthContext.Provider value={value}><UiLanguageContext.Provider value={{ language, setLanguage }}>{children}</UiLanguageContext.Provider></AuthContext.Provider>;
+  const languageValue = useMemo(() => ({ language, setLanguage }), [language, setLanguage]);
+  return <AuthContext.Provider value={value}><UiLanguageContext.Provider value={languageValue}>{children}</UiLanguageContext.Provider></AuthContext.Provider>;
 }
 
 export function useAuth(): AuthContextValue {

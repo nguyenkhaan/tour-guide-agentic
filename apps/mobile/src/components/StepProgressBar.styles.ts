@@ -3,8 +3,29 @@ import { StyleSheet } from "react-native";
 import { tokens } from "../theme/tokens";
 
 export const styles = StyleSheet.create({
-  indicator: { backgroundColor: tokens.color.ink, borderRadius: tokens.radius.pill, height: "100%" },
-  label: { color: tokens.color.muted, fontFamily: tokens.font.medium, fontSize: tokens.type.supporting, marginBottom: tokens.spacing.sm },
-  track: { backgroundColor: tokens.color.line, borderRadius: tokens.radius.pill, height: 6, overflow: "hidden" },
+  label: {
+    color: tokens.color.slateMuted,
+    fontFamily: tokens.font.medium,
+    fontSize: tokens.type.caption,
+    lineHeight: 16,
+    marginBottom: tokens.spacing.sm
+  },
+  segment: {
+    backgroundColor: tokens.color.mistTrack,
+    borderRadius: tokens.radius.pill,
+    flex: 1,
+    height: 5
+  },
+  segmentActive: {
+    backgroundColor: tokens.color.roamBlue
+  },
+  segmentDone: {
+    backgroundColor: tokens.color.roamBlueLight
+  },
+  track: {
+    flexDirection: "row",
+    gap: 6,
+    width: "100%"
+  },
   wrapper: { width: "100%" }
 });

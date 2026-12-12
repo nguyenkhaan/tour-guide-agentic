@@ -4,7 +4,7 @@ import { tokens } from "../theme/tokens";
 
 export const styles = StyleSheet.create({
   consequence: {
-    color: tokens.color.muted,
+    color: tokens.color.slateMuted,
     fontFamily: tokens.font.medium
   },
   label: {
@@ -16,7 +16,7 @@ export const styles = StyleSheet.create({
   row: {
     alignItems: "center",
     flexDirection: "row",
-    gap: 6,
+    gap: 8,
     minHeight: 24
   }
 });

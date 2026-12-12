@@ -8,6 +8,7 @@ import type {
 } from "../../api/client/tourGuideApi";
 import type { components } from "../../api/generated/schema";
 import { ApiClientError, asApiClientError, type ApiErrorKind } from "../../api/client/errors";
+import { clearPoiCatalogCache, fetchPoiCatalog } from "../../api/client/poiCatalogCache";
 
 type GuideSource = components["schemas"]["GuideSource"];
 
@@ -37,22 +38,17 @@ export type GuideCardItem = {
 
 type CatalogApi = Pick<TourGuideApi, "getDestinationPois">;
 
-const catalogCache = new Map<string, Promise<DestinationPoiSummary[]>>();
 const docPoiIndex = new Map<string, string>();
 
 /** Loads the public POI catalog once per destination (in-memory); failed loads are not cached. */
 export function loadDestinationCatalog(api: Partial<CatalogApi>, destinationId: string): Promise<DestinationPoiSummary[]> {
-  const cached = catalogCache.get(destinationId);
-  if (cached) return cached;
   if (!api.getDestinationPois) return Promise.reject(new ApiClientError("unavailable", "catalog unavailable"));
-  const request = api.getDestinationPois(destinationId).then((response) => response.items ?? []);
-  catalogCache.set(destinationId, request);
-  request.catch(() => catalogCache.delete(destinationId));
-  return request;
+  // Shared with Home/Plans/Itinerary/chat through the per-client POI catalog cache.
+  return fetchPoiCatalog(api, destinationId).then((response) => response.items ?? []);
 }
 
 export function clearGuideCatalogCache(): void {
-  catalogCache.clear();
+  clearPoiCatalogCache();
   docPoiIndex.clear();
 }
 

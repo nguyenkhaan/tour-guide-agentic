@@ -1,5 +1,5 @@
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { StatusBar } from "expo-status-bar";
-import { ArrowRight, LockKeyhole, Mail, MapPin } from "lucide-react-native";
 import {
   Image,
   KeyboardAvoidingView,
@@ -14,7 +14,6 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import langbiangLogin from "../../../../assets/auth/langbiang-login.jpg";
 import { AppButton } from "../../../components/AppButton";
 import { TextField } from "../../../components/FormControls";
-import { FrostedSurface } from "../../../components/FrostedSurface";
 import { tokens } from "../../../theme/tokens";
 import { styles } from "./LoginView.styles";
 
@@ -34,6 +33,7 @@ type LoginViewProps = {
   onForgotPassword?: () => void;
 };
 
+/** Login screen matching AUTH-01 and AUTH-01b in docs/design/ui-redesign/01-auth.html. */
 export function LoginView({
   email,
   password,
@@ -55,152 +55,154 @@ export function LoginView({
       ? "Đổi mật khẩu thành công. Hãy đăng nhập bằng mật khẩu mới."
       : undefined;
 
+  const compactHero = Boolean(successMessage || errorMessage);
+
   return (
     <View style={styles.root}>
       <StatusBar style="light" />
-      <Image
-        accessible={false}
-        resizeMode="cover"
-        source={langbiangLogin}
-        style={styles.backgroundImage}
-      />
-      <View pointerEvents="none" style={styles.scrim} />
-
-      <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
-          style={styles.keyboard}
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        style={styles.keyboard}
+      >
+        <ScrollView
+          bounces={false}
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
         >
-          <ScrollView
-            contentContainerStyle={styles.scrollContent}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
-          >
-            <View style={styles.column}>
-              <View style={styles.topBar}>
-                <View style={styles.brandLockup}>
-                  <View importantForAccessibility="no" style={styles.brandBadge}>
-                    <MapPin color={tokens.color.ink} size={16} strokeWidth={2} />
+          <View style={[styles.hero, compactHero && styles.heroCompact]}>
+            <Image
+              accessible={false}
+              resizeMode="cover"
+              source={langbiangLogin}
+              style={styles.heroImage}
+            />
+            <View pointerEvents="none" style={styles.heroScrim} />
+            <SafeAreaView edges={["top"]} style={styles.heroSafe}>
+              {!compactHero ? (
+                <View style={styles.locationRow}>
+                  <View style={styles.locationPill}>
+                    <MaterialIcons color={tokens.color.white} name="location-on" size={14} />
+                    <Text style={styles.locationText}>Đại Lãnh - Đà Lạt</Text>
                   </View>
-                  <Text style={styles.brandLabel}>Tour Guide</Text>
                 </View>
+              ) : null}
 
-                <FrostedSurface intensity="pill" style={styles.locationPill}>
-                  <MapPin color={tokens.color.white} size={14} strokeWidth={2} />
-                  <Text style={styles.locationText}>Langbiang · Đà Lạt</Text>
-                </FrostedSurface>
-              </View>
-
-              <View style={styles.heroWrap}>
-                <Text style={styles.heroTitle}>
-                  Hành trình của bạn{"\n"}
-                  <Text style={styles.heroTitleBold}>bắt đầu từ đây</Text>
-                </Text>
-              </View>
-
-              <FrostedSurface intensity="card" style={styles.glassCard}>
-                <Text accessibilityRole="header" style={styles.cardTitle}>
-                  Đăng nhập
-                </Text>
-                <Text style={styles.cardSubtitle}>
-                  Tiếp tục hành trình Đà Lạt, Nha Trang
-                </Text>
-
-                {successMessage ? (
-                  <View accessibilityRole="alert" style={styles.successBanner}>
-                    <Text style={styles.successText}>{successMessage}</Text>
+              <View style={styles.brandBlock}>
+                {!compactHero ? (
+                  <View importantForAccessibility="no" style={styles.brandMark}>
+                    <MaterialIcons color={tokens.color.white} name="explore" size={24} />
                   </View>
                 ) : null}
-
-                <View style={styles.inputs}>
-                  <TextField
-                    autoCapitalize="none"
-                    autoComplete="email"
-                    autoCorrect={false}
-                    error={emailError}
-                    hideLabel
-                    keyboardType="email-address"
-                    label="Email"
-                    leadingIcon={
-                      <Mail
-                        color={email ? tokens.color.ink : tokens.color.faint}
-                        size={18}
-                        strokeWidth={1.9}
-                      />
-                    }
-                    onChangeText={onEmailChange}
-                    placeholder="ban@email.com"
-                    surface="glass"
-                    testID="email-input"
-                    value={email}
-                  />
-                  <TextField
-                    autoCapitalize="none"
-                    autoComplete="current-password"
-                    error={passwordError}
-                    hideLabel
-                    label="Mật khẩu"
-                    leadingIcon={
-                      <LockKeyhole
-                        color={password ? tokens.color.ink : tokens.color.faint}
-                        size={18}
-                        strokeWidth={1.9}
-                      />
-                    }
-                    onChangeText={onPasswordChange}
-                    placeholder="Ít nhất 8 ký tự"
-                    secureTextEntry
-                    surface="glass"
-                    testID="password-input"
-                    value={password}
-                  />
-                </View>
-
-                <View style={styles.linksRow}>
-                  <Pressable
-                    accessibilityRole="button"
-                    hitSlop={6}
-                    onPress={onSwitchMode}
-                    style={styles.linkHit}
-                  >
-                    <Text style={styles.switchPrompt}>
-                      Chưa có tài khoản? <Text style={styles.switchAction}>Đăng ký</Text>
-                    </Text>
-                  </Pressable>
-
-                  <Pressable
-                    accessibilityRole="button"
-                    hitSlop={6}
-                    onPress={onForgotPassword}
-                    style={styles.linkHit}
-                  >
-                    <Text style={styles.forgotLink}>Quên mật khẩu?</Text>
-                  </Pressable>
-                </View>
-
-                {errorMessage ? (
-                  <View accessibilityRole="alert" style={styles.errorBanner}>
-                    <Text style={styles.errorBannerText}>{errorMessage}</Text>
-                  </View>
+                <Text style={styles.brandTitle}>TGA Lang Thang</Text>
+                {!compactHero ? (
+                  <Text style={styles.brandSubtitle}>Trợ lý du lịch gia đình</Text>
                 ) : null}
+              </View>
+            </SafeAreaView>
+          </View>
 
-                <AppButton
-                  label="Đăng nhập"
-                  loading={submitting}
-                  onPress={onSubmit}
-                  trailingIcon={ArrowRight}
-                  variant="lime"
-                />
-
-                <Text selectable style={styles.demoAccountText}>
-                  Tài khoản Demo: 24520059@gm.uit.edu.vn | cloudian123!
+          <SafeAreaView edges={["bottom"]} style={styles.sheet}>
+            {!compactHero ? (
+              <View style={styles.sheetHeader}>
+                <Text accessibilityRole="header" style={styles.sheetTitle}>
+                  Chào mừng trở lại
                 </Text>
-              </FrostedSurface>
+                <Text style={styles.sheetSubtitle}>
+                  Đăng nhập để xem chuyến đi của bạn.
+                </Text>
+              </View>
+            ) : null}
+
+            {successMessage ? (
+              <View accessibilityRole="alert" style={styles.successBanner}>
+                <MaterialIcons color={tokens.color.verifiedGreen} name="check-circle" size={20} />
+                <Text style={styles.bannerText}>{successMessage}</Text>
+              </View>
+            ) : null}
+
+            {errorMessage ? (
+              <View accessibilityRole="alert" style={styles.errorBanner}>
+                <MaterialIcons color={tokens.color.alertRed} name="error" size={20} />
+                <View style={styles.bannerCopy}>
+                  <Text style={styles.errorBannerTitle}>Chưa đăng nhập được</Text>
+                  <Text style={styles.bannerText}>{errorMessage}</Text>
+                </View>
+              </View>
+            ) : null}
+
+            <View style={styles.inputs}>
+              <TextField
+                autoCapitalize="none"
+                autoComplete="email"
+                autoCorrect={false}
+                error={emailError}
+                keyboardType="email-address"
+                label="Email"
+                leadingIcon={
+                  <MaterialIcons
+                    color={email ? tokens.color.ink : tokens.color.slateMuted}
+                    name="mail"
+                    size={20}
+                  />
+                }
+                onChangeText={onEmailChange}
+                placeholder="ban@email.com"
+                testID="email-input"
+                value={email}
+              />
+              <TextField
+                autoCapitalize="none"
+                autoComplete="current-password"
+                error={passwordError}
+                label="Mật khẩu"
+                leadingIcon={
+                  <MaterialIcons
+                    color={password ? tokens.color.ink : tokens.color.slateMuted}
+                    name="lock"
+                    size={20}
+                  />
+                }
+                onChangeText={onPasswordChange}
+                placeholder="Ít nhất 8 ký tự"
+                secureTextEntry
+                testID="password-input"
+                value={password}
+              />
             </View>
-          </ScrollView>
-        </KeyboardAvoidingView>
-      </SafeAreaView>
+
+            <View style={styles.forgotRow}>
+              <Pressable
+                accessibilityRole="button"
+                hitSlop={8}
+                onPress={onForgotPassword}
+                style={styles.forgotHit}
+              >
+                <Text style={styles.forgotLink}>Quên mật khẩu?</Text>
+              </Pressable>
+            </View>
+
+            <AppButton
+              accessibilityLabel="Đăng nhập"
+              label={submitting ? "Đang đăng nhập…" : "Đăng nhập"}
+              loading={submitting}
+              onPress={onSubmit}
+              variant="primary"
+            />
+
+            <Pressable
+              accessibilityRole="button"
+              hitSlop={8}
+              onPress={onSwitchMode}
+              style={styles.switchHit}
+            >
+              <Text style={styles.switchPrompt}>
+                Chưa có tài khoản? <Text style={styles.switchAction}>Đăng ký</Text>
+              </Text>
+            </Pressable>
+          </SafeAreaView>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </View>
   );
 }
-

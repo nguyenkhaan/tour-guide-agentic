@@ -1,6 +1,6 @@
-import type { LucideIcon } from "lucide-react-native";
 import { View } from "react-native";
 
+import type { AppIcon } from "../theme/icons";
 import { tokens } from "../theme/tokens";
 import { styles } from "./IconBadge.styles";
 
@@ -17,33 +17,35 @@ export type IconTone =
   | "clay"
   | "red"
   | "sky"
+  | "lagoon"
   | "ink";
 
 const toneColors: Record<IconTone, { fg: string; bg: string }> = {
-  primary: { fg: tokens.color.green, bg: tokens.color.greenSoft },
-  success: { fg: tokens.color.green, bg: tokens.color.greenSoft },
-  warning: { fg: tokens.color.clay, bg: tokens.color.claySoft },
-  danger: { fg: tokens.color.red, bg: tokens.color.redSoft },
-  info: { fg: tokens.color.sky, bg: tokens.color.skySoft },
-  neutral: { fg: tokens.color.ink, bg: tokens.color.sunk },
-  accent: { fg: tokens.color.limeInk, bg: tokens.color.limeSoft },
-  green: { fg: tokens.color.green, bg: tokens.color.greenSoft },
-  lime: { fg: tokens.color.limeInk, bg: tokens.color.limeSoft },
-  clay: { fg: tokens.color.clay, bg: tokens.color.claySoft },
-  red: { fg: tokens.color.red, bg: tokens.color.redSoft },
-  sky: { fg: tokens.color.sky, bg: tokens.color.skySoft },
-  ink: { fg: tokens.color.lime, bg: tokens.color.ink }
+  primary: { fg: tokens.color.roamBlue, bg: tokens.color.roamBlueWash },
+  success: { fg: tokens.color.verifiedGreen, bg: tokens.color.verifiedWash },
+  warning: { fg: tokens.color.cautionAmber, bg: tokens.color.cautionWash },
+  danger: { fg: tokens.color.alertRed, bg: tokens.color.alertWash },
+  info: { fg: tokens.color.roamBlue, bg: tokens.color.roamBlueWash },
+  neutral: { fg: tokens.color.slate, bg: tokens.color.mist },
+  accent: { fg: tokens.color.roamBlue, bg: tokens.color.roamBlueWash },
+  green: { fg: tokens.color.verifiedGreen, bg: tokens.color.verifiedWash },
+  lime: { fg: tokens.color.roamBlue, bg: tokens.color.roamBlueWash },
+  clay: { fg: tokens.color.cautionAmber, bg: tokens.color.cautionWash },
+  red: { fg: tokens.color.alertRed, bg: tokens.color.alertWash },
+  sky: { fg: tokens.color.lagoonInk, bg: tokens.color.lagoonWash },
+  lagoon: { fg: tokens.color.lagoonInk, bg: tokens.color.lagoonWash },
+  ink: { fg: tokens.color.white, bg: tokens.color.roamBlue }
 };
 
-type IconBadgeProps = { Icon: LucideIcon; tone?: IconTone; size?: "sm" | "md" | "lg" };
+type IconBadgeProps = { Icon: AppIcon; tone?: IconTone; size?: "sm" | "md" | "lg" };
 
 const dimensions = {
-  sm: { box: 38, icon: 16, radius: tokens.radius.iconSm },
-  md: { box: 46, icon: 21, radius: tokens.radius.icon },
-  lg: { box: 56, icon: 26, radius: tokens.radius.icon }
+  sm: { box: 36, icon: 18, radius: tokens.radius.sm },
+  md: { box: 44, icon: 22, radius: tokens.radius.sm },
+  lg: { box: 56, icon: 26, radius: tokens.radius.md }
 };
 
-/** A meaning-bearing icon on a tinted rounded square; always paired with a visible label. */
+/** A meaning-bearing icon on a tinted rounded square (`.itile` in 09-kit.html). */
 export function IconBadge({ Icon, tone = "primary", size = "md" }: IconBadgeProps) {
   const { box, icon, radius } = dimensions[size];
   const colors = toneColors[tone];

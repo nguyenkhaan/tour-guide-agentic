@@ -49,6 +49,7 @@ it("loads subsequent memory pages and saves proposals only after explicit confir
   await waitFor(() => expect(memory.listMemory).toHaveBeenCalledWith({ cursor: "next" }, expect.anything()));
   memory.listMemory.mockResolvedValue(page([item]));
   fireEvent.press(await screen.findByLabelText("Thêm sở thích"));
+  fireEvent.press(screen.getByText("Hoặc mô tả bằng lời để trợ lý gợi ý"));
   fireEvent.changeText(screen.getByLabelText("Sở thích mới"), item.source);
   fireEvent.press(screen.getByText("Xem đề xuất"));
   const save = within(await screen.findByTestId("memory-suggestion-dialog")).getByText("Đồng ý lưu");
@@ -72,4 +73,21 @@ it("requires confirmation and verifies that saved memory is empty after deletion
   expect(await screen.findByText("Không còn sở thích đã lưu.")).toBeTruthy();
   expect(memory.deleteMemory.mock.calls).toEqual([["memory-1"], ["memory-2"]]);
   expect(memory.listMemory).toHaveBeenCalledTimes(5);
+});
+
+it("reports remaining memories when the re-check after deletion is not empty, and cancel deletes nothing", async () => {
+  const memory = fixture();
+  memory.listMemory
+    .mockResolvedValueOnce(page([item]))
+    .mockResolvedValueOnce(page([item]))
+    .mockResolvedValueOnce(page([{ ...item, memory_id: "memory-late" }]));
+  render(<AuthProvider api={api} memoryApi={memory as unknown as MemoryApi}><PrivacyCenterScreen navigation={navigation as never} route={{ key: "privacy", name: "PrivacyCenter" } as never} /></AuthProvider>);
+  expect(await screen.findByText("01")).toBeTruthy();
+  fireEvent.press(screen.getByText("Xóa toàn bộ sở thích"));
+  fireEvent.press(screen.getByText("Hủy"));
+  expect(memory.deleteMemory).not.toHaveBeenCalled();
+  fireEvent.press(screen.getByText("Xóa toàn bộ sở thích"));
+  fireEvent.press(screen.getByText("Xóa sở thích"));
+  expect(await screen.findByText("Vẫn còn 1 sở thích. Kiểm tra lại danh sách.")).toBeTruthy();
+  expect(memory.deleteMemory.mock.calls).toEqual([["memory-1"]]);
 });

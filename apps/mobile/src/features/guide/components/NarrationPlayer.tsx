@@ -1,14 +1,19 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { AppState, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { NavigationContext } from "@react-navigation/native";
-import { Pause, Play, RotateCcw, SlidersHorizontal } from "lucide-react-native";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import type { Voice } from "expo-speech";
 import * as Speech from "../narrationSpeechEngine";
 import { tokens } from "../../../theme/tokens";
 import { narrationSpeechText, narrationVoices, speechChunk } from "../narrationSpeech";
 
-export function NarrationPlayer({ answer, language, autoPlay = false, initialRate = 1, initialVoice, onPreferencesChange }: {
+/** Decorative bar heights for the `.wave`; the filled share is the real reading progress. */
+const WAVE = [10, 18, 24, 14, 20, 9, 16, 22, 12, 19, 8, 15, 21, 11, 17, 9, 14, 20];
+
+export function NarrationPlayer({ answer, language, autoPlay = false, initialRate = 1, initialVoice, onPreferencesChange, modeLabel }: {
   answer: string; language: "vi" | "en"; autoPlay?: boolean;
+  /** "Ngắn" / "Chi tiết", shown after the playback status. */
+  modeLabel?: string;
   initialRate?: number; initialVoice?: string;
   onPreferencesChange?: (rate: number, voice: string | undefined) => void;
 }) {
@@ -169,8 +174,9 @@ export function NarrationPlayer({ answer, language, autoPlay = false, initialRat
       <View style={styles.overlay}>
         <Pressable accessibilityRole="button" accessibilityLabel="Đóng cấu hình giọng đọc" onPress={() => setSettings(false)} style={StyleSheet.absoluteFill} />
         <View style={styles.settings}>
+          <View style={styles.grab} />
           <View style={styles.settingsHeader}>
-            <Text accessibilityRole="header" style={styles.link}>Giọng đọc · Tốc độ</Text>
+            <Text accessibilityRole="header" style={styles.sheetTitle}>Giọng đọc · Tốc độ</Text>
             <Pressable accessibilityRole="button" onPress={() => setSettings(false)} style={styles.rate}><Text style={styles.link}>Xong</Text></Pressable>
           </View>
           <ScrollView contentContainerStyle={styles.settingsContent} keyboardShouldPersistTaps="handled">
@@ -192,55 +198,63 @@ export function NarrationPlayer({ answer, language, autoPlay = false, initialRat
       </View>
     </Modal> : null}
     {!settings && (error || voiceError) ? <Text accessibilityRole="alert" style={styles.error}>{error ?? voiceError}</Text> : null}
+    {/* `.player`: floating ink bar, 52px blue play button, wave filled by real progress */}
     <View style={styles.player}>
       <View style={styles.playerRow}>
         <Pressable accessibilityRole="button" accessibilityLabel={preparing ? "Dừng chuẩn bị thuyết minh" : playing ? "Tạm dừng thuyết minh" : "Nghe thuyết minh"} disabled={!text} onPress={() => playing || preparing ? pause() : void play()} style={styles.play}>
-          {playing || preparing ? <Pause size={22} color={tokens.color.ink} strokeWidth={1.9} /> : <Play size={22} color={tokens.color.ink} strokeWidth={1.9} />}
+          <MaterialIcons color={tokens.color.white} name={playing || preparing ? "pause" : "play-arrow"} size={28} />
         </Pressable>
         <View style={styles.playerBody}>
-          <View style={styles.progressRow}>
-            <View accessibilityRole="progressbar" accessibilityLabel="Tiến độ đọc nội dung" accessibilityHint={wordProgress ? "Cập nhật theo vị trí từ đang đọc" : "Cập nhật theo đoạn hoàn tất khi thiết bị không cung cấp vị trí từng từ"} accessibilityValue={{ min: 0, max: 100, now: progress }} style={styles.progressTrack}>
-              <View style={[styles.progressFill, { width: `${progress}%` }]} />
-            </View>
+          <View style={styles.statusRow}>
+            <Text numberOfLines={1} style={styles.status}>{`${preparing ? "Đang chuẩn bị" : playing ? "Đang đọc" : "Thuyết minh"}${modeLabel ? ` · ${modeLabel}` : ""}`}</Text>
             <Text style={styles.progressLabel}>{progress === 100 ? "Đã đọc xong" : `${progress}%`}</Text>
+          </View>
+          <View accessibilityRole="progressbar" accessibilityLabel="Tiến độ đọc nội dung" accessibilityHint={wordProgress ? "Cập nhật theo vị trí từ đang đọc" : "Cập nhật theo đoạn hoàn tất khi thiết bị không cung cấp vị trí từng từ"} accessibilityValue={{ min: 0, max: 100, now: progress }} style={styles.wave}>
+            {WAVE.map((height, index) => <View key={index} style={[styles.waveBar, { height }, index < Math.round(progress / 100 * WAVE.length) && styles.waveBarOn]} />)}
           </View>
         </View>
       </View>
       <View style={styles.playerTools}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Nghe lại từ đầu" disabled={!text} onPress={() => void play(true)} style={styles.tool}><RotateCcw size={14} color={tokens.color.greenDark} /><Text style={styles.toolText}>Nghe lại</Text></Pressable>
-        <Pressable accessibilityRole="button" accessibilityState={{ expanded: settings }} onPress={() => setSettings(!settings)} style={styles.tool}><SlidersHorizontal size={14} color={tokens.color.greenDark} /><Text style={styles.toolText}>Giọng đọc · Tốc độ</Text></Pressable>
-        <Text numberOfLines={1} style={styles.toolMeta}>{`${rate.toFixed(rate === 1 ? 1 : 2).replace(/0$/, rate === 1 ? "0" : "")}x`}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Nghe lại từ đầu" disabled={!text} onPress={() => void play(true)} style={styles.tool}><MaterialIcons color={tokens.color.white} name="replay" size={16} /><Text style={styles.toolText}>Nghe lại</Text></Pressable>
+        <Pressable accessibilityRole="button" accessibilityState={{ expanded: settings }} onPress={() => setSettings(!settings)} style={styles.tool}><MaterialIcons color={tokens.color.white} name="tune" size={16} /><Text style={styles.toolText}>Giọng đọc · Tốc độ</Text></Pressable>
+        <Pressable accessibilityLabel="Đổi tốc độ đọc" accessibilityRole="button" onPress={() => setSettings(true)} style={styles.ratePill}><Text numberOfLines={1} style={styles.toolMeta}>{`${rate.toFixed(rate === 1 ? 1 : 2).replace(/0$/, rate === 1 ? "0" : "")}x`}</Text></Pressable>
       </View>
     </View>
   </View>;
 }
 
+// `.player` / `.pp` / `.wave` (06-guide.html NAR-03); settings as a kit bottom sheet.
 const styles = StyleSheet.create({
   section: { gap: 10 },
-  overlay: { flex: 1, justifyContent: "center", alignItems: "center", padding: 24, backgroundColor: "rgba(0,0,0,0.4)" },
-  settings: { backgroundColor: tokens.color.card, borderRadius: tokens.radius.xl, maxHeight: "80%", maxWidth: 520, width: "100%", overflow: "hidden", ...tokens.shadow.card },
-  settingsHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: 16, gap: 12 },
-  settingsContent: { gap: 12, padding: 16, paddingTop: 0 },
-  apply: { backgroundColor: tokens.color.ink, alignItems: "center", justifyContent: "center", minHeight: 48, margin: 16, borderRadius: 14 },
+  overlay: { flex: 1, justifyContent: "flex-end", backgroundColor: tokens.color.backdrop },
+  settings: { backgroundColor: tokens.color.card, borderTopLeftRadius: 32, borderTopRightRadius: 32, maxHeight: "85%", overflow: "hidden", width: "100%", ...tokens.shadow.nav },
+  grab: { alignSelf: "center", backgroundColor: tokens.color.mistTrack, borderRadius: 2, height: 4, marginTop: 12, width: 40 },
+  settingsHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 24, paddingTop: 10, paddingBottom: 8, gap: 12 },
+  settingsContent: { gap: 12, paddingHorizontal: 24, paddingBottom: 8 },
+  apply: { backgroundColor: tokens.color.roamBlue, alignItems: "center", justifyContent: "center", minHeight: 56, marginHorizontal: 24, marginBottom: 24, marginTop: 8, borderRadius: tokens.radius.md, ...tokens.shadow.cta },
   disabled: { opacity: 0.5 },
   rates: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  rate: { backgroundColor: tokens.color.card, borderColor: tokens.color.line, borderRadius: tokens.radius.pill, borderWidth: 1.5, justifyContent: "center", minHeight: 40, paddingHorizontal: 16 },
-  voice: { backgroundColor: tokens.color.bg, borderRadius: 14, minHeight: 44, justifyContent: "center", padding: 12 },
-  selected: { backgroundColor: tokens.color.ink, borderColor: tokens.color.ink },
-  selectedText: { color: tokens.color.white },
-  link: { color: tokens.color.ink, fontFamily: tokens.font.semibold, fontSize: 13.5 },
-  caption: { color: tokens.color.muted, fontFamily: tokens.font.regular, fontSize: 13, lineHeight: 20 },
-  player: { backgroundColor: tokens.color.card, borderColor: tokens.color.line, borderWidth: 1, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 8, ...tokens.shadow.floating },
+  rate: { backgroundColor: tokens.color.card, borderColor: tokens.color.mistTrack, borderRadius: tokens.radius.pill, borderWidth: 1, justifyContent: "center", minHeight: 40, paddingHorizontal: 16 },
+  voice: { backgroundColor: tokens.color.skyGround, borderColor: "transparent", borderRadius: tokens.radius.md, borderWidth: 1.5, minHeight: 48, justifyContent: "center", padding: 12 },
+  selected: { backgroundColor: tokens.color.roamBlue, borderColor: tokens.color.roamBlue },
+  selectedText: { color: tokens.color.white, fontFamily: tokens.font.bold, fontSize: 15 },
+  sheetTitle: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: 18 },
+  link: { color: tokens.color.inkSoft, fontFamily: tokens.font.semibold, fontSize: 14 },
+  caption: { color: tokens.color.slateMuted, fontFamily: tokens.font.regular, fontSize: 13, lineHeight: 20 },
+  player: { backgroundColor: tokens.color.ink, borderRadius: 32, gap: 6, paddingBottom: 10, paddingLeft: 12, paddingRight: 16, paddingTop: 12, ...tokens.shadow.hero },
   playerRow: { alignItems: "center", flexDirection: "row", gap: 12 },
-  play: { alignItems: "center", backgroundColor: tokens.color.lime, borderRadius: 22, height: 44, justifyContent: "center", width: 44 },
+  play: { alignItems: "center", backgroundColor: tokens.color.roamBlue, borderRadius: 26, height: 52, justifyContent: "center", width: 52 },
   playerBody: { flex: 1, minWidth: 0 },
-  toolMeta: { color: tokens.color.muted, fontFamily: tokens.font.monoMedium, fontSize: 11, marginLeft: "auto" },
-  progressRow: { alignItems: "center", flexDirection: "row", gap: 8 },
-  progressTrack: { backgroundColor: tokens.color.sunk, borderRadius: 4, flex: 1, height: 4, overflow: "hidden" },
-  progressFill: { backgroundColor: tokens.color.green, borderRadius: 4, height: "100%" },
-  progressLabel: { color: tokens.color.muted, fontFamily: tokens.font.monoSemibold, fontSize: 11 },
-  playerTools: { alignItems: "center", flexDirection: "row", gap: 6, marginTop: 2 },
-  tool: { alignItems: "center", backgroundColor: tokens.color.greenSoft, borderRadius: tokens.radius.pill, flexDirection: "row", gap: 4, minHeight: 44, paddingHorizontal: 8 },
-  toolText: { color: tokens.color.greenDark, fontFamily: tokens.font.semibold, fontSize: 11 },
-  error: { color: tokens.color.red, fontFamily: tokens.font.medium, fontSize: 13, lineHeight: 20 }
+  statusRow: { alignItems: "center", flexDirection: "row", gap: 8, justifyContent: "space-between" },
+  status: { color: tokens.color.white, flexShrink: 1, fontFamily: tokens.font.bold, fontSize: 14 },
+  progressLabel: { color: "rgba(255, 255, 255, 0.75)", fontFamily: tokens.font.monoMedium, fontSize: 12 },
+  wave: { alignItems: "center", flexDirection: "row", gap: 3, height: 26, marginTop: 4 },
+  waveBar: { backgroundColor: "rgba(255, 255, 255, 0.35)", borderRadius: 2, width: 3 },
+  waveBarOn: { backgroundColor: tokens.color.roamBlueLight },
+  playerTools: { alignItems: "center", flexDirection: "row", gap: 6, paddingLeft: 4 },
+  tool: { alignItems: "center", borderRadius: tokens.radius.pill, flexDirection: "row", gap: 4, minHeight: 40, paddingHorizontal: 8 },
+  toolText: { color: "rgba(255, 255, 255, 0.85)", fontFamily: tokens.font.semibold, fontSize: 12 },
+  ratePill: { backgroundColor: "rgba(255, 255, 255, 0.12)", borderRadius: 12, justifyContent: "center", marginLeft: "auto", minHeight: 32, paddingHorizontal: 10 },
+  toolMeta: { color: tokens.color.white, fontFamily: tokens.font.bold, fontSize: 13 },
+  error: { color: tokens.color.alertRed, fontFamily: tokens.font.medium, fontSize: 13, lineHeight: 20 }
 });

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hội thoại · Lang Thang</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..600,0..1,0&display=block" rel="stylesheet">
+<link rel="stylesheet" href="assets/ds.css">
+<style>
+  .sess { background: #fff; border-radius: 24px; padding: 14px; display: grid; grid-template-columns: 48px 1fr; gap: 12px; box-shadow: var(--sh-card); }
+  .sess .itile { width: 48px; height: 48px; border-radius: 16px; }
+  .sess .top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+  .sess .when { font-size: 11.5px; font-weight: 600; color: var(--slate-muted); white-space: nowrap; }
+  .sess .sum { font-size: 13.5px; line-height: 19px; color: var(--slate); margin: 2px 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sess.arch { opacity: .75; }
+</style>
+</head>
+<body>
+<main class="board">
+  <div class="board-head">
+    <h1>Hội thoại</h1>
+    <p>Tab Hội thoại (<code>AgentSessionsScreen</code>) gom mọi phiên với agent: Hỏi đáp địa điểm (UC-03) và Trợ lý hành trình. Giữ khung của UI cũ (<code>docs/html/20</code>): segmented Đang hoạt động / Đã lưu trữ, mỗi phiên có icon theo loại, thời gian và điểm đến. Chi tiết phiên dùng lại màn chat NAR-01 hoặc CMP-01.</p>
+  </div>
+  <section class="flow">
+    <h2>Danh sách hội thoại</h2>
+    <p class="flow-desc">Màu icon phân biệt loại phiên: xanh dương cho trợ lý hành trình, xanh hồ cho hỏi đáp có nguồn. Lưu trữ bằng thao tác vuốt có kèm "Hoàn tác"; khôi phục bằng nhấn giữ như cũ, có gợi ý hiển thị sẵn.</p>
+    <div class="frames">
+      <figure class="shot">
+        <div class="shot-cap"><span class="code">SES-01</span><span class="name">Đang hoạt động</span></div>
+        <div class="phone" data-nav="sessions">
+          <div class="tab-head"><div><h3 class="t-display">Hội thoại</h3><p class="t-supp sub">Hỏi đáp địa điểm và đồng hành cùng chuyến đi</p></div></div>
+          <div class="pad mt16"><div class="seg"><span class="on">Đang hoạt động</span><span>Đã lưu trữ</span></div></div>
+          <div class="col g12 pad mt20">
+            <div class="sess"><span class="itile"><i class="ms">smart_toy</i></span><div><div class="top"><span class="t-sub" style="font-size:15px">Trợ lý hành trình</span><span class="when">Vừa xong</span></div><p class="sum">Tiếp theo tôi đi đâu?</p><span class="badge mist"><i class="ms">location_on</i>Đà Lạt · Đà Lạt cuối tuần</span></div></div>
+            <div class="sess"><span class="itile lagoon"><i class="ms">menu_book</i></span><div><div class="top"><span class="t-sub" style="font-size:15px">Hỏi đáp có nguồn</span><span class="when">15 phút</span></div><p class="sum">Lịch sử ga Đà Lạt có từ bao giờ?</p><span class="badge mist"><i class="ms">location_on</i>Đà Lạt</span></div></div>
+            <div class="sess"><span class="itile lagoon"><i class="ms">forum</i></span><div><div class="top"><span class="t-sub" style="font-size:15px">Cuộc trò chuyện</span><span class="when">Hôm qua</span></div><p class="sum">Gợi ý quán cà phê view đồi thông…</p><span class="badge mist"><i class="ms">location_on</i>Đà Lạt</span></div></div>
+            <div class="sess"><span class="itile lagoon"><i class="ms">menu_book</i></span><div><div class="top"><span class="t-sub" style="font-size:15px">Hỏi đáp địa điểm</span><span class="when">2 ngày</span></div><p class="sum">Tháp Bà Ponagar mở cửa mấy giờ?</p><span class="badge mist"><i class="ms">location_on</i>Nha Trang</span></div></div>
+          </div>
+          <div class="scroll-end"></div>
+          <span class="fab-ext"><i class="ms">add_comment</i>Hội thoại mới</span>
+          <div class="snack" style="bottom:180px"><i class="ms">archive</i>Đã lưu trữ hội thoại<a href="#">Hoàn tác</a></div>
+        </div>
+        <div class="notes"><span class="tag">Giữ logic</span><ul><li><code>listAgentSessions</code> phân trang; chạm → NarrationChat / TripCompanion / TripAssistant theo loại; lưu trữ/khôi phục qua <code>updateAgentSession</code> kèm "Hoàn tác".</li></ul><span class="tag">Cải tiến UX</span><ul><li>FAB "Hội thoại mới" có nhãn thay cho nút "+" ở header; mỗi phiên có badge điểm đến.</li></ul></div>
+      </figure>
+
+      <figure class="shot">
+        <div class="shot-cap"><span class="code">SES-02</span><span class="name">Đã lưu trữ</span></div>
+        <div class="phone" data-nav="sessions">
+          <div class="tab-head"><div><h3 class="t-display">Hội thoại</h3><p class="t-supp sub">Hỏi đáp địa điểm và đồng hành cùng chuyến đi</p></div></div>
+          <div class="pad mt16"><div class="seg"><span>Đang hoạt động</span><span class="on">Đã lưu trữ</span></div></div>
+          <div class="pad mt16"><div class="banner info"><i class="ms">touch_app</i><div>Nhấn giữ một hội thoại để khôi phục.</div></div></div>
+          <div class="col g12 pad mt12">
+            <div class="sess arch"><span class="itile mist"><i class="ms">menu_book</i></span><div><div class="top"><span class="t-sub" style="font-size:15px">Hỏi đáp có nguồn</span><span class="when">12/11</span></div><p class="sum">Viện Hải dương học có gì cho trẻ em?</p><span class="badge mist">Nha Trang</span></div></div>
+            <div class="sess arch"><span class="itile mist"><i class="ms">smart_toy</i></span><div><div class="top"><span class="t-sub" style="font-size:15px">Trợ lý hành trình</span><span class="when">21/11</span></div><p class="sum">Chưa có tóm tắt.</p><span class="badge mist">Nha Trang di sản</span></div></div>
+          </div>
+          <div class="overlay"></div>
+          <div class="sheet"><div class="grab"></div><p class="t-title">Khôi phục hội thoại?</p><p class="t-body mt8" style="color:var(--slate)">Khôi phục hội thoại để mở lại. Hội thoại sẽ quay về mục Đang hoạt động.</p><div class="col g8 mt20"><button class="btn btn-primary btn-block"><i class="ms">unarchive</i>Khôi phục hội thoại</button><button class="btn btn-outline btn-block">Hủy</button></div></div>
+        </div>
+        <div class="notes"><span class="tag">Giữ logic</span><ul><li>Rỗng: "Chưa có hội thoại lưu trữ"; lỗi đổi trạng thái: "Không thể khôi phục vì trạng thái đã thay đổi…".</li></ul></div>
+      </figure>
+    </div>
+  </section>
+</main>
+<script src="assets/board.js"></script>
+</body>
+</html>

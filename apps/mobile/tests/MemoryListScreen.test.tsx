@@ -197,7 +197,7 @@ it("loads and paginates authenticated memories with scope, sensitivity and expir
   expect(screen.getByText("Mọi chuyến đi · hết hạn 17/02/2099")).toBeTruthy();
   fireEvent.press(screen.getByRole("button", { name: "Xem thêm" }));
   expect(await screen.findByText(/nhạy cảm$/)).toBeTruthy();
-  expect(screen.getByText("Đà Lạt · hết hạn 17/02/2099")).toBeTruthy();
+  expect(screen.getByText("Đà Lạt · nhạy cảm · đã đồng ý lưu · hết hạn 17/02/2099")).toBeTruthy();
   expect(new URL((fetchSpy.mock.calls[1][0] as Request).url).searchParams.get("cursor")).toBe("sample-cursor");
   for (const [request] of fetchSpy.mock.calls) {
     expect((request as Request).headers.get("Authorization")).toBe(`Bearer ${authTokens.access_token}`);
@@ -301,4 +301,53 @@ it("clears private rows when the screen loses focus and reloads on return", asyn
   rerender(view());
   expect(await screen.findByText("Chưa ghi nhớ sở thích nào")).toBeTruthy();
   expect(fetchSpy).toHaveBeenCalledTimes(2);
+});
+
+it("opens the typed form ready to fill, keeps described text and carries it when switching kinds", async () => {
+  jest.spyOn(global, "fetch").mockResolvedValueOnce(page([]));
+  await mount();
+  fireEvent.press(await screen.findByRole("button", { name: "Thêm sở thích" }));
+  const form = within(screen.getByTestId("memory-create-form"));
+  // One step: food fields are shown immediately; the describe-in-words path is collapsed.
+  expect(form.getByLabelText("Món ăn hoặc loại ẩm thực")).toBeTruthy();
+  expect(form.queryByLabelText("Sở thích mới")).toBeNull();
+  fireEvent.press(form.getByText("Hoặc mô tả bằng lời để trợ lý gợi ý"));
+  fireEvent.changeText(form.getByLabelText("Sở thích mới"), "Thích đi dạo hồ buổi sáng");
+
+  fireEvent.press(form.getByRole("button", { name: "Ghi chú chung" }));
+  expect(form.getByLabelText("Nội dung ghi chú").props.value).toBe("Thích đi dạo hồ buổi sáng");
+  expect(form.getByRole("button", { name: "Lưu sở thích" })).not.toBeDisabled();
+
+  fireEvent.changeText(form.getByLabelText("Nội dung ghi chú"), "Đi dạo hồ Xuân Hương lúc 6 giờ");
+  fireEvent.press(form.getByRole("button", { name: "Ăn uống" }));
+  expect(form.getByLabelText("Ghi chú (không bắt buộc)").props.value).toBe("Đi dạo hồ Xuân Hương lúc 6 giờ");
+
+  // A kind without a note field (pace) does not erase the original description.
+  fireEvent.press(form.getByRole("button", { name: "Nhịp độ" }));
+  fireEvent.press(form.getByRole("button", { name: "Ghi chú chung" }));
+  expect(form.getByLabelText("Nội dung ghi chú").props.value).toBe("Thích đi dạo hồ buổi sáng");
+});
+
+it("explains an invalid walking limit, strips units and sends a comma decimal as a number", async () => {
+  const created: MemoryItem = { ...item, value: { preferred_pace: "relaxed", max_walking_km_per_day: 2.5 } };
+  const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValueOnce(page([])).mockResolvedValueOnce(json(created, 201));
+  await mount();
+  const form = await openCreate("Nhịp độ");
+  fireEvent.press(form.getByRole("button", { name: "Thư thả" }));
+  const km = form.getByLabelText("Đi bộ tối đa mỗi ngày (km)");
+
+  fireEvent.changeText(km, "0");
+  expect(form.getByText("Nhập số km lớn hơn 0, ví dụ 3 hoặc 2,5.")).toBeTruthy();
+  expect(form.getByRole("button", { name: "Lưu sở thích" })).toBeDisabled();
+
+  fireEvent.changeText(km, "3 km");
+  expect(km.props.value).toBe("3");
+  expect(form.queryByText("Nhập số km lớn hơn 0, ví dụ 3 hoặc 2,5.")).toBeNull();
+
+  fireEvent.changeText(km, "2,5");
+  fireEvent.press(form.getByRole("button", { name: "Lưu sở thích" }));
+  await screen.findByText("Đã lưu sở thích.");
+  await expect((fetchSpy.mock.calls[1][0] as Request).json()).resolves.toMatchObject({
+    kind: "pace", value: { preferred_pace: "relaxed", max_walking_km_per_day: 2.5 }
+  });
 });

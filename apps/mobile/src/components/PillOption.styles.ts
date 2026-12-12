@@ -4,39 +4,42 @@ import { tokens } from "../theme/tokens";
 
 export const styles = StyleSheet.create({
   indicator: {
-    alignItems: "center",
-    borderColor: tokens.color.faint,
+    borderColor: tokens.color.slateFaint,
     borderRadius: tokens.radius.pill,
-    borderWidth: 1.8,
+    borderWidth: 2,
     height: 22,
-    justifyContent: "center",
+    marginLeft: "auto",
     width: 22
   },
   indicatorSelected: {
-    backgroundColor: tokens.color.ink,
-    borderColor: tokens.color.ink
+    borderColor: tokens.color.lagoon,
+    borderWidth: 6
   },
   label: {
-    color: tokens.color.ink,
-    flexShrink: 1,
-    fontFamily: tokens.font.medium,
-    fontSize: 14.5
+    color: tokens.color.inkSoft,
+    flex: 1,
+    fontFamily: tokens.font.semibold,
+    fontSize: tokens.type.body,
+    lineHeight: 22
+  },
+  labelSelected: {
+    color: tokens.color.lagoonInk
   },
   option: {
     alignItems: "center",
-    backgroundColor: tokens.color.card,
+    backgroundColor: tokens.color.skyGround,
     borderColor: "transparent",
-    borderRadius: tokens.radius.pill,
+    borderRadius: tokens.radius.md,
     borderWidth: 1.5,
     flexDirection: "row",
-    gap: 12,
+    gap: tokens.spacing.ms,
     minHeight: 56,
-    paddingHorizontal: 18,
-    paddingVertical: 10
+    paddingHorizontal: tokens.spacing.md,
+    paddingVertical: tokens.spacing.ms
   },
   optionSelected: {
-    borderColor: tokens.color.ink
+    backgroundColor: tokens.color.lagoonWash,
+    borderColor: tokens.color.lagoon
   },
-  pressed: { opacity: 0.85 }
+  pressed: { opacity: 0.88 }
 });
-

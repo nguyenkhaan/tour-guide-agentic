@@ -2,11 +2,39 @@ import { StyleSheet } from "react-native";
 
 import { tokens } from "../theme/tokens";
 
-// `.seg{background:sunk;border-radius:999px;padding:4px}` · `.seg div{padding:10px 0;13.5px/600}` · `.on{white;shadow}`
+// `.seg` in docs/design/ui-redesign/assets/ds.css
 export const styles = StyleSheet.create({
-  bar: { backgroundColor: tokens.color.sunk, borderRadius: tokens.radius.pill, flexDirection: "row", padding: 4 },
-  item: { alignItems: "center", borderRadius: tokens.radius.pill, flex: 1, justifyContent: "center", minHeight: 40, paddingVertical: 10 },
-  itemActive: { backgroundColor: tokens.color.card, ...tokens.shadow.card },
-  text: { color: tokens.color.muted, fontFamily: tokens.font.semibold, fontSize: 13.5 },
-  textActive: { color: tokens.color.ink }
+  bar: {
+    backgroundColor: "rgba(226,232,240,0.6)",
+    borderRadius: tokens.radius.md,
+    flexDirection: "row",
+    gap: 4,
+    padding: 6
+  },
+  item: {
+    alignItems: "center",
+    borderRadius: tokens.radius.sm,
+    flex: 1,
+    justifyContent: "center",
+    minHeight: 40,
+    paddingVertical: 8
+  },
+  itemActive: {
+    backgroundColor: tokens.color.roamBlue,
+    shadowColor: tokens.color.ink,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 6,
+    elevation: 2
+  },
+  text: {
+    color: tokens.color.slate,
+    fontFamily: tokens.font.semibold,
+    fontSize: tokens.type.body,
+    lineHeight: 20
+  },
+  textActive: {
+    color: tokens.color.white,
+    fontFamily: tokens.font.bold
+  }
 });

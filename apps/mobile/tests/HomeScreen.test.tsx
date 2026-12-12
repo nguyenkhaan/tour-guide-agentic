@@ -2,11 +2,11 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react-
 
 import { ApiClientError } from "../src/api/client/errors";
 import type { DestinationCatalog, TripResponse } from "../src/api/client/tourGuideApi";
-import { HomeScreen, selectPriorityTrip } from "../src/features/trip/screens/HomeScreen";
 import { UiLanguageContext } from "../src/config/uiLanguage";
+import { HomeScreen, selectPriorityTrip } from "../src/features/trip/screens/HomeScreen";
 
-const mockApi = { getDestinations: jest.fn(), listTrips: jest.fn() };
-jest.mock("../src/features/auth/AuthContext", () => ({ useAuth: () => ({ api: mockApi, identity: null }) }));
+const mockApi = { getDestinations: jest.fn(), listTrips: jest.fn(), getDestinationPois: jest.fn() };
+jest.mock("../src/features/auth/AuthContext", () => ({ useAuth: () => ({ api: mockApi, identity: null, logout: jest.fn() }) }));
 jest.mock("../src/features/trip/TripDraftContext", () => ({ useTripDraft: () => ({ resetForDestination: jest.fn() }) }));
 
 afterEach(cleanup);
@@ -38,31 +38,60 @@ it("prioritizes in-progress, then nearest planned, then newest draft", () => {
   expect(selectPriorityTrip([draft], now)?.trip_id).toBe("draft");
 });
 
-it("renders the selected trip and keeps the all-plans action explicit", async () => {
-  const destinations: DestinationCatalog = { items: [{ destination_id: "da-lat", name_vi: "Đà Lạt", name_en: "Da Lat", data_version: "2026.11", timezone: "Asia/Ho_Chi_Minh" }, { destination_id: "nha-trang", name_vi: "Nha Trang", name_en: "Nha Trang", data_version: "2026.11", timezone: "Asia/Ho_Chi_Minh" }] };
+it("renders EXP-01 sections: priority trip, destinations count, food to try, and my trips", async () => {
+  const destinations: DestinationCatalog = {
+    items: [
+      { destination_id: "da-lat", name_vi: "Đà Lạt", name_en: "Da Lat", data_version: "2026.11", timezone: "Asia/Ho_Chi_Minh" },
+      { destination_id: "nha-trang", name_vi: "Nha Trang", name_en: "Nha Trang", data_version: "2026.11", timezone: "Asia/Ho_Chi_Minh" }
+    ]
+  };
   mockApi.getDestinations.mockResolvedValue(destinations);
-  mockApi.listTrips.mockResolvedValue({ items: [trip({ status: "in_progress" })] });
-  render(<HomeScreen navigation={{ navigate: jest.fn(), getParent: jest.fn(() => ({ dispatch: jest.fn() })) } as never} route={{ key: "home", name: "Home" } as never} />);
+  mockApi.listTrips.mockResolvedValue({
+    items: [trip({ trip_id: "t1", status: "in_progress" }), trip({ trip_id: "t2", status: "planned", destination_id: "nha-trang", title: "Nha Trang 4 ngày" })]
+  });
+  mockApi.getDestinationPois.mockResolvedValue({
+    items: [
+      { poi_id: "da-lat:food-1", destination_id: "da-lat", name_vi: "Bánh ướt lòng gà LONG", name_en: "Banh uot long ga LONG", category: "restaurant", opening_hours: "06:30 – 18:00", opening_hours_status: "verified" }
+    ]
+  });
+  const navigate = jest.fn();
+  render(<HomeScreen navigation={{ navigate, getParent: jest.fn(() => ({ dispatch: jest.fn() })) } as never} route={{ key: "home", name: "Home" } as never} />);
+
   expect(await screen.findByTestId("home-priority-trip")).toBeTruthy();
-  expect(screen.getAllByText("Xem tất cả").length).toBe(2);
-  expect(screen.getAllByText("Đà Lạt").length).toBeGreaterThanOrEqual(1);
-  expect(screen.getByText("Nha Trang")).toBeTruthy();
+  expect(screen.getByText("Chuyến đi của bạn")).toBeTruthy();
+  expect(screen.getByText("Xem tất cả")).toBeTruthy();
+  expect(screen.getByText("2 điểm được hỗ trợ")).toBeTruthy();
+  expect(await screen.findByText("Địa điểm nên trải nghiệm")).toBeTruthy();
+  expect(screen.getByText("Bánh ướt lòng gà LONG")).toBeTruthy();
+  expect(screen.getByText("Chuyến đi của tôi")).toBeTruthy();
+  expect(screen.getByText("Nha Trang 4 ngày")).toBeTruthy();
+
+  fireEvent.press(screen.getByText("2 điểm được hỗ trợ"));
+  expect(navigate).toHaveBeenCalledWith("CreateTrip");
 });
 
-it.each([true, false])("shows English trip labels and actions when trips exist: %s", async (hasTrip) => {
+it.each([true, false])("shows English labels when trips exist: %s", async (hasTrip) => {
   mockApi.getDestinations.mockResolvedValue({ items: [] });
   mockApi.listTrips.mockResolvedValue({ items: hasTrip ? [trip({ status: "in_progress" })] : [] });
-  render(<UiLanguageContext.Provider value={{ language: "en", setLanguage: jest.fn() }}><HomeScreen navigation={{ navigate: jest.fn(), getParent: jest.fn(() => ({ dispatch: jest.fn() })) } as never} route={{ key: "home", name: "Home" } as never} /></UiLanguageContext.Provider>);
-  expect(await screen.findByRole("header", { name: "My trips" })).toBeTruthy();
-  expect(screen.getAllByRole("button", { name: "View all" })).toHaveLength(2);
+  mockApi.getDestinationPois.mockResolvedValue({ items: [] });
+  render(
+    <UiLanguageContext.Provider value={{ language: "en", setLanguage: jest.fn() }}>
+      <HomeScreen navigation={{ navigate: jest.fn(), getParent: jest.fn(() => ({ dispatch: jest.fn() })) } as never} route={{ key: "home", name: "Home" } as never} />
+    </UiLanguageContext.Provider>
+  );
+  expect(await screen.findByRole("header", { name: "Destinations" })).toBeTruthy();
   expect(screen.queryByText("Chuyến đi của tôi")).toBeNull();
-  expect(screen.queryByText("Xem tất cả")).toBeNull();
-  if (!hasTrip) expect(screen.getByText("No active trips")).toBeTruthy();
+  if (hasTrip) {
+    expect(screen.getByRole("header", { name: "Your trip" })).toBeTruthy();
+  } else {
+    expect(screen.getByText("No active trips")).toBeTruthy();
+  }
 });
 
 it("opens a trip through the Plan tab so Back returns to the plans list", async () => {
   mockApi.getDestinations.mockResolvedValue({ items: [] });
   mockApi.listTrips.mockResolvedValue({ items: [trip({ trip_id: "trip-open", status: "planned" })] });
+  mockApi.getDestinationPois.mockResolvedValue({ items: [] });
   const dispatch = jest.fn();
   render(<HomeScreen navigation={{ navigate: jest.fn(), getParent: jest.fn(() => ({ dispatch })) } as never} route={{ key: "home", name: "Home" } as never} />);
   fireEvent.press(await screen.findByTestId("home-open-trip"));
@@ -70,32 +99,18 @@ it("opens a trip through the Plan tab so Back returns to the plans list", async 
   expect(action.payload.routes[1].state.routes).toEqual([{ name: "PlansList" }, { name: "ItineraryResult", params: { tripId: "trip-open" } }]);
 });
 
-it("opens general chat from the Home prompt and keeps contextual shortcuts in knowledge mode", async () => {
+it("opens general chat from the Home search prompt", async () => {
   mockApi.getDestinations.mockResolvedValue({ items: [] });
   mockApi.listTrips.mockResolvedValue({ items: [] });
+  mockApi.getDestinationPois.mockResolvedValue({ items: [] });
   const dispatch = jest.fn();
   render(<HomeScreen navigation={{ navigate: jest.fn(), getParent: jest.fn(() => ({ dispatch })) } as never} route={{ key: "home", name: "Home" } as never} />);
 
   fireEvent.press(await screen.findByTestId("home-quick-assistant"));
-  fireEvent.press(screen.getByTestId("home-ask-food"));
-  fireEvent.press(screen.getByTestId("home-ask-weather"));
-
-  expect(dispatch.mock.calls.map(([action]) => action)).toEqual([
-    { type: "JUMP_TO", payload: { name: "SessionsTab", params: { screen: "NarrationChat", params: { chatIntent: "auto" }, initial: false } } },
-    { type: "JUMP_TO", payload: { name: "SessionsTab", params: { screen: "NarrationChat", params: { chatIntent: "knowledge", initialQuestion: "Món nên thử ở điểm đến?" }, initial: false } } },
-    { type: "JUMP_TO", payload: { name: "SessionsTab", params: { screen: "NarrationChat", params: { chatIntent: "knowledge", initialQuestion: "Thời tiết điểm đến hôm nay thế nào?" }, initial: false } } }
-  ]);
-});
-
-it("uses English for home shortcut questions when the interface is English", async () => {
-  mockApi.getDestinations.mockResolvedValue({ items: [] });
-  mockApi.listTrips.mockResolvedValue({ items: [] });
-  const dispatch = jest.fn();
-  render(<UiLanguageContext.Provider value={{ language: "en", setLanguage: jest.fn() }}><HomeScreen navigation={{ navigate: jest.fn(), getParent: jest.fn(() => ({ dispatch })) } as never} route={{ key: "home", name: "Home" } as never} /></UiLanguageContext.Provider>);
-  fireEvent.press(await screen.findByTestId("home-ask-food"));
-  fireEvent.press(screen.getByTestId("home-ask-weather"));
-  expect(dispatch.mock.calls[0][0].payload.params.params.initialQuestion).toBe("What food should I try in the destination?");
-  expect(dispatch.mock.calls[1][0].payload.params.params.initialQuestion).toBe("What is the weather like in the destination today?");
+  expect(dispatch.mock.calls[0][0]).toEqual({
+    type: "JUMP_TO",
+    payload: { name: "SessionsTab", params: { screen: "NarrationChat", params: { chatIntent: "auto" }, initial: false } }
+  });
 });
 
 it("refreshes quietly on return without a loader, a duplicate mount fetch or losing content on failure", async () => {
@@ -103,6 +118,7 @@ it("refreshes quietly on return without a loader, a duplicate mount fetch or los
   try {
     mockApi.getDestinations.mockReset().mockResolvedValue({ items: [] });
     mockApi.listTrips.mockReset().mockResolvedValue({ items: [trip({ trip_id: "trip-open", status: "planned" })] });
+    mockApi.getDestinationPois.mockReset().mockResolvedValue({ items: [] });
     const listeners: Array<() => void> = [];
     const navigation = {
       navigate: jest.fn(),
@@ -115,25 +131,18 @@ it("refreshes quietly on return without a loader, a duplicate mount fetch or los
     render(<HomeScreen navigation={navigation as never} route={{ key: "home", name: "Home" } as never} />);
     expect(await screen.findByTestId("home-open-trip")).toBeTruthy();
     expect(mockApi.listTrips).toHaveBeenCalledTimes(1);
-    expect(mockApi.listTrips).toHaveBeenCalledWith({ limit: 50 });
 
-    // React Navigation also emits focus right after mount: it must not refetch.
     act(() => listeners.forEach((listener) => listener()));
     expect(mockApi.listTrips).toHaveBeenCalledTimes(1);
 
-    // Returning later refreshes in place: the trip stays visible, no full-screen loader.
     act(() => jest.advanceTimersByTime(5_000));
     mockApi.listTrips.mockRejectedValueOnce(new Error("offline"));
     act(() => listeners.forEach((listener) => listener()));
-    expect(screen.queryByText("Đang chuẩn bị trang chủ…")).toBeNull();
-    await act(async () => {
-      await Promise.resolve();
-    });
+    expect(screen.queryByLabelText("Đang chuẩn bị trang chủ…")).toBeNull();
+    await act(async () => { await Promise.resolve(); });
     expect(mockApi.listTrips).toHaveBeenCalledTimes(2);
     expect(screen.getByTestId("home-open-trip")).toBeTruthy();
-    expect(screen.queryByText("Đang chuẩn bị trang chủ…")).toBeNull();
 
-    // 401 during silent refresh must still surface the unauthorized state.
     act(() => jest.advanceTimersByTime(5_000));
     mockApi.listTrips.mockRejectedValueOnce(new ApiClientError("unauthorized", "Expired", 401));
     act(() => listeners.forEach((listener) => listener()));
@@ -141,4 +150,26 @@ it("refreshes quietly on return without a loader, a duplicate mount fetch or los
   } finally {
     jest.useRealTimers();
   }
+});
+
+it("pushes quick-action screens onto ExploreStack so Back returns to Home", async () => {
+  mockApi.getDestinations.mockResolvedValue({
+    items: [{ destination_id: "da-lat", name_vi: "Đà Lạt", name_en: "Da Lat", data_version: "2026.11", timezone: "Asia/Ho_Chi_Minh" }]
+  });
+  mockApi.listTrips.mockResolvedValue({
+    items: [trip({ trip_id: "trip-1", status: "in_progress", itinerary: { trip_id: "trip-1", destination_id: "da-lat", version: 1, status: "confirmed", validation_status: "valid", days: [] } as never })]
+  });
+  mockApi.getDestinationPois.mockResolvedValue({ items: [] });
+  const navigate = jest.fn();
+  render(<HomeScreen navigation={{ navigate, getParent: jest.fn(() => ({ dispatch: jest.fn() })) } as never} route={{ key: "home", name: "Home" } as never} />);
+
+  fireEvent.press(await screen.findByTestId("home-quick-guide"));
+  fireEvent.press(screen.getByTestId("home-quick-sessions"));
+  fireEvent.press(screen.getByTestId("home-quick-preferences"));
+  fireEvent.press(screen.getByTestId("home-quick-plans"));
+
+  expect(navigate).toHaveBeenNthCalledWith(1, "GuideList");
+  expect(navigate).toHaveBeenNthCalledWith(2, "NarrationChat", { chatIntent: "knowledge", destinationId: "da-lat" });
+  expect(navigate).toHaveBeenNthCalledWith(3, "MemoryList");
+  expect(navigate).toHaveBeenNthCalledWith(4, "IncidentReport", { tripId: "trip-1", destinationId: "da-lat" });
 });
