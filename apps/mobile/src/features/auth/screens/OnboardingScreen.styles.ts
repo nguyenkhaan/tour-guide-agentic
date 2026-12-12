@@ -17,6 +17,12 @@ export const styles = StyleSheet.create({
     backgroundColor: tokens.color.skyGround,
     flex: 1
   },
+  list: {
+    flex: 1
+  },
+  listContent: {
+    flexGrow: 1
+  },
   // OB-01 Splash
   splashPage: {
     backgroundColor: tokens.color.ink,

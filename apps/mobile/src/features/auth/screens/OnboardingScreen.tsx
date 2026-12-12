@@ -154,7 +154,7 @@ function Dots({ activeIndex, light = false }: { activeIndex: number; light?: boo
 }
 
 export function OnboardingScreen({ navigation }: NativeStackScreenProps<AuthStackParamList, "Welcome">) {
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const listRef = useRef<FlatList<SlideSpec>>(null);
   const [page, setPage] = useState(0);
 
@@ -187,6 +187,7 @@ export function OnboardingScreen({ navigation }: NativeStackScreenProps<AuthStac
     <View style={styles.root} testID="onboarding-screen">
       <StatusBar style={page === 0 ? "light" : "dark"} />
       <FlatList
+        contentContainerStyle={styles.listContent}
         data={SLIDES}
         getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
         horizontal
@@ -197,7 +198,7 @@ export function OnboardingScreen({ navigation }: NativeStackScreenProps<AuthStac
         renderItem={({ item, index }) => {
           if (item.kind === "splash") {
             return (
-              <View style={[styles.splashPage, { width }]}>
+              <View style={[styles.splashPage, { width, height }]}>
                 <Image accessible={false} resizeMode="cover" source={xuanHuongReset} style={styles.splashBg} />
                 <View pointerEvents="none" style={styles.splashScrim} />
                 <SafeAreaView edges={["top", "bottom"]} style={styles.splashSafe}>
@@ -241,7 +242,7 @@ export function OnboardingScreen({ navigation }: NativeStackScreenProps<AuthStac
           }
 
           return (
-            <SafeAreaView edges={["top", "bottom"]} style={[styles.introSafe, { width }]}>
+            <SafeAreaView edges={["top", "bottom"]} style={[styles.introSafe, { width, height }]}>
               <View style={styles.skipRow}>
                 {item.skippable ? (
                   <Pressable
@@ -332,6 +333,7 @@ export function OnboardingScreen({ navigation }: NativeStackScreenProps<AuthStac
           );
         }}
         showsHorizontalScrollIndicator={false}
+        style={styles.list}
       />
     </View>
   );
