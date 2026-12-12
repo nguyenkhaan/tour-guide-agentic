@@ -4,6 +4,8 @@ import { ApiClientError } from "../src/api/client/errors";
 import type { TourGuideApi } from "../src/api/client/tourGuideApi";
 import { AuthProvider } from "../src/features/auth/AuthContext";
 import { AgentSessionsScreen } from "../src/features/conversation/screens/AgentSessionsScreen";
+import { UiLanguageContext } from "../src/config/uiLanguage";
+import { relativeDate } from "../src/features/conversation/conversationCopy";
 
 function createApi(overrides: Partial<jest.Mocked<TourGuideApi>> = {}): jest.Mocked<TourGuideApi> {
   return {
@@ -25,6 +27,24 @@ function createApi(overrides: Partial<jest.Mocked<TourGuideApi>> = {}): jest.Moc
 }
 
 describe("AgentSessionsScreen", () => {
+  it("renders conversation labels and relative time in English without translating the user title", async () => {
+    const updated = new Date(Date.now() - 4 * 60 * 60 * 1000).toISOString();
+    const api = createApi({ listAgentSessions: jest.fn().mockResolvedValue({ items: [{ agent_session_id: "one", title: "Hỏi về Đà Lạt", destination_id: "da-lat", trip_id: null, status: "active", updated_at: updated }] }) });
+    const navigation = { navigate: jest.fn(), push: jest.fn(), getParent: jest.fn(), canGoBack: jest.fn().mockReturnValue(false) };
+    render(<AuthProvider api={api}><UiLanguageContext.Provider value={{ language: "en", setLanguage: jest.fn() }}><AgentSessionsScreen navigation={navigation as never} route={{ key: "sessions", name: "AgentSessions" } as never} /></UiLanguageContext.Provider></AuthProvider>);
+    expect(await screen.findByText("4 hours ago")).toBeTruthy();
+    expect(screen.getByText("Place questions")).toBeTruthy();
+    expect(screen.getByText("Hỏi về Đà Lạt")).toBeTruthy();
+  });
+
+  it("formats relative dates in both languages, including singular and invalid values", () => {
+    const now = new Date("2026-11-22T12:00:00Z");
+    expect(relativeDate("2026-11-22T11:00:00Z", now, "en")).toBe("1 hour ago");
+    expect(relativeDate("2026-11-22T08:00:00Z", now, "en")).toBe("4 hours ago");
+    expect(relativeDate("2026-11-21T12:00:00Z", now, "en")).toBe("Yesterday");
+    expect(relativeDate("invalid", now, "en")).toBe("Unknown time");
+    expect(relativeDate("2026-11-22T08:00:00Z", now)).toBe("4 giờ trước");
+  });
   function renderList(api: jest.Mocked<TourGuideApi>) {
     const navigation = { navigate: jest.fn(), push: jest.fn(), getParent: jest.fn(), canGoBack: jest.fn().mockReturnValue(true), goBack: jest.fn() };
     render(<AuthProvider api={api}><AgentSessionsScreen navigation={navigation as never} route={{ key: "sessions", name: "AgentSessions" } as never} /></AuthProvider>);

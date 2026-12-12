@@ -20,6 +20,7 @@ import type { RootStackParamList } from "../../../navigation/types";
 import { featureIcons } from "../../../theme/icons";
 import { tokens } from "../../../theme/tokens";
 import { useUiLanguage } from "../../../config/uiLanguage";
+import type { UiLanguage } from "../../../config/uiLanguage";
 import { useAuth } from "../../auth/AuthContext";
 import { actionErrorCopy, destinationLabel, isDemoFallbackKind, relativeDate } from "../conversationCopy";
 import { demoSessions, isDemoId } from "../conversation.demo";
@@ -27,12 +28,12 @@ import { styles } from "./AgentSessionsScreen.styles";
 
 type Props = NativeStackScreenProps<RootStackParamList, "AgentSessions">;
 
-function restoreErrorCopy(session: AgentSession, error: ApiClientError, action: "archive" | "restore"): string {
+function restoreErrorCopy(session: AgentSession, error: ApiClientError, action: "archive" | "restore", language: UiLanguage): string {
   // A trip keeps one active companion conversation; restoring a second one is refused (409).
   if (action === "restore" && session.kind === "trip_companion" && error.kind === "conflict") {
-    return "Chuyến đi này đang có một cuộc trò chuyện với trợ lý hành trình. Hãy lưu trữ cuộc đó trước khi khôi phục.";
+    return language === "en" ? "This trip already has an active companion conversation. Archive it before restoring this one." : "Chuyến đi này đang có một cuộc trò chuyện với trợ lý hành trình. Hãy lưu trữ cuộc đó trước khi khôi phục.";
   }
-  return actionErrorCopy(error, action);
+  return actionErrorCopy(error, action, language);
 }
 type Filter = "active" | "archived";
 type ScreenState = "loading" | "ready" | "demo" | ApiErrorKind;
@@ -122,7 +123,7 @@ export function AgentSessionsScreen({ navigation }: Props) {
   const openSession = (session: AgentSession) => {
     if (session.kind === "trip_companion" && session.status === "archived") {
       // The companion screen always shows the trip's active conversation.
-      setActionError("Khôi phục hội thoại để mở lại.");
+      setActionError(language === "en" ? "Restore the conversation to reopen it." : "Khôi phục hội thoại để mở lại.");
       return;
     }
     if (session.kind === "trip_companion" && session.trip_id && session.destination_id) {
@@ -153,7 +154,7 @@ export function AgentSessionsScreen({ navigation }: Props) {
       setUndo(status === "archived" ? item : null);
     } catch (error) {
       if (currentFilter.current !== filter) return;
-      setActionError(restoreErrorCopy(session, asApiClientError(error), status === "archived" ? "archive" : "restore"));
+      setActionError(restoreErrorCopy(session, asApiClientError(error), status === "archived" ? "archive" : "restore", language));
     }
   };
 
@@ -166,7 +167,7 @@ export function AgentSessionsScreen({ navigation }: Props) {
       const item = await api.updateAgentSession(session.agent_session_id, { status: "active" });
       if (currentFilter.current === "active") setSessions((current) => [item, ...current.filter((x) => x.agent_session_id !== item.agent_session_id)]);
     } catch (error) {
-      setActionError(restoreErrorCopy(session, asApiClientError(error), "restore"));
+      setActionError(restoreErrorCopy(session, asApiClientError(error), "restore", language));
     }
   };
 
@@ -184,13 +185,13 @@ export function AgentSessionsScreen({ navigation }: Props) {
     <View style={styles.content}>
       <SegmentedControl onChange={(next) => { request.current++; currentFilter.current = next; setUndo(null); setFilter(next); }} options={language === "en" ? [{ id: "active", label: "Active" }, { id: "archived", label: "Archived" }] : filters} value={filter} />
 
-      {state === "demo" ? <DemoBanner actionLabel="Thử kết nối lại" onAction={() => void load()} /> : null}
+      {state === "demo" ? <DemoBanner actionLabel={language === "en" ? "Retry connection" : "Thử kết nối lại"} onAction={() => void load()} /> : null}
       {actionError ? <StatusRow label={actionError} variant="danger" /> : null}
-      {undo ? <View style={styles.undo}><Text style={styles.undoText}>Đã lưu trữ “{undo.title ?? "Cuộc trò chuyện"}”</Text><Pressable accessibilityRole="button" hitSlop={10} onPress={() => void undoArchive()}><Text style={styles.undoAction}>Hoàn tác</Text></Pressable></View> : null}
+      {undo ? <View style={styles.undo}><Text style={styles.undoText}>{language === "en" ? "Archived" : "Đã lưu trữ"} “{undo.title ?? (language === "en" ? "Conversation" : "Cuộc trò chuyện")}”</Text><Pressable accessibilityRole="button" hitSlop={10} onPress={() => void undoArchive()}><Text style={styles.undoAction}>{language === "en" ? "Undo" : "Hoàn tác"}</Text></Pressable></View> : null}
 
       {state === "loading" ? <ScreenLoader label={language === "en" ? "Loading conversations…" : "Đang tải hội thoại…"} /> : null}
-      {state === "unauthorized" ? <RetryState actionLabel="Đăng xuất" message="Phiên đăng nhập đã hết hạn." onRetry={() => void logout()} title="Cần đăng nhập" /> : null}
-      {!showList && state !== "loading" && state !== "unauthorized" ? <RetryState message={state === "conflict" ? "Danh sách đã thay đổi, hãy tải lại." : "Không thể tải danh sách lúc này."} onRetry={() => void load()} title="Chưa tải được hội thoại" /> : null}
+      {state === "unauthorized" ? <RetryState actionLabel={language === "en" ? "Sign out" : "Đăng xuất"} message={language === "en" ? "Your session has expired." : "Phiên đăng nhập đã hết hạn."} onRetry={() => void logout()} title={language === "en" ? "Sign in required" : "Cần đăng nhập"} /> : null}
+      {!showList && state !== "loading" && state !== "unauthorized" ? <RetryState message={language === "en" ? (state === "conflict" ? "The list changed. Please refresh." : "Could not load the list right now.") : (state === "conflict" ? "Danh sách đã thay đổi, hãy tải lại." : "Không thể tải danh sách lúc này.")} onRetry={() => void load()} title={language === "en" ? "Could not load conversations" : "Chưa tải được hội thoại"} /> : null}
 
       {showList && !sessions.length ? <EmptyState Icon={filter === "active" ? featureIcons.conversations : Inbox} message={language === "en" ? (filter === "active" ? "Ask about history, culture and places with sources." : "Archived conversations appear here.") : (filter === "active" ? "Bắt đầu hỏi đáp về lịch sử, văn hóa và các địa điểm với nguồn tham khảo." : "Hội thoại đã lưu trữ sẽ xuất hiện ở đây.")} title={language === "en" ? (filter === "active" ? "No conversations yet" : "No archived conversations") : (filter === "active" ? "Chưa có hội thoại" : "Chưa có hội thoại lưu trữ")} /> : null}
       {showList && sessions.length ? <Text style={styles.hint}>{language === "en" ? (filter === "active" ? "Press and hold a conversation to archive it." : "Press and hold a conversation to restore it.") : (filter === "active" ? "Nhấn giữ một hội thoại để lưu trữ." : "Nhấn giữ một hội thoại để khôi phục.")}</Text> : null}
@@ -199,21 +200,22 @@ export function AgentSessionsScreen({ navigation }: Props) {
   </AppScreen>;
 }
 
-function sessionKindLabel(session: AgentSession): string {
-  if (session.kind === "trip_companion") return "Trợ lý hành trình";
-  return session.trip_id ? "Hỏi đáp có nguồn" : "Hỏi đáp địa điểm";
+function sessionKindLabel(session: AgentSession, language: UiLanguage = "vi"): string {
+  if (session.kind === "trip_companion") return language === "en" ? "Trip assistant" : "Trợ lý hành trình";
+  return session.trip_id ? (language === "en" ? "Questions with sources" : "Hỏi đáp có nguồn") : (language === "en" ? "Place questions" : "Hỏi đáp địa điểm");
 }
 
 function SessionCard({ session, onOpen, onToggleArchive }: { session: AgentSession; onOpen: () => void; onToggleArchive: () => void }) {
+  const { language } = useUiLanguage();
   const active = session.status === "active";
-  const kindLabel = sessionKindLabel(session);
+  const kindLabel = sessionKindLabel(session, language);
   const companion = session.kind === "trip_companion";
   const hasPlace = Boolean(session.trip_id || session.destination_id);
-  const title = session.title && session.title !== kindLabel ? session.title : null;
-  const preview = title ?? session.summary ?? (companion ? "Trò chuyện xuyên suốt chuyến đi." : "Chưa có tóm tắt.");
+  const title = session.title && session.title !== sessionKindLabel(session) && session.title !== kindLabel ? session.title : null;
+  const preview = title ?? session.summary ?? (language === "en" ? (companion ? "A conversation for your trip." : "No summary yet.") : (companion ? "Trò chuyện xuyên suốt chuyến đi." : "Chưa có tóm tắt."));
   return <Pressable
-    accessibilityActions={[{ name: "longpress", label: active ? "Lưu trữ hội thoại" : "Khôi phục hội thoại" }]}
-    accessibilityHint={active ? "Nhấn giữ để lưu trữ" : "Nhấn giữ để khôi phục"}
+    accessibilityActions={[{ name: "longpress", label: language === "en" ? (active ? "Archive conversation" : "Restore conversation") : (active ? "Lưu trữ hội thoại" : "Khôi phục hội thoại") }]}
+    accessibilityHint={language === "en" ? (active ? "Press and hold to archive" : "Press and hold to restore") : (active ? "Nhấn giữ để lưu trữ" : "Nhấn giữ để khôi phục")}
     accessibilityRole="button"
     onAccessibilityAction={(event) => { if (event.nativeEvent.actionName === "longpress") onToggleArchive(); }}
     onLongPress={onToggleArchive}
@@ -224,10 +226,10 @@ function SessionCard({ session, onOpen, onToggleArchive }: { session: AgentSessi
     <View style={styles.cardCopy}>
       <View style={styles.titleRow}>
         <Text numberOfLines={1} style={styles.cardTitle}>{kindLabel}</Text>
-        <MonoLabel style={styles.time}>{relativeDate(session.updated_at)}</MonoLabel>
+        <MonoLabel style={styles.time}>{relativeDate(session.updated_at, new Date(), language)}</MonoLabel>
       </View>
       <Text numberOfLines={1} style={styles.summary}>{preview}</Text>
-      {hasPlace ? <MonoLabel color={tokens.color.green} style={styles.place}>{destinationLabel(session.destination_id)}</MonoLabel> : null}
+      {hasPlace ? <MonoLabel color={tokens.color.green} style={styles.place}>{destinationLabel(session.destination_id, language)}</MonoLabel> : null}
     </View>
   </Pressable>;
 }

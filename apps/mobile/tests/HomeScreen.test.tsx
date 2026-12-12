@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react-
 import { ApiClientError } from "../src/api/client/errors";
 import type { DestinationCatalog, TripResponse } from "../src/api/client/tourGuideApi";
 import { HomeScreen, selectPriorityTrip } from "../src/features/trip/screens/HomeScreen";
+import { UiLanguageContext } from "../src/config/uiLanguage";
 
 const mockApi = { getDestinations: jest.fn(), listTrips: jest.fn() };
 jest.mock("../src/features/auth/AuthContext", () => ({ useAuth: () => ({ api: mockApi, identity: null }) }));
@@ -48,6 +49,17 @@ it("renders the selected trip and keeps the all-plans action explicit", async ()
   expect(screen.getByText("Nha Trang")).toBeTruthy();
 });
 
+it.each([true, false])("shows English trip labels and actions when trips exist: %s", async (hasTrip) => {
+  mockApi.getDestinations.mockResolvedValue({ items: [] });
+  mockApi.listTrips.mockResolvedValue({ items: hasTrip ? [trip({ status: "in_progress" })] : [] });
+  render(<UiLanguageContext.Provider value={{ language: "en", setLanguage: jest.fn() }}><HomeScreen navigation={{ navigate: jest.fn(), getParent: jest.fn(() => ({ dispatch: jest.fn() })) } as never} route={{ key: "home", name: "Home" } as never} /></UiLanguageContext.Provider>);
+  expect(await screen.findByRole("header", { name: "My trips" })).toBeTruthy();
+  expect(screen.getAllByRole("button", { name: "View all" })).toHaveLength(2);
+  expect(screen.queryByText("Chuyến đi của tôi")).toBeNull();
+  expect(screen.queryByText("Xem tất cả")).toBeNull();
+  if (!hasTrip) expect(screen.getByText("No active trips")).toBeTruthy();
+});
+
 it("opens a trip through the Plan tab so Back returns to the plans list", async () => {
   mockApi.getDestinations.mockResolvedValue({ items: [] });
   mockApi.listTrips.mockResolvedValue({ items: [trip({ trip_id: "trip-open", status: "planned" })] });
@@ -73,6 +85,17 @@ it("opens general chat from the Home prompt and keeps contextual shortcuts in kn
     { type: "JUMP_TO", payload: { name: "SessionsTab", params: { screen: "NarrationChat", params: { chatIntent: "knowledge", initialQuestion: "Món nên thử ở điểm đến?" }, initial: false } } },
     { type: "JUMP_TO", payload: { name: "SessionsTab", params: { screen: "NarrationChat", params: { chatIntent: "knowledge", initialQuestion: "Thời tiết điểm đến hôm nay thế nào?" }, initial: false } } }
   ]);
+});
+
+it("uses English for home shortcut questions when the interface is English", async () => {
+  mockApi.getDestinations.mockResolvedValue({ items: [] });
+  mockApi.listTrips.mockResolvedValue({ items: [] });
+  const dispatch = jest.fn();
+  render(<UiLanguageContext.Provider value={{ language: "en", setLanguage: jest.fn() }}><HomeScreen navigation={{ navigate: jest.fn(), getParent: jest.fn(() => ({ dispatch })) } as never} route={{ key: "home", name: "Home" } as never} /></UiLanguageContext.Provider>);
+  fireEvent.press(await screen.findByTestId("home-ask-food"));
+  fireEvent.press(screen.getByTestId("home-ask-weather"));
+  expect(dispatch.mock.calls[0][0].payload.params.params.initialQuestion).toBe("What food should I try in the destination?");
+  expect(dispatch.mock.calls[1][0].payload.params.params.initialQuestion).toBe("What is the weather like in the destination today?");
 });
 
 it("refreshes quietly on return without a loader, a duplicate mount fetch or losing content on failure", async () => {
