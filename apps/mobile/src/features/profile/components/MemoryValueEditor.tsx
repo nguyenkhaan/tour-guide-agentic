@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Text, TextInput, View } from "react-native";
 
 import type { MemoryItem } from "../../../api/client/memoryApi";
-import { AppButton } from "../../../components/AppButton";
+import { ChoiceChip } from "../../../components/FormControls";
+import { tokens } from "../../../theme/tokens";
 import { styles } from "../screens/MemoryListScreen.styles";
 
 type Value = MemoryItem["value"];
@@ -109,8 +110,8 @@ function WalkingLimit({ value, disabled, onChange }: {
 }) {
   const [text, setText] = useState(value?.toString() ?? "");
   const label = "Đi bộ tối đa mỗi ngày (km)";
-  return <View>
-    <Text style={styles.meta}>{label}</Text>
+  return <View style={styles.field}>
+    <Text style={styles.fieldLabel}>{label}</Text>
     <TextInput accessibilityLabel={label} editable={!disabled} keyboardType="decimal-pad"
       maxLength={12} style={styles.input} value={text} onChangeText={(input) => {
         setText(input);
@@ -127,11 +128,11 @@ export function MemoryChoices<T extends string>({ label, labels, selected, disab
   disabled: boolean;
   onSelect: (value: T) => void;
 }) {
-  return <View style={styles.detail}>
-    <Text style={styles.meta}>{label}</Text>
-    <View style={styles.actions}>
-      {(Object.keys(labels) as T[]).map((key) => <AppButton key={key} label={labels[key]} fullWidth={false}
-        disabled={disabled} variant={selected === key ? "primary" : "outline"} onPress={() => onSelect(key)} />)}
+  return <View style={styles.field}>
+    <Text style={styles.fieldLabel}>{label}</Text>
+    <View style={styles.chips}>
+      {(Object.keys(labels) as T[]).map((key) => <ChoiceChip key={key} label={labels[key]}
+        disabled={disabled} selected={selected === key} onPress={() => onSelect(key)} />)}
     </View>
   </View>;
 }
@@ -143,9 +144,9 @@ function Field({ label, value, disabled, onChange, maxLength = 2000 }: {
   onChange: (value: string) => void;
   maxLength?: number;
 }) {
-  return <View>
-    <Text style={styles.meta}>{label}</Text>
-    <TextInput accessibilityLabel={label} editable={!disabled} maxLength={maxLength}
+  return <View style={styles.field}>
+    <Text style={styles.fieldLabel}>{label}</Text>
+    <TextInput accessibilityLabel={label} editable={!disabled} maxLength={maxLength} placeholderTextColor={tokens.color.slateMuted}
       onChangeText={onChange} style={styles.input} value={value} />
   </View>;
 }

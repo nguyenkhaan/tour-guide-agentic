@@ -124,16 +124,17 @@ export function TextField({
   );
 }
 
-type ChoiceChipProps = { label: string; selected: boolean; onPress: () => void; testID?: string; Icon?: AppIcon };
+type ChoiceChipProps = { label: string; selected: boolean; onPress: () => void; testID?: string; Icon?: AppIcon; disabled?: boolean };
 
-export function ChoiceChip({ label, selected, onPress, testID, Icon }: ChoiceChipProps) {
+export function ChoiceChip({ label, selected, onPress, testID, Icon, disabled = false }: ChoiceChipProps) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ selected }}
+      accessibilityState={{ selected, disabled }}
+      disabled={disabled}
       hitSlop={4}
       onPress={onPress}
-      style={({ pressed }) => [styles.chip, selected && styles.chipSelected, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.chip, selected && styles.chipSelected, pressed && styles.pressed, disabled && styles.chipDisabled]}
       testID={testID}
     >
       {Icon ? (

@@ -42,6 +42,7 @@ export const styles = StyleSheet.create({
     lineHeight: 20
   },
   chipLabelSelected: { color: tokens.color.white },
+  chipDisabled: { opacity: 0.5 },
   chipSelected: {
     backgroundColor: tokens.color.roamBlue,
     borderColor: tokens.color.roamBlue
