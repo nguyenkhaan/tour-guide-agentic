@@ -191,6 +191,11 @@ export function InlineRangeCalendar({
           const isEdge = isStart || isEnd;
           const isBetween =
             startTs !== null && endTs !== null && ts > startTs && ts < endTs;
+          const isWithin5DayHint =
+            pickingEnd &&
+            startTs !== null &&
+            ts > startTs &&
+            ts <= startTs + 4 * 86_400_000;
           return (
             <View key={formatDmy(date)} style={styles.cellWrap}>
               <Pressable
@@ -201,6 +206,7 @@ export function InlineRangeCalendar({
                 onPress={() => handleSelectDay(date)}
                 style={[
                   styles.dayCell,
+                  isWithin5DayHint && styles.dayCellHint,
                   isBetween && styles.dayCellIn,
                   isEdge && styles.dayCellEdge
                 ]}
@@ -209,6 +215,7 @@ export function InlineRangeCalendar({
                   style={[
                     styles.dayText,
                     isPast && styles.dayTextMute,
+                    isWithin5DayHint && styles.dayTextHint,
                     isBetween && styles.dayTextIn,
                     isEdge && styles.dayTextEdge
                   ]}
@@ -316,6 +323,10 @@ const styles = StyleSheet.create({
   dayCellIn: {
     backgroundColor: tokens.color.lagoonWash
   },
+  dayCellHint: {
+    backgroundColor: "rgba(37, 99, 235, 0.10)",
+    borderRadius: 10
+  },
   dayCellEdge: {
     backgroundColor: tokens.color.lagoonInk,
     borderRadius: 12,
@@ -329,6 +340,10 @@ const styles = StyleSheet.create({
   dayTextMute: {
     color: tokens.color.slateFaint,
     textDecorationLine: "line-through"
+  },
+  dayTextHint: {
+    color: tokens.color.roamBlueDeep,
+    fontFamily: tokens.font.bold
   },
   dayTextIn: {
     color: tokens.color.lagoonInk,

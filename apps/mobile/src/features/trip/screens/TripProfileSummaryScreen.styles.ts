@@ -66,6 +66,21 @@ export const styles = StyleSheet.create({
     width: 44,
     ...tokens.shadow.card
   },
+  heroImageFallback: {
+    ...StyleSheet.absoluteFill,
+    height: "100%",
+    width: "100%"
+  },
+  editTextBtn: {
+    alignItems: "center",
+    justifyContent: "center",
+    minHeight: 44
+  },
+  editTextBtnLabel: {
+    color: tokens.color.roamBlue,
+    fontFamily: tokens.font.bold,
+    fontSize: 15
+  },
   heroCopy: { flex: 1, minWidth: 0 },
   heroLabelCard: {
     alignItems: "center",

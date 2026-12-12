@@ -177,7 +177,7 @@ describe("PlanGeneratingScreen", () => {
 
     expect(navigation.navigate).toHaveBeenCalledWith("TripBasic");
     expect(createItinerary).toHaveBeenCalledTimes(1);
-    expect(screen.getByText("Đang lập kế hoạch")).toBeTruthy();
+    expect(screen.getByText("Chưa tạo được lịch trình")).toBeTruthy();
   });
 
   it("retries an unavailable planner with the same version", async () => {

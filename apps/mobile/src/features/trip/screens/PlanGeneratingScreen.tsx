@@ -1,7 +1,6 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
-import { ArrowLeft, BadgeCheck, CalendarRange, Route, Search, ShieldCheck, X, type LucideIcon } from "lucide-react-native";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { ApiClientError } from "../../../api/client/errors";
@@ -9,7 +8,6 @@ import type { ItineraryRunStatusResponse, ItineraryRunStepStatus } from "../../.
 import { AppButton } from "../../../components/AppButton";
 import { AppScreen } from "../../../components/AppScreen";
 import { RetryState } from "../../../components/AsyncState";
-import { MonoLabel } from "../../../components/MonoLabel";
 import type { RootStackParamList } from "../../../navigation/types";
 import { tokens } from "../../../theme/tokens";
 import { useAuth } from "../../auth/AuthContext";
@@ -63,12 +61,12 @@ const DESTINATION_TIPS: Record<string, string> = {
 const MAX_VALIDATION_ROUNDS = 4;
 const MAX_REVIEW_ROUNDS = 2;
 
-const STEP_ICONS: Record<ItineraryRunStepStatus["step"], LucideIcon> = {
-  gather_facts: Search,
-  draft_itinerary: CalendarRange,
-  enrich_slots: Route,
-  validate_draft: ShieldCheck,
-  review_draft: BadgeCheck
+const STEP_MATERIAL_ICONS: Record<ItineraryRunStepStatus["step"], ComponentProps<typeof MaterialIcons>["name"]> = {
+  gather_facts: "search",
+  draft_itinerary: "calendar-month",
+  enrich_slots: "route",
+  validate_draft: "fact-check",
+  review_draft: "groups"
 };
 
 function phaseBadgeLabel(runStatus: ItineraryRunStatusResponse | null): string {
@@ -423,11 +421,11 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.topBar}>
           <Pressable accessibilityLabel="Quay lại" accessibilityRole="button" hitSlop={8} onPress={() => navigation.goBack()} style={styles.roundBtn}>
-            <ArrowLeft color={tokens.color.ink} size={20} />
+            <MaterialIcons color={tokens.color.inkSoft} name="close" size={20} />
           </Pressable>
           <View style={styles.topTitleWrap}>
-            <MonoLabel>{destinationName}</MonoLabel>
-            <Text style={styles.navTitle}>{isReplan ? "Đang tối ưu lịch" : "Đang lập kế hoạch"}</Text>
+            <Text style={styles.navTitle}>{destinationName}</Text>
+            <Text style={styles.topSubMeta} testID="generating-round-badge">{phaseBadgeLabel(runStatus)}</Text>
           </View>
           <View importantForAccessibility="no" style={styles.topBarSpacer} />
         </View>
@@ -467,90 +465,111 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
         ) : (
           <>
             <View style={styles.heroCenter}>
-              <View style={styles.roundBadge} testID="generating-round-badge">
-                <View style={styles.roundDot} />
-                <Text style={styles.roundBadgeText}>{phaseBadgeLabel(runStatus)}</Text>
-              </View>
-
-              <View importantForAccessibility="no" style={styles.ringOuter}>
-                <View style={styles.ringMiddle}>
-                  <View style={styles.ringInner}>
-                    <MaterialIcons color={tokens.color.white} name="auto-awesome" size={48} />
+              <View importantForAccessibility="no" style={styles.orbHaloOuter}>
+                <View style={styles.orbHaloInner}>
+                  <View style={styles.orbCore}>
+                    <MaterialIcons color={tokens.color.white} name="auto-awesome" size={52} />
                   </View>
                 </View>
               </View>
 
               <Text style={styles.title}>
-                {isReplan ? `AI đang tối ưu lại lịch trình ${destinationName}` : `AI đang xây dựng chuyến đi ${destinationName} cho bạn`}
+                {isReplan ? "Đang tối ưu lịch" : "Đang lập kế hoạch"}
               </Text>
-              <Text style={styles.stageText}>Đã chờ {formatElapsed(elapsed)}</Text>
               <Text style={styles.subtitle}>
                 {isReplan
                   ? "Hệ thống đang điều chỉnh lịch trình theo ưu tiên mới và giữ nguyên các điểm đã hoàn tất."
                   : "Hệ thống đang chọn điểm tham quan, kiểm tra thời tiết, đường đi và giờ mở cửa."}
               </Text>
-              <Text accessibilityLiveRegion="polite" style={styles.waitingMessage} testID="generating-waiting-message">
-                {waitingMessage}
-              </Text>
+              <Text style={styles.elapsedText}>{`Đã chờ ${formatElapsed(elapsed)}`}</Text>
             </View>
 
-            <View style={styles.stageList}>
-              {PLAN_GENERATING_STEP_LABELS.map(({ step, label }) => {
+            <View style={styles.timelineCard}>
+              {PLAN_GENERATING_STEP_LABELS.map(({ step, label }, index) => {
                 const status = stepStatusMap.get(step) ?? "pending";
-                const StepIcon = STEP_ICONS[step];
+                const isLast = index === PLAN_GENERATING_STEP_LABELS.length - 1;
+                const matIcon = STEP_MATERIAL_ICONS[step];
                 return (
-                  <View key={step} style={styles.stageRow} testID={`generating-step-${step}`}>
-                    <View
-                      importantForAccessibility="no"
-                      style={[
-                        styles.stepCircle,
-                        status === "completed" && styles.stepCircleDone,
-                        status === "running" && styles.stepCircleRunning,
-                        status === "failed" && styles.stepCircleFailed
-                      ]}
-                    >
-                      {status === "completed" ? (
-                        <MaterialIcons color={tokens.color.white} name="check" size={16} />
-                      ) : status === "running" ? (
-                        <MaterialIcons color={tokens.color.white} name="route" size={16} />
-                      ) : status === "failed" ? (
-                        <MaterialIcons color={tokens.color.white} name="close" size={16} />
-                      ) : (
-                        <StepIcon color={tokens.color.slateMuted} size={14} />
-                      )}
+                  <View key={step} style={styles.tlItem} testID={`generating-step-${step}`}>
+                    <View importantForAccessibility="no" style={styles.tlLeftCol}>
+                      <View
+                        style={[
+                          styles.tlDot,
+                          status === "completed" && styles.tlDotDone,
+                          status === "running" && styles.tlDotRun,
+                          status === "failed" && styles.tlDotFail
+                        ]}
+                      >
+                        <MaterialIcons
+                          color={
+                            status === "completed" || status === "running" || status === "failed"
+                              ? tokens.color.white
+                              : tokens.color.slateMuted
+                          }
+                          name={
+                            status === "completed"
+                              ? "check"
+                              : status === "failed"
+                                ? "close"
+                                : matIcon
+                          }
+                          size={16}
+                        />
+                      </View>
+                      {!isLast ? (
+                        <View style={[styles.tlConnector, status === "completed" && styles.tlConnectorDone]} />
+                      ) : null}
                     </View>
-                    <Text
-                      style={[
-                        styles.stageLabel,
-                        status === "running" && styles.stageLabelActive,
-                        status === "completed" && styles.stageLabelDone,
-                        status === "failed" && styles.stageLabelFailed
-                      ]}
-                    >
-                      {label}
-                    </Text>
-                    {status === "running" ? <ActivityIndicator color={tokens.color.roamBlue} size="small" /> : null}
-                    <Text style={[styles.stageStatusPill, status === "running" && styles.stageStatusRunning]}>{stepStatusLabel(status)}</Text>
+                    <View style={[styles.tlRightCol, isLast && styles.tlRightColLast]}>
+                      <Text
+                        style={[
+                          styles.stageLabel,
+                          status === "running" && styles.stageLabelActive,
+                          status === "completed" && styles.stageLabelDone,
+                          status === "failed" && styles.stageLabelFailed
+                        ]}
+                      >
+                        {label}
+                      </Text>
+                      {status !== "pending" ? (
+                        <Text
+                          style={[
+                            styles.stageSub,
+                            status === "running" && styles.stageSubRun,
+                            status === "failed" && styles.stageSubFail
+                          ]}
+                        >
+                          {stepStatusLabel(status)}
+                        </Text>
+                      ) : null}
+                    </View>
                   </View>
                 );
               })}
             </View>
 
-            <View style={styles.destinationCard}>
-              <View style={styles.tipHeader}>
-                <MaterialIcons color={tokens.color.roamBlue} name="lightbulb" size={18} />
-                <Text style={styles.destinationTitle}>Mẹo hữu ích khi khám phá {destinationName}</Text>
+            <View style={styles.infoBanner}>
+              <MaterialIcons color={tokens.color.roamBlue} name="lightbulb" size={20} />
+              <View style={styles.infoBannerCopy}>
+                <Text accessibilityLiveRegion="polite" style={styles.waitingMessage} testID="generating-waiting-message">
+                  {waitingMessage}
+                </Text>
+                <Text style={styles.tipText}>{`Mẹo hữu ích khi khám phá ${destinationName}: ${destinationTip}`}</Text>
               </View>
-              <Text style={styles.destinationTip}>{destinationTip}</Text>
             </View>
           </>
         )}
-
-        <View style={styles.action}>
-          <AppButton icon={ArrowLeft} label={isReplan ? "Quay lại chỉnh sửa" : "Quay lại hồ sơ"} onPress={() => navigation.goBack()} variant="outline" />
-          {error ? null : <AppButton icon={X} label="Hủy" onPress={cancelPlanning} variant="soft" />}
-        </View>
       </ScrollView>
+
+      <View style={styles.dock}>
+        {error ? (
+          <Pressable accessibilityRole="button" onPress={() => navigation.goBack()} style={styles.dockTextBtn}>
+            <Text style={styles.dockTextBtnLabel}>{isReplan ? "Quay lại chỉnh sửa" : "Quay lại hồ sơ"}</Text>
+          </Pressable>
+        ) : (
+          <AppButton label="Hủy" onPress={cancelPlanning} variant="outline" />
+        )}
+      </View>
     </AppScreen>
   );
 }

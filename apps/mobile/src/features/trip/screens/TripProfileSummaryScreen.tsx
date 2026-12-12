@@ -1,19 +1,7 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
-import {
-  CalendarDays,
-  CarFront,
-  Gauge,
-  Heart,
-  ListChecks,
-  MapPin,
-  MessageCircleQuestion,
-  Pencil,
-  Users,
-  Wallet,
-  type LucideIcon
-} from "lucide-react-native";
-import { useEffect, useMemo, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { CalendarDays, MessageCircleQuestion } from "lucide-react-native";
+import { useEffect, useMemo, useState, type ComponentProps } from "react";
+import { Image, Pressable, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { asApiClientError, type ApiErrorKind } from "../../../api/client/errors";
@@ -35,6 +23,7 @@ import { TripPlanningMemoryPanel } from "../components/TripPlanningMemoryPanel";
 import { lookupCatalogPoi } from "../data/poiCatalog";
 import { useTripDraft } from "../TripDraftContext";
 import { TRANSPORT_OPTIONS } from "../tripRequest";
+import daLatHero from "../../../../assets/auth/langbiang-login.jpg";
 import { styles } from "./TripProfileSummaryScreen.styles";
 
 type Props = NativeStackScreenProps<RootStackParamList, "TripProfileSummary">;
@@ -61,6 +50,25 @@ function formatDate(value: string | null | undefined): string {
 }
 
 const AutoAwesomeIcon = materialIcon("auto-awesome");
+const NHA_TRANG_HERO_URI = "https://static.vinwonders.com/2022/07/nha-trang-beaches-5-1.jpg";
+const WEEKDAYS_SHORT_VI = ["CN", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7"];
+
+function formatHeroDateVi(iso?: string | null): string | null {
+  if (!iso) return null;
+  const d = new Date(`${iso}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return null;
+  const dd = String(d.getDate()).padStart(2, "0");
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  return `${WEEKDAYS_SHORT_VI[d.getDay()]}, ${dd}/${mm}`;
+}
+
+function computeDayCountIso(start?: string | null, end?: string | null): number | null {
+  if (!start || !end) return null;
+  const s = new Date(`${start}T00:00:00`);
+  const e = new Date(`${end}T00:00:00`);
+  if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime()) || e < s) return null;
+  return Math.round((e.getTime() - s.getTime()) / 86_400_000) + 1;
+}
 
 export function TripProfileSummaryScreen({ navigation }: Props) {
   const { draft, dirty, error, updateDraft } = useTripDraft();
@@ -196,18 +204,35 @@ export function TripProfileSummaryScreen({ navigation }: Props) {
         {!plan ? <StepProgressBar currentStep={5} totalSteps={5} /> : null}
 
         <View style={styles.heroCard}>
-          {covers[profile?.destination_id ?? draft.destination?.destination_id ?? ""]?.image ? (
+          {covers[coverDestId]?.image ? (
             <VerifiedImage
-              category={covers[profile?.destination_id ?? draft.destination?.destination_id ?? ""]?.category}
+              category={covers[coverDestId]?.category}
               fallbackLabel={destName}
               fill
-              image={covers[profile?.destination_id ?? draft.destination?.destination_id ?? ""]?.image}
+              image={covers[coverDestId]?.image}
             />
-          ) : null}
+          ) : (
+            <Image
+              accessibilityLabel={destName}
+              resizeMode="cover"
+              source={coverDestId === "nha-trang" ? { uri: NHA_TRANG_HERO_URI } : daLatHero}
+              style={styles.heroImageFallback}
+            />
+          )}
           <View pointerEvents="none" style={styles.heroScrim} />
-          <Text style={styles.heroHeadline}>{destName}</Text>
+          <Text style={styles.heroHeadline}>
+            {(() => {
+              const dc = computeDayCountIso(profile?.start_date, profile?.end_date);
+              return dc ? `${destName} · ${dc} ngày` : destName;
+            })()}
+          </Text>
           <Text style={styles.heroDates}>
-            {`${formatDate(profile?.start_date)} – ${formatDate(profile?.end_date)} · ${travelers}`}
+            {(() => {
+              const s = formatHeroDateVi(profile?.start_date);
+              const e = formatHeroDateVi(profile?.end_date);
+              if (s && e) return s === e ? s : `${s} – ${e}`;
+              return `${formatDate(profile?.start_date)} – ${formatDate(profile?.end_date)}`;
+            })()}
           </Text>
         </View>
 
@@ -221,20 +246,20 @@ export function TripProfileSummaryScreen({ navigation }: Props) {
         </View>
 
         <View style={styles.rows}>
-          <ProfileRow Icon={Users} label="Người đi" value={travelers} />
-          <ProfileRow Icon={Wallet} label="Ngân sách" value={budgetTotal == null ? UNVERIFIED : `${budgetTotal.toLocaleString("vi-VN")} VND`} />
-          <ProfileRow Icon={Gauge} label="Nhịp độ" value={effectivePace ? paceLabels[effectivePace] + paceSource : UNVERIFIED} />
-          <ProfileRow Icon={CarFront} label="Phương tiện" value={transport} />
+          <ProfileRow iconName="group" label="Người đi" value={travelers} />
+          <ProfileRow iconName="payments" label="Ngân sách" value={budgetTotal == null ? UNVERIFIED : `${budgetTotal.toLocaleString("vi-VN")} VND`} />
+          <ProfileRow iconName="speed" label="Nhịp độ" value={effectivePace ? paceLabels[effectivePace] + paceSource : UNVERIFIED} />
+          <ProfileRow iconName="directions-car" label="Phương tiện" value={transport} />
           {routeModes.length > 0 ? (
             <ProfileRow
-              Icon={CarFront}
+              iconName="route"
               label="Cách tính tuyến di chuyển"
               value={routeModes.map((mode) => (mode === "foot-walking" ? "Tuyến đi bộ" : "Tuyến đường bộ cho xe")).join(", ")}
             />
           ) : null}
           {profile?.lodging ? (
             <ProfileRow
-              Icon={MapPin}
+              iconName="hotel"
               label="Chỗ nghỉ"
               value={
                 profile.lodging.mode === "none"
@@ -249,62 +274,62 @@ export function TripProfileSummaryScreen({ navigation }: Props) {
           ) : null}
           {profile?.lodging && profile.lodging.mode !== "none" ? (
             <ProfileRow
-              Icon={MapPin}
+              iconName="luggage"
               label="Gửi hành lý hoặc nhận phòng trước khi tham quan"
               value={profile.lodging.drop_off_or_checkin_before_sightseeing ? "Có" : "Không"}
             />
           ) : null}
           {profile?.budget_vnd?.includes?.length ? (
             <ProfileRow
-              Icon={Wallet}
+              iconName="receipt-long"
               label="Ngân sách bao gồm"
               value={profile.budget_vnd.includes.map((key) => categories[key]).join(", ")}
             />
           ) : null}
           {profile?.travelers?.child_heights_cm?.length ? (
             <ProfileRow
-              Icon={Users}
+              iconName="height"
               label="Chiều cao trẻ em"
               value={profile.travelers.child_heights_cm.map((height) => (height == null ? UNVERIFIED : `${height} cm`)).join(", ")}
             />
           ) : null}
           {profile?.travelers?.mobility_notes ? (
-            <ProfileRow Icon={Users} label="Lưu ý di chuyển" value={profile.travelers.mobility_notes} />
+            <ProfileRow iconName="accessible" label="Lưu ý di chuyển" value={profile.travelers.mobility_notes} />
           ) : null}
           {profile?.language ? (
-            <ProfileRow Icon={MessageCircleQuestion} label="Ngôn ngữ" value={profile.language === "en" ? "Tiếng Anh" : "Tiếng Việt"} />
+            <ProfileRow iconName="translate" label="Ngôn ngữ" value={profile.language === "en" ? "Tiếng Anh" : "Tiếng Việt"} />
           ) : null}
-          {preferredPois?.length ? <ProfileRow Icon={MapPin} label="Địa điểm ưu tiên" value={preferredPois.join(", ")} /> : null}
+          {preferredPois?.length ? <ProfileRow iconName="place" label="Địa điểm ưu tiên" value={preferredPois.join(", ")} /> : null}
           <ProfileRow
-            Icon={Heart}
+            iconName="favorite"
             label="Sở thích"
             value={profile?.interests?.length ? profile.interests.map((item) => interestLabels[item] ?? item).join(", ") : "Chưa cung cấp"}
           />
           <ProfileRow
-            Icon={ListChecks}
+            iconName="checklist"
             label="Ràng buộc"
             value={profile?.hard_constraints?.length ? profile.hard_constraints.join(" · ") : "Chưa có ràng buộc"}
           />
           {context?.max_activity_minutes_per_day != null ? (
-            <ProfileRow Icon={Gauge} label="Thời lượng hoạt động tối đa mỗi ngày" value={`${context.max_activity_minutes_per_day} phút`} />
+            <ProfileRow iconName="schedule" label="Thời lượng hoạt động tối đa mỗi ngày" value={`${context.max_activity_minutes_per_day} phút`} />
           ) : null}
           {context?.max_walking_distance_m_per_day != null ? (
             <ProfileRow
-              Icon={CarFront}
+              iconName="directions-walk"
               label="Giới hạn đi bộ theo nhịp độ mỗi ngày"
               value={`${context.max_walking_distance_m_per_day.toLocaleString("vi-VN")} m`}
             />
           ) : null}
           {context?.remembered_walking_limit_m_per_day != null ? (
             <ProfileRow
-              Icon={CarFront}
+              iconName="directions-walk"
               label="Giới hạn đi bộ từ sở thích đã lưu"
               value={`${context.remembered_walking_limit_m_per_day.toLocaleString("vi-VN")} m mỗi ngày`}
             />
           ) : null}
           {context ? (
             <ProfileRow
-              Icon={ListChecks}
+              iconName="psychology"
               label="Cá nhân hóa lịch trình"
               value={[
                 `${context.applied_memory_count ?? 0} sở thích đã áp dụng`,
@@ -339,18 +364,32 @@ export function TripProfileSummaryScreen({ navigation }: Props) {
           {trip?.status === "clarifying" ? (
             <AppButton icon={MessageCircleQuestion} label="Trả lời câu hỏi của AI" onPress={() => navigation.navigate("TripSuggestions")} variant="soft" />
           ) : null}
-          <AppButton icon={Pencil} label="Chỉnh sửa thông tin" onPress={() => navigation.navigate("TripBasic")} variant="outline" />
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => navigation.navigate("TripBasic")}
+            style={styles.editTextBtn}
+          >
+            <Text style={styles.editTextBtnLabel}>Chỉnh sửa thông tin</Text>
+          </Pressable>
         </View>
       </View>
     </AppScreen>
   );
 }
 
-function ProfileRow({ Icon, label, value }: { Icon: LucideIcon; label: string; value: string }) {
+function ProfileRow({
+  iconName,
+  label,
+  value
+}: {
+  iconName: ComponentProps<typeof MaterialIcons>["name"];
+  label: string;
+  value: string;
+}) {
   return (
     <View style={styles.row}>
       <View style={styles.rowIconTile}>
-        <Icon color={tokens.color.roamBlue} size={18} />
+        <MaterialIcons color={tokens.color.roamBlue} name={iconName} size={18} />
       </View>
       <View style={styles.rowCopy}>
         <Text style={styles.rowLabel}>{label}</Text>
