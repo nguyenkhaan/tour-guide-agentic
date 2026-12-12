@@ -1,3 +1,4 @@
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -10,7 +11,7 @@ import {
   View
 } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { ListFilter, Map as MapIcon, Plus, Trash2 } from "lucide-react-native";
+import { Map as MapIcon, Plus, Trash2 } from "lucide-react-native";
 
 import { asApiClientError } from "../../../api/client/errors";
 import type { TourGuideApi, TripResponse } from "../../../api/client/tourGuideApi";
@@ -338,8 +339,9 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
     }
   }, [draft.trip, editingTitle, en, savingTitleTripId, updateDraft, updateTripTitleApi]);
 
-  const renderTripCard = ({ item: trip }: { item: TripResponse }) => (
+  const renderTripCard = ({ item: trip, index }: { item: TripResponse; index: number }) => (
     <PlanBoardCard
+      featured={index === 0}
       trip={{ ...trip, budget_total_vnd: readTripBudgetVnd(trip.profile) }}
       cover={covers[trip.destination_id ?? ""]}
       onOpen={() => navigation.navigate("ItineraryResult", { tripId: trip.trip_id })}
@@ -426,7 +428,6 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
           {DESTINATION_FILTER_OPTIONS.map((opt) => (
             <ChoiceChip key={opt.id} label={opt.id === "all" && en ? "All" : opt.label} onPress={() => setDestinationFilter(opt.id)} selected={destinationFilter === opt.id} testID={`plans-filter-${opt.id}`} />
           ))}
-          <ChoiceChip Icon={ListFilter} label={sortOrder === "newest" ? (en ? "Newest" : "Mới nhất") : (en ? "Oldest" : "Cũ nhất")} onPress={() => setSortOrder((current) => (current === "newest" ? "oldest" : "newest"))} selected={false} testID="plans-sort-toggle" />
         </ScrollView>
 
         {filteredTrips.length === 0 && !needsMorePages && !loadingMore ? (
@@ -500,10 +501,25 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
           </View>
         ) : (
           <View style={styles.header}>
-            <Text accessibilityRole="header" style={styles.navTitle}>{en ? "Plans" : "Kế hoạch"}</Text>
+            <View style={styles.headerTextCol}>
+              <Text accessibilityRole="header" style={styles.navTitle}>{en ? "Plans" : "Kế hoạch"}</Text>
+              {listState === "ready" && trips.length > 0 ? (
+                <Text style={styles.headerSub}>
+                  {en
+                    ? `${filteredTrips.length} ${filteredTrips.length === 1 ? "trip" : "trips"} · ${sortOrder === "newest" ? "newest first" : "oldest first"}`
+                    : `${filteredTrips.length} chuyến · ${sortOrder === "newest" ? "sắp xếp mới nhất" : "sắp xếp cũ nhất"}`}
+                </Text>
+              ) : null}
+            </View>
             {listState === "ready" && trips.length > 0 ? (
-              <Pressable accessibilityLabel={en ? "Create plan" : "Tạo kế hoạch"} accessibilityRole="button" onPress={handleOpenCreate} style={styles.headerCreateButton} testID="plans-create-btn">
-                <Plus color={tokens.color.white} size={22} strokeWidth={1.9} />
+              <Pressable
+                accessibilityLabel={sortOrder === "newest" ? (en ? "Sort: Newest" : "Mới nhất") : (en ? "Sort: Oldest" : "Cũ nhất")}
+                accessibilityRole="button"
+                onPress={() => setSortOrder((current) => (current === "newest" ? "oldest" : "newest"))}
+                style={styles.sortButton}
+                testID="plans-sort-toggle"
+              >
+                <MaterialIcons color={tokens.color.inkSoft} name="swap-vert" size={22} />
               </Pressable>
             ) : null}
           </View>
@@ -548,6 +564,18 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
         windowSize={7}
       />
 
+      {showList && !selectionMode ? (
+        <Pressable
+          accessibilityLabel={en ? "Create plan" : "Tạo kế hoạch"}
+          accessibilityRole="button"
+          onPress={handleOpenCreate}
+          style={styles.fab}
+          testID="plans-create-btn"
+        >
+          <MaterialIcons color={tokens.color.white} name="add" size={28} />
+        </Pressable>
+      ) : null}
+
       {deleteModalOpen ? (
         <Modal
           animationType="none"
@@ -565,6 +593,10 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
               style={styles.deleteModalBackdrop}
             />
             <View style={styles.deleteModalCard}>
+              <View style={styles.sheetGrabber} />
+              <View style={styles.sheetIconTile}>
+                <MaterialIcons color={tokens.color.alertRed} name="delete" size={26} />
+              </View>
               <Text style={styles.deleteModalTitle}>
                 {en ? `Delete ${selectedIds.length} selected ${selectedIds.length === 1 ? "plan" : "plans"}?` : `Xóa ${selectedIds.length} kế hoạch đã chọn?`}
               </Text>
@@ -580,16 +612,6 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
 
               <View style={styles.deleteModalActions}>
                 <Pressable
-                  accessibilityLabel={en ? "Cancel deleting plans" : "Hủy xóa kế hoạch"}
-                  accessibilityRole="button"
-                  disabled={deletingTrips}
-                  onPress={() => setDeleteModalOpen(false)}
-                  style={styles.deleteCancelBtn}
-                  testID="plans-list-delete-cancel-btn"
-                >
-                  <Text style={styles.deleteCancelBtnText}>{en ? "Cancel" : "Hủy"}</Text>
-                </Pressable>
-                <Pressable
                   accessibilityLabel={en ? "Confirm deleting plans" : "Xác nhận xóa kế hoạch"}
                   accessibilityRole="button"
                   disabled={deletingTrips || selectedIds.length === 0}
@@ -603,6 +625,16 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
                   <Text style={styles.deleteConfirmBtnText}>
                     {deletingTrips ? (en ? "Deleting..." : "Đang xóa...") : (en ? "Confirm delete" : "Xác nhận xóa")}
                   </Text>
+                </Pressable>
+                <Pressable
+                  accessibilityLabel={en ? "Cancel deleting plans" : "Hủy xóa kế hoạch"}
+                  accessibilityRole="button"
+                  disabled={deletingTrips}
+                  onPress={() => setDeleteModalOpen(false)}
+                  style={styles.deleteCancelBtn}
+                  testID="plans-list-delete-cancel-btn"
+                >
+                  <Text style={styles.deleteCancelBtnText}>{en ? "Cancel" : "Hủy"}</Text>
                 </Pressable>
               </View>
             </View>

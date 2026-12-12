@@ -1,4 +1,5 @@
-import { ArrowLeft, BadgeCheck, CalendarRange, Check, CircleAlert, Lightbulb, RefreshCw, Route, Search, ShieldCheck, Sparkles, X, type LucideIcon } from "lucide-react-native";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
+import { ArrowLeft, BadgeCheck, CalendarRange, Route, Search, ShieldCheck, X, type LucideIcon } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
@@ -474,10 +475,9 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
               <View importantForAccessibility="no" style={styles.ringOuter}>
                 <View style={styles.ringMiddle}>
                   <View style={styles.ringInner}>
-                    <Sparkles color={tokens.color.lime} size={28} strokeWidth={2} />
+                    <MaterialIcons color={tokens.color.white} name="auto-awesome" size={48} />
                   </View>
                 </View>
-                <View style={styles.ringAccentDot} />
               </View>
 
               <Text style={styles.title}>
@@ -510,13 +510,13 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
                       ]}
                     >
                       {status === "completed" ? (
-                        <Check color={tokens.color.lime} size={13} strokeWidth={2.5} />
+                        <MaterialIcons color={tokens.color.white} name="check" size={16} />
                       ) : status === "running" ? (
-                        <RefreshCw color={tokens.color.ink} size={12} strokeWidth={2.4} />
+                        <MaterialIcons color={tokens.color.white} name="route" size={16} />
                       ) : status === "failed" ? (
-                        <CircleAlert color={tokens.color.white} size={13} />
+                        <MaterialIcons color={tokens.color.white} name="close" size={16} />
                       ) : (
-                        <StepIcon color={tokens.color.faint} size={12} />
+                        <StepIcon color={tokens.color.slateMuted} size={14} />
                       )}
                     </View>
                     <Text
@@ -529,7 +529,7 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
                     >
                       {label}
                     </Text>
-                    {status === "running" ? <ActivityIndicator color={tokens.color.green} size="small" /> : null}
+                    {status === "running" ? <ActivityIndicator color={tokens.color.roamBlue} size="small" /> : null}
                     <Text style={[styles.stageStatusPill, status === "running" && styles.stageStatusRunning]}>{stepStatusLabel(status)}</Text>
                   </View>
                 );
@@ -538,7 +538,7 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
 
             <View style={styles.destinationCard}>
               <View style={styles.tipHeader}>
-                <Lightbulb color={tokens.color.limeInk} size={17} />
+                <MaterialIcons color={tokens.color.roamBlue} name="lightbulb" size={18} />
                 <Text style={styles.destinationTitle}>Mẹo hữu ích khi khám phá {destinationName}</Text>
               </View>
               <Text style={styles.destinationTip}>{destinationTip}</Text>

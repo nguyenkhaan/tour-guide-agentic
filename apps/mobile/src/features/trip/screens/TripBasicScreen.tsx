@@ -1,3 +1,4 @@
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
@@ -6,21 +7,15 @@ import {
   Baby,
   Bike,
   Bus,
-  Calendar,
   CarFront,
   CarTaxiFront,
   Coffee,
-  FileText,
   Flower2,
   Footprints,
   Gauge,
   Landmark,
-  MapPin,
   Mountain,
-  Sparkles,
-  UserRound,
   UtensilsCrossed,
-  WalletCards,
   Zap,
   type LucideIcon
 } from "lucide-react-native";
@@ -32,11 +27,10 @@ import { AppScreen } from "../../../components/AppScreen";
 import { RetryState } from "../../../components/AsyncState";
 import { BottomNavigator } from "../../../components/BottomNavigator";
 import { ChoiceChip, TextField } from "../../../components/FormControls";
-import { IconBadge } from "../../../components/IconBadge";
 import { MonoLabel } from "../../../components/MonoLabel";
 import { PillOption } from "../../../components/PillOption";
-import { ScreenHeader } from "../../../components/ScreenHeader";
 import { StepProgressBar } from "../../../components/StepProgressBar";
+import { materialIcon } from "../../../theme/icons";
 import { CalendarView } from "../../../components/trip/CalendarView";
 import { TravelerCounter } from "../../../components/trip/TravelerCounter";
 import { navigateFooterTab } from "../../../navigation/footerNavigation";
@@ -104,6 +98,9 @@ function areDefaultsEqual(a: ProfileTravelDefaults, b: ProfileTravelDefaults): b
     JSON.stringify(a.customInterests) === JSON.stringify(b.customInterests)
   );
 }
+
+const ArrowForwardIcon = materialIcon("arrow-forward");
+const BookmarkAddIcon = materialIcon("bookmark-add");
 
 export function TripBasicScreen({ navigation }: Props) {
   const { draft, updateDraft } = useTripDraft();
@@ -268,53 +265,68 @@ export function TripBasicScreen({ navigation }: Props) {
   };
 
   const canSubmit = !startDateError && !dateError && Boolean(draft.startDate) && Boolean(draft.endDate) && agesReady;
+  const computedDayCount = useMemo(() => {
+    const parseDmy = (raw: string): Date | null => {
+      const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(raw.trim());
+      if (!m) return null;
+      const d = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
+      return Number.isNaN(d.getTime()) ? null : d;
+    };
+    const s = parseDmy(draft.startDate);
+    const e = parseDmy(draft.endDate);
+    if (!s || !e || e < s) return null;
+    return Math.round((e.getTime() - s.getTime()) / 86_400_000) + 1;
+  }, [draft.startDate, draft.endDate]);
 
   return (
     <AppScreen footer={<BottomNavigator activeTab="plan" onSelect={(tab) => navigateFooterTab(navigation, tab, "plan")} />}>
       {memorySuggestion.dialog}
-      <ScreenHeader
-        onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.replace("CreateTrip"))}
-        right={<MonoLabel color={tokens.color.ink}>2 / 4</MonoLabel>}
-        subtitle="Bước 1 · Thông tin chuyến đi"
-        title="Thiết lập chuyến đi"
-      />
+      <View style={styles.topBar}>
+        <Pressable
+          accessibilityLabel="Quay lại"
+          accessibilityRole="button"
+          onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.replace("CreateTrip"))}
+          style={styles.backBtn}
+        >
+          <MaterialIcons color={tokens.color.inkSoft} name="arrow-back-ios-new" size={18} />
+        </Pressable>
+        <Pressable
+          accessibilityLabel="Đổi điểm đến"
+          accessibilityRole="button"
+          onPress={() => navigation.navigate("CreateTrip")}
+          style={styles.tripPill}
+          testID="trip-change-destination-btn"
+        >
+          <Text style={styles.tripPillText}>
+            {draft.destination?.name_vi ? `Chuyến: ${draft.destination.name_vi}` : "Chọn điểm đến"}
+          </Text>
+          <MaterialIcons color={tokens.color.lagoonInk} name="swap-horiz" size={15} />
+        </Pressable>
+        <View style={styles.topSpacer} />
+      </View>
+
       <View style={styles.progressWrap}>
-        <StepProgressBar currentStep={2} totalSteps={4} />
+        <StepProgressBar currentStep={2} totalSteps={5} />
       </View>
 
       <View style={styles.content}>
-        <Text style={styles.heroHeadline}>
-          Đi khi nào, <Text style={styles.heroHeadlineBold}>với ai?</Text>
-        </Text>
-        <Text style={styles.subtitle}>
-          Thông tin được điền sẵn từ hồ sơ cá nhân. Bạn có thể tùy chỉnh riêng cho chuyến đi này.
-        </Text>
-
-        {/* Destination Summary Card (07) */}
-        <View style={styles.destinationCard}>
-          <IconBadge Icon={MapPin} size="md" tone="green" />
-          <View style={styles.destinationCopy}>
-            <MonoLabel>Điểm đến đã chọn</MonoLabel>
-            <Text style={styles.destinationName}>{draft.destination?.name_vi ?? "Chưa chọn điểm đến"}</Text>
-            <Text numberOfLines={1} style={styles.destinationDetail}>
-              {draft.destination?.name_en ?? "Chọn điểm đến được hỗ trợ để AI lập lịch trình."}
-            </Text>
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => navigation.navigate("CreateTrip")}
-            style={styles.changeDestBtn}
-            testID="trip-change-destination-btn"
-          >
-            <Text style={styles.changeDestText}>Đổi điểm đến</Text>
-          </Pressable>
+        <View>
+          <Text accessibilityRole="header" style={styles.heroHeadline}>Thiết lập chuyến đi</Text>
+          <Text style={styles.subtitle}>
+            Thông tin này chỉ dùng cho chuyến đi này.
+          </Text>
         </View>
 
-        {/* Block 1: Dates (07) */}
+        {/* Block 1: Dates (PLAN-03) */}
         <View style={styles.sectionCard}>
           <View style={styles.sectionHeaderRow}>
-            <IconBadge Icon={Calendar} size="sm" tone="green" />
+            <MaterialIcons color={tokens.color.slateMuted} name="calendar-month" size={18} />
             <Text style={styles.sectionTitle}>Thời gian chuyến đi</Text>
+            {computedDayCount !== null ? (
+              <View style={styles.dayCountPill}>
+                <Text style={styles.dayCountPillText}>{`${computedDayCount} ngày`}</Text>
+              </View>
+            ) : null}
           </View>
           <View style={styles.dateInput}>
             <View style={styles.fieldContent}>
@@ -342,11 +354,11 @@ export function TripBasicScreen({ navigation }: Props) {
           </View>
         </View>
 
-        {/* Block 2: Travelers (07) */}
+        {/* Block 2: Travelers (PLAN-03) */}
         <View style={styles.sectionCard}>
           <View style={styles.sectionHeaderRow}>
-            <IconBadge Icon={UserRound} size="sm" tone="lime" />
-            <Text style={styles.sectionTitle}>Số lượng thành viên</Text>
+            <MaterialIcons color={tokens.color.slateMuted} name="group" size={18} />
+            <Text style={styles.sectionTitle}>Ai đi cùng bạn?</Text>
           </View>
           <View style={styles.stack}>
             <TravelerCounter
@@ -379,50 +391,13 @@ export function TripBasicScreen({ navigation }: Props) {
           </View>
         </View>
 
-        {/* Block 3: Budget & Transport (07) */}
+        {/* Block 3: Pace & Interests (PLAN-03) */}
         <View style={styles.sectionCard}>
           <View style={styles.sectionHeaderRow}>
-            <IconBadge Icon={WalletCards} size="sm" tone="clay" />
-            <Text style={styles.sectionTitle}>Ngân sách & Di chuyển</Text>
+            <MaterialIcons color={tokens.color.slateMuted} name="speed" size={18} />
+            <Text style={styles.sectionTitle}>Nhịp độ & sở thích</Text>
           </View>
-          <TextField
-            hint="Ví dụ: 5.000.000 VNĐ hoặc mô tả mức chi tiêu mong muốn."
-            label="Ngân sách dự kiến"
-            onChangeText={(budgetDescription) => {
-              setSaveDefaultsSuccess(false);
-              updateDraft({ budgetDescription });
-            }}
-            placeholder="Nhập ngân sách (VND)…"
-            value={draft.budgetDescription}
-          />
-          <View style={styles.subSectionRow}>
-            <CarFront color={tokens.color.muted} size={16} />
-            <Text style={styles.subSectionLabel}>Phương tiện di chuyển chính</Text>
-          </View>
-          <View style={styles.chips}>
-            {TRANSPORT_OPTIONS.map((option) => (
-              <ChoiceChip
-                Icon={TRANSPORT_ICONS[option.value]}
-                key={option.value}
-                label={option.label}
-                onPress={() => {
-                  setSaveDefaultsSuccess(false);
-                  updateDraft({ transport: draft.transport === option.value ? null : option.value });
-                }}
-                selected={draft.transport === option.value}
-              />
-            ))}
-          </View>
-        </View>
-
-        {/* Block 4: Pace & Interests (08) */}
-        <View style={styles.sectionCard}>
-          <View style={styles.sectionHeaderRow}>
-            <IconBadge Icon={Sparkles} size="sm" tone="ink" />
-            <Text style={styles.sectionTitle}>Nhịp độ & Sở thích</Text>
-          </View>
-          <Text style={styles.subSectionLabel}>Nhịp độ chuyến đi</Text>
-          <View style={styles.segBar}>
+          <View style={styles.pillStack}>
             {PACE_OPTIONS.map((option) => {
               const selected = draft.pace === option.value;
               return (
@@ -434,12 +409,12 @@ export function TripBasicScreen({ navigation }: Props) {
                     setSaveDefaultsSuccess(false);
                     updateDraft({ pace: selected ? null : option.value });
                   }}
-                  style={[styles.segItem, selected && styles.segItemActive]}
+                  style={[styles.paceRow, selected && styles.paceRowOn]}
                 >
-                  <option.Icon color={selected ? tokens.color.ink : tokens.color.muted} size={14} strokeWidth={2} />
-                  <Text numberOfLines={1} style={[styles.segText, selected && styles.segTextActive]}>
-                    {option.label}
-                  </Text>
+                  <Text style={[styles.paceText, selected && styles.paceTextOn]}>{option.label}</Text>
+                  <View style={[styles.paceRadio, selected && styles.paceRadioOn]}>
+                    {selected ? <View style={styles.paceRadioDot} /> : null}
+                  </View>
                 </Pressable>
               );
             })}
@@ -498,21 +473,56 @@ export function TripBasicScreen({ navigation }: Props) {
           </View>
         </View>
 
-        {/* Block 5: Stay & Special Notes (08) */}
+        {/* Block 4: Budget & Transport (PLAN-03) */}
         <View style={styles.sectionCard}>
           <View style={styles.sectionHeaderRow}>
-            <IconBadge Icon={FileText} size="sm" tone="sky" />
-            <Text style={styles.sectionTitle}>Lưu trú & Ghi chú đặc biệt</Text>
+            <MaterialIcons color={tokens.color.slateMuted} name="payments" size={18} />
+            <Text style={styles.sectionTitle}>Ngân sách & di chuyển</Text>
           </View>
           <TextField
-            hint="Ví dụ: ưu tiên gần trung tâm, ăn chay, ít đi bộ, có xe đẩy trẻ em."
+            hint="Ví dụ: 5.000.000 VNĐ hoặc mô tả mức chi tiêu mong muốn."
+            label="Ngân sách dự kiến"
+            onChangeText={(budgetDescription) => {
+              setSaveDefaultsSuccess(false);
+              updateDraft({ budgetDescription });
+            }}
+            placeholder="Nhập ngân sách (VND)…"
+            value={draft.budgetDescription}
+          />
+          <View style={styles.subSectionRow}>
+            <CarFront color={tokens.color.muted} size={16} />
+            <Text style={styles.subSectionLabel}>Phương tiện di chuyển chính</Text>
+          </View>
+          <View style={styles.chips}>
+            {TRANSPORT_OPTIONS.map((option) => (
+              <ChoiceChip
+                Icon={TRANSPORT_ICONS[option.value]}
+                key={option.value}
+                label={option.label}
+                onPress={() => {
+                  setSaveDefaultsSuccess(false);
+                  updateDraft({ transport: draft.transport === option.value ? null : option.value });
+                }}
+                selected={draft.transport === option.value}
+              />
+            ))}
+          </View>
+        </View>
+
+        {/* Block 5: Stay & Special Notes (PLAN-03) */}
+        <View style={styles.sectionCard}>
+          <View style={styles.sectionHeaderRow}>
+            <MaterialIcons color={tokens.color.slateMuted} name="hotel" size={18} />
+            <Text style={styles.sectionTitle}>Lưu trú & ghi chú · tùy chọn</Text>
+          </View>
+          <TextField
             label="Ghi chú đặc biệt · Tùy chọn"
             multiline
             onChangeText={(specialNotes) => {
               setSaveDefaultsSuccess(false);
               updateDraft({ specialNotes });
             }}
-            placeholder="Nhập yêu cầu lưu trú hoặc lưu ý riêng…"
+            placeholder="Ví dụ: ưu tiên gần trung tâm, ăn chay, ít đi bộ, có xe đẩy trẻ em."
             value={draft.specialNotes}
           />
         </View>
@@ -536,6 +546,7 @@ export function TripBasicScreen({ navigation }: Props) {
         <View style={styles.action}>
           {isDefaultsDirty ? (
             <AppButton
+              icon={BookmarkAddIcon}
               label="Cập nhật thông tin mặc định"
               loading={savingDefaults}
               onPress={() => void handleSaveDefaults()}
@@ -545,7 +556,7 @@ export function TripBasicScreen({ navigation }: Props) {
           ) : null}
           <AppButton
             disabled={!canSubmit}
-            icon={Sparkles}
+            icon={ArrowForwardIcon}
             label="Tiếp tục lập lịch trình"
             loading={submitting}
             onPress={() => void submitProfile()}

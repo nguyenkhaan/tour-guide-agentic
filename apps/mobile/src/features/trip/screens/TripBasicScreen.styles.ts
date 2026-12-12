@@ -109,12 +109,99 @@ export const styles = StyleSheet.create({
   sectionHeaderRow: {
     alignItems: "center",
     flexDirection: "row",
-    gap: 10
+    gap: 8
   },
   sectionTitle: {
-    color: tokens.color.inkSoft,
+    color: tokens.color.slateMuted,
+    flex: 1,
     fontFamily: tokens.font.bold,
-    fontSize: tokens.type.title
+    fontSize: tokens.type.overline,
+    letterSpacing: 0.8,
+    textTransform: "uppercase"
+  },
+  topBar: {
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginBottom: 12
+  },
+  backBtn: {
+    alignItems: "center",
+    backgroundColor: tokens.color.card,
+    borderRadius: 22,
+    height: 44,
+    justifyContent: "center",
+    width: 44,
+    ...tokens.shadow.card
+  },
+  topSpacer: { width: 44 },
+  tripPill: {
+    alignItems: "center",
+    backgroundColor: tokens.color.lagoonWash,
+    borderRadius: tokens.radius.pill,
+    flexDirection: "row",
+    gap: 6,
+    height: 34,
+    paddingHorizontal: 14
+  },
+  tripPillText: {
+    color: tokens.color.lagoonInk,
+    fontFamily: tokens.font.bold,
+    fontSize: 13
+  },
+  dayCountPill: {
+    backgroundColor: tokens.color.lagoonWash,
+    borderRadius: tokens.radius.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 3
+  },
+  dayCountPillText: {
+    color: tokens.color.lagoonInk,
+    fontFamily: tokens.font.bold,
+    fontSize: 11.5
+  },
+  paceRow: {
+    alignItems: "center",
+    backgroundColor: tokens.color.skyGround,
+    borderColor: "transparent",
+    borderRadius: tokens.radius.lg,
+    borderWidth: 1.5,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    minHeight: 52,
+    paddingHorizontal: 16,
+    paddingVertical: 12
+  },
+  paceRowOn: {
+    backgroundColor: tokens.color.lagoonWash,
+    borderColor: tokens.color.lagoon
+  },
+  paceText: {
+    color: tokens.color.inkSoft,
+    fontFamily: tokens.font.semibold,
+    fontSize: 15
+  },
+  paceTextOn: {
+    color: tokens.color.lagoonInk,
+    fontFamily: tokens.font.bold
+  },
+  paceRadio: {
+    alignItems: "center",
+    borderColor: tokens.color.slateFaint,
+    borderRadius: 11,
+    borderWidth: 2,
+    height: 22,
+    justifyContent: "center",
+    width: 22
+  },
+  paceRadioOn: {
+    borderColor: tokens.color.lagoon
+  },
+  paceRadioDot: {
+    backgroundColor: tokens.color.lagoon,
+    borderRadius: 6,
+    height: 11,
+    width: 11
   },
   segBar: {
     backgroundColor: "rgba(226,232,240,0.6)",

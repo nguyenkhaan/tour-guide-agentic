@@ -1,9 +1,8 @@
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import type { ReactNode } from "react";
 import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
-import { Check, MoreHorizontal, X } from "lucide-react-native";
 
 import type { TripResponse } from "../../../api/client/tourGuideApi";
-import { Badge } from "../../../components/Badge";
 import { MonoLabel } from "../../../components/MonoLabel";
 import { StopStrip, type StopPreview } from "../../../components/trip/StopStrip";
 import type { DestinationCover } from "../../../components/trip/useDestinationCovers";
@@ -88,10 +87,11 @@ export function readTripBudgetVnd(profile: TripResponse["profile"]): number | nu
   return typeof total === "number" && Number.isFinite(total) && total > 0 ? total : null;
 }
 
-export function PlanBoardCard({ trip, cover, destinationName, list, onOpen }: {
+export function PlanBoardCard({ trip, cover, destinationName, featured = false, list, onOpen }: {
   trip: PlanBoardCardData;
   cover?: DestinationCover;
   destinationName?: string;
+  featured?: boolean;
   list?: ListControls;
   onOpen: () => void;
 }) {
@@ -99,11 +99,13 @@ export function PlanBoardCard({ trip, cover, destinationName, list, onOpen }: {
   const en = language === "en";
   const draft = isDraftPlan(trip);
   const neutralStatus = draft || trip.status === "cancelled";
+  const isOkStatus = !neutralStatus && (trip.status === "completed" || trip.itinerary_confirmation === "confirmed");
   const status = list && draft ? (en ? "Draft" : "Bản nháp")
     : list && !["in_progress", "completed", "cancelled"].includes(trip.status) ? (en ? "Upcoming" : "Sắp khởi hành")
     : tripStatusChip(trip.status, draft, language).label;
   const displayTitle = tripDisplayTitle(trip, destinationName, language);
   const destination = destinationLabel(trip, destinationName, language);
+  const dateLabel = shortDateRange(trip.start_date, trip.end_date, language);
   const budget = trip.budget_total_vnd == null
     ? (en ? "unverified budget" : "ngân sách chưa xác minh")
     : `${trip.budget_total_vnd.toLocaleString(en ? "en-US" : "vi-VN")} ₫`;
@@ -116,63 +118,195 @@ export function PlanBoardCard({ trip, cover, destinationName, list, onOpen }: {
   const testID = `${list ? "plan-card" : "chat-plan-card"}-${trip.trip_id}`;
 
   if (trip.is_deleted) {
-    return <Pressable accessibilityRole="button" accessibilityLabel={en ? "Plan deleted" : "Kế hoạch đã bị xoá"}
-      disabled testID={testID} style={[styles.card, styles.deletedCard]}>
-      <MonoLabel>{en ? "Plan deleted" : "Kế hoạch đã bị xoá"}</MonoLabel>
-    </Pressable>;
+    return (
+      <Pressable
+        accessibilityLabel={en ? "Plan deleted" : "Kế hoạch đã bị xoá"}
+        accessibilityRole="button"
+        disabled
+        style={[styles.card, styles.deletedCard]}
+        testID={testID}
+      >
+        <MonoLabel>{en ? "Plan deleted" : "Kế hoạch đã bị xoá"}</MonoLabel>
+      </Pressable>
+    );
   }
 
-  return <View testID={list ? testID : undefined} style={[
-    styles.card,
-    { borderLeftColor: neutralStatus ? tokens.color.line : tokens.color.green },
-    list?.isTablet && styles.cardTablet,
-    list?.isSelected && styles.cardSelected,
-  ]}>
-    <Pressable accessibilityRole="button" accessibilityLabel={list ? undefined : (en ? `Open plan ${displayTitle}` : `Mở kế hoạch ${displayTitle}`)}
-      onLongPress={list?.onLongPress} onPress={() => {
-        if (list?.selectionMode) list.onSelect();
-        else if (!edit) onOpen();
-      }} style={({ pressed }) => pressed && styles.cardPressed} testID={list ? `plan-open-${trip.trip_id}` : testID}>
-      <View style={styles.cardCover}>
-        <VerifiedImage category={cover?.category} fallbackLabel={destination} fill image={cover?.image} />
-        <Badge label={status} style={styles.coverBadge} tone={neutralStatus ? "neutral" : "lime"} />
+  // Featured full-bleed hero card (PLAN-01 top card)
+  if (featured && list && !list.selectionMode && !edit && !list.isTablet) {
+    return (
+      <View style={styles.heroCard} testID={testID}>
+        <Pressable
+          accessibilityRole="button"
+          onLongPress={list.onLongPress}
+          onPress={onOpen}
+          style={({ pressed }) => [{ flex: 1 }, pressed && styles.cardPressed]}
+          testID={`plan-open-${trip.trip_id}`}
+        >
+          <VerifiedImage category={cover?.category} fallbackLabel={destination} fill image={cover?.image} />
+          <View pointerEvents="none" style={styles.heroScrim} />
+          <View style={styles.heroBody}>
+            <View style={styles.heroTopRow}>
+              <View style={styles.heroStatusPill}>
+                <Text style={styles.heroStatusText}>{status}</Text>
+              </View>
+            </View>
+
+            <View style={styles.heroBottom}>
+              <View style={styles.heroMetaRow}>
+                <MaterialIcons color={tokens.color.white} name="calendar-month" size={16} />
+                <Text numberOfLines={1} style={styles.heroMetaText}>
+                  {`${dateLabel} · ${stopSummary}`}
+                </Text>
+              </View>
+              <Text numberOfLines={2} style={styles.heroTitle}>{displayTitle}</Text>
+              <Text numberOfLines={1} style={styles.heroBudget}>{budget}</Text>
+            </View>
+          </View>
+        </Pressable>
+        <Pressable
+          accessibilityLabel={en ? `Rename plan ${displayTitle}` : `Đổi tên kế hoạch ${displayTitle}`}
+          accessibilityRole="button"
+          onPress={() => list.onRename(displayTitle)}
+          style={styles.heroMoreBtn}
+          testID={`plan-title-edit-btn-${trip.trip_id}`}
+        >
+          <MaterialIcons color={tokens.color.white} name="more-horiz" size={22} />
+        </Pressable>
       </View>
-      {!edit ? <View style={styles.cardBody}>
-        <View style={styles.cardTitleRow}>
-          <Text numberOfLines={1} style={styles.cardTitle}>{displayTitle}</Text>
-          <MonoLabel>{shortDateRange(trip.start_date, trip.end_date, language)}</MonoLabel>
-        </View>
-        <MonoLabel style={styles.cardMeta}>{`${stopSummary} · ${budget}`}</MonoLabel>
-        {list ? list.stopStrip : trip.preview_stops?.length ? <StopStrip previewStops={trip.preview_stops} /> : null}
-      </View> : null}
-    </Pressable>
-    {list?.selectionMode ? <Pressable accessibilityLabel={en ? `Select ${displayTitle}` : `Chọn ${displayTitle}`} accessibilityRole="checkbox"
-      accessibilityState={{ checked: list.isSelected }} hitSlop={8} onPress={list.onSelect}
-      style={[styles.checkbox, list.isSelected && styles.checkboxChecked]} testID={`plan-card-checkbox-${trip.trip_id}`}>
-      {list.isSelected ? <Check color={tokens.color.white} size={16} strokeWidth={2.4} /> : null}
-    </Pressable> : list && !edit ? <Pressable accessibilityLabel={en ? `Rename plan ${displayTitle}` : `Đổi tên kế hoạch ${displayTitle}`} accessibilityRole="button"
-      onPress={() => list.onRename(displayTitle)} style={styles.moreButton} testID={`plan-title-edit-btn-${trip.trip_id}`}>
-      <MoreHorizontal color={tokens.color.ink} size={16} strokeWidth={1.9} />
-    </Pressable> : null}
-    {edit ? <View style={styles.cardBody}>
-        <View style={styles.cardTitleRow}>
-            <TextInput accessibilityLabel={en ? "Plan title" : "Tên kế hoạch"} autoFocus editable={!edit.isSaving} maxLength={255}
-              onChangeText={edit.onChangeTitle} onSubmitEditing={edit.onSave} returnKeyType="done"
-              style={styles.titleInput} testID={`plan-title-input-${trip.trip_id}`} value={edit.title} />
-            <Pressable accessibilityLabel={en ? "Cancel rename" : "Hủy đổi tên"} accessibilityRole="button" disabled={edit.isSaving}
-              onPress={(event) => { event?.stopPropagation?.(); edit.onCancel(); }} style={styles.titleIconBtn}
-              testID={`plan-title-cancel-btn-${trip.trip_id}`}>
-              <X color={tokens.color.muted} size={16} strokeWidth={2.2} />
+    );
+  }
+
+  // Standard horizontal row card (`.list-row.plan-card`)
+  return (
+    <View
+      style={[
+        styles.card,
+        list?.isTablet && styles.cardTablet,
+        list?.isSelected && styles.cardSelected
+      ]}
+      testID={list ? testID : undefined}
+    >
+      {edit ? (
+        <View style={styles.editBox}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => undefined}
+            style={{ flexDirection: "row", alignItems: "center", gap: 10 }}
+            testID={list ? `plan-open-${trip.trip_id}` : testID}
+          >
+            <View style={styles.thumbCompact}>
+              <VerifiedImage category={cover?.category} fallbackLabel={destination} fill image={cover?.image} />
+            </View>
+            <Text numberOfLines={1} style={[styles.cardMeta, { flex: 1 }]}>{`${dateLabel} · ${stopSummary} · ${budget}`}</Text>
+          </Pressable>
+          <View style={styles.cardTitleRow}>
+            <TextInput
+              accessibilityLabel={en ? "Plan title" : "Tên kế hoạch"}
+              autoFocus
+              editable={!edit.isSaving}
+              maxLength={255}
+              onChangeText={edit.onChangeTitle}
+              onSubmitEditing={edit.onSave}
+              returnKeyType="done"
+              style={styles.titleInput}
+              testID={`plan-title-input-${trip.trip_id}`}
+              value={edit.title}
+            />
+            <Pressable
+              accessibilityLabel={en ? "Cancel rename" : "Hủy đổi tên"}
+              accessibilityRole="button"
+              disabled={edit.isSaving}
+              onPress={(event) => {
+                event?.stopPropagation?.();
+                edit.onCancel();
+              }}
+              style={styles.titleIconBtn}
+              testID={`plan-title-cancel-btn-${trip.trip_id}`}
+            >
+              <MaterialIcons color={tokens.color.slateMuted} name="close" size={18} />
             </Pressable>
-            <Pressable accessibilityLabel={en ? "Save plan title" : "Lưu tên kế hoạch"} accessibilityRole="button" disabled={edit.isSaving}
-              onPress={(event) => { event?.stopPropagation?.(); edit.onSave(); }} style={[styles.titleIconBtn, styles.titleSaveBtn]}
-              testID={`plan-title-save-btn-${trip.trip_id}`}>
-              {edit.isSaving ? <ActivityIndicator color={tokens.color.white} size="small" /> : <Check color={tokens.color.white} size={16} strokeWidth={2.2} />}
+            <Pressable
+              accessibilityLabel={en ? "Save plan title" : "Lưu tên kế hoạch"}
+              accessibilityRole="button"
+              disabled={edit.isSaving}
+              onPress={(event) => {
+                event?.stopPropagation?.();
+                edit.onSave();
+              }}
+              style={[styles.titleIconBtn, styles.titleSaveBtn]}
+              testID={`plan-title-save-btn-${trip.trip_id}`}
+            >
+              {edit.isSaving ? (
+                <ActivityIndicator color={tokens.color.white} size="small" />
+              ) : (
+                <MaterialIcons color={tokens.color.white} name="check" size={18} />
+              )}
             </Pressable>
+          </View>
+          {edit.error ? <Text style={styles.titleEditError}>{edit.error}</Text> : null}
         </View>
-        {edit?.error ? <Text style={styles.titleEditError}>{edit.error}</Text> : null}
-        <MonoLabel style={styles.cardMeta}>{`${stopSummary} · ${budget}`}</MonoLabel>
-        {list ? list.stopStrip : trip.preview_stops?.length ? <StopStrip previewStops={trip.preview_stops} /> : null}
-      </View> : null}
-  </View>;
+      ) : (
+        <View style={styles.rowOuter}>
+          <Pressable
+            accessibilityLabel={list ? undefined : (en ? `Open plan ${displayTitle}` : `Mở kế hoạch ${displayTitle}`)}
+            accessibilityRole="button"
+            onLongPress={list?.onLongPress}
+            onPress={() => {
+              if (list?.selectionMode) list.onSelect();
+              else onOpen();
+            }}
+            style={({ pressed }) => [styles.rowInner, pressed && styles.cardPressed]}
+            testID={list ? `plan-open-${trip.trip_id}` : testID}
+          >
+            {list?.selectionMode ? (
+              <Pressable
+                accessibilityLabel={en ? `Select ${displayTitle}` : `Chọn ${displayTitle}`}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: list.isSelected }}
+                hitSlop={8}
+                onPress={list.onSelect}
+                style={[styles.checkbox, list.isSelected && styles.checkboxChecked]}
+                testID={`plan-card-checkbox-${trip.trip_id}`}
+              >
+                {list.isSelected ? <MaterialIcons color={tokens.color.white} name="check" size={18} /> : null}
+              </Pressable>
+            ) : null}
+
+            <View style={[styles.thumb, list?.selectionMode && styles.thumbCompact]}>
+              <VerifiedImage category={cover?.category} fallbackLabel={destination} fill image={cover?.image} />
+            </View>
+
+            <View style={styles.rowBody}>
+              <View style={[styles.statusPill, neutralStatus ? styles.statusPillMist : isOkStatus ? styles.statusPillOk : styles.statusPillBlue]}>
+                <Text style={[styles.statusPillText, neutralStatus ? styles.statusPillTextMist : isOkStatus ? styles.statusPillTextOk : styles.statusPillTextBlue]}>
+                  {status}
+                </Text>
+              </View>
+              <Text numberOfLines={1} style={styles.cardTitle}>{displayTitle}</Text>
+              <Text numberOfLines={1} style={styles.cardMeta}>
+                {`${dateLabel} · ${stopSummary} · ${budget}`}
+              </Text>
+              {!list?.selectionMode ? (
+                list ? list.stopStrip : trip.preview_stops?.length ? <StopStrip previewStops={trip.preview_stops} /> : null
+              ) : null}
+            </View>
+          </Pressable>
+
+          {list && !list.selectionMode ? (
+            <Pressable
+              accessibilityLabel={en ? `Rename plan ${displayTitle}` : `Đổi tên kế hoạch ${displayTitle}`}
+              accessibilityRole="button"
+              onPress={() => list.onRename(displayTitle)}
+              style={styles.moreButton}
+              testID={`plan-title-edit-btn-${trip.trip_id}`}
+            >
+              <MaterialIcons color={tokens.color.slateMuted} name="more-horiz" size={20} />
+            </Pressable>
+          ) : !list ? (
+            <MaterialIcons color={tokens.color.slateFaint} name="chevron-right" size={22} />
+          ) : null}
+        </View>
+      )}
+    </View>
+  );
 }

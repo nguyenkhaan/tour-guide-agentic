@@ -1,22 +1,19 @@
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import {
-  BedDouble,
   CalendarDays,
   CarFront,
-  CheckCircle2,
-  CircleAlert,
   Gauge,
   Heart,
   ListChecks,
   MapPin,
   MessageCircleQuestion,
   Pencil,
-  Sparkles,
   Users,
   Wallet,
   type LucideIcon
 } from "lucide-react-native";
-import { useEffect, useState } from "react";
-import { Text, View } from "react-native";
+import { useEffect, useMemo, useState } from "react";
+import { Pressable, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { asApiClientError, type ApiErrorKind } from "../../../api/client/errors";
@@ -24,12 +21,13 @@ import type { TripPlanningMemories } from "../../../api/client/tourGuideApi";
 import { AppButton } from "../../../components/AppButton";
 import { AppScreen } from "../../../components/AppScreen";
 import { BottomNavigator } from "../../../components/BottomNavigator";
-import { IconBadge } from "../../../components/IconBadge";
-import { MonoLabel } from "../../../components/MonoLabel";
 import { ScreenHeader } from "../../../components/ScreenHeader";
 import { StepProgressBar } from "../../../components/StepProgressBar";
+import { VerifiedImage } from "../../../components/VerifiedImage";
+import { useDestinationCovers } from "../../../components/trip/useDestinationCovers";
 import { navigateFooterTab } from "../../../navigation/footerNavigation";
 import type { RootStackParamList } from "../../../navigation/types";
+import { materialIcon } from "../../../theme/icons";
 import { tokens } from "../../../theme/tokens";
 import { useAuth } from "../../auth/AuthContext";
 import { destinationLabel } from "../../guide/guideCatalog";
@@ -62,6 +60,8 @@ function formatDate(value: string | null | undefined): string {
   return `${day}/${month}/${year}`;
 }
 
+const AutoAwesomeIcon = materialIcon("auto-awesome");
+
 export function TripProfileSummaryScreen({ navigation }: Props) {
   const { draft, dirty, error, updateDraft } = useTripDraft();
   const { tripApi } = useAuth();
@@ -70,6 +70,9 @@ export function TripProfileSummaryScreen({ navigation }: Props) {
   const trip = draft.trip;
   const plan = !dirty && trip && draft.itinerary?.trip_id === trip.trip_id && draft.itinerary.version === trip.version ? draft.itinerary : null;
   const profile = plan?.planning_profile ?? trip?.profile;
+  const coverDestId = profile?.destination_id ?? draft.destination?.destination_id ?? "";
+  const coverIds = useMemo(() => (coverDestId ? [coverDestId] : []), [coverDestId]);
+  const covers = useDestinationCovers(tripApi, coverIds);
   const context = plan?.memory_context;
   const slots = plan?.itinerary.days.flatMap((day) => day.slots) ?? [];
   const hotels = [...new Set(slots.filter((slot) => slot.slot_role?.startsWith("lodging_")).map((slot) => slot.poi_name).filter(Boolean))];
@@ -177,80 +180,44 @@ export function TripProfileSummaryScreen({ navigation }: Props) {
     <AppScreen footer={<BottomNavigator activeTab="plan" onSelect={(tab) => navigateFooterTab(navigation, tab, "plan")} />}>
       <ScreenHeader
         onBack={() => navigation.goBack()}
-        right={!plan ? <MonoLabel color={tokens.color.ink}>4 / 4</MonoLabel> : undefined}
-        subtitle={
-          plan?.planning_profile
-            ? "Thông tin dùng để lập lịch trình"
-            : plan
-              ? "Hồ sơ hiện tại"
-              : "Bước 4 · Xem lại trước khi tạo"
+        right={
+          <Pressable
+            accessibilityLabel="Chỉnh sửa thông tin"
+            accessibilityRole="button"
+            onPress={() => navigation.navigate("TripBasic")}
+            style={styles.headerEditBtn}
+          >
+            <MaterialIcons color={tokens.color.inkSoft} name="edit" size={20} />
+          </Pressable>
         }
         title="Tổng quan hồ sơ"
       />
       <View style={styles.content}>
-        {!plan ? <StepProgressBar currentStep={4} totalSteps={4} /> : null}
+        {!plan ? <StepProgressBar currentStep={5} totalSteps={5} /> : null}
 
         <View style={styles.heroCard}>
-          <View style={styles.heroTopRow}>
-            <View style={styles.heroTag}>
-              <CalendarDays color={tokens.color.ink} size={13} />
-              <Text style={styles.heroTagText}>
-                {formatDate(profile?.start_date)} – {formatDate(profile?.end_date)}
-              </Text>
-            </View>
-          </View>
-          <View style={styles.heroLabelCard}>
-            <MapPin color={tokens.color.green} size={18} />
-            <View style={styles.heroCopy}>
-              <Text style={styles.destinationName}>{destName}</Text>
-              <Text style={styles.destinationDates}>{travelers}</Text>
-            </View>
-          </View>
+          {covers[profile?.destination_id ?? draft.destination?.destination_id ?? ""]?.image ? (
+            <VerifiedImage
+              category={covers[profile?.destination_id ?? draft.destination?.destination_id ?? ""]?.category}
+              fallbackLabel={destName}
+              fill
+              image={covers[profile?.destination_id ?? draft.destination?.destination_id ?? ""]?.image}
+            />
+          ) : null}
+          <View pointerEvents="none" style={styles.heroScrim} />
+          <Text style={styles.heroHeadline}>{destName}</Text>
+          <Text style={styles.heroDates}>
+            {`${formatDate(profile?.start_date)} – ${formatDate(profile?.end_date)} · ${travelers}`}
+          </Text>
         </View>
 
-        <View style={styles.statGrid}>
-          <View style={styles.statCard}>
-            <View style={styles.statTop}>
-              <IconBadge Icon={Wallet} size="sm" tone="green" />
-              <Text style={styles.statLabel}>Dự trù</Text>
-            </View>
-            <Text numberOfLines={1} style={styles.statValue}>
-              {budgetTotal == null ? "Chưa rõ" : `${Math.round(budgetTotal / 1000).toLocaleString("vi-VN")}k đ`}
-            </Text>
-          </View>
-          <View style={styles.statCard}>
-            <View style={styles.statTop}>
-              <IconBadge Icon={Gauge} size="sm" tone="lime" />
-              <Text style={styles.statLabel}>Nhịp đi</Text>
-            </View>
-            <Text numberOfLines={1} style={styles.statValue}>
-              {effectivePace ? paceLabels[effectivePace] : "Chưa rõ"}
-            </Text>
-          </View>
-          <View style={styles.statCard}>
-            <View style={styles.statTop}>
-              <IconBadge Icon={BedDouble} size="sm" tone="clay" />
-              <Text style={styles.statLabel}>Nơi ở</Text>
-            </View>
-            <Text numberOfLines={1} style={styles.statValue}>
-              {profile?.lodging?.mode === "selected"
-                ? "Đã chọn nơi ở"
-                : profile?.lodging?.mode === "auto"
-                  ? "Theo gợi ý"
-                  : profile?.lodging?.mode === "none"
-                    ? "Không cần đặt"
-                    : "Chưa rõ"}
-            </Text>
-          </View>
-          <View style={styles.statCard}>
-            <View style={styles.statTop}>
-              <IconBadge Icon={Heart} size="sm" tone="sky" />
-              <Text style={styles.statLabel}>Quan tâm</Text>
-            </View>
-            <Text numberOfLines={1} style={styles.statValue}>
-              {profile?.interests?.length ? `${profile.interests.length} chủ đề` : "Chưa chọn"}
-            </Text>
-          </View>
+        <View style={ready ? styles.readyNotice : styles.pendingNotice}>
+          <MaterialIcons
+            color={ready ? tokens.color.verifiedGreen : tokens.color.cautionAmber}
+            name={ready ? "check-circle" : "help"}
+            size={20}
+          />
+          <Text style={[styles.noticeText, !ready && styles.pendingNoticeText]}>{notice}</Text>
         </View>
 
         <View style={styles.rows}>
@@ -355,11 +322,6 @@ export function TripProfileSummaryScreen({ navigation }: Props) {
           <TripPlanningMemoryPanel {...memoryPanel} mode="applied" tripPaceLabel={effectivePace ? paceLabels[effectivePace] : undefined} />
         ) : null}
 
-        <View style={ready ? styles.readyNotice : styles.pendingNotice}>
-          {ready ? <CheckCircle2 color={tokens.color.greenDark} size={20} /> : <CircleAlert color={tokens.color.clayDark} size={20} />}
-          <Text style={[styles.noticeText, !ready && styles.pendingNoticeText]}>{notice}</Text>
-        </View>
-
         <View style={styles.action}>
           {draft.itinerary ? (
             <AppButton icon={CalendarDays} label="Xem lịch trình" onPress={() => navigation.navigate("ItineraryResult")} variant="soft" />
@@ -369,10 +331,10 @@ export function TripProfileSummaryScreen({ navigation }: Props) {
           ) : null}
           <AppButton
             disabled={cannotPlan}
-            icon={Sparkles}
+            icon={AutoAwesomeIcon}
             label={planning ? "Đang tạo lịch trình…" : "Tạo lịch trình với AI"}
             onPress={startPlanning}
-            variant="lime"
+            variant="primary"
           />
           {trip?.status === "clarifying" ? (
             <AppButton icon={MessageCircleQuestion} label="Trả lời câu hỏi của AI" onPress={() => navigation.navigate("TripSuggestions")} variant="soft" />
@@ -387,7 +349,9 @@ export function TripProfileSummaryScreen({ navigation }: Props) {
 function ProfileRow({ Icon, label, value }: { Icon: LucideIcon; label: string; value: string }) {
   return (
     <View style={styles.row}>
-      <Icon color={tokens.color.green} size={18} />
+      <View style={styles.rowIconTile}>
+        <Icon color={tokens.color.roamBlue} size={18} />
+      </View>
       <View style={styles.rowCopy}>
         <Text style={styles.rowLabel}>{label}</Text>
         <Text style={[styles.rowValue, value === UNVERIFIED && styles.rowUnverified]}>{value}</Text>

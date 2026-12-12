@@ -1,4 +1,5 @@
-import { MessageCircleQuestion, Sparkles } from "lucide-react-native";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
+import { MessageCircleQuestion } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
@@ -19,11 +20,14 @@ import { TripSuggestionCard } from "../../../components/trip/TripSuggestionCard"
 import { navigateFooterTab } from "../../../navigation/footerNavigation";
 import type { RootStackParamList } from "../../../navigation/types";
 import { tokens } from "../../../theme/tokens";
+import { materialIcon } from "../../../theme/icons";
 import { useAuth } from "../../auth/AuthContext";
 import { useMemorySuggestion } from "../../profile/components/MemorySuggestionDialog";
 import { useTripDraft } from "../TripDraftContext";
 import { useTripSuggestions } from "../useTripSuggestions";
 import { styles } from "./TripSuggestionsScreen.styles";
+
+const ArrowForwardIcon = materialIcon("arrow-forward");
 
 type Props = NativeStackScreenProps<RootStackParamList, "TripSuggestions">;
 
@@ -142,20 +146,14 @@ export function TripSuggestionsScreen({ navigation }: Props) {
       {memorySuggestion.dialog}
       <ScreenHeader
         onBack={() => navigation.goBack()}
-        right={<MonoLabel color={tokens.color.ink}>3 / 4</MonoLabel>}
-        subtitle="AI hỏi thêm để lịch trình sát ý bạn"
+        right={<MonoLabel color={tokens.color.slateMuted}>3 / 5</MonoLabel>}
         title="Làm rõ chuyến đi"
       />
       <View style={styles.content}>
-        <StepProgressBar currentStep={3} totalSteps={4} />
-        <View style={styles.aiHeader}>
-          <View importantForAccessibility="no" style={styles.aiBadge}>
-            <Sparkles color={tokens.color.ink} size={16} strokeWidth={2.1} />
-          </View>
-          <View style={styles.aiCopy}>
-            <Text style={styles.aiName}>TourGuide AI</Text>
-            <Text style={styles.aiHint}>AI hỏi thêm để lịch trình sát ý bạn</Text>
-          </View>
+        <StepProgressBar currentStep={3} totalSteps={5} />
+        <View>
+          <Text accessibilityRole="header" style={styles.blueTitle}>AI hỏi thêm vài điều</Text>
+          <Text style={styles.leadSub}>Trả lời để lịch trình sát ý bạn hơn. Tối đa 3 câu.</Text>
         </View>
         <TripRequestState />
         {!trip ? (
@@ -176,7 +174,7 @@ export function TripSuggestionsScreen({ navigation }: Props) {
                 : "Chọn gợi ý nhanh hoặc nhập câu trả lời để AI hoàn thiện lịch trình."}
             </Text>
             <View style={styles.options}>
-              {questions.map((question: ClarificationQuestion) => {
+              {questions.map((question: ClarificationQuestion, qIndex: number) => {
                 const value = draft.clarificationAnswers[question.question_id] ?? "";
                 const suggestedOptions = question.suggested_options ?? [];
                 const allowCustom = question.allow_custom_input ?? true;
@@ -189,8 +187,18 @@ export function TripSuggestionsScreen({ navigation }: Props) {
                     : undefined;
                 return (
                   <View key={question.question_id} style={styles.message}>
+                    <View style={styles.aiBubble}>
+                      <View importantForAccessibility="no" style={styles.aiBadge}>
+                        <MaterialIcons color={tokens.color.white} name="smart-toy" size={20} />
+                      </View>
+                      <View style={styles.aiBubbleCopy}>
+                        <Text style={styles.questionOverline}>
+                          {`Câu ${qIndex + 1}/${questions.length} · ${question.required ? "bắt buộc" : "tùy chọn"}`}
+                        </Text>
+                        <Text style={styles.messageTitle}>{question.prompt}</Text>
+                      </View>
+                    </View>
                     {question.required ? <Badge label="Câu trả lời bắt buộc" tone="red" /> : null}
-                    <Text style={styles.messageTitle}>{question.prompt}</Text>
                     {suggestedOptions.length > 0 ? (
                       <View style={styles.chipsRow}>
                         {suggestedOptions.map((option) => (
@@ -338,6 +346,7 @@ export function TripSuggestionsScreen({ navigation }: Props) {
                 ) : null}
                 <AppButton
                   disabled={!hasChanges || Boolean(invalidQuestion) || conflict || dirty}
+                  icon={ArrowForwardIcon}
                   label={selected.length ? "Lưu lựa chọn và mong muốn" : "Gửi câu trả lời"}
                   loading={submitting}
                   onPress={() => {

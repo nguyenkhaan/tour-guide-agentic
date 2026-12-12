@@ -24,10 +24,47 @@ export const styles = StyleSheet.create({
   heroCard: {
     backgroundColor: tokens.color.roamBlue,
     borderRadius: tokens.radius.sheet,
-    gap: 14,
-    padding: 16,
-    ...tokens.shadow.cta,
+    height: 150,
+    justifyContent: "flex-end",
+    overflow: "hidden",
+    padding: 18,
+    position: "relative",
+    ...tokens.shadow.hero,
     ...heroGradient
+  },
+  heroScrim: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: "rgba(15, 23, 42, 0.36)"
+  },
+  heroHeadline: {
+    color: tokens.color.white,
+    fontFamily: tokens.font.extrabold,
+    fontSize: tokens.type.headline,
+    letterSpacing: -0.4,
+    lineHeight: 30
+  },
+  heroDates: {
+    color: "rgba(255, 255, 255, 0.92)",
+    fontFamily: tokens.font.medium,
+    fontSize: 13,
+    marginTop: 2
+  },
+  rowIconTile: {
+    alignItems: "center",
+    backgroundColor: tokens.color.roamBlueWash,
+    borderRadius: 12,
+    height: 36,
+    justifyContent: "center",
+    width: 36
+  },
+  headerEditBtn: {
+    alignItems: "center",
+    backgroundColor: tokens.color.card,
+    borderRadius: 22,
+    height: 44,
+    justifyContent: "center",
+    width: 44,
+    ...tokens.shadow.card
   },
   heroCopy: { flex: 1, minWidth: 0 },
   heroLabelCard: {

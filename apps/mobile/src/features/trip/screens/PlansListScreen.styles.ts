@@ -5,16 +5,30 @@ import { tokens } from "../../../theme/tokens";
 // Matches PLAN-01 and PLAN-02 in docs/design/ui-redesign/03-plan.html.
 export const styles = StyleSheet.create({
   content: { paddingBottom: 6 },
-  listContent: { gap: 16, paddingBottom: 28, paddingHorizontal: tokens.spacing.lg, paddingTop: 10 },
-  header: { alignItems: "center", flexDirection: "row", justifyContent: "space-between", marginBottom: 16, marginTop: 8 },
+  listContent: { paddingBottom: 100, paddingHorizontal: tokens.spacing.lg, paddingTop: 10 },
+  header: { alignItems: "flex-start", flexDirection: "row", justifyContent: "space-between", marginBottom: 14, marginTop: 8 },
+  headerTextCol: { flex: 1, gap: 2 },
   navTitle: { color: tokens.color.ink, fontFamily: tokens.font.extrabold, fontSize: tokens.type.display, letterSpacing: -0.75, lineHeight: 38 },
-  headerCreateButton: {
+  headerSub: { color: tokens.color.slateMuted, fontFamily: tokens.font.medium, fontSize: 13.5 },
+  sortButton: {
+    alignItems: "center",
+    backgroundColor: tokens.color.card,
+    borderRadius: 22,
+    height: 44,
+    justifyContent: "center",
+    width: 44,
+    ...tokens.shadow.card
+  },
+  fab: {
     alignItems: "center",
     backgroundColor: tokens.color.roamBlue,
-    borderRadius: tokens.radius.pill,
-    height: 48,
+    borderRadius: 28,
+    bottom: 16,
+    height: 56,
     justifyContent: "center",
-    width: 48,
+    position: "absolute",
+    right: 20,
+    width: 56,
     ...tokens.shadow.cta
   },
   filterScroll: { marginBottom: 4, marginHorizontal: -tokens.spacing.lg },
@@ -98,22 +112,39 @@ export const styles = StyleSheet.create({
     backgroundColor: tokens.color.card,
     borderTopLeftRadius: tokens.radius.sheet,
     borderTopRightRadius: tokens.radius.sheet,
-    gap: tokens.spacing.md,
+    gap: tokens.spacing.sm,
     padding: tokens.spacing.lg,
     paddingBottom: 32,
+    paddingTop: 12,
     width: "100%",
     ...tokens.shadow.nav
   },
-  deleteModalTitle: { color: tokens.color.ink, fontFamily: tokens.font.bold, fontSize: tokens.type.title },
-  deleteModalMessage: { color: tokens.color.slate, fontFamily: tokens.font.regular, fontSize: tokens.type.supporting, lineHeight: 21 },
-  deleteModalActions: { flexDirection: "row", gap: tokens.spacing.sm },
+  sheetGrabber: {
+    alignSelf: "center",
+    backgroundColor: tokens.color.mistTrack,
+    borderRadius: 2,
+    height: 4,
+    marginBottom: 10,
+    width: 40
+  },
+  sheetIconTile: {
+    alignItems: "center",
+    backgroundColor: tokens.color.alertWash,
+    borderRadius: tokens.radius.lg,
+    height: 52,
+    justifyContent: "center",
+    marginBottom: 4,
+    width: 52
+  },
+  deleteModalTitle: { color: tokens.color.ink, fontFamily: tokens.font.extrabold, fontSize: tokens.type.title },
+  deleteModalMessage: { color: tokens.color.slate, fontFamily: tokens.font.regular, fontSize: tokens.type.supporting, lineHeight: 21, marginBottom: 8 },
+  deleteModalActions: { gap: 10 },
   deleteCancelBtn: {
     alignItems: "center",
     backgroundColor: tokens.color.card,
     borderColor: tokens.color.mistTrack,
-    borderRadius: tokens.radius.md,
-    borderWidth: 1,
-    flex: 1,
+    borderRadius: tokens.radius.pill,
+    borderWidth: 1.5,
     justifyContent: "center",
     minHeight: 52,
     paddingHorizontal: tokens.spacing.sm
@@ -122,8 +153,7 @@ export const styles = StyleSheet.create({
   deleteConfirmBtn: {
     alignItems: "center",
     backgroundColor: tokens.color.alertRed,
-    borderRadius: tokens.radius.md,
-    flex: 1,
+    borderRadius: tokens.radius.pill,
     justifyContent: "center",
     minHeight: 52,
     paddingHorizontal: tokens.spacing.sm

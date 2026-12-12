@@ -4,6 +4,37 @@ import { tokens } from "../../../theme/tokens";
 
 export const styles = StyleSheet.create({
   action: { gap: 10, marginTop: "auto", paddingTop: tokens.spacing.md },
+  blueTitle: {
+    color: tokens.color.roamBlue,
+    fontFamily: tokens.font.extrabold,
+    fontSize: tokens.type.display,
+    letterSpacing: -0.75,
+    lineHeight: 38
+  },
+  leadSub: {
+    color: tokens.color.slate,
+    fontFamily: tokens.font.regular,
+    fontSize: 14.5,
+    lineHeight: 21,
+    marginTop: 4
+  },
+  aiBubble: {
+    alignItems: "flex-start",
+    flexDirection: "row",
+    gap: 10
+  },
+  aiBubbleCopy: {
+    flex: 1,
+    gap: 4,
+    minWidth: 0
+  },
+  questionOverline: {
+    color: tokens.color.slateMuted,
+    fontFamily: tokens.font.bold,
+    fontSize: tokens.type.overline,
+    letterSpacing: 0.8,
+    textTransform: "uppercase"
+  },
   aiBadge: {
     alignItems: "center",
     backgroundColor: tokens.color.roamBlue,
