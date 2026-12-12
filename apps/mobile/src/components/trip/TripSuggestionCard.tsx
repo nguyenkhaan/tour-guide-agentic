@@ -1,6 +1,6 @@
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useState } from "react";
 import { Linking, Pressable, Text, View } from "react-native";
-import { Check, ExternalLink, Plus } from "lucide-react-native";
 
 import type { TripSuggestionsResponse } from "../../api/client/tourGuideApi";
 import { tokens } from "../../theme/tokens";
@@ -28,14 +28,10 @@ export function TripSuggestionCard({ suggestion, selected, disabled, onPress }: 
       >
         <View style={styles.text}>
           <Text style={styles.title}>{suggestion.name}</Text>
-          <Text style={styles.reason}>{suggestion.reason}</Text>
+          <Text style={[styles.reason, selected && styles.reasonSelected]}>{suggestion.reason}</Text>
         </View>
-        <View importantForAccessibility="no" style={[styles.checkCircle, selected && styles.checkCircleOn]}>
-          {selected ? (
-            <Check color={tokens.color.ink} size={16} strokeWidth={2.5} />
-          ) : (
-            <Plus color={tokens.color.ink} size={16} strokeWidth={2.1} />
-          )}
+        <View importantForAccessibility="no" style={[styles.checkBox, selected && styles.checkBoxOn]}>
+          {selected ? <MaterialIcons color={tokens.color.white} name="check" size={16} /> : null}
         </View>
       </Pressable>
 
@@ -49,7 +45,7 @@ export function TripSuggestionCard({ suggestion, selected, disabled, onPress }: 
           }}
           style={styles.sourceRow}
         >
-          <ExternalLink color={tokens.color.green} size={13} strokeWidth={2} />
+          <MaterialIcons color={tokens.color.roamBlue} name="open-in-new" size={14} />
           <Text style={styles.source}>Xem nguồn thông tin</Text>
         </Pressable>
       ) : (

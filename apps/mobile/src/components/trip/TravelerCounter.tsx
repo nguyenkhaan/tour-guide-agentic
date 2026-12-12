@@ -1,20 +1,30 @@
-import { Minus, Plus } from "lucide-react-native";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import type { ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 
 import { tokens } from "../../theme/tokens";
 import { styles } from "./TravelerCounter.styles";
 
-type TravelerCounterProps = { label: string; value: number; onChange: (value: number) => void; min?: number; max: number };
+type TravelerCounterProps = {
+  label: string;
+  subtitle?: string;
+  value: number;
+  onChange: (value: number) => void;
+  min?: number;
+  max: number;
+};
 
-export function TravelerCounter({ label, value, onChange, min = 0, max }: TravelerCounterProps) {
+export function TravelerCounter({ label, subtitle, value, onChange, min = 0, max }: TravelerCounterProps) {
   return (
     <View style={styles.container}>
-      <Text style={styles.label}>{label}</Text>
+      <View style={styles.labelCol}>
+        <Text style={styles.label}>{label}</Text>
+        {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+      </View>
       <View style={styles.controls}>
         <CounterButton
           disabled={value <= min}
-          icon={<Minus color={tokens.color.ink} size={17} strokeWidth={2.2} />}
+          icon={<MaterialIcons color={tokens.color.inkSoft} name="remove" size={18} />}
           label={`Giảm ${label}`}
           onPress={() => onChange(value - 1)}
         />
@@ -24,7 +34,7 @@ export function TravelerCounter({ label, value, onChange, min = 0, max }: Travel
         <CounterButton
           disabled={value >= max}
           filled
-          icon={<Plus color={tokens.color.white} size={17} strokeWidth={2.2} />}
+          icon={<MaterialIcons color={tokens.color.white} name="add" size={18} />}
           label={`Tăng ${label}`}
           onPress={() => onChange(value + 1)}
         />

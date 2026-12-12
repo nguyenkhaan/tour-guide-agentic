@@ -203,6 +203,70 @@ export const styles = StyleSheet.create({
     height: 11,
     width: 11
   },
+  interestChip: {
+    alignItems: "center",
+    backgroundColor: tokens.color.card,
+    borderColor: tokens.color.mistTrack,
+    borderRadius: tokens.radius.pill,
+    borderWidth: 1,
+    flexDirection: "row",
+    gap: 6,
+    minHeight: 38,
+    paddingHorizontal: 14,
+    paddingVertical: 7
+  },
+  interestChipOn: {
+    backgroundColor: tokens.color.lagoonWash,
+    borderColor: tokens.color.lagoon
+  },
+  interestChipDashed: {
+    borderStyle: "dashed"
+  },
+  interestChipText: {
+    color: tokens.color.inkSoft,
+    fontFamily: tokens.font.semibold,
+    fontSize: 13
+  },
+  interestChipTextOn: {
+    color: tokens.color.lagoonInk,
+    fontFamily: tokens.font.bold
+  },
+  fieldLabel: {
+    color: tokens.color.inkSoft,
+    fontFamily: tokens.font.semibold,
+    fontSize: 13.5,
+    marginBottom: 4
+  },
+  budgetInputRow: {
+    alignItems: "center",
+    backgroundColor: tokens.color.skyGround,
+    borderColor: tokens.color.mistTrack,
+    borderRadius: tokens.radius.lg,
+    borderWidth: 1,
+    flexDirection: "row",
+    minHeight: 52,
+    paddingHorizontal: 16
+  },
+  budgetInput: {
+    color: tokens.color.ink,
+    flex: 1,
+    fontFamily: tokens.font.semibold,
+    fontSize: 15,
+    paddingVertical: 10
+  },
+  budgetUnit: {
+    color: tokens.color.slateMuted,
+    fontFamily: tokens.font.bold,
+    fontSize: 12.5,
+    marginLeft: 8
+  },
+  budgetHint: {
+    color: tokens.color.slateMuted,
+    fontFamily: tokens.font.regular,
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: 4
+  },
   segBar: {
     backgroundColor: "rgba(226,232,240,0.6)",
     borderRadius: tokens.radius.md,

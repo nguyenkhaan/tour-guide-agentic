@@ -9,7 +9,6 @@ import type { ClarificationQuestion } from "../../../api/client/tourGuideApi";
 import { AppButton } from "../../../components/AppButton";
 import { AppScreen } from "../../../components/AppScreen";
 import { EmptyState, RetryState, ScreenLoader } from "../../../components/AsyncState";
-import { Badge } from "../../../components/Badge";
 import { BottomNavigator } from "../../../components/BottomNavigator";
 import { ChoiceChip, TextField } from "../../../components/FormControls";
 import { MonoLabel } from "../../../components/MonoLabel";
@@ -198,7 +197,6 @@ export function TripSuggestionsScreen({ navigation }: Props) {
                         <Text style={styles.messageTitle}>{question.prompt}</Text>
                       </View>
                     </View>
-                    {question.required ? <Badge label="Câu trả lời bắt buộc" tone="red" /> : null}
                     {suggestedOptions.length > 0 ? (
                       <View style={styles.chipsRow}>
                         {suggestedOptions.map((option) => (
@@ -258,8 +256,16 @@ export function TripSuggestionsScreen({ navigation }: Props) {
               })}
             </View>
             {ready && !dirty ? (
-              <>
-                <Text style={styles.sectionTitle}>Gợi ý địa điểm cho bạn</Text>
+              <View style={styles.message}>
+                <View style={styles.aiBubble}>
+                  <View importantForAccessibility="no" style={styles.aiBadge}>
+                    <MaterialIcons color={tokens.color.white} name="smart-toy" size={20} />
+                  </View>
+                  <View style={styles.aiBubbleCopy}>
+                    <Text style={styles.questionOverline}>Gợi ý địa điểm · tùy chọn</Text>
+                    <Text style={styles.messageTitle}>Bạn muốn ghé những địa điểm nào?</Text>
+                  </View>
+                </View>
                 {loading ? <ScreenLoader label="Đang tìm gợi ý phù hợp…" /> : null}
                 {suggestionsError ? (
                   <RetryState
@@ -310,7 +316,7 @@ export function TripSuggestionsScreen({ navigation }: Props) {
                     ) : null}
                   </>
                 ) : null}
-              </>
+              </View>
             ) : null}
             {!disabledDestination ? (
               <>

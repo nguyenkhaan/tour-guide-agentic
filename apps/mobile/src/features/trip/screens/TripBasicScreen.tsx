@@ -1,22 +1,13 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
+import { Pressable, Text, TextInput, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import {
-  Armchair,
-  Baby,
   Bike,
   Bus,
   CarFront,
   CarTaxiFront,
-  Coffee,
-  Flower2,
   Footprints,
-  Gauge,
-  Landmark,
-  Mountain,
-  UtensilsCrossed,
-  Zap,
   type LucideIcon
 } from "lucide-react-native";
 
@@ -28,10 +19,9 @@ import { RetryState } from "../../../components/AsyncState";
 import { BottomNavigator } from "../../../components/BottomNavigator";
 import { ChoiceChip, TextField } from "../../../components/FormControls";
 import { MonoLabel } from "../../../components/MonoLabel";
-import { PillOption } from "../../../components/PillOption";
 import { StepProgressBar } from "../../../components/StepProgressBar";
 import { materialIcon } from "../../../theme/icons";
-import { CalendarView } from "../../../components/trip/CalendarView";
+import { InlineRangeCalendar } from "../../../components/trip/InlineRangeCalendar";
 import { TravelerCounter } from "../../../components/trip/TravelerCounter";
 import { navigateFooterTab } from "../../../navigation/footerNavigation";
 import type { RootStackParamList } from "../../../navigation/types";
@@ -49,19 +39,23 @@ import { styles } from "./TripBasicScreen.styles";
 
 type Props = NativeStackScreenProps<RootStackParamList, "TripBasic">;
 
-const PACE_OPTIONS: Array<{ value: NonNullable<TripDraft["pace"]>; label: string; Icon: LucideIcon }> = [
-  { value: "relaxed", label: "Thong thả", Icon: Armchair },
-  { value: "moderate", label: "Cân bằng", Icon: Gauge },
-  { value: "packed", label: "Nhanh · Check-in", Icon: Zap }
+const PACE_OPTIONS: Array<{ value: NonNullable<TripDraft["pace"]>; label: string }> = [
+  { value: "relaxed", label: "Thong thả" },
+  { value: "moderate", label: "Cân bằng" },
+  { value: "packed", label: "Nhanh · Check-in" }
 ];
 
-const INTEREST_OPTIONS: Array<{ value: NonNullable<TripDraft["interests"]>[number]; label: string; Icon: LucideIcon }> = [
-  { value: "food", label: "Ẩm thực bản địa", Icon: UtensilsCrossed },
-  { value: "nature", label: "Thiên nhiên & Check-in", Icon: Mountain },
-  { value: "cafe", label: "Cà phê view đẹp", Icon: Coffee },
-  { value: "history", label: "Văn hóa - Lịch sử", Icon: Landmark },
-  { value: "wellness", label: "Nghỉ dưỡng Spa", Icon: Flower2 },
-  { value: "family", label: "Dành cho gia đình", Icon: Baby }
+const INTEREST_OPTIONS: Array<{
+  value: NonNullable<TripDraft["interests"]>[number];
+  label: string;
+  icon: ComponentProps<typeof MaterialIcons>["name"];
+}> = [
+  { value: "food", label: "Ẩm thực bản địa", icon: "restaurant" },
+  { value: "nature", label: "Thiên nhiên & Check-in", icon: "park" },
+  { value: "cafe", label: "Cà phê view đẹp", icon: "local-cafe" },
+  { value: "history", label: "Văn hóa - Lịch sử", icon: "account-balance" },
+  { value: "wellness", label: "Nghỉ dưỡng Spa", icon: "spa" },
+  { value: "family", label: "Dành cho gia đình", icon: "family-restroom" }
 ];
 
 const TRANSPORT_ICONS: Record<string, LucideIcon> = {
@@ -158,9 +152,8 @@ export function TripBasicScreen({ navigation }: Props) {
   const today = startOfToday();
   const startDateError = validateStartDate(draft.startDate, today);
   const dateError = validateDates(draft.startDate, draft.endDate);
-  const startDay = parseDayMonthYear(draft.startDate);
-  const endMinDate = startDay && startDay > today ? startDay : today;
   const agesReady = childAgesComplete(draft.childAges);
+  const [showCustomInterestInput, setShowCustomInterestInput] = useState(false);
 
   const currentDefaults = useMemo(() => extractDefaultsFromDraft(draft), [draft]);
   const isDefaultsDirty = useMemo(
@@ -317,7 +310,7 @@ export function TripBasicScreen({ navigation }: Props) {
           </Text>
         </View>
 
-        {/* Block 1: Dates (PLAN-03) */}
+        {/* Block 1: Dates (PLAN-03 inline range calendar) */}
         <View style={styles.sectionCard}>
           <View style={styles.sectionHeaderRow}>
             <MaterialIcons color={tokens.color.slateMuted} name="calendar-month" size={18} />
@@ -328,30 +321,15 @@ export function TripBasicScreen({ navigation }: Props) {
               </View>
             ) : null}
           </View>
-          <View style={styles.dateInput}>
-            <View style={styles.fieldContent}>
-              <TextField
-                error={startDateError}
-                label="Ngày khởi hành"
-                onChangeText={(startDate) => updateDraft({ startDate })}
-                placeholder="DD/MM/YYYY"
-                value={draft.startDate}
-              />
-            </View>
-            <CalendarView label="ngày khởi hành" minDate={today} onSelect={(startDate) => updateDraft({ startDate })} value={draft.startDate} />
-          </View>
-          <View style={styles.dateInput}>
-            <View style={styles.fieldContent}>
-              <TextField
-                error={dateError}
-                label="Ngày kết thúc"
-                onChangeText={(endDate) => updateDraft({ endDate })}
-                placeholder="DD/MM/YYYY"
-                value={draft.endDate}
-              />
-            </View>
-            <CalendarView label="ngày kết thúc" minDate={endMinDate} onSelect={(endDate) => updateDraft({ endDate })} value={draft.endDate} />
-          </View>
+          <InlineRangeCalendar
+            endDate={draft.endDate}
+            endDateError={dateError}
+            minDate={today}
+            onChangeEndDate={(endDate) => updateDraft({ endDate })}
+            onChangeStartDate={(startDate) => updateDraft({ startDate })}
+            startDate={draft.startDate}
+            startDateError={startDateError}
+          />
         </View>
 
         {/* Block 2: Travelers (PLAN-03) */}
@@ -366,13 +344,14 @@ export function TripBasicScreen({ navigation }: Props) {
               max={6 - draft.children}
               min={1}
               onChange={(adults) => updateDraft({ adults })}
+              subtitle="Từ 12 tuổi"
               value={draft.adults}
             />
-            <View style={styles.divider} />
             <TravelerCounter
               label="Trẻ em"
               max={6 - draft.adults}
               onChange={(children) => updateDraft({ children })}
+              subtitle="Dưới 12 tuổi"
               value={draft.children}
             />
             {draft.childAges.map((age, index) => (
@@ -421,18 +400,39 @@ export function TripBasicScreen({ navigation }: Props) {
           </View>
 
           <Text style={styles.subSectionLabel}>Chủ đề yêu thích</Text>
-          <View style={styles.pillStack}>
-            {INTEREST_OPTIONS.map((option) => (
-              <PillOption
-                key={option.value}
-                label={option.label}
-                onPress={() => {
-                  setSaveDefaultsSuccess(false);
-                  toggleInterest(option.value);
-                }}
-                selected={draft.interests.includes(option.value)}
-              />
-            ))}
+          <View style={styles.chips}>
+            {INTEREST_OPTIONS.map((option) => {
+              const selected = draft.interests.includes(option.value);
+              return (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  key={option.value}
+                  onPress={() => {
+                    setSaveDefaultsSuccess(false);
+                    toggleInterest(option.value);
+                  }}
+                  style={[styles.interestChip, selected && styles.interestChipOn]}
+                >
+                  <MaterialIcons
+                    color={selected ? tokens.color.lagoonInk : tokens.color.slateMuted}
+                    name={option.icon}
+                    size={16}
+                  />
+                  <Text style={[styles.interestChipText, selected && styles.interestChipTextOn]}>
+                    {option.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setShowCustomInterestInput((v) => !v)}
+              style={[styles.interestChip, styles.interestChipDashed]}
+            >
+              <MaterialIcons color={tokens.color.slateMuted} name="add" size={16} />
+              <Text style={styles.interestChipText}>Thêm chủ đề riêng</Text>
+            </Pressable>
           </View>
 
           {draft.customInterests.length > 0 ? (
@@ -453,24 +453,26 @@ export function TripBasicScreen({ navigation }: Props) {
             </View>
           ) : null}
 
-          <View style={styles.addInterestRow}>
-            <View style={styles.addInterestField}>
-              <TextField
-                label="Thêm chủ đề riêng"
-                onChangeText={setNewInterest}
-                placeholder="Ví dụ: chụp ảnh film"
-                value={newInterest}
+          {showCustomInterestInput ? (
+            <View style={styles.addInterestRow}>
+              <View style={styles.addInterestField}>
+                <TextField
+                  label="Thêm chủ đề riêng"
+                  onChangeText={setNewInterest}
+                  placeholder="Ví dụ: chụp ảnh film"
+                  value={newInterest}
+                />
+              </View>
+              <AppButton
+                fullWidth={false}
+                label="Thêm"
+                onPress={addInterest}
+                size="sm"
+                style={styles.addInterestBtn}
+                variant="soft"
               />
             </View>
-            <AppButton
-              fullWidth={false}
-              label="Thêm"
-              onPress={addInterest}
-              size="sm"
-              style={styles.addInterestBtn}
-              variant="soft"
-            />
-          </View>
+          ) : null}
         </View>
 
         {/* Block 4: Budget & Transport (PLAN-03) */}
@@ -479,16 +481,26 @@ export function TripBasicScreen({ navigation }: Props) {
             <MaterialIcons color={tokens.color.slateMuted} name="payments" size={18} />
             <Text style={styles.sectionTitle}>Ngân sách & di chuyển</Text>
           </View>
-          <TextField
-            hint="Ví dụ: 5.000.000 VNĐ hoặc mô tả mức chi tiêu mong muốn."
-            label="Ngân sách dự kiến"
-            onChangeText={(budgetDescription) => {
-              setSaveDefaultsSuccess(false);
-              updateDraft({ budgetDescription });
-            }}
-            placeholder="Nhập ngân sách (VND)…"
-            value={draft.budgetDescription}
-          />
+          <View>
+            <Text style={styles.fieldLabel}>Ngân sách dự kiến</Text>
+            <View style={styles.budgetInputRow}>
+              <TextInput
+                accessibilityLabel="Ngân sách dự kiến"
+                onChangeText={(budgetDescription) => {
+                  setSaveDefaultsSuccess(false);
+                  updateDraft({ budgetDescription });
+                }}
+                placeholder="6.000.000"
+                placeholderTextColor={tokens.color.slateFaint}
+                style={styles.budgetInput}
+                value={draft.budgetDescription}
+              />
+              <Text style={styles.budgetUnit}>VND</Text>
+            </View>
+            <Text style={styles.budgetHint}>
+              Ví dụ: 5.000.000 VNĐ hoặc mô tả mức chi tiêu mong muốn.
+            </Text>
+          </View>
           <View style={styles.subSectionRow}>
             <CarFront color={tokens.color.muted} size={16} />
             <Text style={styles.subSectionLabel}>Phương tiện di chuyển chính</Text>
