@@ -3,6 +3,7 @@ import { AccessibilityInfo, Animated, View, type DimensionValue, type StyleProp,
 
 import { useUiLanguage } from "../config/uiLanguage";
 import { styles } from "./Skeleton.styles";
+import { USE_NATIVE_DRIVER } from "../theme/motion";
 
 type SkeletonGroupProps = {
   /** Screen-reader text for the whole placeholder (e.g. "Đang tải hội thoại…"). */
@@ -25,8 +26,8 @@ export function SkeletonGroup({ label, children, style, testID }: SkeletonGroupP
     void AccessibilityInfo.isReduceMotionEnabled().catch(() => false).then((reduced) => {
       if (cancelled || reduced) return;
       loop = Animated.loop(Animated.sequence([
-        Animated.timing(opacity, { duration: 700, toValue: 0.45, useNativeDriver: true }),
-        Animated.timing(opacity, { duration: 700, toValue: 1, useNativeDriver: true })
+        Animated.timing(opacity, { duration: 700, toValue: 0.45, useNativeDriver: USE_NATIVE_DRIVER }),
+        Animated.timing(opacity, { duration: 700, toValue: 1, useNativeDriver: USE_NATIVE_DRIVER })
       ]));
       loop.start();
     });
