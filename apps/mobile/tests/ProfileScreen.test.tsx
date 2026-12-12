@@ -102,6 +102,22 @@ describe("ProfileScreen", () => {
     expect(api.updateProfile).not.toHaveBeenCalled();
   });
 
+  it("keeps the static profile shell visible while the profile is still loading", async () => {
+    const api = createApi({ getProfile: jest.fn(() => new Promise<UserProfile>(() => undefined)) });
+    renderProfile(api);
+    // Menu rows and sign-out render before the backend answers…
+    expect(await screen.findByText("Sở thích đã ghi nhớ")).toBeTruthy();
+    expect(screen.getByText("Quyền riêng tư")).toBeTruthy();
+    expect(screen.getByText("Đăng xuất")).toBeTruthy();
+    expect(screen.queryByText("Đang tải hồ sơ…")).toBeNull();
+    // …while data-bound parts wait: budget caption, stats skeleton, disabled edit and language.
+    expect(screen.getByText("Đang tải…")).toBeTruthy();
+    expect(screen.getAllByLabelText("Đang tải").length).toBe(3);
+    expect(screen.getByRole("button", { name: "Sửa thông tin cá nhân" })).toBeDisabled();
+    fireEvent.press(screen.getByTestId("profile-language-en"));
+    expect(api.updateProfile).not.toHaveBeenCalled();
+  });
+
   it("omits a group without values when saving", async () => {
     const api = createApi();
     renderProfile(api);
