@@ -38,6 +38,13 @@ export function useMemorySuggestion() {
       : result.status === "unavailable"
         ? "Chưa thể đưa ra đề xuất lưu sở thích lúc này."
         : remaining.length ? undefined : expiredMessage;
+    // Nothing to choose: inside a conversation the notice becomes an inline assistant note instead of
+    // a blocking "Đề xuất sở thích" modal that only says "Tiếp tục".
+    if (!remaining.length && onDecision) {
+      if (notice) onDecision(`memory-notice-${Date.now().toString(36)}`, notice);
+      after?.();
+      return;
+    }
     setPrompt({ remaining, notice, after, onDecision });
   }, []);
   const current = prompt?.remaining[0];

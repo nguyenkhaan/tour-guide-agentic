@@ -569,3 +569,12 @@ it("keeps the sent question visible until the persisted answer replaces it (no s
   expect(await screen.findByText(answer.answer!)).toBeTruthy();
   expect(screen.getAllByText("Ga Đà Lạt hoàn thành năm nào?")).toHaveLength(1);
 });
+
+it("shows a withheld private message as a locked note, not the raw server placeholder", async () => {
+  const api = apiFixture();
+  const placeholder = "[Thông tin riêng tư chỉ được giữ tạm để bạn chọn cách sử dụng.]";
+  api.listSessionMessages.mockResolvedValue({ items: [{ ...message, message_id: "private-1", role: "user", content: placeholder, citations_json: [], created_at: "2026-11-21T23:00:00Z" }, message], has_more: false, next_cursor: null });
+  show(api, { agentSessionId: session.agent_session_id });
+  expect(await screen.findByText("Đã ẩn thông tin sức khỏe/cá nhân khỏi lịch sử trò chuyện")).toBeTruthy();
+  expect(screen.queryByText(placeholder)).toBeNull();
+});

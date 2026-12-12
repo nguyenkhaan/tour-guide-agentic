@@ -12,6 +12,9 @@ export const styles = StyleSheet.create({
   aiHead: { alignItems: "center", flexDirection: "row", gap: 8 },
   avatar: { alignItems: "center", backgroundColor: tokens.color.roamBlue, borderRadius: 8, height: 24, justifyContent: "center", width: 24 },
   aiHeadText: { color: tokens.color.slateMuted, fontFamily: tokens.font.semibold, fontSize: 12 },
+  // User turn whose text was withheld (UC-07): muted pill instead of the raw placeholder
+  privateBubble: { alignItems: "center", backgroundColor: tokens.color.mist, flexDirection: "row", gap: 6 },
+  privateText: { color: tokens.color.slate, flexShrink: 1, fontFamily: tokens.font.medium, fontSize: 13.5, lineHeight: 20 },
   proposalActions: { flexDirection: "row", alignItems: "center", gap: 8, borderTopWidth: 1, borderTopColor: tokens.color.mist, marginTop: 6, paddingTop: 8 },
   headerActions: { flexDirection: "row", gap: 6 },
   headerHit: { alignItems: "center", height: tokens.size.touchTarget, justifyContent: "center", width: tokens.size.touchTarget },

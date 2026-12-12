@@ -7,6 +7,8 @@ export const styles = StyleSheet.create({
   user: { backgroundColor: tokens.color.roamBlue, borderRadius: 22, borderBottomRightRadius: 8, paddingHorizontal: 15, paddingVertical: 12, ...tokens.shadow.cta },
   userText: { color: tokens.color.white, fontFamily: tokens.font.regular, fontSize: 14, lineHeight: 21.7 },
   pending: { opacity: 0.6 },
+  privateBubble: { alignItems: "center", backgroundColor: tokens.color.mist, flexDirection: "row", gap: 6, shadowOpacity: 0, elevation: 0 },
+  privateText: { color: tokens.color.slate, flexShrink: 1, fontFamily: tokens.font.medium, fontSize: 13.5, lineHeight: 20 },
   // `.ai-head` + `.msg.ai` (05-on-trip.html CMP-01)
   assistantWrap: { alignSelf: "flex-start", gap: 6, maxWidth: "86%" },
   aiHead: { alignItems: "center", flexDirection: "row", gap: 8 },

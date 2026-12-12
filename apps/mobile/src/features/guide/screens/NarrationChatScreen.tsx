@@ -23,6 +23,7 @@ import { tokens } from "../../../theme/tokens";
 import { useAuth } from "../../auth/AuthContext";
 import { useMemoryDecisionMessages } from "../../profile/components/useMemoryDecisionMessages";
 import { useMemorySuggestion } from "../../profile/components/MemorySuggestionDialog";
+import { isPrivateInputPlaceholder, PRIVATE_INPUT_LABEL } from "../../profile/privateInput";
 import { TypingBubble } from "../../conversation/components/ChatParts";
 import { styles as bubbles } from "../../conversation/components/ChatParts.styles";
 import { PlanBoardCard } from "../../trip/components/PlanBoardCard";
@@ -573,7 +574,9 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
     </View>
   );
   const renderMessage = (message: Message) => message.role === "user"
-    ? <View key={message.message_id} style={[bubbles.bubble, bubbles.userBubble]}><Text selectable style={bubbles.userText}>{message.content}</Text></View>
+    ? isPrivateInputPlaceholder(message.content)
+      ? <View key={message.message_id} accessibilityLabel={PRIVATE_INPUT_LABEL} style={[bubbles.bubble, bubbles.userBubble, styles.privateBubble]}><MaterialIcons color={tokens.color.slate} name="lock" size={16} /><Text style={styles.privateText}>{PRIVATE_INPUT_LABEL}</Text></View>
+      : <View key={message.message_id} style={[bubbles.bubble, bubbles.userBubble]}><Text selectable style={bubbles.userText}>{message.content}</Text></View>
     : renderAssistantTurn(message.content, narrationCitations(message.citations_json), message, message.message_id);
   const contextPhoto = selected[0]?.primary_image ?? null;
   const clarification = lastTurn?.result.status === "needs_clarification" ? lastTurn.result : null;
