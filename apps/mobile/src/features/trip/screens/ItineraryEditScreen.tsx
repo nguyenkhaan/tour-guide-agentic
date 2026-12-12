@@ -1,3 +1,4 @@
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { groupByRule } from "../models/violationCopy";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Image, Pressable, Text, TextInput, View } from "react-native";
@@ -361,12 +362,39 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
     );
   }, [endTime, mode, note, poiId, slot, startTime]);
 
+  const parseTimeToMinutes = (value: string): number | null => {
+    const trimmed = trimTime(value);
+    const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(trimmed);
+    if (!match) return null;
+    return Number(match[1]) * 60 + Number(match[2]);
+  };
+
+  const startMinutes = parseTimeToMinutes(startTime);
+  const endMinutes = parseTimeToMinutes(endTime);
+  const startTimeInvalid = trimTime(startTime).length > 0 && startMinutes === null;
+  const endTimeInvalid = trimTime(endTime).length > 0 && endMinutes === null;
+  const timeRangeInvalid = startMinutes !== null && endMinutes !== null && endMinutes <= startMinutes;
+  const timeValidationError = startTimeInvalid
+    ? "Giờ bắt đầu phải có dạng HH:MM (00:00 – 23:59)."
+    : endTimeInvalid
+      ? "Giờ kết thúc phải có dạng HH:MM (00:00 – 23:59)."
+      : timeRangeInvalid
+        ? "Giờ kết thúc phải sau giờ bắt đầu."
+        : null;
+
   const submitPatch = useCallback(async () => {
     if (!itinerary || isCompleted || !tripApi.patchItinerary) return;
     const start = trimTime(startTime);
     const end = trimTime(endTime);
-    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(start) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(end)) {
+    const parsedStart = parseTimeToMinutes(start);
+    const parsedEnd = parseTimeToMinutes(end);
+    if (parsedStart === null || parsedEnd === null) {
       setMessage("Giờ bắt đầu và kết thúc phải có dạng HH:MM.");
+      setStatus("error");
+      return;
+    }
+    if (parsedEnd <= parsedStart) {
+      setMessage("Giờ kết thúc phải sau giờ bắt đầu.");
       setStatus("error");
       return;
     }
@@ -601,8 +629,11 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
 
             {!isCompleted && (mode === "add_slot" || activeSlotAvailable) ? (
               <>
-                {/* 01 · Địa điểm */}
-                <MonoLabel>01 · Địa điểm</MonoLabel>
+                {/* Địa điểm */}
+                <View style={styles.secHeaderRow}>
+                  <MaterialIcons color={tokens.color.slateMuted} name="location-on" size={16} />
+                  <MonoLabel>Địa điểm</MonoLabel>
+                </View>
                 <Pressable
                   accessibilityRole="button"
                   onPress={() => {
@@ -630,21 +661,32 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
                   <ChevronRight color={tokens.color.faint} size={22} strokeWidth={1.9} />
                 </Pressable>
 
-                {/* 02 · Khung giờ */}
-                <MonoLabel style={styles.sectionGap}>02 · Khung giờ</MonoLabel>
+                {/* Khung giờ */}
+                <View style={[styles.secHeaderRow, styles.sectionGap]}>
+                  <MaterialIcons color={tokens.color.slateMuted} name="schedule" size={16} />
+                  <MonoLabel>Khung giờ</MonoLabel>
+                </View>
                 <View style={styles.timeRow}>
-                  <View style={styles.timeCard}>
+                  <View style={[styles.timeCard, (startTimeInvalid || timeRangeInvalid) && styles.timeCardInvalid]}>
                     <MonoLabel>Bắt đầu</MonoLabel>
                     <TextInput accessibilityLabel="Giờ bắt đầu" keyboardType="numbers-and-punctuation" maxLength={5} onChangeText={setStartTime} placeholder="09:00" placeholderTextColor={tokens.color.faint} style={styles.timeInput} testID="edit-start-time-input" value={startTime} />
                   </View>
-                  <View style={styles.timeCard}>
+                  <View style={[styles.timeCard, (endTimeInvalid || timeRangeInvalid) && styles.timeCardInvalid]}>
                     <MonoLabel>Kết thúc</MonoLabel>
                     <TextInput accessibilityLabel="Giờ kết thúc" keyboardType="numbers-and-punctuation" maxLength={5} onChangeText={setEndTime} placeholder="10:30" placeholderTextColor={tokens.color.faint} style={styles.timeInput} testID="edit-end-time-input" value={endTime} />
                   </View>
                 </View>
+                {timeValidationError ? (
+                  <Text accessibilityRole="alert" style={styles.timeErrorText} testID="edit-time-validation-error">
+                    {timeValidationError}
+                  </Text>
+                ) : null}
 
-                {/* 03 · Ghi chú */}
-                <MonoLabel style={styles.sectionGap}>03 · Ghi chú</MonoLabel>
+                {/* Ghi chú */}
+                <View style={[styles.secHeaderRow, styles.sectionGap]}>
+                  <MaterialIcons color={tokens.color.slateMuted} name="sticky-note-2" size={16} />
+                  <MonoLabel>Ghi chú</MonoLabel>
+                </View>
                 <TextInput accessibilityLabel="Ghi chú" maxLength={300} multiline onChangeText={setNote} placeholder="Ghi chú thêm" placeholderTextColor={tokens.color.faint} style={styles.noteInput} testID="edit-note-input" value={note} />
                 <MonoLabel style={styles.counter}>{`${note.length} / 300`}</MonoLabel>
 
@@ -670,7 +712,7 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
                 <View style={styles.actionRow}>
                   <AppButton fullWidth={false} label="Hủy" onPress={() => navigation.goBack()} style={styles.cancelButton} variant="outline" />
                   <AppButton
-                    disabled={!canSave || !isSlotDirty}
+                    disabled={!canSave || !isSlotDirty || Boolean(timeValidationError)}
                     fullWidth={false}
                     label="Lưu thay đổi"
                     loading={status === "saving"}

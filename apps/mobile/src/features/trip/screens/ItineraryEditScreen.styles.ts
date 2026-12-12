@@ -101,6 +101,15 @@ export const styles = StyleSheet.create({
   disabledNoticeText: { color: tokens.color.inkSoft, fontFamily: tokens.font.medium, fontSize: 13, lineHeight: 19 },
   emptyText: { color: tokens.color.slateMuted, fontFamily: tokens.font.medium, fontSize: 14 },
   errorText: { color: tokens.color.alertRed, fontFamily: tokens.font.semibold, fontSize: 13, lineHeight: 18, marginTop: 14 },
+  secHeaderRow: { alignItems: "center", flexDirection: "row", gap: 6 },
+  timeCardInvalid: { borderColor: tokens.color.alertRed, borderWidth: 1.5 },
+  timeErrorText: {
+    color: tokens.color.alertRed,
+    fontFamily: tokens.font.semibold,
+    fontSize: 12.5,
+    lineHeight: 18,
+    marginTop: 8
+  },
   // Replan `.sec` & `.banner.info`
   aiOptimizeBanner: {
     backgroundColor: tokens.color.roamBlueWash,

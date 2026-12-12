@@ -446,4 +446,22 @@ describe("ItineraryEditScreen", () => {
     expect(await screen.findByTestId("area-poi-catalog-screen")).toBeTruthy();
     expect(await screen.findByText(/Không thể tải danh sách địa điểm/)).toBeTruthy();
   });
+
+  it("validates start/end time format and range inline and blocks saving invalid times", () => {
+    const firstSlotId = tripItinerary.itinerary.days[0].slots[0].slot_id;
+    renderEdit({ slotId: firstSlotId });
+
+    fireEvent.changeText(screen.getByTestId("edit-start-time-input"), "25:99");
+    expect(screen.getByTestId("edit-time-validation-error")).toHaveTextContent("Giờ bắt đầu phải có dạng HH:MM (00:00 – 23:59).");
+    expect(screen.getByTestId("apply-itinerary-edit")).toBeDisabled();
+
+    fireEvent.changeText(screen.getByTestId("edit-start-time-input"), "14:00");
+    fireEvent.changeText(screen.getByTestId("edit-end-time-input"), "13:00");
+    expect(screen.getByTestId("edit-time-validation-error")).toHaveTextContent("Giờ kết thúc phải sau giờ bắt đầu.");
+    expect(screen.getByTestId("apply-itinerary-edit")).toBeDisabled();
+
+    fireEvent.changeText(screen.getByTestId("edit-end-time-input"), "15:30");
+    expect(screen.queryByTestId("edit-time-validation-error")).toBeNull();
+    expect(screen.getByTestId("apply-itinerary-edit")).toBeEnabled();
+  });
 });

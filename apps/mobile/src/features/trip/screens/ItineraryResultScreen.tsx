@@ -1237,8 +1237,8 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
             </Pressable>
           ) : null}
 
-          {/* ITI-02 horizontal quick-action chips row (`.act-row`) at the top when saved */}
-          {!isDraft && canEdit ? (
+          {/* Horizontal quick-action chips row (`.act-row`) at the top for both draft and saved itineraries */}
+          {canEdit ? (
             <ScrollView
               contentContainerStyle={styles.actRow}
               horizontal

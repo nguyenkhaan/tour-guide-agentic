@@ -1,4 +1,6 @@
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { ChevronRight, CircleCheck, CircleHelp, ShieldCheck, TriangleAlert, UserRoundSearch, Wallet, type LucideIcon } from "lucide-react-native";
+import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 
 import type { TripReviews } from "../../../api/client/tourGuideApi";
@@ -102,6 +104,10 @@ export function ReviewSummary({ reviews, details, highDetailsShownSeparately, on
   const en = language === "en";
   const reviewers = en ? reviewersEn : reviewersVi;
   const missing = new Set(reviews.missing_reviewers);
+  const [collapsedMap, setCollapsedMap] = useState<Partial<Record<Report["reviewer"], boolean>>>({});
+  const toggleReviewer = (id: Report["reviewer"]) => {
+    setCollapsedMap((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
   return <View style={styles.container} testID="trip-review-summary">
     <SectionHeader Icon={featureIcons.review} title={en ? `Review results · round ${reviews.review_round}` : `Kết quả kiểm tra · vòng ${reviews.review_round}`} />
     {reviews.has_high_findings ? <View style={styles.highBanner}><TriangleAlert color={tokens.color.danger} size={16} /><Text style={styles.highText}>{en ? "There are important notes to review before departure." : "Có lưu ý cần xem trước khi khởi hành."}</Text></View> : null}
@@ -109,23 +115,45 @@ export function ReviewSummary({ reviews, details, highDetailsShownSeparately, on
       const report = reviews.reports.find((item) => item.reviewer === id);
       const isMissing = missing.has(id) || !report;
       const findings = details.filter((detail) => detail.reviewer === id);
+      const visibleFindings = findings.filter((detail) => !highDetailsShownSeparately || detail.severity !== "high");
       const highCount = findings.filter((detail) => detail.severity === "high").length;
+      const hasBody = Boolean((highDetailsShownSeparately && highCount > 0) || visibleFindings.length > 0);
+      const isExpanded = !collapsedMap[id];
       const approved = report?.verdict === "approve";
       const StatusIcon = isMissing ? CircleHelp : approved ? CircleCheck : TriangleAlert;
       const statusTone = isMissing ? "neutral" : approved ? "success" : "warning";
       const statusLabel = isMissing ? (en ? "No result yet" : "Chưa nhận được kết quả") : approved ? (en ? "Passed" : "Đạt") : (en ? "Needs adjustment" : "Cần điều chỉnh");
       return <View key={id} style={[styles.card, isMissing ? styles.cardMissing : !approved ? styles.cardWarn : undefined]}>
-        <View style={styles.cardHeader}>
+        <Pressable
+          accessibilityLabel={label}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: hasBody ? isExpanded : undefined }}
+          disabled={!hasBody}
+          onPress={() => toggleReviewer(id)}
+          style={styles.cardHeader}
+          testID={`review-card-toggle-${id}`}
+        >
           <IconBadge Icon={Icon} size="sm" tone={statusTone === "neutral" ? "neutral" : "primary"} />
           <Text style={styles.cardTitle}>{label}</Text>
           <View style={styles.status}><StatusIcon color={toneColor(statusTone)} size={14} /><Text style={[styles.statusText, { color: toneColor(statusTone) }]}>{statusLabel}</Text></View>
-        </View>
-        {highDetailsShownSeparately && highCount > 0 ? <Text style={styles.findingText}>
-          {en ? `${highCount} alert(s) listed under “High-severity alerts” below.` : `${highCount} cảnh báo ở mục “Cảnh báo mức cao” bên dưới.`}
-        </Text> : null}
-        {findings.filter((detail) => !highDetailsShownSeparately || detail.severity !== "high").map((detail, index) => (
-          <FindingRow detail={detail} key={`${detail.slotRef}-${index}`} onSelectSlot={onSelectSlot} />
-        ))}
+          {hasBody ? (
+            <MaterialIcons
+              color={tokens.color.slateMuted}
+              name={isExpanded ? "expand-less" : "expand-more"}
+              size={22}
+            />
+          ) : null}
+        </Pressable>
+        {hasBody && isExpanded ? (
+          <>
+            {highDetailsShownSeparately && highCount > 0 ? <Text style={styles.findingText}>
+              {en ? `${highCount} alert(s) listed under “High-severity alerts” below.` : `${highCount} cảnh báo ở mục “Cảnh báo mức cao” bên dưới.`}
+            </Text> : null}
+            {visibleFindings.map((detail, index) => (
+              <FindingRow detail={detail} key={`${detail.slotRef}-${index}`} onSelectSlot={onSelectSlot} />
+            ))}
+          </>
+        ) : null}
       </View>;
     })}
   </View>;
