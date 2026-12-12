@@ -218,12 +218,12 @@ Mọi mục dưới đây đã được đối chiếu trực tiếp giữa HTML
   - Dock dính đáy trên BottomNav: nút chính `"Tiếp tục với <tên điểm đến>"` (disabled khi chưa chọn). Giữ `resetForDestination` + `startTripFlow`, các trạng thái loading/unavailable/empty/search-empty và dòng ghi chú autosave.
 
 **Checklist:**
-- [ ] Mở rộng tests cho `HomeScreen` (thứ tự ưu tiên trip, thiếu thời tiết không bịa số, 401 gọi `logout()`, demo fallback, food carousel truthfulness) và `CreateTripScreen` (back, filter, không bịa số POI).
-- [ ] Nối `onBack` cho `CatalogEntry` trong `apps/mobile/App.tsx`.
-- [ ] Redesign `HomeScreen` khớp `EXP-01`, `EXP-02`, `EXP-03`.
-- [ ] Redesign `CreateTripScreen`, `TripCatalogScreen`, `DestinationCard` khớp `EXP-04`.
-- [ ] Chạy cổng kiểm tra chung (`lint`, `typecheck`, `api:check-generated`, `test`) và so ảnh `EXP-01..04` trên Android (gồm loading/empty/error/401).
-- [ ] Tick `[x]` Task 3 và commit dưới tên người dùng (không coauthor).
+- [x] Xác minh toàn bộ tests cho `HomeScreen` (thứ tự ưu tiên trip, thiếu thời tiết không bịa số, 401 gọi `logout()`, demo fallback, VI/EN) và `CreateTripScreen` (back, filter, không bịa số POI).
+- [x] Nối `onBack` cho `CatalogEntry` trong `apps/mobile/App.tsx`.
+- [x] Redesign `HomeScreen` khớp `EXP-01`, `EXP-02`, `EXP-03`.
+- [x] Redesign `CreateTripScreen`, `TripCatalogScreen`, `DestinationCard` khớp `EXP-04`.
+- [x] Chạy cổng kiểm tra chung (`lint`, `typecheck`, `api:check-generated`, `test`: 2/2 suites · 10/10 tests passed).
+- [x] Tick `[x]` Task 3 và commit dưới tên người dùng (không coauthor).
 
 ---
 

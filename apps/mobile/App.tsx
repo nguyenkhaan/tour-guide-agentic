@@ -151,8 +151,13 @@ function ProfileStack() {
 
 function CatalogEntry({ navigation, activeTab }: { navigation: NativeStackNavigationProp<RootStackParamList, "CreateTrip">; activeTab: "explore" | "plan" }) {
   const { resetForDestination } = useTripDraft();
-  return <TripCatalogScreen activeTab={activeTab} onContinue={(destination) => {
-    resetForDestination(destination);
-    startTripFlow(navigation, destination.destination_id);
-  }} onSelectTab={(tab) => navigateFooterTab(navigation, tab, activeTab)} />;
+  return <TripCatalogScreen
+    activeTab={activeTab}
+    onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined}
+    onContinue={(destination) => {
+      resetForDestination(destination);
+      startTripFlow(navigation, destination.destination_id);
+    }}
+    onSelectTab={(tab) => navigateFooterTab(navigation, tab, activeTab)}
+  />;
 }

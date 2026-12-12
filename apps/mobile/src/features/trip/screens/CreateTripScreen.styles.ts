@@ -3,57 +3,41 @@ import { StyleSheet } from "react-native";
 import { tokens } from "../../../theme/tokens";
 
 export const styles = StyleSheet.create({
+  displayTitle: {
+    color: tokens.color.ink,
+    fontFamily: tokens.font.extrabold,
+    fontSize: tokens.type.display,
+    letterSpacing: -0.75,
+    lineHeight: 38,
+    marginTop: tokens.spacing.md
+  },
+  content: {
+    gap: tokens.spacing.md,
+    marginTop: tokens.spacing.md
+  },
+  searchField: {
+    marginBottom: 4
+  },
+  destinationList: {
+    gap: tokens.spacing.md
+  },
   actionArea: {
-    gap: 6,
-    marginTop: "auto",
-    paddingTop: tokens.spacing.lg
+    gap: 8,
+    marginTop: tokens.spacing.lg
   },
   autosave: {
-    color: tokens.color.muted,
+    color: tokens.color.slateMuted,
     fontFamily: tokens.font.medium,
-    fontSize: tokens.type.small,
-    lineHeight: 18,
+    fontSize: tokens.type.caption,
+    lineHeight: 16,
     textAlign: "center"
   },
   autosaveDetail: {
-    color: tokens.color.faint,
+    color: tokens.color.slateMuted,
     fontFamily: tokens.font.regular,
-    fontSize: tokens.type.small,
-    marginBottom: 8,
+    fontSize: tokens.type.caption,
+    lineHeight: 16,
+    marginBottom: 4,
     textAlign: "center"
-  },
-  content: {
-    flex: 1,
-    gap: 16
-  },
-  destinationGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 16,
-    justifyContent: "space-between",
-    marginTop: 4
-  },
-  eyebrow: {
-    color: tokens.color.muted,
-    fontFamily: tokens.font.regular,
-    fontSize: tokens.type.supporting
-  },
-  progressWrap: { flex: 1 },
-  stepsHeader: {
-    alignItems: "center",
-    flexDirection: "row",
-    gap: 12,
-    marginBottom: 18
-  },
-  title: {
-    color: tokens.color.ink,
-    fontFamily: tokens.font.medium,
-    fontSize: tokens.type.display,
-    letterSpacing: -0.6,
-    marginBottom: 18,
-    marginTop: 4
-  },
-  titleBold: {
-    fontFamily: tokens.font.extrabold
   }
 });
