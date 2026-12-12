@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
-import { Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { CommonActions } from "@react-navigation/native";
 
@@ -45,6 +45,8 @@ const filters: Array<{ id: Filter; label: string }> = [
 const UNDO_VISIBLE_MS = 8000;
 const InboxIcon = materialIcon("inbox");
 const UnarchiveIcon = materialIcon("unarchive");
+const SaveIcon = materialIcon("check");
+const TITLE_MAX_LENGTH = 255;
 
 // Backend maximum page size: fewer sequential requests for long session lists.
 const SESSION_PAGE_LIMIT = 100;
@@ -59,6 +61,11 @@ export function AgentSessionsScreen({ navigation }: Props) {
   const [actionError, setActionError] = useState<string | null>(null);
   const [undo, setUndo] = useState<AgentSession | null>(null);
   const [restoreTarget, setRestoreTarget] = useState<AgentSession | null>(null);
+  const [menuTarget, setMenuTarget] = useState<AgentSession | null>(null);
+  const [renameTarget, setRenameTarget] = useState<AgentSession | null>(null);
+  const [renameDraft, setRenameDraft] = useState("");
+  const [renaming, setRenaming] = useState(false);
+  const [renameError, setRenameError] = useState<string | null>(null);
   const request = useRef(0);
   const currentFilter = useRef(filter);
   const lastLoadAt = useRef(0);
@@ -182,6 +189,39 @@ export function AgentSessionsScreen({ navigation }: Props) {
     return () => clearTimeout(timer);
   }, [undo]);
 
+  const openRename = (session: AgentSession) => {
+    setMenuTarget(null);
+    setRenameError(null);
+    // Prefill only a real user title, never the kind label used as a fallback.
+    setRenameDraft(session.title && session.title !== sessionKindLabel(session, "vi") && session.title !== sessionKindLabel(session, "en") ? session.title : "");
+    setRenameTarget(session);
+  };
+
+  const saveRename = async () => {
+    const session = renameTarget;
+    const title = renameDraft.trim();
+    if (!session || !title || renaming) return;
+    if (state === "demo" || isDemoId(session.agent_session_id)) {
+      setSessions((current) => current.map((item) => item.agent_session_id === session.agent_session_id ? { ...item, title } : item));
+      setRenameTarget(null);
+      return;
+    }
+    setRenaming(true);
+    setRenameError(null);
+    try {
+      const item = await api.updateAgentSession(session.agent_session_id, { title });
+      setSessions((current) => current.map((x) => x.agent_session_id === item.agent_session_id ? item : x));
+      setRenameTarget(null);
+    } catch (error) {
+      const kind = asApiClientError(error).kind;
+      setRenameError(language === "en"
+        ? (kind === "conflict" ? "This conversation changed. Refresh the list and try again." : "Could not rename the conversation. Please try again.")
+        : (kind === "conflict" ? "Hội thoại đã thay đổi. Hãy tải lại danh sách rồi thử lại." : "Chưa đổi được tên hội thoại. Hãy thử lại."));
+    } finally {
+      setRenaming(false);
+    }
+  };
+
   const confirmRestore = () => {
     const session = restoreTarget;
     setRestoreTarget(null);
@@ -212,8 +252,8 @@ export function AgentSessionsScreen({ navigation }: Props) {
         {showList && !sessions.length ? <EmptyState Icon={filter === "active" ? featureIcons.conversations : InboxIcon} message={language === "en" ? (filter === "active" ? "Ask about history, culture and places with sources." : "Archived conversations appear here.") : (filter === "active" ? "Bắt đầu hỏi đáp về lịch sử, văn hóa và các địa điểm với nguồn tham khảo." : "Hội thoại đã lưu trữ sẽ xuất hiện ở đây.")} title={language === "en" ? (filter === "active" ? "No conversations yet" : "No archived conversations") : (filter === "active" ? "Chưa có hội thoại" : "Chưa có hội thoại lưu trữ")} /> : null}
         {/* SES-02 `.banner.info` with touch_app; active list keeps the hint quiet */}
         {showList && sessions.length && filter === "archived" ? <View style={styles.banner}><MaterialIcons color={tokens.color.roamBlueDeep} name="touch-app" size={20} /><Text style={styles.bannerText}>{language === "en" ? "Press and hold a conversation to restore it." : "Nhấn giữ một hội thoại để khôi phục."}</Text></View> : null}
-        {showList && sessions.length && filter === "active" ? <Text style={styles.hint}>{language === "en" ? "Press and hold a conversation to archive it." : "Nhấn giữ một hội thoại để lưu trữ."}</Text> : null}
-        {showList ? <View style={styles.list}>{sessions.map((item) => <SessionCard key={item.agent_session_id} onOpen={() => openSession(item)} onToggleArchive={() => { if (item.status === "active") void setStatus(item, "archived"); else setRestoreTarget(item); }} session={item} />)}</View> : null}
+        {showList && sessions.length && filter === "active" ? <Text style={styles.hint}>{language === "en" ? "Press and hold a conversation to rename or archive it." : "Nhấn giữ một hội thoại để đổi tên hoặc lưu trữ."}</Text> : null}
+        {showList ? <View style={styles.list}>{sessions.map((item) => <SessionCard key={item.agent_session_id} onOpen={() => openSession(item)} onArchive={() => void setStatus(item, "archived")} onLongPress={() => { if (item.status === "active") setMenuTarget(item); else setRestoreTarget(item); }} onRename={() => openRename(item)} session={item} />)}</View> : null}
       </View>
     </ScrollView>
 
@@ -229,6 +269,64 @@ export function AgentSessionsScreen({ navigation }: Props) {
         <Text style={styles.fabText}>{language === "en" ? "New chat" : "Hội thoại mới"}</Text>
       </Pressable>
     </View>
+
+    {/* Long-press actions for an active conversation */}
+    <Modal animationType="slide" onRequestClose={() => setMenuTarget(null)} transparent visible={menuTarget !== null}>
+      <View style={styles.sheetOverlay}>
+        <Pressable accessibilityLabel={language === "en" ? "Close" : "Đóng"} accessibilityRole="button" onPress={() => setMenuTarget(null)} style={styles.sheetDismiss} />
+        <View style={styles.sheet} testID="sessions-actions-sheet">
+          <View style={styles.grab} />
+          <Text accessibilityRole="header" numberOfLines={1} style={styles.sheetTitle}>{menuTarget ? sessionDisplayName(menuTarget, language) : ""}</Text>
+          <View style={styles.menu}>
+            <Pressable accessibilityRole="button" onPress={() => { if (menuTarget) openRename(menuTarget); }} style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]} testID="sessions-action-rename">
+              <View style={[styles.menuIcon, styles.iconBlue]}><MaterialIcons color={tokens.color.roamBlue} name="edit" size={20} /></View>
+              <View style={styles.cardCopy}>
+                <Text style={styles.menuTitle}>{language === "en" ? "Rename" : "Đổi tên"}</Text>
+                <Text style={styles.menuCaption}>{language === "en" ? "Give it a name you will recognise" : "Đặt tên dễ nhớ cho hội thoại"}</Text>
+              </View>
+            </Pressable>
+            <Pressable accessibilityRole="button" onPress={() => { const session = menuTarget; setMenuTarget(null); if (session) void setStatus(session, "archived"); }} style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]} testID="sessions-action-archive">
+              <View style={[styles.menuIcon, styles.iconMist]}><MaterialIcons color={tokens.color.slate} name="archive" size={20} /></View>
+              <View style={styles.cardCopy}>
+                <Text style={styles.menuTitle}>{language === "en" ? "Archive" : "Lưu trữ"}</Text>
+                <Text style={styles.menuCaption}>{language === "en" ? "Move it to Archived; you can restore it later" : "Chuyển sang mục Đã lưu trữ, có thể khôi phục sau"}</Text>
+              </View>
+            </Pressable>
+          </View>
+          <AppButton label={language === "en" ? "Cancel" : "Hủy"} onPress={() => setMenuTarget(null)} style={styles.menuCancel} variant="outline" />
+        </View>
+      </View>
+    </Modal>
+
+    {/* Rename bottom sheet */}
+    <Modal animationType="slide" onRequestClose={() => setRenameTarget(null)} transparent visible={renameTarget !== null}>
+      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.sheetOverlay}>
+        <Pressable accessibilityLabel={language === "en" ? "Close" : "Đóng"} accessibilityRole="button" onPress={() => setRenameTarget(null)} style={styles.sheetDismiss} />
+        <View style={styles.sheet} testID="sessions-rename-sheet">
+          <View style={styles.grab} />
+          <Text accessibilityRole="header" style={styles.sheetTitle}>{language === "en" ? "Rename conversation" : "Đổi tên hội thoại"}</Text>
+          <TextInput
+            accessibilityLabel={language === "en" ? "Conversation name" : "Tên hội thoại"}
+            autoFocus
+            maxLength={TITLE_MAX_LENGTH}
+            onChangeText={(value) => { setRenameDraft(value); setRenameError(null); }}
+            onSubmitEditing={() => void saveRename()}
+            placeholder={language === "en" ? "For example: Da Lat in December" : "Ví dụ: Đà Lạt tháng 12"}
+            placeholderTextColor={tokens.color.slateMuted}
+            returnKeyType="done"
+            style={styles.input}
+            testID="sessions-rename-input"
+            value={renameDraft}
+          />
+          {renameDraft.length > TITLE_MAX_LENGTH - 40 ? <Text style={styles.counter}>{`${renameDraft.length}/${TITLE_MAX_LENGTH}`}</Text> : null}
+          {renameError ? <Text accessibilityRole="alert" style={styles.renameError}>{renameError}</Text> : null}
+          <View style={styles.sheetActions}>
+            <AppButton disabled={!renameDraft.trim()} icon={SaveIcon} label={language === "en" ? "Save name" : "Lưu tên"} loading={renaming} onPress={() => void saveRename()} testID="sessions-rename-save" />
+            <AppButton disabled={renaming} label={language === "en" ? "Cancel" : "Hủy"} onPress={() => setRenameTarget(null)} variant="outline" />
+          </View>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
 
     {/* SES-02 restore confirmation bottom sheet */}
     <Modal animationType="slide" onRequestClose={() => setRestoreTarget(null)} transparent visible={restoreTarget !== null}>
@@ -253,13 +351,19 @@ function sessionKindLabel(session: AgentSession, language: UiLanguage = "vi"): s
   return session.trip_id ? (language === "en" ? "Questions with sources" : "Hỏi đáp có nguồn") : (language === "en" ? "Place questions" : "Hỏi đáp địa điểm");
 }
 
+/** User-given title when there is one, otherwise the kind label. */
+function sessionDisplayName(session: AgentSession, language: UiLanguage): string {
+  const kindLabel = sessionKindLabel(session, language);
+  return session.title && session.title !== sessionKindLabel(session) && session.title !== kindLabel ? session.title : kindLabel;
+}
+
 /** Kind → `.itile` icon and tone: blue `smart_toy` for the trip companion, lagoon for sourced Q&A and chats. */
 function sessionIcon(session: AgentSession): MaterialIconName {
   if (session.kind === "trip_companion") return "smart-toy";
   return session.trip_id || session.destination_id ? "menu-book" : "forum";
 }
 
-function SessionCard({ session, onOpen, onToggleArchive }: { session: AgentSession; onOpen: () => void; onToggleArchive: () => void }) {
+function SessionCard({ session, onOpen, onLongPress, onRename, onArchive }: { session: AgentSession; onOpen: () => void; onLongPress: () => void; onRename: () => void; onArchive: () => void }) {
   const { language } = useUiLanguage();
   const active = session.status === "active";
   const kindLabel = sessionKindLabel(session, language);
@@ -269,11 +373,18 @@ function SessionCard({ session, onOpen, onToggleArchive }: { session: AgentSessi
   const preview = title ?? session.summary ?? (language === "en" ? (companion ? "A conversation for your trip." : "No summary yet.") : (companion ? "Trò chuyện xuyên suốt chuyến đi." : "Chưa có tóm tắt."));
   const iconColor = !active ? tokens.color.slate : companion ? tokens.color.roamBlue : tokens.color.lagoonInk;
   return <Pressable
-    accessibilityActions={[{ name: "longpress", label: language === "en" ? (active ? "Archive conversation" : "Restore conversation") : (active ? "Lưu trữ hội thoại" : "Khôi phục hội thoại") }]}
-    accessibilityHint={language === "en" ? (active ? "Press and hold to archive" : "Press and hold to restore") : (active ? "Nhấn giữ để lưu trữ" : "Nhấn giữ để khôi phục")}
+    accessibilityActions={active
+      ? [{ name: "rename", label: language === "en" ? "Rename conversation" : "Đổi tên hội thoại" }, { name: "archive", label: language === "en" ? "Archive conversation" : "Lưu trữ hội thoại" }]
+      : [{ name: "longpress", label: language === "en" ? "Restore conversation" : "Khôi phục hội thoại" }]}
+    accessibilityHint={language === "en" ? (active ? "Press and hold to rename or archive" : "Press and hold to restore") : (active ? "Nhấn giữ để đổi tên hoặc lưu trữ" : "Nhấn giữ để khôi phục")}
     accessibilityRole="button"
-    onAccessibilityAction={(event) => { if (event.nativeEvent.actionName === "longpress") onToggleArchive(); }}
-    onLongPress={onToggleArchive}
+    onAccessibilityAction={(event) => {
+      const action = event.nativeEvent.actionName;
+      if (action === "rename") onRename();
+      else if (action === "archive") onArchive();
+      else if (action === "longpress") onLongPress();
+    }}
+    onLongPress={onLongPress}
     onPress={onOpen}
     style={({ pressed }) => [styles.card, !active && styles.cardArchived, pressed && styles.pressed]}
   >

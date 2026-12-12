@@ -100,6 +100,7 @@ describe("AgentSessionsScreen", () => {
     const api = createApi({ listAgentSessions: jest.fn().mockResolvedValue({ items: [active] }), updateAgentSession } as never);
     renderList(api);
     fireEvent(await screen.findByText("Hỏi về Đà Lạt"), "longPress");
+    fireEvent.press(await screen.findByTestId("sessions-action-archive"));
     expect(await screen.findByText("Đã lưu trữ hội thoại")).toBeTruthy();
     expect(updateAgentSession).toHaveBeenCalledWith("rag-1", { status: "archived" });
     expect(screen.queryByText("Hỏi về Đà Lạt")).toBeNull();
@@ -107,6 +108,31 @@ describe("AgentSessionsScreen", () => {
     await waitFor(() => expect(updateAgentSession).toHaveBeenLastCalledWith("rag-1", { status: "active" }));
     expect(await screen.findByText("Hỏi về Đà Lạt")).toBeTruthy();
     expect(screen.queryByText("Đã lưu trữ hội thoại")).toBeNull();
+  });
+
+  it("renames a conversation from the long-press sheet without archiving it", async () => {
+    const active = { agent_session_id: "rag-1", title: "Hỏi đáp địa điểm", destination_id: "da-lat", trip_id: null, status: "active", summary: "Lịch sử ga", updated_at: "2026-11-22T00:00:00Z" };
+    const updateAgentSession = jest.fn()
+      .mockRejectedValueOnce(new ApiClientError("unavailable", "private detail", 503))
+      .mockResolvedValueOnce({ ...active, title: "Đà Lạt tháng 12" });
+    const api = createApi({ listAgentSessions: jest.fn().mockResolvedValue({ items: [active] }), updateAgentSession } as never);
+    renderList(api);
+    fireEvent(await screen.findByText("Lịch sử ga"), "longPress");
+    fireEvent.press(await screen.findByTestId("sessions-action-rename"));
+    // The kind label is not a user title, so the field starts empty and saving is disabled.
+    expect(screen.getByTestId("sessions-rename-input").props.value).toBe("");
+    fireEvent.press(screen.getByTestId("sessions-rename-save"));
+    expect(updateAgentSession).not.toHaveBeenCalled();
+
+    fireEvent.changeText(screen.getByTestId("sessions-rename-input"), "  Đà Lạt tháng 12  ");
+    fireEvent.press(screen.getByTestId("sessions-rename-save"));
+    expect(await screen.findByText("Chưa đổi được tên hội thoại. Hãy thử lại.")).toBeTruthy();
+    expect(screen.queryByText("private detail")).toBeNull();
+
+    fireEvent.press(screen.getByTestId("sessions-rename-save"));
+    await waitFor(() => expect(updateAgentSession).toHaveBeenLastCalledWith("rag-1", { title: "Đà Lạt tháng 12" }));
+    expect(await screen.findByText("Đà Lạt tháng 12")).toBeTruthy();
+    expect(updateAgentSession).not.toHaveBeenCalledWith("rag-1", { status: "archived" });
   });
 
   it("asks for confirmation before restoring and explains a companion 409 conflict", async () => {

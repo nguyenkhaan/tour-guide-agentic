@@ -42,5 +42,16 @@ export const styles = StyleSheet.create({
   grab: { alignSelf: "center", backgroundColor: tokens.color.mistTrack, borderRadius: 2, height: 4, marginBottom: 18, width: 40 },
   sheetTitle: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: tokens.type.title, lineHeight: 28 },
   sheetBody: { color: tokens.color.slate, fontFamily: tokens.font.regular, fontSize: 15, lineHeight: 22, marginTop: 8 },
-  sheetActions: { gap: 8, marginTop: 20 }
+  sheetActions: { gap: 8, marginTop: 20 },
+  // Long-press action list (`.group` rows with itile)
+  menu: { backgroundColor: tokens.color.skyGround, borderRadius: tokens.radius.xl, marginTop: 16, overflow: "hidden" },
+  menuRow: { alignItems: "center", flexDirection: "row", gap: 14, minHeight: 64, paddingHorizontal: 16, paddingVertical: 12 },
+  menuIcon: { alignItems: "center", borderRadius: tokens.radius.sm, height: 40, justifyContent: "center", width: 40 },
+  menuTitle: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: 15, lineHeight: 22 },
+  menuCaption: { color: tokens.color.slateMuted, fontFamily: tokens.font.medium, fontSize: 12.5, lineHeight: 17 },
+  menuCancel: { marginTop: 16 },
+  // Rename field (`.input`)
+  input: { backgroundColor: tokens.color.skyGround, borderColor: tokens.color.mistTrack, borderRadius: tokens.radius.md, borderWidth: 1, color: tokens.color.inkSoft, fontFamily: tokens.font.regular, fontSize: 16, marginTop: 16, minHeight: 56, paddingHorizontal: 16 },
+  counter: { alignSelf: "flex-end", color: tokens.color.slateMuted, fontFamily: tokens.font.monoMedium, fontSize: 12, marginTop: 6 },
+  renameError: { color: tokens.color.alertRed, fontFamily: tokens.font.medium, fontSize: 13.5, lineHeight: 20, marginTop: 8 }
 });

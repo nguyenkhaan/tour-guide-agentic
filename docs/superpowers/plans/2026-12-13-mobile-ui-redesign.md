@@ -421,7 +421,7 @@ Mọi mục dưới đây đã được đối chiếu trực tiếp giữa HTML
 - [x] Kiểm tra hiển thị `AgentSessionDetailScreen` và `TripAssistantScreen` theo kit mới.
 - [ ] (Đã chạy tests liên quan + lint/typecheck/`api:check-generated`; **chưa** so ảnh Android) Chạy tests liên quan, cổng kiểm tra chung và so ảnh `SES-01`, `SES-02` trên Android.
 - [x] Tick `[x]` Task 8 và commit dưới tên người dùng (không coauthor).
-- Ghi chú: hai màn chi tiết đều bọc `NarrationConversation` (đã theo kit ở Task 7); xoá `AgentSessionDetailScreen.styles.ts` và `TripAssistantScreen.styles.ts` vì không còn được dùng. Tab "Đang hoạt động" vẫn giữ dòng gợi ý nhỏ "Nhấn giữ … để lưu trữ" vì app dùng nhấn giữ thay cho thao tác vuốt trong mockup. Snackbar "Hoàn tác" tự ẩn sau 8 giây.
+- Ghi chú: hai màn chi tiết đều bọc `NarrationConversation` (đã theo kit ở Task 7); xoá `AgentSessionDetailScreen.styles.ts` và `TripAssistantScreen.styles.ts` vì không còn được dùng. Tab "Đang hoạt động" vẫn giữ dòng gợi ý nhỏ "Nhấn giữ … để lưu trữ" vì app dùng nhấn giữ thay cho thao tác vuốt trong mockup. Snackbar "Hoàn tác" tự ẩn sau 8 giây. Bổ sung ngoài mockup (theo yêu cầu người dùng): nhấn giữ hội thoại đang hoạt động mở sheet "Đổi tên" / "Lưu trữ"; đổi tên qua `updateAgentSession({ title })` (≤255 ký tự, không rỗng, server tự che dữ liệu nhạy cảm).
 
 ---
 
