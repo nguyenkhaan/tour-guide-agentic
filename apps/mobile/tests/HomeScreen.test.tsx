@@ -142,3 +142,24 @@ it("refreshes quietly on return without a loader, a duplicate mount fetch or los
     jest.useRealTimers();
   }
 });
+
+it("pushes quick-action screens onto ExploreStack so Back returns to Home", async () => {
+  mockApi.getDestinations.mockResolvedValue({
+    items: [{ destination_id: "da-lat", name_vi: "Đà Lạt", name_en: "Da Lat", data_version: "2026.11", timezone: "Asia/Ho_Chi_Minh" }]
+  });
+  mockApi.listTrips.mockResolvedValue({
+    items: [trip({ trip_id: "trip-1", status: "in_progress", itinerary: { trip_id: "trip-1", destination_id: "da-lat", version: 1, status: "confirmed", validation_status: "valid", days: [] } as never })]
+  });
+  const navigate = jest.fn();
+  render(<HomeScreen navigation={{ navigate, getParent: jest.fn(() => ({ dispatch: jest.fn() })) } as never} route={{ key: "home", name: "Home" } as never} />);
+
+  fireEvent.press(await screen.findByTestId("home-quick-guide"));
+  fireEvent.press(screen.getByTestId("home-quick-sessions"));
+  fireEvent.press(screen.getByTestId("home-quick-preferences"));
+  fireEvent.press(screen.getByTestId("home-quick-plans"));
+
+  expect(navigate).toHaveBeenNthCalledWith(1, "GuideList");
+  expect(navigate).toHaveBeenNthCalledWith(2, "NarrationChat", { chatIntent: "knowledge", destinationId: "da-lat" });
+  expect(navigate).toHaveBeenNthCalledWith(3, "MemoryList");
+  expect(navigate).toHaveBeenNthCalledWith(4, "IncidentReport", { tripId: "trip-1", destinationId: "da-lat" });
+});

@@ -218,11 +218,10 @@ export function HomeScreen({ navigation }: Props) {
 
   const openIncidentOrPlans = () => {
     if (priorityTrip?.itinerary && priorityTrip.destination_id) {
-      navigation.getParent()?.dispatch(TabActions.jumpTo("PlanTab", {
-        screen: "IncidentReport",
-        params: { tripId: priorityTrip.trip_id, destinationId: priorityTrip.destination_id },
-        initial: false
-      }));
+      navigation.navigate("IncidentReport", {
+        tripId: priorityTrip.trip_id,
+        destinationId: priorityTrip.destination_id
+      });
       return;
     }
     selectTab("plan");
@@ -362,21 +361,24 @@ export function HomeScreen({ navigation }: Props) {
               <QuickActionCard
                 icon="menu-book"
                 label={en ? "Guide" : "Cẩm nang"}
-                onPress={() => selectTab("guide")}
+                onPress={() => navigation.navigate("GuideList")}
                 testID="home-quick-guide"
                 tone="blue"
               />
               <QuickActionCard
                 icon="forum"
                 label={en ? "Ask place" : "Hỏi địa điểm"}
-                onPress={() => selectTab("sessions")}
+                onPress={() => navigation.navigate("NarrationChat", {
+                  chatIntent: "knowledge",
+                  ...(weatherDestination ? { destinationId: weatherDestination.destination_id } : {})
+                })}
                 testID="home-quick-sessions"
                 tone="lagoon"
               />
               <QuickActionCard
                 icon="psychology"
                 label={en ? "Preferences" : "Sở thích"}
-                onPress={() => navigation.getParent()?.dispatch(TabActions.jumpTo("ProfileTab", { screen: "MemoryList", initial: false }))}
+                onPress={() => navigation.navigate("MemoryList")}
                 testID="home-quick-preferences"
                 tone="ok"
               />

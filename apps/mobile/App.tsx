@@ -76,8 +76,20 @@ function ExploreStack() {
   return <Stack.Navigator initialRouteName="Home" screenOptions={{ headerShown: false }}>
     <Stack.Screen name="Home" component={HomeScreen} />
     <Stack.Screen name="CreateTrip">
-    {({ navigation }) => <CatalogEntry navigation={navigation} activeTab="explore" />}
-  </Stack.Screen></Stack.Navigator>;
+      {({ navigation }) => <CatalogEntry navigation={navigation} activeTab="explore" />}
+    </Stack.Screen>
+    <Stack.Screen name="GuideList" component={GuideListScreen} />
+    <Stack.Screen name="GuideDetail" component={GuideDetailScreen} />
+    <Stack.Screen name="NarrationChat" component={NarrationChatScreen} />
+    <Stack.Screen name="NarrationReader" component={NarrationReaderScreen} />
+    <Stack.Screen name="AgentSessions" component={AgentSessionsScreen} />
+    <Stack.Screen name="AgentSessionDetail" component={AgentSessionDetailScreen} />
+    <Stack.Screen name="MemoryList" component={MemoryListScreen} />
+    <Stack.Screen name="IncidentReport" component={IncidentReportScreen} />
+    <Stack.Screen name="ItineraryEdit" component={ItineraryEditScreen} />
+    <Stack.Screen name="PlanGenerating" component={PlanGeneratingScreen} />
+    <Stack.Screen name="ItineraryResult" component={ItineraryResultScreen} />
+  </Stack.Navigator>;
 }
 
 function PlanStack() {

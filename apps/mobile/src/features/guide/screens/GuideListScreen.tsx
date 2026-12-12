@@ -119,7 +119,13 @@ export function GuideListScreen({ navigation }: Props) {
 
   const listHeader = (
     <>
-      <ScreenHeader right={<GuideLanguageSwitch onChange={setLanguage} testID="guide-language-toggle" value={language} />} subtitle={en ? "Reviewed places in Đà Lạt and Nha Trang" : "Địa điểm đã kiểm duyệt ở Đà Lạt và Nha Trang"} title={en ? "Guide" : "Cẩm nang"} variant="large" />
+      <ScreenHeader
+        onBack={navigation.canGoBack?.() ? () => navigation.goBack() : undefined}
+        right={<GuideLanguageSwitch onChange={setLanguage} testID="guide-language-toggle" value={language} />}
+        subtitle={en ? "Reviewed places in Đà Lạt and Nha Trang" : "Địa điểm đã kiểm duyệt ở Đà Lạt và Nha Trang"}
+        title={en ? "Guide" : "Cẩm nang"}
+        variant="large"
+      />
       <View style={styles.container} testID="guide-list-screen">
         <View style={styles.search}>
           <Search color={tokens.color.faint} size={22} strokeWidth={1.9} />
