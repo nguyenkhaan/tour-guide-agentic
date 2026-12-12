@@ -327,3 +327,27 @@ it("opens the typed form ready to fill, keeps described text and carries it when
   fireEvent.press(form.getByRole("button", { name: "Ghi chú chung" }));
   expect(form.getByLabelText("Nội dung ghi chú").props.value).toBe("Thích đi dạo hồ buổi sáng");
 });
+
+it("explains an invalid walking limit, strips units and sends a comma decimal as a number", async () => {
+  const created: MemoryItem = { ...item, value: { preferred_pace: "relaxed", max_walking_km_per_day: 2.5 } };
+  const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValueOnce(page([])).mockResolvedValueOnce(json(created, 201));
+  await mount();
+  const form = await openCreate("Nhịp độ");
+  fireEvent.press(form.getByRole("button", { name: "Thư thả" }));
+  const km = form.getByLabelText("Đi bộ tối đa mỗi ngày (km)");
+
+  fireEvent.changeText(km, "0");
+  expect(form.getByText("Nhập số km lớn hơn 0, ví dụ 3 hoặc 2,5.")).toBeTruthy();
+  expect(form.getByRole("button", { name: "Lưu sở thích" })).toBeDisabled();
+
+  fireEvent.changeText(km, "3 km");
+  expect(km.props.value).toBe("3");
+  expect(form.queryByText("Nhập số km lớn hơn 0, ví dụ 3 hoặc 2,5.")).toBeNull();
+
+  fireEvent.changeText(km, "2,5");
+  fireEvent.press(form.getByRole("button", { name: "Lưu sở thích" }));
+  await screen.findByText("Đã lưu sở thích.");
+  await expect((fetchSpy.mock.calls[1][0] as Request).json()).resolves.toMatchObject({
+    kind: "pace", value: { preferred_pace: "relaxed", max_walking_km_per_day: 2.5 }
+  });
+});

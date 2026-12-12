@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Text, TextInput, View } from "react-native";
+import { Text, TextInput, View, type TextInputProps } from "react-native";
 
 import type { MemoryItem } from "../../../api/client/memoryApi";
 import { ChoiceChip } from "../../../components/FormControls";
@@ -84,8 +84,10 @@ export function MemoryValueEditor({ kind, value, disabled, onChange }: Props) {
   }
   if ("visited_date" in value) {
     return <>
-      <Field label="Ngày đã ghé (YYYY-MM-DD)" value={value.visited_date} disabled={disabled}
-        maxLength={10} onChange={(visited_date) => onChange({ ...value, visited_date })} />
+      <Field label="Ngày đã ghé (YYYY-MM-DD)" value={value.visited_date} disabled={disabled} placeholder="Ví dụ: 2026-12-01"
+        keyboardType="numbers-and-punctuation" maxLength={10} onChange={(visited_date) => onChange({ ...value, visited_date })}
+        error={value.visited_date.trim().length === 10 && !normalizeMemoryValue(value)
+          ? "Ngày chưa đúng. Hãy nhập theo dạng năm-tháng-ngày, ví dụ 2026-12-01." : undefined} />
       <Field label="Thành phố (không bắt buộc)" value={value.city_name ?? ""} disabled={disabled}
         onChange={(city_name) => onChange({ ...value, city_name })} />
     </>;
@@ -108,17 +110,30 @@ export function MemoryValueEditor({ kind, value, disabled, onChange }: Props) {
 function WalkingLimit({ value, disabled, onChange }: {
   value: number | null | undefined; disabled: boolean; onChange: (value: number | null) => void;
 }) {
-  const [text, setText] = useState(value?.toString() ?? "");
+  const [text, setText] = useState(value?.toString().replace(".", ",") ?? "");
   const label = "Đi bộ tối đa mỗi ngày (km)";
+  const parsed = parseKm(text);
+  // Say why Save is disabled instead of silently rejecting "0" or "3,5,1".
+  const invalid = text.trim() !== "" && !(parsed !== null && parsed > 0);
   return <View style={styles.field}>
     <Text style={styles.fieldLabel}>{label}</Text>
     <TextInput accessibilityLabel={label} editable={!disabled} keyboardType="decimal-pad"
-      maxLength={12} style={styles.input} value={text} onChangeText={(input) => {
-        setText(input);
-        const decimal = input.trim().replace(",", ".");
-        onChange(decimal === "" ? null : /^\d+(\.\d*)?$/.test(decimal) ? Number(decimal) : NaN);
+      maxLength={8} placeholder="Ví dụ: 3 hoặc 2,5 (để trống nếu không giới hạn)" placeholderTextColor={tokens.color.slateMuted}
+      style={[styles.input, invalid && styles.inputInvalid]} value={text} onChangeText={(input) => {
+        // Keep digits and one decimal separator; letters such as "km" cannot sneak in from a paste.
+        const cleaned = input.replace(/[^0-9.,]/g, "");
+        setText(cleaned);
+        const next = parseKm(cleaned);
+        onChange(cleaned.trim() === "" ? null : next ?? NaN);
       }} />
+    {invalid ? <Text accessibilityRole="alert" style={styles.fieldError}>Nhập số km lớn hơn 0, ví dụ 3 hoặc 2,5.</Text> : null}
   </View>;
+}
+
+/** "2,5" / "2.5" → 2.5; null when the text is not a single decimal number. */
+function parseKm(text: string): number | null {
+  const decimal = text.trim().replace(",", ".");
+  return /^\d+(\.\d+)?$/.test(decimal) ? Number(decimal) : null;
 }
 
 export function MemoryChoices<T extends string>({ label, labels, selected, disabled, onSelect }: {
@@ -137,16 +152,21 @@ export function MemoryChoices<T extends string>({ label, labels, selected, disab
   </View>;
 }
 
-function Field({ label, value, disabled, onChange, maxLength = 2000 }: {
+function Field({ label, value, disabled, onChange, maxLength = 2000, placeholder, keyboardType, error }: {
   label: string;
   value: string;
   disabled: boolean;
   onChange: (value: string) => void;
+  /** Matches the backend MemoryText limit (2000) unless the field is shorter by nature (dates). */
   maxLength?: number;
+  placeholder?: string;
+  keyboardType?: TextInputProps["keyboardType"];
+  error?: string;
 }) {
   return <View style={styles.field}>
     <Text style={styles.fieldLabel}>{label}</Text>
-    <TextInput accessibilityLabel={label} editable={!disabled} maxLength={maxLength} placeholderTextColor={tokens.color.slateMuted}
-      onChangeText={onChange} style={styles.input} value={value} />
+    <TextInput accessibilityLabel={label} editable={!disabled} keyboardType={keyboardType} maxLength={maxLength} placeholder={placeholder}
+      placeholderTextColor={tokens.color.slateMuted} onChangeText={onChange} style={[styles.input, error && styles.inputInvalid]} value={value} />
+    {error ? <Text accessibilityRole="alert" style={styles.fieldError}>{error}</Text> : null}
   </View>;
 }

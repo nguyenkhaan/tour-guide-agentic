@@ -42,6 +42,8 @@ export const styles = StyleSheet.create({
   field: { gap: 8, marginTop: 14 },
   fieldLabel: { color: tokens.color.slate, fontFamily: tokens.font.semibold, fontSize: 13, lineHeight: 18 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  inputInvalid: { borderColor: tokens.color.alertRed },
+  fieldError: { color: tokens.color.alertRed, fontFamily: tokens.font.medium, fontSize: 12.5, lineHeight: 18 },
   hint: { color: tokens.color.slateMuted, fontFamily: tokens.font.regular, fontSize: 12.5, lineHeight: 18, marginTop: 10 },
   createTitle: { color: tokens.color.inkSoft, flex: 1, fontFamily: tokens.font.bold, fontSize: 17, lineHeight: 24 },
   input: { backgroundColor: tokens.color.skyGround, borderColor: tokens.color.mistTrack, borderRadius: tokens.radius.md, borderWidth: 1, color: tokens.color.inkSoft, fontFamily: tokens.font.regular, fontSize: 14.5, minHeight: 48, paddingHorizontal: 14, paddingVertical: 10 },
