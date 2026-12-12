@@ -163,6 +163,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
   const [tripSummary, setTripSummary] = useState<TripSummary | null>(null);
   const [tripStatusState, setTripStatusState] = useState<"idle" | "loading" | "ready" | "unavailable">("idle");
   const [tripStatusError, setTripStatusError] = useState<string | null>(null);
+  const statusTripRef = useRef<string | null>(null);
   const [resolvingAlertId, setResolvingAlertId] = useState<string | null>(null);
   const [completedUpdatingSlotId, setCompletedUpdatingSlotId] = useState<string | null>(null);
   const [tripVersionState, setTripVersion] = useState<{ tripId: string; version: number } | null>(null);
@@ -379,18 +380,21 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
   }, [reviewRequest]);
 
   useEffect(() => {
-    if (selectedScenario || !tripId) {
+    if (selectedScenario || !tripId || (!tripApi.getTripAlerts && !tripApi.getTripSummary)) {
+      statusTripRef.current = null;
       setTripStatusState("idle");
       return;
     }
-    if (!tripApi.getTripAlerts && !tripApi.getTripSummary) {
-      setTripStatusState("idle");
-      return;
+    // Same trip (e.g. a stop marked done or a save): refresh in place so the weather/alert banners
+    // do not blank out; only a different trip resets them and shows the loading row.
+    const sameTrip = statusTripRef.current === tripId;
+    statusTripRef.current = tripId;
+    if (!sameTrip) {
+      setTripStatusState("loading");
+      setTripAlerts(null);
+      setTripSummary(null);
     }
-    setTripStatusState("loading");
     setTripStatusError(null);
-    setTripAlerts(null);
-    setTripSummary(null);
     const alertRequest = tripApi.getTripAlerts ? tripApi.getTripAlerts(tripId, "open") : Promise.resolve(null);
     const summaryRequest = tripApi.getTripSummary ? tripApi.getTripSummary(tripId) : Promise.resolve(null);
     let cancelled = false;
