@@ -119,8 +119,7 @@ export function CreateTripScreen({
 
       {catalogState === "ready" ? (
         <View style={styles.actionArea}>
-          <Text style={styles.autosave}>Thông tin đang nhập được giữ trong phiên ứng dụng.</Text>
-          <Text style={styles.autosaveDetail}>Hồ sơ được lưu sau khi gửi yêu cầu thành công.</Text>
+         
           <AppButton
             accessibilityLabel="Tiếp tục"
             disabled={!selectedDestination}

@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trong chuyến · Lang Thang</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..600,0..1,0&display=block" rel="stylesheet">
+<link rel="stylesheet" href="assets/ds.css">
+<style>
+  .sim { align-self: center; }
+  .hotel { display: flex; gap: 12px; padding: 12px; border-radius: 24px; background: #fff; box-shadow: var(--sh-card); border: 1.5px solid transparent; }
+  .hotel .ph { width: 84px; height: 84px; border-radius: 16px; flex: none; }
+  .hotel.on { border-color: var(--blue); }
+  .money { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; font-size: 15px; color: var(--slate); }
+  .money b { color: var(--ink-soft); }
+  .total { font-size: 30px; line-height: 38px; font-weight: 800; color: var(--blue); letter-spacing: -0.6px; }
+  .count { font-family: var(--mono); font-size: 13px; font-weight: 500; color: var(--warn); background: var(--warn-wash); padding: 4px 10px; border-radius: 999px; }
+  .inc-type { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .inc-type .t { background: #fff; border-radius: 24px; padding: 16px; display: flex; flex-direction: column; gap: 10px; box-shadow: var(--sh-card); border: 1.5px solid transparent; }
+  .inc-type .t.on { border-color: var(--lagoon); background: var(--lagoon-wash); }
+  .inc-type .t b { font-size: 15px; color: var(--ink-soft); } .inc-type .t span { font-size: 12.5px; color: var(--slate-muted); line-height: 17px; }
+  .inc-type .t.on span { color: var(--lagoon-ink); }
+  .alt { background: #fff; border-radius: 24px; padding: 16px; box-shadow: var(--sh-card); border: 1.5px solid transparent; }
+  .alt.on { border-color: var(--lagoon); }
+  .alt .chg { display: grid; grid-template-columns: 20px 1fr; gap: 8px; font-size: 13.5px; line-height: 19px; color: var(--slate); margin-top: 8px; }
+  .alt .chg .ms { font-size: 18px; }
+  .next-stop { margin: 0 16px; }
+  .trace-ev { display: grid; grid-template-columns: 28px 1fr auto; gap: 12px; align-items: flex-start; }
+</style>
+</head>
+<body>
+<main class="board">
+  <div class="board-head">
+    <h1>Trong chuyến</h1>
+    <p>Các màn mở từ thanh hành động của lịch trình: Đặt chỗ giả lập (D-25), Báo sự cố (UC-04), Trợ lý hành trình (companion) và Tiến trình xử lý (trace). Mọi bước có rủi ro (giữ chỗ, đồng ý giá, chọn phương án) đều cần người dùng tự bấm; không bước nào tự chạy.</p>
+  </div>
+
+  <section class="flow">
+    <h2>Đặt chỗ giả lập</h2>
+    <p class="flow-desc">Bố cục theo màn "Finalize Booking" của Figma: pill thông tin ở đầu, các section rõ ràng, tổng tiền lớn màu xanh và nút dính đáy. Banner "Chỉ giả lập, không thanh toán thật" luôn hiện, để giao diện không bị nhầm thành cổng thanh toán. Luồng giữ nguyên: <code>search → hold → (refresh-hold) → approval → confirm → cancel</code>.</p>
+    <div class="frames">
+      <figure class="shot">
+        <div class="shot-cap"><span class="code">BK-01</span><span class="name">Chọn chỗ để giữ</span></div>
+        <div class="phone">
+          <div class="topbar"><span class="icon-btn"><span><i class="ms">arrow_back_ios_new</i></span></span><span class="ttl">Đặt chỗ giả lập<small>Đà Lạt cuối tuần</small></span><span></span></div>
+          <div class="pad col g16 mt4">
+            <span class="pill warn sim"><i class="ms">science</i>Chỉ giả lập, không thanh toán thật</span>
+            <div class="stat-strip" style="grid-template-columns:1fr 1fr"><div><span class="n" style="font-size:18px">4.250.000đ</span><span class="t-over">Tổng chi dự kiến</span></div><div><span class="n" style="font-size:18px;color:var(--ok)">1.750.000đ</span><span class="t-over">Ngân sách còn lại</span></div></div>
+            <p class="t-title">Chỗ có thể giữ</p>
+            <div class="hotel on"><div class="ph"><img src="https://samtenhills.vn/wp-content/uploads/2025/02/DJI_0371-Enhanced-NR-2048x1151.jpg" alt=""></div><div class="grow col g4"><span class="t-sub" style="font-size:15px">Khách sạn trung tâm · 2 đêm</span><span class="t-cap">1 phòng gia đình · 12 – 14/12</span><span style="font-weight:800;color:var(--ink);font-size:16px;margin-top:2px">1.200.000đ</span><span class="badge mist" style="align-self:flex-start">Hủy miễn phí trước 48 giờ</span></div></div>
+            <div class="hotel"><div class="ph"><img src="https://homepage.momocdn.net/blogscontents/momo-upload-api-220815163232-637961779527631639.jpeg" alt=""></div><div class="grow col g4"><span class="t-sub" style="font-size:15px">Resort ven hồ · 2 đêm</span><span class="t-cap">1 phòng gia đình</span><div class="row g6 wrap mt4"><span class="badge warn"><i class="ms">help</i>Giá chưa xác minh</span><span class="badge mist">Không hoàn tiền</span></div></div></div>
+            <div class="banner mist"><i class="ms">info</i><div>Không có giao dịch hay đặt chỗ thật nào được thực hiện.</div></div>
+          </div>
+          <div class="scroll-end" style="height:140px"></div>
+          <div class="dock white"><button class="btn btn-primary btn-block"><i class="ms">bookmark_added</i>Giữ chỗ giả lập</button></div>
+        </div>
+        <div class="notes"><span class="tag">Giữ nguyên</span><ul><li><code>search</code> → danh sách; giá <code>null</code> hiện "Chưa xác minh", không ghi số; chính sách hủy theo từng lựa chọn.</li><li>Lỗi "Chưa giữ được chỗ… chưa có xác nhận đặt chỗ" giữ nguyên câu chữ.</li></ul></div>
+      </figure>
+
+      <figure class="shot">
+        <div class="shot-cap"><span class="code">BK-02</span><span class="name">Đang giữ · đồng ý giá</span></div>
+        <div class="phone">
+          <div class="topbar"><span class="icon-btn"><span><i class="ms">arrow_back_ios_new</i></span></span><span class="ttl">Xác nhận đặt chỗ</span><span></span></div>
+          <div class="pad col g16 mt4">
+            <span class="pill warn sim"><i class="ms">science</i>Chỉ giả lập, không thanh toán thật</span>
+            <div class="row between"><p class="t-title">Chỗ đang giữ</p><span class="count">Còn 08:41</span></div>
+            <div class="card row g12"><div class="ph" style="width:64px;height:64px;border-radius:16px;flex:none"><img src="https://samtenhills.vn/wp-content/uploads/2025/02/DJI_0371-Enhanced-NR-2048x1151.jpg" alt=""></div><div><span class="t-sub" style="font-size:15px">Khách sạn trung tâm</span><p class="t-cap">12 – 14/12 · 1 phòng gia đình</p><p class="t-cap">Giữ đến 14:32</p></div></div>
+            <div class="card" style="padding:18px">
+              <div class="money"><span>Giá giữ chỗ</span><b>1.200.000đ</b></div>
+              <div class="money"><span>Lịch trình đã lên</span><b>3.050.000đ</b></div>
+              <div class="money"><span>Chính sách hủy</span><span class="badge mist">Miễn phí trước 48 giờ</span></div>
+              <div class="divider" style="margin:8px 0 12px"></div>
+              <span class="t-over">Tổng chi sau đặt chỗ</span>
+              <div class="row between"><span class="total">4.250.000đ</span><span class="badge ok">Trong ngân sách</span></div>
+            </div>
+            <div class="banner info"><i class="ms">verified_user</i><div>Bạn xác nhận đúng giá đang hiển thị. Phê duyệt chỉ dùng một lần.</div></div>
+            <div class="banner warn"><i class="ms">sync_problem</i><div><b>Giá đã thay đổi; cần xác nhận lại</b>Giá mới 1.350.000đ. Hãy xem lại trước khi đồng ý.</div></div>
+          </div>
+          <div class="scroll-end" style="height:160px"></div>
+          <div class="dock white"><button class="btn btn-primary btn-block">Đồng ý giá và đặt chỗ</button><button class="btn btn-text" style="color:var(--bad)">Hủy giữ chỗ</button></div>
+        </div>
+        <div class="notes"><span class="tag">Giữ nguyên</span><ul><li>Approval gắn user/trip/hold/action/giá; giá đổi → bắt buộc xem lại; retry dùng cùng request ("…tránh ghi nhận hai lần").</li><li>Vượt ngân sách → badge đỏ "Tổng chi vượt ngân sách".</li></ul><span class="tag">Theo Figma</span><ul><li>Card tổng tiền như "Rental Subtotal / Total Price": từng dòng chi tiết, tổng lớn màu xanh, nút dính đáy.</li></ul></div>
+      </figure>
+
+      <figure class="shot">
+        <div class="shot-cap"><span class="code">BK-03</span><span class="name">Đã xác nhận</span></div>
+        <div class="phone">
+          <div class="topbar"><span class="icon-btn"><span><i class="ms">arrow_back_ios_new</i></span></span><span class="ttl">Đặt chỗ giả lập</span><span></span></div>
+          <div class="pad col g16 mt12">
+            <div class="empty" style="padding:8px 0"><span class="itile lg ok"><i class="ms">check_circle</i></span><h3 class="t-headline">Đã xác nhận giả lập</h3><p class="t-body" style="color:var(--slate)">Khách sạn trung tâm · 12 – 14/12</p><span class="pill warn"><i class="ms">science</i>Không có giao dịch thật</span></div>
+            <div class="card" style="padding:4px 16px">
+              <div class="money"><span>Giá đặt chỗ</span><b>1.200.000đ</b></div>
+              <div class="money" style="border-top:1px solid var(--mist)"><span>Ngân sách còn lại</span><b class="c-ok">1.750.000đ</b></div>
+            </div>
+            <p class="t-title mt8">Lịch sử đặt chỗ</p>
+            <div class="group">
+              <div class="gi"><span class="itile sm ok"><i class="ms">hotel</i></span><div class="grow"><span class="t-strong">Khách sạn trung tâm</span><p class="t-cap">Đã xác nhận giả lập</p></div><span class="badge ok">Đã xác nhận</span></div>
+              <div class="gi"><span class="itile sm mist"><i class="ms">hotel</i></span><div class="grow"><span class="t-strong">Resort ven hồ</span><p class="t-cap">Đã hủy giả lập</p></div><span class="badge mist">Đã hủy</span></div>
+            </div>
+          </div>
+          <div class="dock"><button class="btn btn-outline btn-block">Quay lại lịch trình</button><button class="btn btn-text" style="color:var(--bad)">Hủy đặt chỗ giả lập</button></div>
+        </div>
+        <div class="notes"><span class="tag">Giữ nguyên</span><ul><li><code>history</code> tải lại đặt chỗ của owner; hủy cần xác nhận riêng (<code>ConfirmDialog</code> → bottom sheet như PLAN-02).</li></ul></div>
+      </figure>
+    </div>
+  </section>
+
+  <section class="flow">
+    <h2>Báo sự cố (4 bước)</h2>
+    <p class="flow-desc">Thanh 4 đoạn: Vấn đề · Phạm vi · Phương án · Xác nhận. Loại sự cố hiển thị thành lưới 2 cột có icon, dễ bấm bằng một tay. Phương án thay thế là các card có danh sách thay đổi cụ thể. Lịch trình chỉ cập nhật sau khi người dùng xác nhận, và resume được nếu phiên bị ngắt.</p>
+    <div class="frames">
+      <figure class="shot">
+        <div class="shot-cap"><span class="code">INC-01</span><span class="name">Bạn gặp vấn đề gì?</span></div>
+        <div class="phone">
+          <div class="topbar"><span class="icon-btn"><span><i class="ms">close</i></span></span><span class="ttl">Báo sự cố · Ngày 02</span><span></span></div>
+          <div class="pad col g16 mt4">
+            <div class="stepper"><i class="on"></i><i></i><i></i><i></i></div>
+            <h3 class="t-display">Bạn gặp<br>vấn đề gì?</h3>
+            <div class="inc-type">
+              <div class="t"><span class="itile warn"><i class="ms">schedule</i></span><b>Bị trễ giờ</b><span>Không kịp lịch kế tiếp</span></div>
+              <div class="t"><span class="itile lagoon"><i class="ms">battery_2_bar</i></span><b>Cảm thấy mệt</b><span>Muốn đi nhẹ nhàng hơn</span></div>
+              <div class="t"><span class="itile bad"><i class="ms">door_front</i></span><b>Địa điểm đóng cửa</b><span>Điểm đến không mở</span></div>
+              <div class="t on"><span class="itile"><i class="ms">thunderstorm</i></span><b>Thời tiết xấu</b><span>Mưa lớn, không thể đi ngoài trời</span></div>
+              <div class="t" style="grid-column:span 2;flex-direction:row;align-items:center"><span class="itile mist"><i class="ms">more_horiz</i></span><div class="col"><b>Vấn đề khác</b><span>Mô tả bằng lời của bạn</span></div></div>
+            </div>
+          </div>
+          <div class="dock"><button class="btn btn-primary btn-block">Tiếp tục<i class="ms">arrow_forward</i></button></div>
+        </div>
+        <div class="notes"><span class="tag">Giữ nguyên</span><ul><li>5 loại <code>IncidentType</code> và câu chữ hai ngôn ngữ; cần trip có lịch trình ("Chuyến đi chưa có lịch trình để điều chỉnh").</li></ul></div>
+      </figure>
+
+      <figure class="shot">
+        <div class="shot-cap"><span class="code">INC-02</span><span class="name">Phần lịch bị ảnh hưởng</span></div>
+        <div class="phone">
+          <div class="topbar"><span class="icon-btn"><span><i class="ms">arrow_back_ios_new</i></span></span><span class="ttl">Báo sự cố · Ngày 02</span><span></span></div>
+          <div class="pad col g16 mt4">
+            <div class="stepper"><i class="done"></i><i class="on"></i><i></i><i></i></div>
+            <h3 class="t-display">Phần lịch<br>bị ảnh hưởng</h3>
+            <div class="chips"><span class="chip">Ngày 1</span><span class="chip sel">Ngày 2</span><span class="chip">Ngày 3</span></div>
+            <div class="col g8">
+              <div class="opt locked"><div><span>08:00 · Biệt thự Hằng Nga</span><span class="meta">Đã xong · được bảo vệ</span></div><i class="ms" style="margin-left:auto;color:var(--slate-muted)">lock</i></div>
+              <div class="opt"><div><span>10:00 · Hồ Than Thở</span><span class="meta">Ngoài trời</span></div><span class="check"></span></div>
+              <div class="opt on"><div><span>14:00 · Hồ Tuyền Lâm</span><span class="meta">Ngoài trời · trùng giờ mưa</span></div><span class="check"><i class="ms">check</i></span></div>
+              <div class="opt on"><div><span>16:30 · Chợ Đà Lạt</span><span class="meta">Ngoài trời</span></div><span class="check"><i class="ms">check</i></span></div>
+            </div>
+            <div class="banner info"><i class="ms">shield</i><div>Hoạt động đã hoàn thành và đặt chỗ đã xác nhận được bảo vệ khi điều chỉnh.</div></div>
+          </div>
+          <div class="dock"><button class="btn btn-primary btn-block"><i class="ms">search</i>Tìm phương án điều chỉnh</button></div>
+        </div>
+        <div class="notes"><span class="tag">Giữ nguyên</span><ul><li>Chọn ngày và hoạt động; "Chọn ít nhất một hoạt động cho mỗi ngày cần điều chỉnh."</li><li>Gửi → <code>reportIncident</code>; đang chờ: "Đang tìm phương án điều chỉnh…".</li></ul></div>
+      </figure>
+
+      <figure class="shot">
+        <div class="shot-cap"><span class="code">INC-03</span><span class="name">Chọn phương án</span></div>
+        <div class="phone">
+          <div class="topbar"><span class="icon-btn"><span><i class="ms">arrow_back_ios_new</i></span></span><span class="ttl">Báo sự cố · Ngày 02</span><span></span></div>
+          <div class="pad col g16 mt4">
+            <div class="stepper"><i class="done"></i><i class="done"></i><i class="on"></i><i></i></div>
+            <h3 class="t-display">Chọn<br>phương án</h3>
+            <div class="alt on"><div class="row between"><span class="t-sub">Chuyển vào trong nhà</span><span class="badge blue">Đề xuất</span></div>
+              <div class="chg"><i class="ms c-bad">remove_circle</i><span>Bỏ Hồ Tuyền Lâm (14:00)</span></div>
+              <div class="chg"><i class="ms c-ok">add_circle</i><span>Thêm Dinh I (14:00 – 15:30) · <span class="badge warn" style="height:20px">Giá chưa xác minh</span></span></div>
+              <div class="chg"><i class="ms" style="color:var(--blue)">swap_vert</i><span>Chợ Đà Lạt dời sang 17:30</span></div></div>
+            <div class="alt"><div class="row between"><span class="t-sub">Nghỉ ngơi buổi chiều</span><span class="badge mist">Nhẹ nhàng</span></div>
+              <div class="chg"><i class="ms c-bad">remove_circle</i><span>Bỏ Hồ Tuyền Lâm và Chợ Đà Lạt</span></div>
+              <div class="chg"><i class="ms c-ok">add_circle</i><span>Thêm Vcafe (15:00 – 16:30)</span></div></div>
+            <div class="alt"><div class="row between"><span class="t-sub">Giữ nguyên lịch</span><span class="badge mist">Không đổi</span></div><p class="t-cap mt8">Theo dõi thời tiết và tự điều chỉnh khi cần.</p></div>
+          </div>
+          <div class="scroll-end" style="height:120px"></div>
+          <div class="dock"><button class="btn btn-primary btn-block">Xác nhận phương án</button></div>
+        </div>
+        <div class="notes"><span class="tag">Giữ nguyên</span><ul><li>1–3 <code>IncidentDecision</code>; <code>chooseIncident</code> rồi <code>resumeIncident</code> khi phiên bị ngắt ("Tải lại tiến trình").</li></ul><span class="tag">Cải tiến UX</span><ul><li>Mỗi phương án liệt kê thay đổi dạng thêm/bỏ/dời bằng icon màu kèm chữ; điểm chưa xác minh vẫn mang nhãn.</li></ul></div>
+      </figure>
+
+      <figure class="shot">
+        <div class="shot-cap"><span class="code">INC-04</span><span class="name">Đã cập nhật</span></div>
+        <div class="phone">
+          <div class="topbar"><span class="icon-btn"><span><i class="ms">close</i></span></span><span class="ttl">Báo sự cố · Ngày 02</span><span></span></div>
+          <div class="pad col g16 mt4">
+            <div class="stepper"><i class="done"></i><i class="done"></i><i class="done"></i><i class="on"></i></div>
+            <div class="empty" style="padding:24px 0 8px"><span class="itile lg ok"><i class="ms">event_available</i></span><h3 class="t-headline mt8">Đã cập nhật lịch trình</h3><p class="t-body" style="color:var(--slate)">Ngày 2 đã chuyển sang phương án "Chuyển vào trong nhà".</p></div>
+            <div class="card" style="padding:18px"><span class="t-over">Tiến trình xử lý sự cố</span>
+              <div class="tl mt12">
+                <div class="tl-item done"><span class="tl-dot done"><i class="ms">check</i></span><div><span class="t-strong">Đã gửi sự cố và phần lịch bị ảnh hưởng</span></div></div>
+                <div class="tl-item done"><span class="tl-dot done"><i class="ms">check</i></span><div><span class="t-strong">Đã gửi phương án bạn xác nhận</span></div></div>
+                <div class="tl-item done"><span class="tl-dot done"><i class="ms">check</i></span><div><span class="t-strong">Đã lưu lịch trình mới</span></div></div>
+              </div></div>
+          </div>
+          <div class="dock"><button class="btn btn-primary btn-block">Xem lịch trình</button><button class="btn btn-text">Tối ưu lại lịch trình</button></div>
+        </div>
+        <div class="notes"><span class="tag">Giữ nguyên</span><ul><li>"Tối ưu lại lịch trình" → ItineraryEdit(replan); lỗi OCC "Lịch trình hoặc quyết định đã thay đổi. Tải lại để tiếp tục."</li></ul></div>
+      </figure>
+    </div>
+  </section>
+
+  <section class="flow">
+    <h2>Trợ lý hành trình & tiến trình</h2>
+    <p class="flow-desc">Trợ lý hành trình (<code>TripCompanionScreen</code>) ghim điểm tiếp theo ở đầu màn và có các câu hỏi nhanh. Tiến trình xử lý (<code>TraceSummaryScreen</code>) chỉ hiển thị tóm tắt đã che dữ liệu riêng tư, theo dạng timeline.</p>
+    <div class="frames">
+      <figure class="shot">
+        <div class="shot-cap"><span class="code">CMP-01</span><span class="name">Trợ lý hành trình</span></div>
+        <div class="phone">
+          <div class="topbar"><span class="icon-btn"><span><i class="ms">arrow_back_ios_new</i></span></span><span class="ttl">Trợ lý hành trình<small>Đà Lạt cuối tuần · Ngày 2</small></span><span class="icon-btn"><span><i class="ms">calendar_month</i></span></span></div>
+          <div class="ph hero-card next-stop" style="height:120px;border-radius:32px"><img src="https://statics.vinpearl.com/ho-than-tho-1_1689426743.jpg" alt=""><div class="scrim" style="background:linear-gradient(to right, rgba(15,23,42,.82), rgba(15,23,42,.3))"></div>
+            <div class="body" style="padding:16px;flex-direction:row;align-items:center;gap:12px"><div class="grow"><span class="t-over" style="color:#fff">Điểm tiếp theo · 10:00</span><p class="t-title" style="color:#fff;margin-top:2px">Hồ Than Thở</p><p style="margin:0;font-size:12.5px;color:#fff">9,1 km · 20 phút</p></div><span class="icon-btn glass"><span><i class="ms">navigation</i></span></span></div></div>
+          <div class="chat mt12">
+            <div class="ai-head"><span class="av"><i class="ms">smart_toy</i></span>Trợ lý</div>
+            <div class="msg ai">Xin chào! Mình là trợ lý hành trình. Bạn cần gì hôm nay?</div>
+            <div class="msg me">Gợi ý món ngon gần điểm tiếp theo</div>
+            <div class="card" style="padding:12px 14px;align-self:flex-start;max-width:86%"><span class="t-over">Đang xử lý</span>
+              <div class="tl mt8"><div class="tl-item done" style="padding-bottom:10px"><span class="tl-dot done" style="width:22px;height:22px"><i class="ms" style="font-size:13px">check</i></span><span class="t-cap" style="color:var(--ink-soft)">Đọc dữ liệu chuyến đi</span></div><div class="tl-item"><span class="tl-dot run" style="width:22px;height:22px;box-shadow:0 0 0 4px var(--blue-wash)"><i class="ms" style="font-size:13px">search</i></span><span class="t-cap" style="color:var(--blue);font-weight:600">Tìm quán gần Hồ Than Thở…</span></div></div></div>
+          </div>
+          <div class="composer">
+            <div class="chips nowrap"><span class="chip sm soft"><i class="ms">near_me</i>Tiếp theo tôi đi đâu?</span><span class="chip sm soft"><i class="ms">partly_cloudy_day</i>Thời tiết hôm nay</span></div>
+            <div class="box"><span class="ph">Nhập tin nhắn của bạn…</span><span class="mic"><i class="ms">mic</i></span><span class="send"><i class="ms">arrow_upward</i></span></div>
+          </div>
+        </div>
+        <div class="notes"><span class="tag">Giữ nguyên</span><ul><li><code>getTripCompanion</code>, <code>listCompanionMessages</code>, <code>ThinkingSteps</code>, câu hỏi nhanh (Nên đi đâu, Lên kế hoạch, Món ngon, Thời tiết); lỗi giữ câu hỏi để gửi lại.</li><li>Nút lịch → ItineraryResult; điều chỉnh → ItineraryEdit.</li></ul></div>
+      </figure>
+
+      <figure class="shot">
+        <div class="shot-cap"><span class="code">TRC-01</span><span class="name">Tiến trình xử lý (trace)</span></div>
+        <div class="phone">
+          <div class="topbar"><span class="icon-btn"><span><i class="ms">arrow_back_ios_new</i></span></span><span class="ttl">Tiến trình xử lý</span><span></span></div>
+          <div class="pad col g16 mt4">
+            <div class="list-row" style="padding:12px"><span class="itile"><i class="ms">luggage</i></span><div class="grow"><span class="t-over">Chuyến đi</span><div class="t-sub" style="font-size:15px">Đà Lạt cuối tuần</div></div><a class="link">Đổi</a></div>
+            <div class="chips nowrap"><span class="chip on">Tất cả</span><span class="chip">Lịch trình</span><span class="chip">Thuyết minh</span><span class="chip">Sự cố</span></div>
+            <div class="card" style="padding:18px">
+              <div class="row between"><div><span class="t-sub">Soạn lịch trình</span><p class="t-mono">run 7f3a… · 12/12 08:14</p></div><span class="badge ok">Hoàn tất</span></div>
+              <div class="info-tiles mt12"><div class="info-tile"><span class="t-over">Bước</span><span class="v">9</span></div><div class="info-tile"><span class="t-over">Thời gian</span><span class="v">41 giây</span></div><div class="info-tile"><span class="t-over">Chi phí</span><span class="v">0,02 USD</span></div></div>
+              <div class="tl mt16">
+                <div class="tl-item done"><span class="tl-dot done"><i class="ms">check</i></span><div><span class="t-strong">Thu thập thông tin</span><p class="t-cap">Tra cứu dữ liệu · 4 công cụ</p></div></div>
+                <div class="tl-item done"><span class="tl-dot done"><i class="ms">check</i></span><div><span class="t-strong">Kiểm tra lịch trình</span><p class="t-cap">Validator · 2 vòng sửa</p></div></div>
+                <div class="tl-item done"><span class="tl-dot done" style="background:var(--warn-wash);color:var(--warn)"><i class="ms">priority_high</i></span><div><span class="t-strong">Đánh giá lịch trình</span><p class="t-cap">3 reviewer · 2 lưu ý</p></div></div>
+                <div class="tl-item done"><span class="tl-dot done"><i class="ms">check</i></span><div><span class="t-strong">Lưu tiến trình</span></div></div>
+              </div>
+            </div>
+            <div class="banner mist"><i class="ms">visibility_off</i><div>Chỉ hiển thị bản tóm tắt đã che dữ liệu riêng tư.</div></div>
+          </div>
+        </div>
+        <div class="notes"><span class="tag">Giữ nguyên</span><ul><li><code>listTripTraces</code>/<code>getTraceSummary</code>, nhãn bước dịch sẵn, "Bản tóm tắt đã rút gọn…", tải thêm, chọn chuyến đi.</li></ul><span class="tag">Cải tiến UX</span><ul><li>Mỗi run là một card có 3 số liệu và timeline; run id dùng font mono vì là dữ liệu kỹ thuật.</li></ul></div>
+      </figure>
+    </div>
+  </section>
+</main>
+<script src="assets/board.js"></script>
+</body>
+</html>

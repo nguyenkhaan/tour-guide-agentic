@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UI Redesign · Lang Thang</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..600,0..1,0&display=block" rel="stylesheet">
+<link rel="stylesheet" href="assets/ds.css">
+<style>
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 20px; }
+  .tile { background: #fff; border-radius: 32px; padding: 22px; text-decoration: none; color: inherit; display: flex; flex-direction: column; gap: 10px; border: 1px solid #DCE4EF; transition: transform .2s cubic-bezier(.2,.8,.2,1), box-shadow .2s; }
+  .tile:hover { transform: translateY(-2px); box-shadow: var(--sh-card); }
+  .tile .codes { font-family: var(--mono); font-size: 11.5px; color: var(--slate-muted); }
+  .brief { background: #fff; border-radius: 32px; padding: 24px 28px; border: 1px solid #DCE4EF; }
+  .brief dl { display: grid; grid-template-columns: 200px 1fr; gap: 12px 24px; margin: 0; font-size: 14px; line-height: 21px; }
+  .brief dt { font-weight: 800; color: var(--ink-soft); }
+  .brief dd { margin: 0; color: var(--slate); }
+  .flowmap { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; font-weight: 600; }
+  .flowmap span.s { background: #fff; border: 1px solid #DCE4EF; border-radius: 999px; padding: 8px 14px; }
+  .flowmap .ms { color: var(--slate-faint); font-size: 18px; }
+  .decide li { margin: 8px 0; }
+  @media (max-width: 720px) { .brief dl { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main class="board">
+  <div class="board-head">
+    <h1>Lang Thang · bản thiết kế lại giao diện</h1>
+    <p>Khoảng 45 khung điện thoại phủ toàn bộ luồng hiện có của app, cộng Onboarding mới. Phong cách lấy từ kit Figma "travel applications" (Roamster): bảng màu, component, icon Material, bố cục. Những khung đã tốt của UI cũ được giữ, gồm lịch trình, bản đồ, thuyết minh, cẩm nang và hồ sơ. Logic nghiệp vụ, API, route và params không đổi. Đây là bản để duyệt; chưa có thay đổi nào trong <code>apps/mobile</code>.</p>
+  </div>
+
+  <section class="flow"><h2>Các bảng thiết kế</h2>
+    <div class="grid2">
+      <a class="tile" href="01-auth.html"><span class="itile"><i class="ms">login</i></span><span class="t-title">Onboarding & tài khoản</span><span class="t-supp">Splash và 3 trang giới thiệu (mới), đăng nhập, đăng ký, khôi phục mật khẩu 3 bước.</span><span class="codes">OB-01…04 · AUTH-01…05</span></a>
+      <a class="tile" href="02-explore.html"><span class="itile"><i class="ms">explore</i></span><span class="t-title">Khám phá</span><span class="t-supp">Trang chủ (có chuyến / lần đầu / tải-lỗi), chọn điểm đến.</span><span class="codes">EXP-01…04</span></a>
+      <a class="tile" href="03-plan.html"><span class="itile"><i class="ms">map</i></span><span class="t-title">Lập kế hoạch</span><span class="t-supp">Danh sách kế hoạch, xóa nhiều, Bước 1, AI làm rõ & gợi ý, xem lại, đang tạo, lỗi.</span><span class="codes">PLAN-01…07</span></a>
+      <a class="tile" href="04-itinerary.html"><span class="itile"><i class="ms">calendar_month</i></span><span class="t-title">Lịch trình</span><span class="t-supp">Bản nháp, lưu cùng 3 reviewer, đang đi, chi tiết điểm dừng, bản đồ, sửa điểm dừng, tối ưu AI.</span><span class="codes">ITI-01, 01b, 02…06</span></a>
+      <a class="tile" href="05-on-trip.html"><span class="itile"><i class="ms">luggage</i></span><span class="t-title">Trong chuyến</span><span class="t-supp">Đặt chỗ giả lập 3 bước, báo sự cố 4 bước, trợ lý hành trình, tiến trình (trace).</span><span class="codes">BK-01…03 · INC-01…04 · CMP-01 · TRC-01</span></a>
+      <a class="tile" href="06-guide.html"><span class="itile"><i class="ms">menu_book</i></span><span class="t-title">Cẩm nang & thuyết minh</span><span class="t-supp">Cẩm nang, chi tiết địa điểm, hỏi đáp có nguồn, xin quyền vị trí, đọc & nghe thuyết minh.</span><span class="codes">GD-01…02 · NAR-01…03</span></a>
+      <a class="tile" href="07-sessions.html"><span class="itile"><i class="ms">forum</i></span><span class="t-title">Hội thoại</span><span class="t-supp">Đang hoạt động, lưu trữ / khôi phục.</span><span class="codes">SES-01…02</span></a>
+      <a class="tile" href="08-profile.html"><span class="itile"><i class="ms">person</i></span><span class="t-title">Hồ sơ</span><span class="t-supp">Hồ sơ, sở thích đã ghi nhớ, đề xuất lưu, quyền riêng tư.</span><span class="codes">PRO-01…04</span></a>
+      <a class="tile" href="09-kit.html"><span class="itile"><i class="ms">widgets</i></span><span class="t-title">Component & trạng thái</span><span class="t-supp">Màu, chữ, icon, bo góc, nút, chip, ô nhập, thanh tab; tải, rỗng, lỗi, hết phiên, xung đột.</span><span class="codes">ST-01…02</span></a>
+    </div>
+  </section>
+
+  <section class="flow"><h2>Luồng chính</h2>
+    <div class="flowmap">
+      <span class="s">OB Splash</span><i class="ms">arrow_forward</i><span class="s">Đăng nhập</span><i class="ms">arrow_forward</i><span class="s">Trang chủ</span><i class="ms">arrow_forward</i><span class="s">Chọn điểm đến</span><i class="ms">arrow_forward</i><span class="s">Bước 1</span><i class="ms">arrow_forward</i><span class="s">AI làm rõ & gợi ý</span><i class="ms">arrow_forward</i><span class="s">Xem lại</span><i class="ms">arrow_forward</i><span class="s">Đang tạo</span><i class="ms">arrow_forward</i><span class="s">Lịch trình nháp</span><i class="ms">arrow_forward</i><span class="s">Lưu + 3 reviewer</span><i class="ms">arrow_forward</i><span class="s">Đang đi</span><i class="ms">arrow_forward</i><span class="s">Thuyết minh · Sự cố · Đặt chỗ</span>
+    </div>
+  </section>
+
+  <section class="flow"><h2>Brief</h2>
+    <div class="brief"><dl>
+      <dt>Người dùng & chế độ</dt><dd>Du khách Việt đi theo nhóm 1–6 người, dùng app trước chuyến (lập kế hoạch) và trong chuyến (một tay, ngoài trời). Chế độ Operate: ưu tiên dễ quét, nhất quán, hành động chính nằm trong vùng ngón cái. Android là nền tảng chính.</dd>
+      <dt>Nguồn hình ảnh</dt><dd>Kit Figma Roamster (DESIGN.md): nền <code>#F8FAFC</code>, card trắng bo lớn, xanh <code>#2563EB</code>, bóng ánh xanh, thanh tab nổi có nút tròn ở giữa, icon Material Symbols Rounded, font Be Vietnam Pro.</dd>
+      <dt>Giữ từ UI cũ</dt><dd>Lịch trình (tab ngày + Bản đồ, timeline mốc giờ, card ảnh phải, nút Chỉnh sửa nổi), màn Lưu với 3 người kiểm tra, bản đồ 58% + sheet danh sách đánh số, dải điểm dừng trên card kế hoạch, cẩm nang có card hỏi đáp + lưới nổi bật, chi tiết địa điểm có nút Play, thẻ ngữ cảnh hỏi đáp, màn đọc thuyết minh có thanh phát, card danh tính hồ sơ.</dd>
+      <dt>Không thay đổi</dt><dd>API, DTO, generated client, hooks, state, route, params, validator, approval gate, câu thông báo lỗi. Chỉ có hai bổ sung: route <code>Welcome</code> cho Onboarding và dependency icon (xem quyết định bên dưới).</dd>
+      <dt>Trung thực dữ liệu</dt><dd>Giá và giờ chưa xác minh luôn hiển thị nhãn vàng, không ghi số. Không đưa sao đánh giá, lượt người dùng hay giá giả của kit vào app. Dữ liệu trong mockup lấy từ <code>data/destinations</code>; thời tiết, khoảng cách và người dùng chỉ là minh họa.</dd>
+      <dt>Hình ảnh trong mockup</dt><dd>Ảnh POI là URL nguồn đã có trong <code>pois.yaml</code>. Ảnh Đà Lạt lấy từ <code>apps/mobile/assets/auth</code> (Wikimedia). Onboarding khi triển khai cần ảnh đóng gói sẵn có giấy phép, vì người dùng chưa đăng nhập không tải được ảnh qua API.</dd>
+    </dl></div>
+  </section>
+
+  <section class="flow"><h2>Cần bạn quyết định trước khi triển khai</h2>
+    <div class="brief"><ol class="decide" style="margin:0;padding-left:20px;font-size:14px;line-height:21px;color:var(--slate)">
+      <li><b>Bộ icon:</b> thêm <code>@expo/vector-icons</code> (MaterialIcons) để giống Figma, hoặc giữ <code>lucide-react-native</code> (không thêm dependency, nhưng icon dạng nét sẽ khác kit).</li>
+      <li><b>Onboarding:</b> đồng ý thêm route <code>Welcome</code> vào <code>AuthNavigator</code> và 3–4 ảnh đóng gói (Wikimedia/CC) vào <code>assets/onboarding</code>.</li>
+      <li><b>Gradient:</b> FAB, banner và card danh tính dùng gradient qua style <code>experimental_backgroundImage</code> của RN 0.88 (không thêm dependency). Nếu không chạy được trên Android cũ thì dùng màu đặc <code>#2563EB</code>.</li>
+      <li><b>Thứ tự triển khai:</b> token + component dùng chung → Lịch trình & Bản đồ → Lập kế hoạch → Khám phá → Cẩm nang/Hội thoại → Hồ sơ → Tài khoản & Onboarding.</li>
+    </ol></div>
+  </section>
+</main>
+<script src="assets/board.js"></script>
+</body>
+</html>
