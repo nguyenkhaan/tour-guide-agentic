@@ -206,13 +206,139 @@ Hệ thống tách bạch hoàn toàn lớp truyền tải API với lớp lưu 
 \end{itemize}
 
 \subsection{Sinh client cho ứng dụng di động}
-Quy trình phát triển áp dụng nghiêm ngặt nguyên tắc \emph{backend-first}: một chức năng chỉ được tích hợp lên di động sau khi endpoint, DTO và bài kiểm thử hợp đồng ở backend đã sẵn sàng. Chuỗi đồng bộ hợp đồng gồm bốn bước khép kín trong cùng một lần thay đổi:
-\begin{enumerate}
-  \item Cập nhật DTO, router, service và bài kiểm thử đơn vị ở phía backend.
-  \item Xuất tệp đặc tả OpenAPI và chạy lệnh sinh tự động tệp định nghĩa kiểu TypeScript cho ứng dụng di động (\emph{api:generate}).
-  \item Chạy lệnh kiểm tra sai lệch hợp đồng trong quy trình CI (\emph{api:check-generated}) để bảo đảm tệp sinh mã luôn khớp tuyệt đối với backend.
-  \item Các màn hình di động gọi API thông qua lớp bọc HTTP thống nhất xây dựng trên các kiểu đã sinh; lớp này tự động gắn Bearer token từ bộ nhớ RAM, áp đặt thời gian chờ mặc định 10 giây (riêng tác vụ agent dùng ngưỡng chờ phù hợp) và ánh xạ mã lỗi HTTP sang tập trạng thái giao diện chuẩn hóa.
-\end{enumerate}
+\placeholder
+
+\section{Dữ liệu điểm đến và kho tri thức}
+\label{sec:destination-data}
+% Nguồn: docs/design/data-and-sources.md; data/destinations/*; nội dung người dùng cung cấp.
+
+Dữ liệu điểm đến được dùng chung cho chức năng lập lịch trình và thuyết minh. Planner cần danh mục địa điểm, giờ hoạt động, giá vé và thời gian di chuyển để kiểm tra lịch trình; chức năng thuyết minh cần các đoạn tài liệu có nguồn để trả lời câu hỏi. Nhóm tổ chức dữ liệu thành từng bộ theo điểm đến, gồm phần có cấu trúc và kho văn bản song ngữ. Hai bộ dữ liệu hiện có dành cho Đà Lạt (\texttt{da-lat}) và Nha Trang (\texttt{nha-trang}). Hình~\ref{fig:destination-data} thể hiện cách các thành phần này được khai báo và cung cấp cho hệ thống.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+      box/.style={draw, rounded corners=2pt, align=center, font=\small, text width=2.6cm, minimum height=1.1cm, inner sep=3pt},
+      data/.style={draw, align=center, font=\small, text width=2.8cm, minimum height=2.1cm, inner sep=3pt, fill=gray!10},
+      arr/.style={->, >=stealth, thick}
+    ]
+    \node[data, text width=5.0cm, minimum height=0.9cm] (manifest) at (6.6,0) {Manifest của điểm đến\\(định danh, phiên bản, đường dẫn)};
+    \node[box, text width=5.5cm] (registry) at (6.6,-1.8) {DestinationRegistry\\kiểm tra đường dẫn, namespace và danh mục};
+    \node[data] (poi) at (0,-4.1) {Danh mục POI\\tham quan, ăn uống\\và lưu trú};
+    \node[data] (restriction) at (3.3,-4.1) {Vùng cảnh báo\\nguồn, hình học\\và hiệu lực};
+    \node[data] (matrix) at (6.6,-4.1) {Ma trận di chuyển\\thời gian,\\khoảng cách};
+    \node[data] (corpus) at (9.9,-4.1) {Kho tri thức\\văn bản Việt, Anh\\và metadata};
+    \node[data] (source) at (13.2,-4.1) {Danh mục nguồn\\URL, giấy phép\\và kiểm duyệt};
+    \node[box, text width=9.5cm, minimum height=1.0cm] (use) at (6.6,-6.4) {API, công cụ và các workflow\\sử dụng dữ liệu theo điểm đến đã kiểm tra};
+
+    \draw[arr] (manifest) -- (registry);
+    \draw[thick] (registry.south) -- (6.6,-2.8);
+    \draw[thick] (0,-2.8) -- (13.2,-2.8);
+    \foreach \name in {poi,restriction,matrix,corpus,source} {
+      \draw[arr] (\name.north |- 0,-2.8) -- (\name.north);
+      \draw[thick] (\name.south) -- (\name.south |- 0,-5.5);
+    }
+    \draw[thick] (0,-5.5) -- (13.2,-5.5);
+    \draw[arr] (6.6,-5.5) -- (use.north);
+  \end{tikzpicture}
+  \caption{Tổ chức dữ liệu điểm đến và phạm vi sử dụng trong hệ thống}
+  \label{fig:destination-data}
+\end{figure}
+
+\subsection{Manifest và DestinationRegistry}
+\label{sec:destination-data-1}
+Mỗi điểm đến được mô tả bằng một tệp \emph{manifest}. Tệp này khai báo định danh, tên hiển thị, múi giờ, phiên bản và đường dẫn tới từng loại dữ liệu. Bảng~\ref{tab:destination-data-1} liệt kê các trường chính trong \texttt{manifest.yaml}. Tách phần khai báo khỏi workflow giúp hệ thống đọc dữ liệu theo cùng một quy trình, thay vì thêm nhánh xử lý riêng cho từng thành phố.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Các nhóm thông tin trong manifest của điểm đến}
+  \label{tab:destination-data-1}
+  \small
+  \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    \textbf{Nhóm thông tin} & \textbf{Các trường chính} & \textbf{Ý nghĩa} \\
+    \midrule
+    Nhận diện & \texttt{destination\_id}, \texttt{name\_vi}, \texttt{name\_en} & Định danh và tên hiển thị \\
+    Trạng thái & \texttt{enabled} & Cho phép công bố điểm đến \\
+    Không gian, thời gian & \texttt{bounds}, \texttt{timezone} & Phạm vi địa lý và múi giờ \\
+    Phiên bản & \texttt{schema\_version}, \texttt{data\_version} & Phiên bản cấu trúc và dữ liệu \\
+    Danh mục POI & \texttt{poi\_path}, \texttt{hotel\_poi\_path} & Địa điểm tham quan, ăn uống và lưu trú \\
+    Dữ liệu hỗ trợ & \texttt{restrictions\_path}, \texttt{travel\_matrix\_path} & Vùng cảnh báo và tuyến di chuyển \\
+    Tri thức, nguồn & \texttt{corpus\_path}, \texttt{sources\_path} & Kho văn bản và danh mục nguồn \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\texttt{DestinationRegistry} đọc manifest, kiểm tra đường dẫn và hợp nhất danh mục POI trước khi cung cấp cho API hoặc công cụ. Các đường dẫn sau khi phân giải phải nằm trong thư mục dữ liệu cho phép, tránh việc một đường dẫn tương đối sai trỏ tới tệp ngoài phạm vi quản lý. Khi bổ sung điểm đến, nhóm cần chuẩn bị manifest và dữ liệu theo cấu trúc này, đồng thời vượt qua các bước kiểm tra và eval trước khi công bố.
+
+Để phân biệt dữ liệu giữa hai điểm đến, mọi định danh POI, tài liệu và chunk đều có tiền tố theo điểm đến, chẳng hạn \texttt{da-lat:poi:002}. Quy ước này được gọi là \emph{namespace}. Backend dùng bộ lọc \texttt{destination\_id} để giới hạn dữ liệu ngay khi truy vấn, rồi đối chiếu namespace của bản ghi nhận được. Nhờ đó, một định danh của Đà Lạt không được dùng như dữ liệu của Nha Trang chỉ vì được gửi trong cùng yêu cầu.
+
+\subsection{Dữ liệu POI}
+\label{sec:destination-data-2}
+\emph{Point of Interest} (POI) là địa điểm mà du khách có thể tìm hiểu hoặc đưa vào lịch trình. Danh mục hiện tại có 84 POI, gồm 42 địa điểm cho mỗi điểm đến (Bảng~\ref{tab:destination-data-2}). Dữ liệu tham quan và ăn uống nằm trong \texttt{pois.yaml}, còn cơ sở lưu trú nằm trong \texttt{hotel-\allowbreak pois.yaml}. Registry hợp nhất hai tệp để các chức năng sử dụng cùng một danh mục, đồng thời vẫn quản lý được những thuộc tính riêng của lưu trú.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Phân bố POI theo điểm đến và loại địa điểm}
+  \label{tab:destination-data-2}
+  \small
+  \begin{tabularx}{\linewidth}{@{}l*{4}{>{\centering\arraybackslash}X}@{}}
+    \toprule
+    \textbf{Điểm đến} & \textbf{Tham quan} & \textbf{Ăn uống, cà phê} & \textbf{Lưu trú} & \textbf{Tổng} \\
+    \midrule
+    Đà Lạt & 22 & 5 & 15 & 42 \\
+    Nha Trang & 21 & 6 & 15 & 42 \\
+    Tổng & 43 & 11 & 30 & 84 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Mỗi POI lưu tên tiếng Việt và tiếng Anh, loại địa điểm, tọa độ công khai, nguồn tham khảo và các thông tin phục vụ chuyến đi như giờ mở cửa, giá vé, hình ảnh, thời lượng tham quan gợi ý và thẻ mô tả. Tên tiếng Anh do nhóm biên soạn được dùng để hiển thị song ngữ; nếu nguồn chưa công bố tên chính thức thì bản dịch không được xem là tên thương mại của đơn vị vận hành.
+
+Giờ hoạt động và giá vé được lưu cùng trạng thái xác minh vì có thể thay đổi theo thời điểm, loại dịch vụ hoặc nhóm khách. Trường chưa đủ căn cứ giữ giá trị \texttt{null} và trạng thái chưa xác minh. Ví dụ, giá vé chưa biết không được tính là miễn phí, còn thiếu giờ mở cửa không có nghĩa địa điểm hoạt động cả ngày. Giữ rõ phần dữ liệu chưa biết giúp validator của UC-02 (Mục~\ref{sec:uc02}) không chấp nhận lịch trình dựa trên những giả định này.
+
+Tọa độ POI là vị trí địa danh công khai, được quản lý riêng với vị trí cá nhân của du khách. Với đảo, làng hoặc công viên có phạm vi rộng, tọa độ có thể chỉ là mốc tham chiếu. Từ mốc này, hệ thống không tự suy ra cổng vào, điểm đón khách hoặc ranh giới toàn bộ địa điểm.
+
+\subsection{Vùng hạn chế và cảnh báo}
+\label{sec:destination-data-3}
+Dữ liệu vùng cảnh báo được dùng để kiểm tra hoạt động đi qua khu vực có rủi ro hoặc chịu hạn chế. Mỗi bản ghi lưu loại rủi ro, mức cảnh báo, hình học, nguồn và khoảng hiệu lực. Công cụ hỗ trợ vùng tròn và đa giác; chỉ những bản ghi đáp ứng điều kiện áp dụng mới được dùng để kiểm tra vị trí và trả cảnh báo cho bước kiểm tra nghiệp vụ.
+
+Nguồn xác định vị trí và nguồn cảnh báo có trách nhiệm khác nhau. Một tài liệu địa lý có thể cho biết đèo hoặc bãi biển nằm ở đâu, còn bản tin mô tả sự cố xảy ra tại khu vực đó. Để dùng như vùng hạn chế, bản ghi còn cần bằng chứng về ranh giới và thời gian hiệu lực. Khi thiếu các thông tin này, hệ thống giữ trạng thái chưa xác định, không kết luận khu vực an toàn hoặc bị cấm hoàn toàn.
+
+Mỗi điểm đến hiện có năm bản ghi vùng cảnh báo. Tuy nhiên, một số hình học được chuẩn bị cho geofence và demo đang mang trạng thái hoạt động; dữ liệu và ghi chú cũng còn thuộc tính chưa thống nhất. Vì vậy, kiểm thử hiện tại chỉ chứng minh hành vi của công cụ trên bộ dữ liệu đã chuẩn bị. Trước khi dùng để hướng dẫn thực địa, nhóm cần đối soát lại nguồn, ranh giới và hiệu lực. Việc quản lý nguồn và giới hạn an toàn được trình bày ở Chương~\ref{chap:data-privacy-safety}.
+
+\subsection{Ma trận di chuyển}
+\label{sec:destination-data-4}
+Ma trận di chuyển lưu thời gian và khoảng cách theo cặp POI, phương thức di chuyển, nguồn và thời điểm tính toán. Hai đầu tuyến phải thuộc cùng điểm đến. Dữ liệu này được dùng để kiểm tra khoảng thời gian giữa các hoạt động, vì một lịch trình đúng thứ tự vẫn có thể không thực hiện được nếu thiếu thời gian di chuyển.
+
+Backend gọi openrouteservice để lấy tuyến đường. Khi dịch vụ gián đoạn, hệ thống có thể dùng bản ghi đã lưu nếu khớp điểm đến, phiên bản dữ liệu, phương thức di chuyển và còn dưới bảy ngày kể từ thời điểm tính toán. Một tuyến còn trong tệp nhưng hết hạn không được coi là dữ liệu dự phòng hợp lệ.
+
+Nếu không gọi được dịch vụ và không có bản ghi phù hợp, thời gian hoặc khoảng cách được đánh dấu chưa xác minh. Hệ thống không thay phần thiếu bằng không phút hay không kilômét, vì các giá trị này làm giảm giả tạo thời lượng chuyến đi và có thể khiến validator chấp nhận lịch trình không đủ thời gian.
+
+\subsection{Kho tri thức song ngữ}
+\label{sec:destination-data-5}
+Kho tri thức cung cấp bằng chứng cho chức năng thuyết minh của UC-03 (Mục~\ref{sec:uc03}). Tài liệu được lưu dưới dạng Markdown, gồm phần nội dung theo đề mục và \emph{metadata}, tức các trường mô tả nguồn gốc và phạm vi của tài liệu. Bảng~\ref{tab:destination-data-3} tổng hợp 179 tài liệu tiếng Việt và tiếng Anh của hai điểm đến.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Số lượng tài liệu trong kho tri thức}
+  \label{tab:destination-data-3}
+  \small
+  \begin{tabularx}{\linewidth}{@{}l*{3}{>{\centering\arraybackslash}X}@{}}
+    \toprule
+    \textbf{Điểm đến} & \textbf{Tiếng Việt} & \textbf{Tiếng Anh} & \textbf{Tổng tài liệu} \\
+    \midrule
+    Đà Lạt & 52 & 37 & 89 \\
+    Nha Trang & 54 & 36 & 90 \\
+    Tổng & 106 & 73 & 179 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Metadata ghi điểm đến, POI liên quan, ngôn ngữ, nguồn, giấy phép, ngày thu thập và trạng thái duyệt. Các thông tin này được kiểm tra trước khi nạp và giữ lại sau khi chia đoạn, nên hệ thống có thể truy ngược từ một chunk đến tài liệu và đề mục gốc. Chỉ lưu nội dung văn bản sẽ không đủ để kiểm tra đoạn tìm được thuộc điểm đến nào và được sử dụng theo nguồn nào.
+
+Kho song ngữ hỗ trợ truy xuất chéo ngôn ngữ: câu hỏi tiếng Anh có thể tìm bằng chứng tiếng Việt và ngược lại. Model sinh câu trả lời theo ngôn ngữ người dùng chọn từ các đoạn đã truy xuất. Số tài liệu chỉ phản ánh quy mô corpus; chất lượng còn phụ thuộc mức độ bao phủ, độ chính xác và khả năng tìm được bằng chứng. Khi corpus thay đổi, nhóm cần cập nhật chỉ mục và chạy lại eval trên phiên bản tương ứng; phương pháp đánh giá được trình bày ở Chương~\ref{chap:evaluation}.
+
+\FloatBarrier
 
 \section{Xác thực và phân quyền}
 % Nguồn: D-09, D-18, docs/design/safety-and-privacy.md
