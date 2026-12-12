@@ -21,6 +21,7 @@ import { BottomNavigator, type FooterTab } from "../../../components/BottomNavig
 import type { RootStackParamList } from "../../../navigation/types";
 import { navigateFooterTab } from "../../../navigation/footerNavigation";
 import { tokens } from "../../../theme/tokens";
+import { useUiLanguage } from "../../../config/uiLanguage";
 import { useAuth } from "../../auth/AuthContext";
 import { ChoiceChip } from "../../../components/FormControls";
 import { StopStrip, tripStopSummary } from "../../../components/trip/StopStrip";
@@ -59,6 +60,8 @@ const MAX_PAGE_SIZE = 50;
 
 export function PlansListScreen({ navigation, apiOverride }: Props) {
   const { api: authApi, logout } = useAuth();
+  const { language } = useUiLanguage();
+  const en = language === "en";
   const { draft, updateDraft } = useTripDraft();
   const plansApi = apiOverride ?? authApi;
   const deleteTripApi = apiOverride?.deleteTrip ?? authApi.deleteTrip;
@@ -126,10 +129,12 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
     } catch (error) {
       if (!mountedRef.current || silent) return;
       const clientError = asApiClientError(error);
-      setListErrorMessage(clientError.kind === "unauthorized" ? "Phiên đăng nhập đã hết hạn." : "Không thể kết nối máy chủ. Vui lòng thử lại.");
+      setListErrorMessage(clientError.kind === "unauthorized"
+        ? (en ? "Your session has expired." : "Phiên đăng nhập đã hết hạn.")
+        : (en ? "Unable to reach the server. Please try again." : "Không thể kết nối máy chủ. Vui lòng thử lại."));
       setListState(clientError.kind === "unauthorized" ? "unauthorized" : "unavailable");
     }
-  }, [applyPage, plansApi]);
+  }, [applyPage, en, plansApi]);
 
   /** Next page when the list nears its end (lazy loading). */
   const loadMore = useCallback(async () => {
@@ -264,7 +269,7 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
     }
 
     if (firstError) {
-      setDeleteError("Không thể xóa một số kế hoạch. Vui lòng thử lại.");
+      setDeleteError(en ? "Could not delete some plans. Please try again." : "Không thể xóa một số kế hoạch. Vui lòng thử lại.");
       setDeletingTrips(false);
       return;
     }
@@ -285,11 +290,11 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
     if (savingTitleTripId === trip.trip_id) return;
     const trimmed = editingTitle.trim();
     if (!trimmed) {
-      setTitleEditError("Tên kế hoạch không được để trống.");
+      setTitleEditError(en ? "Plan title cannot be empty." : "Tên kế hoạch không được để trống.");
       return;
     }
     if (!updateTripTitleApi) {
-      setTitleEditError("Chức năng đổi tên hiện chưa sẵn sàng.");
+      setTitleEditError(en ? "Renaming is not available right now." : "Chức năng đổi tên hiện chưa sẵn sàng.");
       return;
     }
     setSavingTitleTripId(trip.trip_id);
@@ -318,20 +323,20 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
       if (!mountedRef.current) return;
       const clientError = asApiClientError(error);
       if (clientError.kind === "conflict") {
-        setTitleEditError("Kế hoạch vừa thay đổi. Hãy tải lại rồi thử đổi tên lại.");
+        setTitleEditError(en ? "This plan was updated elsewhere. Reload and try renaming again." : "Kế hoạch vừa thay đổi. Hãy tải lại rồi thử đổi tên lại.");
       } else if (clientError.kind === "validation_error") {
-        setTitleEditError("Tên kế hoạch không hợp lệ (1-255 ký tự).");
+        setTitleEditError(en ? "Invalid plan title (1–255 characters)." : "Tên kế hoạch không hợp lệ (1-255 ký tự).");
       } else if (clientError.kind === "unauthorized") {
-        setTitleEditError("Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.");
+        setTitleEditError(en ? "Your session has expired. Please sign in again." : "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.");
       } else {
-        setTitleEditError("Chưa lưu được tên kế hoạch. Hãy thử lại.");
+        setTitleEditError(en ? "Could not save plan title. Please try again." : "Chưa lưu được tên kế hoạch. Hãy thử lại.");
       }
     } finally {
       if (mountedRef.current) {
         setSavingTitleTripId(null);
       }
     }
-  }, [draft.trip, editingTitle, savingTitleTripId, updateDraft, updateTripTitleApi]);
+  }, [draft.trip, editingTitle, en, savingTitleTripId, updateDraft, updateTripTitleApi]);
 
   const renderTripCard = ({ item: trip }: { item: TripResponse }) => (
     <PlanBoardCard
@@ -349,7 +354,7 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
           setEditingTitle(title);
           setTitleEditError(null);
         },
-        stopSummary: tripStopSummary(trip),
+        stopSummary: tripStopSummary(trip, language),
         stopStrip: <StopStrip trip={trip} />,
         edit: !selectionMode && editingTripId === trip.trip_id ? {
           title: editingTitle,
@@ -368,16 +373,16 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
 
   const renderBody = () => {
     if (listState === "loading") {
-      return <ScreenLoader label="Đang tải danh sách kế hoạch…" />;
+      return <ScreenLoader label={en ? "Loading plans…" : "Đang tải danh sách kế hoạch…"} />;
     }
 
     if (listState === "unauthorized") {
       return (
         <RetryState
-          actionLabel="Đăng xuất"
-          message={listErrorMessage || "Phiên đăng nhập đã hết hạn."}
+          actionLabel={en ? "Sign out" : "Đăng xuất"}
+          message={listErrorMessage || (en ? "Your session has expired." : "Phiên đăng nhập đã hết hạn.")}
           onRetry={() => void logout()}
-          title="Phiên hết hạn"
+          title={en ? "Session expired" : "Phiên hết hạn"}
         />
       );
     }
@@ -385,10 +390,10 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
     if (listState === "unavailable") {
       return (
         <RetryState
-          actionLabel="Tải lại"
-          message={listErrorMessage || "Không thể kết nối máy chủ. Vui lòng thử lại."}
+          actionLabel={en ? "Reload" : "Tải lại"}
+          message={listErrorMessage || (en ? "Unable to reach the server. Please try again." : "Không thể kết nối máy chủ. Vui lòng thử lại.")}
           onRetry={() => void loadTrips()}
-          title="Không thể tải kế hoạch"
+          title={en ? "Could not load plans" : "Không thể tải kế hoạch"}
         />
       );
     }
@@ -399,13 +404,15 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
           <View style={styles.emptyIconWrap}>
             <MapIcon color={tokens.color.green} size={44} strokeWidth={1.9} />
           </View>
-          <Text style={styles.emptyTitle}>Chưa có kế hoạch nào</Text>
+          <Text style={styles.emptyTitle}>{en ? "No plans yet" : "Chưa có kế hoạch nào"}</Text>
           <Text style={styles.emptyMessage}>
-            Chọn một điểm đến hoặc nhấn “Bắt đầu lập kế hoạch” để tạo lịch trình đầu tiên.
+            {en
+              ? "Pick a destination or tap “Start planning” to create your first itinerary."
+              : "Chọn một điểm đến hoặc nhấn “Bắt đầu lập kế hoạch” để tạo lịch trình đầu tiên."}
           </Text>
           <AppButton
             icon={Plus}
-            label="Bắt đầu lập kế hoạch"
+            label={en ? "Start planning" : "Bắt đầu lập kế hoạch"}
             onPress={handleOpenCreate}
             testID="plans-create-btn"
           />
@@ -417,22 +424,22 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
       <>
         <ScrollView contentContainerStyle={styles.filterRow} horizontal showsHorizontalScrollIndicator={false} style={styles.filterScroll} testID="plans-filter-sort-bar">
           {DESTINATION_FILTER_OPTIONS.map((opt) => (
-            <ChoiceChip key={opt.id} label={opt.label} onPress={() => setDestinationFilter(opt.id)} selected={destinationFilter === opt.id} testID={`plans-filter-${opt.id}`} />
+            <ChoiceChip key={opt.id} label={opt.id === "all" && en ? "All" : opt.label} onPress={() => setDestinationFilter(opt.id)} selected={destinationFilter === opt.id} testID={`plans-filter-${opt.id}`} />
           ))}
-          <ChoiceChip Icon={ListFilter} label={sortOrder === "newest" ? "Mới nhất" : "Cũ nhất"} onPress={() => setSortOrder((current) => (current === "newest" ? "oldest" : "newest"))} selected={false} testID="plans-sort-toggle" />
+          <ChoiceChip Icon={ListFilter} label={sortOrder === "newest" ? (en ? "Newest" : "Mới nhất") : (en ? "Oldest" : "Cũ nhất")} onPress={() => setSortOrder((current) => (current === "newest" ? "oldest" : "newest"))} selected={false} testID="plans-sort-toggle" />
         </ScrollView>
 
         {filteredTrips.length === 0 && !needsMorePages && !loadingMore ? (
           <View style={styles.emptyCard} testID="plans-filtered-empty-state">
-            <Text style={styles.emptyTitle}>Không có kế hoạch phù hợp</Text>
+            <Text style={styles.emptyTitle}>{en ? "No matching plans" : "Không có kế hoạch phù hợp"}</Text>
             <Text style={styles.emptyMessage}>
               {normalizedQuery
-                ? `Không tìm thấy kế hoạch nào có tên chứa “${searchQuery.trim()}”.`
-                : "Chưa có kế hoạch nào cho điểm đến đang chọn."}
+                ? (en ? `No plans found matching “${searchQuery.trim()}”.` : `Không tìm thấy kế hoạch nào có tên chứa “${searchQuery.trim()}”.`)
+                : (en ? "No plans yet for the selected destination." : "Chưa có kế hoạch nào cho điểm đến đang chọn.")}
             </Text>
             <AppButton
               fullWidth={false}
-              label="Xem tất cả"
+              label={en ? "Show all" : "Xem tất cả"}
               onPress={() => {
                 setDestinationFilter("all");
                 setSearchQuery("");
@@ -457,9 +464,9 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
                 style={styles.selectionActionBtn}
                 testID="plans-cancel-selection-btn"
               >
-                <Text style={styles.selectionCancelText}>Hủy</Text>
+                <Text style={styles.selectionCancelText}>{en ? "Cancel" : "Hủy"}</Text>
               </Pressable>
-              <Text style={styles.selectionCount}>Đã chọn {selectedIds.length}</Text>
+              <Text style={styles.selectionCount}>{en ? `${selectedIds.length} selected` : `Đã chọn ${selectedIds.length}`}</Text>
             </View>
 
             <View style={styles.selectionRight}>
@@ -470,7 +477,7 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
                 testID="plans-select-all-btn"
               >
                 <Text style={styles.selectionSelectAllText}>
-                  {allVisibleSelected ? "Bỏ chọn" : "Chọn tất cả"}
+                  {allVisibleSelected ? (en ? "Deselect" : "Bỏ chọn") : (en ? "Select all" : "Chọn tất cả")}
                 </Text>
               </Pressable>
               <Pressable
@@ -487,15 +494,15 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
                 testID="plans-bulk-delete-btn"
               >
                 <Trash2 color={tokens.color.white} size={15} />
-                <Text style={styles.selectionDeleteText}>Xóa</Text>
+                <Text style={styles.selectionDeleteText}>{en ? "Delete" : "Xóa"}</Text>
               </Pressable>
             </View>
           </View>
         ) : (
           <View style={styles.header}>
-            <Text accessibilityRole="header" style={styles.navTitle}>Kế hoạch</Text>
+            <Text accessibilityRole="header" style={styles.navTitle}>{en ? "Plans" : "Kế hoạch"}</Text>
             {listState === "ready" && trips.length > 0 ? (
-              <Pressable accessibilityLabel="Tạo kế hoạch" accessibilityRole="button" onPress={handleOpenCreate} style={styles.headerCreateButton} testID="plans-create-btn">
+              <Pressable accessibilityLabel={en ? "Create plan" : "Tạo kế hoạch"} accessibilityRole="button" onPress={handleOpenCreate} style={styles.headerCreateButton} testID="plans-create-btn">
                 <Plus color={tokens.color.white} size={22} strokeWidth={1.9} />
               </Pressable>
             ) : null}
@@ -512,10 +519,10 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
       {loadingMore ? <ActivityIndicator color={tokens.color.primary} /> : null}
       {loadMoreError ? (
         <Pressable accessibilityRole="button" onPress={() => void loadMore()} style={styles.loadMoreRetry} testID="plans-load-more-retry">
-          <Text style={styles.loadMoreRetryText}>Chưa tải thêm được · Thử lại</Text>
+          <Text style={styles.loadMoreRetryText}>{en ? "Could not load more · Retry" : "Chưa tải thêm được · Thử lại"}</Text>
         </Pressable>
       ) : null}
-      {!nextCursor && !loadingMore && trips.length > PAGE_SIZE ? <Text style={styles.listEnd}>Đã hiển thị tất cả {trips.length} kế hoạch</Text> : null}
+      {!nextCursor && !loadingMore && trips.length > PAGE_SIZE ? <Text style={styles.listEnd}>{en ? `Showing all ${trips.length} plans` : `Đã hiển thị tất cả ${trips.length} kế hoạch`}</Text> : null}
     </View>
   ) : null;
 
@@ -559,10 +566,10 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
             />
             <View style={styles.deleteModalCard}>
               <Text style={styles.deleteModalTitle}>
-                Xóa {selectedIds.length} kế hoạch đã chọn?
+                {en ? `Delete ${selectedIds.length} selected ${selectedIds.length === 1 ? "plan" : "plans"}?` : `Xóa ${selectedIds.length} kế hoạch đã chọn?`}
               </Text>
               <Text style={styles.deleteModalMessage}>
-                Các kế hoạch đã chọn sẽ bị xóa khỏi danh sách của bạn và không thể khôi phục.
+                {en ? "The selected plans will be removed from your list and cannot be recovered." : "Các kế hoạch đã chọn sẽ bị xóa khỏi danh sách của bạn và không thể khôi phục."}
               </Text>
 
               {deleteError ? (
@@ -573,17 +580,17 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
 
               <View style={styles.deleteModalActions}>
                 <Pressable
-                  accessibilityLabel="Hủy xóa kế hoạch"
+                  accessibilityLabel={en ? "Cancel deleting plans" : "Hủy xóa kế hoạch"}
                   accessibilityRole="button"
                   disabled={deletingTrips}
                   onPress={() => setDeleteModalOpen(false)}
                   style={styles.deleteCancelBtn}
                   testID="plans-list-delete-cancel-btn"
                 >
-                  <Text style={styles.deleteCancelBtnText}>Hủy</Text>
+                  <Text style={styles.deleteCancelBtnText}>{en ? "Cancel" : "Hủy"}</Text>
                 </Pressable>
                 <Pressable
-                  accessibilityLabel="Xác nhận xóa kế hoạch"
+                  accessibilityLabel={en ? "Confirm deleting plans" : "Xác nhận xóa kế hoạch"}
                   accessibilityRole="button"
                   disabled={deletingTrips || selectedIds.length === 0}
                   onPress={() => void handleConfirmBulkDelete()}
@@ -594,7 +601,7 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
                   testID="plans-list-delete-confirm-btn"
                 >
                   <Text style={styles.deleteConfirmBtnText}>
-                    {deletingTrips ? "Đang xóa..." : "Xác nhận xóa"}
+                    {deletingTrips ? (en ? "Deleting..." : "Đang xóa...") : (en ? "Confirm delete" : "Xác nhận xóa")}
                   </Text>
                 </Pressable>
               </View>

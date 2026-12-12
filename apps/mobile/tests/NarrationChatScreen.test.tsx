@@ -6,11 +6,14 @@ import { ApiClientError } from "../src/api/client/errors";
 import type { AgentSession, DestinationPoiSummary, Message, NarrationResponse, NarrationRunResponse } from "../src/api/client/tourGuideApi";
 import { AuthProvider } from "../src/features/auth/AuthContext";
 import { formatNarrationCitations, NarrationSources, narrationCitations } from "../src/features/guide/components/NarrationSources";
-import { nearbyPoiIds } from "../src/features/guide/narrationLocation";
+import { nearbyPois } from "../src/features/guide/narrationLocation";
 import { NarrationConversation } from "../src/features/guide/screens/NarrationChatScreen";
 import { memoryProposal, memorySuggestion } from "./fixtures/memorySuggestion";
 
-jest.mock("../src/features/guide/narrationLocation", () => ({ nearbyPoiIds: jest.fn() }));
+jest.mock("../src/features/guide/narrationLocation", () => {
+  const actual = jest.requireActual("../src/features/guide/narrationLocation");
+  return { ...actual, nearbyPois: jest.fn(), nearbyPoiIds: jest.fn() };
+});
 jest.mock("react-native-safe-area-context", () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   return require("react-native-safe-area-context/jest/mock").default;
@@ -193,14 +196,48 @@ it("allows manual POI selection and quick introduction without location", async 
   fireEvent.press(await screen.findByText("Ga Đà Lạt"));
   fireEvent.press(await screen.findByText("Giới thiệu nhanh"));
   await waitFor(() => expect(api.startNarrationRun).toHaveBeenCalledWith(expect.objectContaining({ poi_ids: [poi.poi_id], question: "Giới thiệu Ga Đà Lạt" })));
-  expect(nearbyPoiIds).not.toHaveBeenCalled();
+  expect(nearbyPois).not.toHaveBeenCalled();
 });
 
-it("requests location only after consent and preserves manual choice after denial", async () => {
-  jest.mocked(nearbyPoiIds).mockRejectedValue(new Error("denied"));
+it("opens dedicated location consent sheet without mixing manual POI list, and switches to manual on refusal", async () => {
+  show();
+  fireEvent.press(await screen.findByText("Tôi đang ở đây"));
+  expect(await screen.findByText("Xác định nơi bạn đang đứng")).toBeTruthy();
+  expect(screen.queryByLabelText("Tìm POI để hỏi")).toBeNull();
+  expect(screen.queryByText("Ga Đà Lạt")).toBeNull();
+  expect(nearbyPois).not.toHaveBeenCalled();
+  fireEvent.press(screen.getByText("Không, chọn thủ công"));
+  expect(nearbyPois).not.toHaveBeenCalled();
+  expect(await screen.findByLabelText("Tìm POI để hỏi")).toBeTruthy();
+  expect(screen.getByText("Ga Đà Lạt")).toBeTruthy();
+});
+
+it("shows nearby POIs with distance after consent and allows confirming one", async () => {
+  jest.mocked(nearbyPois).mockResolvedValue([{ poi_id: poi.poi_id, distance_meters: 120 }]);
+  show();
+  fireEvent.press(await screen.findByText("Tôi đang ở đây"));
+  fireEvent.press(await screen.findByText("Đồng ý dùng vị trí"));
+  expect(await screen.findByText("Bạn đang ở đây phải không?")).toBeTruthy();
+  expect(screen.getByText("~120 m")).toBeTruthy();
+  expect(screen.queryByLabelText("Tìm POI để hỏi")).toBeNull();
+  fireEvent.press(screen.getByLabelText("Có phải Ga Đà Lạt?"));
+  expect(await screen.findByText("Bạn muốn biết gì về Ga Đà Lạt?")).toBeTruthy();
+});
+
+it("shows a soft notice when user appears far from the selected destination", async () => {
+  jest.mocked(nearbyPois).mockResolvedValue([{ poi_id: poi.poi_id, distance_meters: 120_000 }]);
+  show();
+  fireEvent.press(await screen.findByText("Tôi đang ở đây"));
+  fireEvent.press(await screen.findByText("Đồng ý dùng vị trí"));
+  expect(await screen.findByText(/Có vẻ bạn đang ở xa Đà Lạt/)).toBeTruthy();
+  expect(screen.getByLabelText("Có phải Ga Đà Lạt?")).toBeTruthy();
+});
+
+it("requests location only after consent and falls back to manual choice after denial", async () => {
+  jest.mocked(nearbyPois).mockRejectedValue(new Error("denied"));
   const api = show(); await scope();
   fireEvent.press(await screen.findByText("Gợi ý địa điểm gần tôi"));
-  expect(nearbyPoiIds).not.toHaveBeenCalled();
+  expect(nearbyPois).not.toHaveBeenCalled();
   fireEvent.press(await screen.findByText("Đồng ý dùng vị trí"));
   expect(await screen.findByText(/Không lấy được vị trí/)).toBeTruthy();
   fireEvent.press(screen.getByText("Ga Đà Lạt"));
@@ -213,14 +250,14 @@ it("can refuse location before the OS prompt", async () => {
   show(); await scope();
   fireEvent.press(await screen.findByText("Gợi ý địa điểm gần tôi"));
   fireEvent.press(await screen.findByText("Không, chọn thủ công"));
-  expect(nearbyPoiIds).not.toHaveBeenCalled();
+  expect(nearbyPois).not.toHaveBeenCalled();
   expect(screen.getByLabelText("Tìm POI để hỏi")).toBeTruthy();
 });
 
 it("allows overriding automatic language and length", async () => {
   const api = show();
   fireEvent.press(await screen.findByLabelText("Tùy chọn"));
-  fireEvent.press(screen.getByText("English")); fireEvent.press(screen.getByText("Chi tiết")); fireEvent.press(screen.getByText("Đóng"));
+  fireEvent.press(screen.getByText("English")); fireEvent.press(screen.getByText("Chi tiết")); fireEvent.press(screen.getByLabelText("Đóng"));
   await ask("When was Ga Đà Lạt completed?");
   await waitFor(() => expect(api.startNarrationRun).toHaveBeenCalledWith(expect.objectContaining({ language: "en", mode: "detailed" })));
 });

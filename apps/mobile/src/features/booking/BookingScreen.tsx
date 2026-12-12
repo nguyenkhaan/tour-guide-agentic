@@ -15,25 +15,33 @@ import { ScreenHeader } from "../../components/ScreenHeader";
 import { StatusRow } from "../../components/StatusRow";
 import type { RootStackParamList } from "../../navigation/types";
 import { tokens } from "../../theme/tokens";
+import { useUiLanguage, type UiLanguage } from "../../config/uiLanguage";
 import { useAuth } from "../auth/AuthContext";
 import { ConfirmDialog } from "../profile/components/ConfirmDialog";
 
 type Props = NativeStackScreenProps<RootStackParamList, "Booking">;
 type Action = { action: "confirm"; quote: BookingHold } | { action: "cancel"; quote: BookingRecord };
 type Pending = { selection: Action; key: string; approval?: BookingApproval };
-const money = (value: number | null | undefined) => value == null ? "Chưa xác minh" : value.toLocaleString("vi-VN") + " VNĐ";
+const money = (value: number | null | undefined, en = false) =>
+  value == null
+    ? (en ? "Unverified" : "Chưa xác minh")
+    : value.toLocaleString(en ? "en-US" : "vi-VN") + (en ? " VND" : " VNĐ");
 const operationKey = () => "booking-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
 
 export function BookingScreen({ navigation, route }: Props) {
   const { bookingApi, identity } = useAuth();
+  const { language } = useUiLanguage();
+  const en = language === "en";
   return <AppScreen>
-    <ScreenHeader backLabel="Quay lại lịch trình" onBack={() => navigation.goBack()} subtitle="Lịch trình chuyến đi" title="Đặt chỗ giả lập" />
+    <ScreenHeader backLabel={en ? "Back to itinerary" : "Quay lại lịch trình"} onBack={() => navigation.goBack()} subtitle={en ? "Trip itinerary" : "Lịch trình chuyến đi"} title={en ? "Mock booking" : "Đặt chỗ giả lập"} />
     {identity ? <BookingFlow key={identity.email + ":" + route.params.tripId} api={bookingApi} tripId={route.params.tripId} />
-      : <StatusRow label="Đăng nhập để xem đặt chỗ" variant="muted" />}
+      : <StatusRow label={en ? "Sign in to view mock bookings" : "Đăng nhập để xem đặt chỗ"} variant="muted" />}
   </AppScreen>;
 }
 
 function BookingFlow({ api, tripId }: { api: BookingApi; tripId: string }) {
+  const { language } = useUiLanguage();
+  const en = language === "en";
   const [catalog, setCatalog] = useState<BookingSearch | null>(null);
   const [records, setRecords] = useState<BookingRecord[]>([]);
   const [hold, setHold] = useState<BookingHold | null>(null);
@@ -61,13 +69,13 @@ function BookingFlow({ api, tripId }: { api: BookingApi; tripId: string }) {
         const search = await api.search(tripId);
         if (!cancelled) setCatalog(search);
       } catch {
-        if (!cancelled) setError("Chưa tải được đặt chỗ. Hãy thử lại.");
+        if (!cancelled) setError(en ? "Could not load bookings. Please try again." : "Chưa tải được đặt chỗ. Hãy thử lại.");
       } finally {
         if (!cancelled) setLoading(false);
       }
     })();
     return () => { cancelled = true; active.current = false; };
-  }, [api, tripId, reload]);
+  }, [api, en, tripId, reload]);
 
   const createHold = async (optionId: string) => {
     if (locked.current) return;
@@ -81,7 +89,7 @@ function BookingFlow({ api, tripId }: { api: BookingApi; tripId: string }) {
     } catch (failure) {
       if (active.current) {
         if (asApiClientError(failure).kind === "conflict") holdRequest.current = null;
-        setError("Chưa giữ được chỗ. Bạn có thể thử lại; chưa có xác nhận đặt chỗ.");
+        setError(en ? "Could not place a hold. You can try again; no booking was confirmed." : "Chưa giữ được chỗ. Bạn có thể thử lại; chưa có xác nhận đặt chỗ.");
       }
     } finally {
       locked.current = false;
@@ -127,13 +135,13 @@ function BookingFlow({ api, tripId }: { api: BookingApi; tripId: string }) {
         try {
           if (choice.action === "confirm") setHold(await api.refreshHold(tripId, { hold_id: choice.quote.hold_id }));
           else setRecords((await api.history(tripId)).items);
-          if (active.current) setError("Giá hoặc trạng thái đã đổi. Hãy xem lại và xác nhận lần nữa.");
+          if (active.current) setError(en ? "Price or status has changed. Please review and confirm again." : "Giá hoặc trạng thái đã đổi. Hãy xem lại và xác nhận lần nữa.");
         } catch {
-          if (active.current) { setHold(null); setError("Phiên giữ chỗ không còn khả dụng. Hãy tải lại trước khi chọn chỗ."); setCatalog(null); }
+          if (active.current) { setHold(null); setError(en ? "This hold is no longer available. Reload before selecting an option." : "Phiên giữ chỗ không còn khả dụng. Hãy tải lại trước khi chọn chỗ."); setCatalog(null); }
         }
       } else {
         setRetry(true);
-        setError("Chưa xác minh được kết quả. Thử lại sẽ dùng cùng yêu cầu để tránh ghi nhận hai lần.");
+        setError(en ? "Could not verify the result. Retrying will reuse the same request to avoid duplicates." : "Chưa xác minh được kết quả. Thử lại sẽ dùng cùng yêu cầu để tránh ghi nhận hai lần.");
       }
     } finally {
       locked.current = false;
@@ -142,83 +150,90 @@ function BookingFlow({ api, tripId }: { api: BookingApi; tripId: string }) {
   };
 
   const holdOption = hold ? catalog?.items.find((item) => item.option_id === hold.option_id) ?? null : null;
-  const destination = catalog ? destinationName(catalog.destination_id) : null;
+  const destination = catalog ? destinationName(catalog.destination_id, language) : null;
 
   return <View style={styles.content} testID="booking-screen">
     {/* 18-dat-cho-gia-lap */}
     <View style={[styles.alert, styles.alertLime]}>
       <Info color={tokens.color.limeInk} size={22} strokeWidth={1.9} />
-      <View style={styles.alertCopy}><Text style={[styles.alertTitle, styles.limeInk]}>Chỉ giả lập, không thanh toán thật</Text><Text style={[styles.alertText, styles.limeInk]}>Không có giao dịch hay đặt chỗ thật nào được thực hiện.</Text></View>
+      <View style={styles.alertCopy}>
+        <Text style={[styles.alertTitle, styles.limeInk]}>{en ? "Simulation only — no real payment" : "Chỉ giả lập, không thanh toán thật"}</Text>
+        <Text style={[styles.alertText, styles.limeInk]}>{en ? "No real transaction or reservation is made." : "Không có giao dịch hay đặt chỗ thật nào được thực hiện."}</Text>
+      </View>
     </View>
     {catalog ? <View style={styles.summary}>
-      <View style={styles.kvRow}><Text style={styles.kvKey}>Tổng chi dự kiến</Text><Text style={styles.kvValue}>{money(catalog.total_planned_cost_vnd)}</Text></View>
-      <View style={[styles.kvRow, styles.kvLast]}><Text style={styles.kvKey}>Ngân sách còn lại</Text><Text style={styles.kvValue}>{money(catalog.budget_remaining_vnd)}</Text></View>
+      <View style={styles.kvRow}><Text style={styles.kvKey}>{en ? "Estimated total cost" : "Tổng chi dự kiến"}</Text><Text style={styles.kvValue}>{money(catalog.total_planned_cost_vnd, en)}</Text></View>
+      <View style={[styles.kvRow, styles.kvLast]}><Text style={styles.kvKey}>{en ? "Remaining budget" : "Ngân sách còn lại"}</Text><Text style={styles.kvValue}>{money(catalog.budget_remaining_vnd, en)}</Text></View>
     </View> : null}
     {loading ? <ScreenLoader /> : null}
     {error ? <View accessibilityRole="alert" style={[styles.alert, styles.alertRed]}><TriangleAlert color={tokens.color.redDark} size={22} strokeWidth={1.9} /><Text style={[styles.alertText, styles.redInk]}>{error}</Text></View> : null}
-    {retry ? <AppButton label="Thử lại giao dịch" disabled={busy} onPress={() => void execute()} /> : null}
-    {!loading && !catalog && !retry ? <RetryState title="Đặt chỗ chưa khả dụng" message="Tải lại để kiểm tra trạng thái hiện tại." onRetry={() => setReload((value) => value + 1)} /> : null}
-    {!loading && catalog?.items.length === 0 ? <StatusRow label="Không có chỗ giả lập khả dụng" variant="muted" /> : null}
+    {retry ? <AppButton label={en ? "Retry request" : "Thử lại giao dịch"} disabled={busy} onPress={() => void execute()} /> : null}
+    {!loading && !catalog && !retry ? <RetryState title={en ? "Booking unavailable" : "Đặt chỗ chưa khả dụng"} message={en ? "Reload to check the current status." : "Tải lại để kiểm tra trạng thái hiện tại."} onRetry={() => setReload((value) => value + 1)} /> : null}
+    {!loading && catalog?.items.length === 0 ? <StatusRow label={en ? "No mock options available" : "Không có chỗ giả lập khả dụng"} variant="muted" /> : null}
 
     {records.map((record) => <View key={record.booking_id} style={styles.card} testID="booking-record">
       <View style={styles.cardHead}>
-        <Text style={styles.cardTitle}>{{ held: "Đang giữ chỗ giả lập", confirmed: "Đã xác nhận giả lập", cancelled: "Đã hủy giả lập" }[record.status]}</Text>
-        <Badge label={record.status === "confirmed" ? "Giả lập" : record.status === "cancelled" ? "Đã hủy" : "Đang giữ"} tone={record.status === "confirmed" ? "green" : "neutral"} />
+        <Text style={styles.cardTitle}>{(en
+          ? { held: "Mock hold active", confirmed: "Mock booking confirmed", cancelled: "Mock booking cancelled" }
+          : { held: "Đang giữ chỗ giả lập", confirmed: "Đã xác nhận giả lập", cancelled: "Đã hủy giả lập" })[record.status]}</Text>
+        <Badge label={record.status === "confirmed" ? (en ? "Mock" : "Giả lập") : record.status === "cancelled" ? (en ? "Cancelled" : "Đã hủy") : (en ? "Held" : "Đang giữ")} tone={record.status === "confirmed" ? "green" : "neutral"} />
       </View>
-      <View style={styles.kvBox}><View style={[styles.kvRow, styles.kvLast]}><Text style={styles.kvKey}>Giá đặt chỗ</Text><Text style={styles.price}>{money(record.price_vnd)}</Text></View></View>
-      {record.status === "confirmed" ? <AppButton label="Hủy đặt chỗ giả lập" variant="outline" disabled={busy || retry} onPress={() => setSelection({ action: "cancel", quote: record })} /> : null}
+      <View style={styles.kvBox}><View style={[styles.kvRow, styles.kvLast]}><Text style={styles.kvKey}>{en ? "Booking price" : "Giá đặt chỗ"}</Text><Text style={styles.price}>{money(record.price_vnd, en)}</Text></View></View>
+      {record.status === "confirmed" ? <AppButton label={en ? "Cancel mock booking" : "Hủy đặt chỗ giả lập"} variant="outline" disabled={busy || retry} onPress={() => setSelection({ action: "cancel", quote: record })} /> : null}
     </View>)}
 
     {!loading && catalog && !hold && !records.some((record) => record.status === "confirmed") ? <>
-      <SectionHeader title="Chỗ có thể giữ" />
+      <SectionHeader title={en ? "Available options" : "Chỗ có thể giữ"} />
       {catalog.items.map((item) => <View key={item.option_id} style={styles.card}>
         <View style={styles.optionRow}>
           <View style={styles.thumb}><BedDouble color={tokens.color.white} size={26} strokeWidth={1.9} /></View>
           <View style={styles.optionCopy}><Text style={styles.cardTitle}>{item.name}</Text>{destination ? <MonoLabel style={styles.optionMeta}>{destination}</MonoLabel> : null}</View>
         </View>
         <View style={styles.kvBox}>
-          <View style={styles.kvRow}><Text style={styles.kvKey}>Giá</Text><Text style={styles.price}>{money(item.price_vnd)}</Text></View>
-          <View style={[styles.kvRow, styles.kvLast]}><Text style={styles.kvKey}>Chính sách hủy</Text><Text style={styles.kvValue}>{item.cancellation_policy}</Text></View>
+          <View style={styles.kvRow}><Text style={styles.kvKey}>{en ? "Price" : "Giá"}</Text><Text style={styles.price}>{money(item.price_vnd, en)}</Text></View>
+          <View style={[styles.kvRow, styles.kvLast]}><Text style={styles.kvKey}>{en ? "Cancellation policy" : "Chính sách hủy"}</Text><Text style={styles.kvValue}>{item.cancellation_policy}</Text></View>
         </View>
-        <AppButton label="Giữ chỗ giả lập" disabled={busy || retry} onPress={() => void createHold(item.option_id)} variant="outline" />
+        <AppButton label={en ? "Hold mock booking" : "Giữ chỗ giả lập"} disabled={busy || retry} onPress={() => void createHold(item.option_id)} variant="outline" />
       </View>)}
     </> : null}
 
     {hold ? <>
       <View style={styles.sec}>
-        <Text style={styles.secTitle}>Chỗ đang giữ</Text>
-        <Countdown expiresAt={hold.expires_at} />
+        <Text style={styles.secTitle}>{en ? "Current hold" : "Chỗ đang giữ"}</Text>
+        <Countdown expiresAt={hold.expires_at} language={language} />
       </View>
       <View style={[styles.card, styles.holdCard]} testID="booking-hold">
         <View style={styles.optionRow}>
           <View style={styles.thumb}><BedDouble color={tokens.color.white} size={26} strokeWidth={1.9} /></View>
-          <View style={styles.optionCopy}><Text style={styles.cardTitle}>{holdOption?.name ?? "Chỗ đang giữ"}</Text><MonoLabel style={styles.optionMeta}>{`Giữ đến ${new Date(hold.expires_at).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}`}</MonoLabel></View>
+          <View style={styles.optionCopy}><Text style={styles.cardTitle}>{holdOption?.name ?? (en ? "Current hold" : "Chỗ đang giữ")}</Text><MonoLabel style={styles.optionMeta}>{`${en ? "Held until" : "Giữ đến"} ${new Date(hold.expires_at).toLocaleTimeString(en ? "en-US" : "vi-VN", { hour: "2-digit", minute: "2-digit" })}`}</MonoLabel></View>
         </View>
         <View style={styles.kvBox}>
-          <View style={styles.kvRow}><Text style={styles.kvKey}>Giá giữ chỗ</Text><Text style={styles.price}>{money(hold.price_vnd)}</Text></View>
-          <View style={styles.kvRow}><Text style={styles.kvKey}>Chính sách hủy</Text><Text style={styles.kvValue}>{hold.cancellation_policy}</Text></View>
-          <View style={styles.kvRow}><Text style={styles.kvKey}>Tổng chi sau đặt chỗ</Text><Text style={styles.kvValue}>{money(hold.total_planned_cost_vnd)}</Text></View>
-          <View style={[styles.kvRow, styles.kvLast]}><Text style={styles.kvKey}>Ngân sách còn lại</Text><Text style={styles.kvValue}>{money(hold.budget_remaining_vnd)}</Text></View>
+          <View style={styles.kvRow}><Text style={styles.kvKey}>{en ? "Hold price" : "Giá giữ chỗ"}</Text><Text style={styles.price}>{money(hold.price_vnd, en)}</Text></View>
+          <View style={styles.kvRow}><Text style={styles.kvKey}>{en ? "Cancellation policy" : "Chính sách hủy"}</Text><Text style={styles.kvValue}>{hold.cancellation_policy}</Text></View>
+          <View style={styles.kvRow}><Text style={styles.kvKey}>{en ? "Total after booking" : "Tổng chi sau đặt chỗ"}</Text><Text style={styles.kvValue}>{money(hold.total_planned_cost_vnd, en)}</Text></View>
+          <View style={[styles.kvRow, styles.kvLast]}><Text style={styles.kvKey}>{en ? "Remaining budget" : "Ngân sách còn lại"}</Text><Text style={styles.kvValue}>{money(hold.budget_remaining_vnd, en)}</Text></View>
         </View>
       </View>
-      {hold.over_budget ? <StatusRow label="Tổng chi vượt ngân sách" /> : null}
-      {hold.price_changed !== "none" ? <StatusRow label="Giá đã thay đổi; cần xác nhận lại" /> : null}
+      {hold.over_budget ? <StatusRow label={en ? "Total cost exceeds budget" : "Tổng chi vượt ngân sách"} /> : null}
+      {hold.price_changed !== "none" ? <StatusRow label={en ? "Price has changed; re-confirmation required" : "Giá đã thay đổi; cần xác nhận lại"} /> : null}
       <View style={[styles.alert, styles.alertSky]}>
         <Shield color={tokens.color.skyDark} size={22} strokeWidth={1.9} />
-        <Text style={[styles.alertText, styles.skyInk]}>Bạn xác nhận đúng giá đang hiển thị. Phê duyệt chỉ dùng một lần.</Text>
+        <Text style={[styles.alertText, styles.skyInk]}>{en ? "You are approving the exact displayed price. Approval is single-use." : "Bạn xác nhận đúng giá đang hiển thị. Phê duyệt chỉ dùng một lần."}</Text>
       </View>
-      <AppButton label="Đồng ý giá và đặt chỗ" disabled={busy || retry} onPress={() => setSelection({ action: "confirm", quote: hold })} style={styles.primaryAction} />
-      <AppButton label="Hủy giữ chỗ" disabled={busy} onPress={() => setHold(null)} variant="outline" />
+      <AppButton label={en ? "Approve price & book" : "Đồng ý giá và đặt chỗ"} disabled={busy || retry} onPress={() => setSelection({ action: "confirm", quote: hold })} style={styles.primaryAction} />
+      <AppButton label={en ? "Release hold" : "Hủy giữ chỗ"} disabled={busy} onPress={() => setHold(null)} variant="outline" />
     </> : null}
-    <ConfirmDialog visible={selection !== null} Icon={CalendarCheck} title={selection?.action === "cancel" ? "Xác nhận hủy giả lập" : "Xác nhận đặt chỗ giả lập"}
-      message={selection ? `Giá: ${money(selection.quote.price_vnd)}. Tổng chi hiện hiển thị: ${money(selection.quote.total_planned_cost_vnd)}. ${"cancellation_policy" in selection.quote ? selection.quote.cancellation_policy : "Hủy đặt chỗ đã xác nhận."}` : ""}
-      confirmLabel={selection?.action === "cancel" ? "Đồng ý hủy giả lập" : "Xác nhận giá giả lập"} cancelLabel="Quay lại"
+    <ConfirmDialog visible={selection !== null} Icon={CalendarCheck} title={selection?.action === "cancel" ? (en ? "Confirm mock cancellation" : "Xác nhận hủy giả lập") : (en ? "Confirm mock booking" : "Xác nhận đặt chỗ giả lập")}
+      message={selection ? (en
+        ? `Price: ${money(selection.quote.price_vnd, true)}. Displayed total cost: ${money(selection.quote.total_planned_cost_vnd, true)}. ${"cancellation_policy" in selection.quote ? selection.quote.cancellation_policy : "Cancel the confirmed booking."}`
+        : `Giá: ${money(selection.quote.price_vnd)}. Tổng chi hiện hiển thị: ${money(selection.quote.total_planned_cost_vnd)}. ${"cancellation_policy" in selection.quote ? selection.quote.cancellation_policy : "Hủy đặt chỗ đã xác nhận."}`) : ""}
+      confirmLabel={selection?.action === "cancel" ? (en ? "Approve mock cancellation" : "Đồng ý hủy giả lập") : (en ? "Approve mock price" : "Xác nhận giá giả lập")} cancelLabel={en ? "Go back" : "Quay lại"}
       onConfirm={() => { if (selection) void execute(selection); }} onCancel={() => setSelection(null)} />
   </View>;
 }
 
 /** Live `mm:ss` hold countdown in a clay badge; `00:00` once the hold expired. */
-function Countdown({ expiresAt }: { expiresAt: string }) {
+function Countdown({ expiresAt, language }: { expiresAt: string; language: UiLanguage }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -226,11 +241,11 @@ function Countdown({ expiresAt }: { expiresAt: string }) {
   }, []);
   const left = Math.max(0, Math.floor((Date.parse(expiresAt) - now) / 1000));
   const label = Number.isNaN(left) ? "--:--" : `${String(Math.floor(left / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}`;
-  return <View accessibilityLabel={`Còn ${label} giữ chỗ`} style={styles.countdown}><Clock color={tokens.color.clay} size={13} strokeWidth={2} /><Text style={styles.countdownText}>{label}</Text></View>;
+  return <View accessibilityLabel={language === "en" ? `${label} remaining on hold` : `Còn ${label} giữ chỗ`} style={styles.countdown}><Clock color={tokens.color.clay} size={13} strokeWidth={2} /><Text style={styles.countdownText}>{label}</Text></View>;
 }
 
-function destinationName(id: string): string {
-  return id === "da-lat" ? "Đà Lạt" : id === "nha-trang" ? "Nha Trang" : "Điểm đến";
+function destinationName(id: string, language: UiLanguage): string {
+  return id === "da-lat" ? "Đà Lạt" : id === "nha-trang" ? "Nha Trang" : (language === "en" ? "Destination" : "Điểm đến");
 }
 
 const styles = StyleSheet.create({

@@ -33,7 +33,9 @@ export const styles = StyleSheet.create({
   citationBadge: { maxWidth: "100%" },
   composerRow: { flexDirection: "row", gap: 10, alignItems: "flex-end" },
   composerInput: { color: tokens.color.ink, flex: 1, fontFamily: tokens.font.regular, fontSize: 15, maxHeight: 112, minHeight: 44, minWidth: 0, paddingHorizontal: 8, paddingVertical: 11 },
-  composerOptions: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 },
+  composerOptions: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12 },
+  sheetTitle: { color: tokens.color.text, flex: 1, fontFamily: tokens.font.bold, fontSize: tokens.type.title, fontWeight: "700" },
+  sheetClose: { alignItems: "center", backgroundColor: tokens.color.bg, borderRadius: 22, height: 44, justifyContent: "center", width: 44 },
   overlay: { flex: 1, backgroundColor: tokens.color.backdrop, justifyContent: "center", padding: 16 },
   sheet: { backgroundColor: tokens.color.bg, borderRadius: 28, width: "100%", maxWidth: 600, maxHeight: "85%", alignSelf: "center", overflow: "hidden", ...tokens.shadow.floating },
   container: { gap: 16, paddingBottom: 24 },
@@ -53,5 +55,16 @@ export const styles = StyleSheet.create({
   source: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: tokens.color.borderSubtle, paddingTop: 10, gap: 6 },
   link: { color: tokens.color.green, fontFamily: tokens.font.bold, fontSize: 13, fontWeight: "700" },
   quote: { color: tokens.color.textSecondary, fontFamily: tokens.font.regular, fontSize: 13, lineHeight: 20 },
-  error: { color: tokens.color.danger, fontFamily: tokens.font.medium, fontSize: 14, lineHeight: 21 }
+  error: { color: tokens.color.danger, fontFamily: tokens.font.medium, fontSize: 14, lineHeight: 21 },
+  locationCenter: { alignItems: "center", gap: 12, paddingVertical: 8 },
+  locationIconWrap: { alignItems: "center", backgroundColor: tokens.color.greenSoft, borderRadius: 28, height: 56, justifyContent: "center", width: 56 },
+  locationCopy: { color: tokens.color.text, fontFamily: tokens.font.regular, fontSize: 14, lineHeight: 21, textAlign: "center" },
+  locationActions: { gap: 8, width: "100%" },
+  farNotice: { backgroundColor: tokens.color.claySoft, borderRadius: tokens.radius.lg, paddingHorizontal: 14, paddingVertical: 10 },
+  farNoticeText: { color: tokens.color.clayDark, fontFamily: tokens.font.medium, fontSize: 13, lineHeight: 19 },
+  nearbyList: { gap: 8 },
+  nearbyItem: { alignItems: "center", backgroundColor: tokens.color.surface, borderColor: tokens.color.borderSubtle, borderRadius: tokens.radius.lg, borderWidth: 1, flexDirection: "row", gap: 10, justifyContent: "space-between", minHeight: tokens.size.touchTarget, paddingHorizontal: 14, paddingVertical: 12 },
+  nearbyItemLeft: { alignItems: "center", flex: 1, flexDirection: "row", gap: 10, minWidth: 0 },
+  nearbyItemName: { color: tokens.color.text, flex: 1, fontFamily: tokens.font.medium, fontSize: 15 },
+  nearbyDistance: { color: tokens.color.muted, fontFamily: tokens.font.medium, fontSize: 13 }
 });

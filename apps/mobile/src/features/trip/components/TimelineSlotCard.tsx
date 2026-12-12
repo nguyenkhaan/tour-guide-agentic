@@ -9,6 +9,7 @@ import { formatVnd, getCategoryLabelVi, isPoiImageVerified } from "../models/iti
 import { Badge } from "../../../components/Badge";
 import { remoteImageSource } from "../../../components/remoteImageSource";
 import { describeRule, groupByRule } from "../models/violationCopy";
+import { useUiLanguage } from "../../../config/uiLanguage";
 import { tokens } from "../../../theme/tokens";
 
 interface TimelineSlotCardProps {
@@ -44,12 +45,31 @@ function buildFallbackPoiFromSlot(slot: SlotContract): PoiDisplayInfo {
   };
 }
 
-const LODGING_ROLE_LABELS: Partial<Record<NonNullable<SlotContract["slot_role"]>, string>> = {
+const LODGING_ROLE_LABELS_VI: Partial<Record<NonNullable<SlotContract["slot_role"]>, string>> = {
   lodging_checkin: "Nhận phòng",
   lodging_luggage_dropoff: "Gửi hành lý",
   lodging_departure: "Xuất phát",
   lodging_return: "Về chỗ nghỉ",
   lodging_checkout: "Trả phòng"
+};
+const LODGING_ROLE_LABELS_EN: Partial<Record<NonNullable<SlotContract["slot_role"]>, string>> = {
+  lodging_checkin: "Check-in",
+  lodging_luggage_dropoff: "Luggage drop-off",
+  lodging_departure: "Departure",
+  lodging_return: "Return to lodging",
+  lodging_checkout: "Check-out"
+};
+const CATEGORY_LABELS_EN: Record<string, string> = {
+  sightseeing: "Sightseeing",
+  food: "Dining",
+  cafe: "Cafe",
+  nature: "Nature",
+  culture: "Culture",
+  shopping: "Shopping",
+  nightlife: "Nightlife",
+  lodging: "Lodging",
+  beach: "Beach",
+  wellness: "Wellness"
 };
 
 export function TimelineSlotCard({
@@ -63,13 +83,19 @@ export function TimelineSlotCard({
   isCompleted = false,
   hasRestrictionFinding = false
 }: TimelineSlotCardProps) {
+  const { language } = useUiLanguage();
+  const en = language === "en";
   const resolvedPoi = poi ?? buildFallbackPoiFromSlot(slot);
   const [imageFailed, setImageFailed] = useState(false);
   const isHoursVerified = slot.opening_hours_status === "verified" && slot.opening_hours !== null;
   const isPriceVerified = slot.price_status === "verified" && slot.cost_vnd !== null;
-  const titleVi = poi?.name_vi || slot.poi_name || slot.poi_id;
-  const categoryVi = getCategoryLabelVi(poi?.category || "sightseeing");
-  const roleLabel = slot.slot_role ? LODGING_ROLE_LABELS[slot.slot_role] : undefined;
+  const titleText = (en ? poi?.name_en || poi?.name_vi : poi?.name_vi) || slot.poi_name || slot.poi_id;
+  const categoryLabel = en
+    ? (CATEGORY_LABELS_EN[poi?.category || "sightseeing"] ?? "Sightseeing")
+    : getCategoryLabelVi(poi?.category || "sightseeing");
+  const roleLabel = slot.slot_role
+    ? (en ? LODGING_ROLE_LABELS_EN : LODGING_ROLE_LABELS_VI)[slot.slot_role]
+    : undefined;
   const slotViolations = violations.filter((v) => v.slot_ref === slot.slot_id);
   const hasRestrictionViolation = slotViolations.some((v) => v.rule === "restricted_area_active");
   const hasErrors = slotViolations.some((v) => v.severity === "error") || hasRestrictionFinding;
@@ -80,8 +106,8 @@ export function TimelineSlotCard({
   // `.stop`: white card, 4px left accent, copy on the left and a 92px photo on the right.
   return (
     <Pressable
-      accessibilityHint={onEdit && !isCompleted ? "Nhấn giữ để chỉnh sửa điểm dừng" : undefined}
-      accessibilityLabel={`#${orderNumber} ${titleVi}, từ ${slot.start_time} đến ${slot.end_time}`}
+      accessibilityHint={onEdit && !isCompleted ? (en ? "Long press to edit stop" : "Nhấn giữ để chỉnh sửa điểm dừng") : undefined}
+      accessibilityLabel={en ? `#${orderNumber} ${titleText}, from ${slot.start_time} to ${slot.end_time}` : `#${orderNumber} ${titleText}, từ ${slot.start_time} đến ${slot.end_time}`}
       accessibilityRole="button"
       accessibilityState={{ selected: Boolean(isSelected) }}
       onLongPress={onEdit && !isCompleted ? () => onEdit(slot.slot_id) : undefined}
@@ -90,14 +116,14 @@ export function TimelineSlotCard({
       testID="timeline-slot-card"
     >
       <View style={styles.main} testID={`slot-card-detail-press-${slot.slot_id}`}>
-        <Text numberOfLines={2} style={[styles.poiTitle, isCompleted && styles.poiTitleCompleted]}>{titleVi}</Text>
-        <Text numberOfLines={3} style={styles.note}>{slot.note || `${categoryVi} · ${slot.is_outdoor ? "Ngoài trời" : "Trong nhà"}`}</Text>
+        <Text numberOfLines={2} style={[styles.poiTitle, isCompleted && styles.poiTitleCompleted]}>{titleText}</Text>
+        <Text numberOfLines={3} style={styles.note}>{slot.note || `${categoryLabel} · ${slot.is_outdoor ? (en ? "Outdoor" : "Ngoài trời") : (en ? "Indoor" : "Trong nhà")}`}</Text>
         <View style={styles.badges}>
           {roleLabel ? <Badge label={roleLabel} testID={`slot-role-badge-${slot.slot_id}`} tone="sky" /> : null}
-          {isCompleted ? <Badge label="Đã đi" tone="green" /> : null}
-          {isHoursVerified && isPriceVerified ? <Badge label="Có nguồn" tone="green" /> : null}
-          {isPriceVerified ? <Badge label={formatVnd(slot.cost_vnd)} tone="green" /> : <Badge label="Giá chưa xác minh" tone="red" />}
-          {!isHoursVerified ? <Badge label="Giờ mở cửa: chưa rõ" tone="neutral" /> : null}
+          {isCompleted ? <Badge label={en ? "Visited" : "Đã đi"} tone="green" /> : null}
+          {isHoursVerified && isPriceVerified ? <Badge label={en ? "Verified" : "Có nguồn"} tone="green" /> : null}
+          {isPriceVerified ? <Badge label={formatVnd(slot.cost_vnd)} tone="green" /> : <Badge label={en ? "Unverified price" : "Giá chưa xác minh"} tone="red" />}
+          {!isHoursVerified ? <Badge label={en ? "Hours: unknown" : "Giờ mở cửa: chưa rõ"} tone="neutral" /> : null}
           {hasRestrictionFinding && !hasRestrictionViolation ? (
             <Badge label={describeRule("active_restriction").title} testID={`slot-restriction-badge-${slot.slot_id}`} tone="red" />
           ) : null}
@@ -105,7 +131,7 @@ export function TimelineSlotCard({
         </View>
       </View>
       <View style={styles.photo}>
-        {imageUrl ? <Image accessibilityLabel={titleVi} onError={() => setImageFailed(true)} resizeMode="cover" source={remoteImageSource(imageUrl)} style={styles.image} /> : null}
+        {imageUrl ? <Image accessibilityLabel={titleText} onError={() => setImageFailed(true)} resizeMode="cover" source={remoteImageSource(imageUrl)} style={styles.image} /> : null}
       </View>
     </Pressable>
   );

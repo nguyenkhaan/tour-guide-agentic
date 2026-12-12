@@ -8,6 +8,7 @@ import { MonoLabel } from "../../../components/MonoLabel";
 import { StopStrip, type StopPreview } from "../../../components/trip/StopStrip";
 import type { DestinationCover } from "../../../components/trip/useDestinationCovers";
 import { VerifiedImage } from "../../../components/VerifiedImage";
+import { useUiLanguage, type UiLanguage } from "../../../config/uiLanguage";
 import { tokens } from "../../../theme/tokens";
 import { destinationLabel as catalogLabel } from "../../conversation/conversationCopy";
 import { tripStatusChip } from "../models/tripStatusCopy";
@@ -49,12 +50,16 @@ type ListControls = {
   };
 };
 
-function destinationLabel(trip: PlanBoardCardData, name?: string): string {
-  return trip.requested_destination || name || (trip.destination_id ? catalogLabel(trip.destination_id) : "Chưa chọn điểm đến");
+const EN_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+function destinationLabel(trip: PlanBoardCardData, name?: string, language: UiLanguage = "vi"): string {
+  return trip.requested_destination || name || (trip.destination_id ? catalogLabel(trip.destination_id) : language === "en" ? "No destination selected" : "Chưa chọn điểm đến");
 }
 
-export function tripDisplayTitle(trip: PlanBoardCardData, name?: string): string {
-  return trip.title || `Chuyến đi ${destinationLabel(trip, name)}`;
+export function tripDisplayTitle(trip: PlanBoardCardData, name?: string, language: UiLanguage = "vi"): string {
+  if (trip.title) return trip.title;
+  const dest = destinationLabel(trip, name, language);
+  return language === "en" ? `${dest} trip` : `Chuyến đi ${dest}`;
 }
 
 function isDraftPlan(trip: PlanBoardCardData): boolean {
@@ -63,14 +68,16 @@ function isDraftPlan(trip: PlanBoardCardData): boolean {
   return trip.itinerary_confirmation === "draft" || trip.status === "draft";
 }
 
-function shortDateRangeVi(start: string | null | undefined, end: string | null | undefined): string {
-  if (!start) return "Chưa chọn ngày";
+function shortDateRange(start: string | null | undefined, end: string | null | undefined, language: UiLanguage = "vi"): string {
+  const en = language === "en";
+  if (!start) return en ? "No dates selected" : "Chưa chọn ngày";
   const [, startMonth, startDay] = start.split("-");
-  if (!end || end === start) return `${Number(startDay)} Thg ${Number(startMonth)}`;
+  const fmtMonth = (m: string) => (en ? (EN_MONTHS[Number(m) - 1] ?? m) : `Thg ${Number(m)}`);
+  if (!end || end === start) return `${Number(startDay)} ${fmtMonth(startMonth)}`;
   const [, endMonth, endDay] = end.split("-");
   return startMonth === endMonth
-    ? `${Number(startDay)}–${Number(endDay)} Thg ${Number(startMonth)}`
-    : `${Number(startDay)} Thg ${Number(startMonth)} – ${Number(endDay)} Thg ${Number(endMonth)}`;
+    ? `${Number(startDay)}–${Number(endDay)} ${fmtMonth(startMonth)}`
+    : `${Number(startDay)} ${fmtMonth(startMonth)} – ${Number(endDay)} ${fmtMonth(endMonth)}`;
 }
 
 export function readTripBudgetVnd(profile: TripResponse["profile"]): number | null {
@@ -88,24 +95,30 @@ export function PlanBoardCard({ trip, cover, destinationName, list, onOpen }: {
   list?: ListControls;
   onOpen: () => void;
 }) {
+  const { language } = useUiLanguage();
+  const en = language === "en";
   const draft = isDraftPlan(trip);
   const neutralStatus = draft || trip.status === "cancelled";
-  const status = list && draft ? "Bản nháp"
-    : list && !["in_progress", "completed", "cancelled"].includes(trip.status) ? "Sắp khởi hành"
-    : tripStatusChip(trip.status, draft).label;
-  const displayTitle = tripDisplayTitle(trip, destinationName);
-  const destination = destinationLabel(trip, destinationName);
-  const budget = trip.budget_total_vnd == null ? "ngân sách chưa xác minh" : `${trip.budget_total_vnd.toLocaleString("vi-VN")} ₫`;
+  const status = list && draft ? (en ? "Draft" : "Bản nháp")
+    : list && !["in_progress", "completed", "cancelled"].includes(trip.status) ? (en ? "Upcoming" : "Sắp khởi hành")
+    : tripStatusChip(trip.status, draft, language).label;
+  const displayTitle = tripDisplayTitle(trip, destinationName, language);
+  const destination = destinationLabel(trip, destinationName, language);
+  const budget = trip.budget_total_vnd == null
+    ? (en ? "unverified budget" : "ngân sách chưa xác minh")
+    : `${trip.budget_total_vnd.toLocaleString(en ? "en-US" : "vi-VN")} ₫`;
   const stopSummary = list?.stopSummary ?? (trip.day_count && trip.stop_count != null
-    ? `${trip.day_count} ngày · ${trip.stop_count} điểm dừng`
-    : null) ?? (list && draft ? "Bản nháp" : destination);
+    ? (en
+        ? `${trip.day_count} ${trip.day_count === 1 ? "day" : "days"} · ${trip.stop_count} ${trip.stop_count === 1 ? "stop" : "stops"}`
+        : `${trip.day_count} ngày · ${trip.stop_count} điểm dừng`)
+    : null) ?? (list && draft ? (en ? "Draft" : "Bản nháp") : destination);
   const edit = list?.edit;
   const testID = `${list ? "plan-card" : "chat-plan-card"}-${trip.trip_id}`;
 
   if (trip.is_deleted) {
-    return <Pressable accessibilityRole="button" accessibilityLabel="Kế hoạch đã bị xoá"
+    return <Pressable accessibilityRole="button" accessibilityLabel={en ? "Plan deleted" : "Kế hoạch đã bị xoá"}
       disabled testID={testID} style={[styles.card, styles.deletedCard]}>
-      <MonoLabel>Kế hoạch đã bị xoá</MonoLabel>
+      <MonoLabel>{en ? "Plan deleted" : "Kế hoạch đã bị xoá"}</MonoLabel>
     </Pressable>;
   }
 
@@ -115,7 +128,7 @@ export function PlanBoardCard({ trip, cover, destinationName, list, onOpen }: {
     list?.isTablet && styles.cardTablet,
     list?.isSelected && styles.cardSelected,
   ]}>
-    <Pressable accessibilityRole="button" accessibilityLabel={list ? undefined : `Mở kế hoạch ${displayTitle}`}
+    <Pressable accessibilityRole="button" accessibilityLabel={list ? undefined : (en ? `Open plan ${displayTitle}` : `Mở kế hoạch ${displayTitle}`)}
       onLongPress={list?.onLongPress} onPress={() => {
         if (list?.selectionMode) list.onSelect();
         else if (!edit) onOpen();
@@ -127,31 +140,31 @@ export function PlanBoardCard({ trip, cover, destinationName, list, onOpen }: {
       {!edit ? <View style={styles.cardBody}>
         <View style={styles.cardTitleRow}>
           <Text numberOfLines={1} style={styles.cardTitle}>{displayTitle}</Text>
-          <MonoLabel>{shortDateRangeVi(trip.start_date, trip.end_date)}</MonoLabel>
+          <MonoLabel>{shortDateRange(trip.start_date, trip.end_date, language)}</MonoLabel>
         </View>
         <MonoLabel style={styles.cardMeta}>{`${stopSummary} · ${budget}`}</MonoLabel>
         {list ? list.stopStrip : trip.preview_stops?.length ? <StopStrip previewStops={trip.preview_stops} /> : null}
       </View> : null}
     </Pressable>
-    {list?.selectionMode ? <Pressable accessibilityLabel={`Chọn ${displayTitle}`} accessibilityRole="checkbox"
+    {list?.selectionMode ? <Pressable accessibilityLabel={en ? `Select ${displayTitle}` : `Chọn ${displayTitle}`} accessibilityRole="checkbox"
       accessibilityState={{ checked: list.isSelected }} hitSlop={8} onPress={list.onSelect}
       style={[styles.checkbox, list.isSelected && styles.checkboxChecked]} testID={`plan-card-checkbox-${trip.trip_id}`}>
       {list.isSelected ? <Check color={tokens.color.white} size={16} strokeWidth={2.4} /> : null}
-    </Pressable> : list && !edit ? <Pressable accessibilityLabel={`Đổi tên kế hoạch ${displayTitle}`} accessibilityRole="button"
+    </Pressable> : list && !edit ? <Pressable accessibilityLabel={en ? `Rename plan ${displayTitle}` : `Đổi tên kế hoạch ${displayTitle}`} accessibilityRole="button"
       onPress={() => list.onRename(displayTitle)} style={styles.moreButton} testID={`plan-title-edit-btn-${trip.trip_id}`}>
       <MoreHorizontal color={tokens.color.ink} size={16} strokeWidth={1.9} />
     </Pressable> : null}
     {edit ? <View style={styles.cardBody}>
         <View style={styles.cardTitleRow}>
-            <TextInput accessibilityLabel="Tên kế hoạch" autoFocus editable={!edit.isSaving} maxLength={255}
+            <TextInput accessibilityLabel={en ? "Plan title" : "Tên kế hoạch"} autoFocus editable={!edit.isSaving} maxLength={255}
               onChangeText={edit.onChangeTitle} onSubmitEditing={edit.onSave} returnKeyType="done"
               style={styles.titleInput} testID={`plan-title-input-${trip.trip_id}`} value={edit.title} />
-            <Pressable accessibilityLabel="Hủy đổi tên" accessibilityRole="button" disabled={edit.isSaving}
+            <Pressable accessibilityLabel={en ? "Cancel rename" : "Hủy đổi tên"} accessibilityRole="button" disabled={edit.isSaving}
               onPress={(event) => { event?.stopPropagation?.(); edit.onCancel(); }} style={styles.titleIconBtn}
               testID={`plan-title-cancel-btn-${trip.trip_id}`}>
               <X color={tokens.color.muted} size={16} strokeWidth={2.2} />
             </Pressable>
-            <Pressable accessibilityLabel="Lưu tên kế hoạch" accessibilityRole="button" disabled={edit.isSaving}
+            <Pressable accessibilityLabel={en ? "Save plan title" : "Lưu tên kế hoạch"} accessibilityRole="button" disabled={edit.isSaving}
               onPress={(event) => { event?.stopPropagation?.(); edit.onSave(); }} style={[styles.titleIconBtn, styles.titleSaveBtn]}
               testID={`plan-title-save-btn-${trip.trip_id}`}>
               {edit.isSaving ? <ActivityIndicator color={tokens.color.white} size="small" /> : <Check color={tokens.color.white} size={16} strokeWidth={2.2} />}
