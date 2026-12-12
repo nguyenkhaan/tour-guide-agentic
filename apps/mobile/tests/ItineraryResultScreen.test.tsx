@@ -828,7 +828,7 @@ describe("Itinerary save navigation", () => {
     await waitFor(() => expect(confirmItinerary).toHaveBeenLastCalledWith("trip-1", 7));
   });
 
-  it("returns to the Explore tab after saving a draft itinerary", async () => {
+  it("stays on the itinerary screen and closes the save modal after saving a draft itinerary", async () => {
     const confirmItinerary = jest.fn().mockResolvedValue({
       trip_id: "trip-1",
       destination_id: "da-lat",
@@ -844,14 +844,8 @@ describe("Itinerary save navigation", () => {
     fireEvent.press(screen.getByTestId("confirm-itinerary-button"));
 
     await waitFor(() => expect(confirmItinerary).toHaveBeenCalledWith("trip-1", 2));
-    await waitFor(() => {
-      expect(dispatch).toHaveBeenCalledWith(
-        expect.objectContaining({
-          type: "JUMP_TO",
-          payload: expect.objectContaining({ name: "ExploreTab" })
-        })
-      );
-    });
+    await waitFor(() => expect(screen.queryByTestId("save-itinerary-screen")).toBeNull());
+    expect(dispatch).not.toHaveBeenCalled();
   });
 
   it("stays on the itinerary screen when saving fails", async () => {

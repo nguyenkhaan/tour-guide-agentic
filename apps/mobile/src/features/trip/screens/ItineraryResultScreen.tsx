@@ -732,13 +732,15 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
         ? await tripApi.confirmItinerary(tripId, itinerary.version, true)
         : await tripApi.confirmItinerary(tripId, itinerary.version);
       const confirmedItinerary = tripResponseToItineraryResponse(confirmedTrip);
+      setLoadedTrip(confirmedTrip);
+      setTripVersion({ tripId: confirmedTrip.trip_id, version: confirmedTrip.version });
       updateDraft({
         itinerary: confirmedItinerary,
         trip: draft.trip?.trip_id === confirmedTrip.trip_id
           ? { ...draft.trip, version: confirmedTrip.version }
           : draft.trip
       });
-      navigateFooterTab(navigation, "explore", activeFooterTab);
+      setSaveOpen(false);
     } catch (err) {
       const clientError = asApiClientError(err);
       if (clientError.kind === "conflict" && clientError.message === "High review findings require explicit acknowledgement") {
