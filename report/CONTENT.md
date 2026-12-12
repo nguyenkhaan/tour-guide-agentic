@@ -91,7 +91,7 @@ Báo cáo
 │   ├── 4.5 Dữ liệu điểm đến và kho tri thức
 │   │   ├── 4.5.1 Manifest và DestinationRegistry
 │   │   ├── 4.5.2 Dữ liệu POI
-│   │   ├── 4.5.3 Vùng hạn chế
+│   │   ├── 4.5.3 Vùng hạn chế và cảnh báo
 │   │   ├── 4.5.4 Ma trận di chuyển
 │   │   └── 4.5.5 Kho tri thức song ngữ
 │   ├── 4.6 Xác thực và phân quyền
