@@ -11,6 +11,7 @@ export const styles = StyleSheet.create({
   scrollContentWithDock: { paddingBottom: 112 },
   pressed: { opacity: 0.88 },
   gapTop: { marginTop: 12 },
+  timelineFooterGap: { marginTop: 18 },
   // `.top`
   topNav: { alignItems: "center", flexDirection: "row", gap: 12, marginBottom: 18, marginTop: 2 },
   iconButton: { alignItems: "center", backgroundColor: tokens.color.card, borderRadius: 22, height: 44, justifyContent: "center", width: 44, ...tokens.shadow.card },

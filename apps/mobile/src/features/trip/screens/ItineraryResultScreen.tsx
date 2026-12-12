@@ -1446,7 +1446,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
             })}
           </View>
 
-          {!isDraft && !blockedByRestriction ? validationBanner : null}
+          {!isDraft && !blockedByRestriction ? <View style={styles.timelineFooterGap}>{validationBanner}</View> : null}
 
           {canEdit ? (
             <Pressable accessibilityLabel={en ? "Delete plan" : "Xóa kế hoạch"} accessibilityRole="button" onPress={() => { setDeleteError(null); setIsDeleteModalOpen(true); }} style={styles.deletePlanButton} testID="delete-plan-button">

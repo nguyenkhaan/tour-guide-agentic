@@ -21,6 +21,7 @@ import { ScreenHeader } from "../../../components/ScreenHeader";
 import { ScreenLoader } from "../../../components/AsyncState";
 import type { RootStackParamList } from "../../../navigation/types";
 import { tokens } from "../../../theme/tokens";
+import { materialIcon } from "../../../theme/icons";
 import { useAuth } from "../../auth/AuthContext";
 import { useTripDraft } from "../TripDraftContext";
 import { AreaPoiCatalogModal } from "../components/AreaPoiCatalogModal";
@@ -45,6 +46,8 @@ const LODGING_OPTIONS: Array<{ mode: LodgingMode; label: string }> = [
   { mode: "selected", label: "Chọn từ danh mục" },
   { mode: "none", label: "Không cần lưu trú" }
 ];
+
+const AutoAwesomeIcon = materialIcon("auto-awesome");
 
 const REPLAN_SECTIONS: Array<{
   id: ReplanSection;
@@ -859,6 +862,7 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
 
             <AppButton
               disabled={!canSave}
+              icon={AutoAwesomeIcon}
               label="Thực hiện tối ưu"
               loading={status === "saving"}
               onPress={submitReplan}
