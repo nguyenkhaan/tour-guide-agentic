@@ -601,16 +601,18 @@ describe("Phase 3 AC 5: Collapsible Bottom Violations, Delete Plan Flow & PlansL
     }
   ];
 
-  it("shows unavailable status when the review API is unreachable", async () => {
+  it("does not show the generic status banner when the review API is unreachable", async () => {
+    const getTripReviews = jest.fn().mockRejectedValue(new ApiClientError("server", "boom", 500));
     renderItineraryScreen({
       tripId: "trip-demo-1",
       tripApi: createMockTripApi({
-        getTripReviews: jest.fn().mockRejectedValue(new ApiClientError("server", "boom", 500)),
+        getTripReviews,
         getTripAlerts: jest.fn().mockResolvedValue({ items: [] }),
         getTripSummary: jest.fn().mockResolvedValue(null)
       })
     });
-    expect(await screen.findByText(/^Một số trạng thái chưa khả dụng\./)).toBeTruthy();
+    await waitFor(() => expect(getTripReviews).toHaveBeenCalled());
+    expect(screen.queryByText(/^Một số trạng thái chưa khả dụng\./)).toBeNull();
     expect(screen.queryByTestId("demo-banner")).toBeNull();
     expect(screen.queryByTestId("trip-review-summary")).toBeNull();
   });

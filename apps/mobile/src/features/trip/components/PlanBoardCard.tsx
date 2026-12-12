@@ -109,7 +109,7 @@ export function PlanBoardCard({ trip, cover, destinationName, list, onOpen }: {
     </Pressable>;
   }
 
-  return <View style={[
+  return <View testID={list ? testID : undefined} style={[
     styles.card,
     { borderLeftColor: neutralStatus ? tokens.color.line : tokens.color.green },
     list?.isTablet && styles.cardTablet,
@@ -119,23 +119,30 @@ export function PlanBoardCard({ trip, cover, destinationName, list, onOpen }: {
       onLongPress={list?.onLongPress} onPress={() => {
         if (list?.selectionMode) list.onSelect();
         else if (!edit) onOpen();
-      }} style={({ pressed }) => pressed && styles.cardPressed} testID={testID}>
+      }} style={({ pressed }) => pressed && styles.cardPressed} testID={list ? `plan-open-${trip.trip_id}` : testID}>
       <View style={styles.cardCover}>
         <VerifiedImage category={cover?.category} fallbackLabel={destination} fill image={cover?.image} />
         <Badge label={status} style={styles.coverBadge} tone={neutralStatus ? "neutral" : "lime"} />
-        {list?.selectionMode ? <Pressable accessibilityLabel={`Chọn ${displayTitle}`} accessibilityRole="checkbox"
-          accessibilityState={{ checked: list.isSelected }} hitSlop={8} onPress={list.onSelect}
-          style={[styles.checkbox, list.isSelected && styles.checkboxChecked]} testID={`plan-card-checkbox-${trip.trip_id}`}>
-          {list.isSelected ? <Check color={tokens.color.white} size={16} strokeWidth={2.4} /> : null}
-        </Pressable> : list && !edit ? <Pressable accessibilityLabel={`Đổi tên kế hoạch ${displayTitle}`} accessibilityRole="button"
-          onPress={(event) => { event?.stopPropagation?.(); list.onRename(displayTitle); }} style={styles.moreButton}
-          testID={`plan-title-edit-btn-${trip.trip_id}`}>
-          <MoreHorizontal color={tokens.color.ink} size={16} strokeWidth={1.9} />
-        </Pressable> : null}
       </View>
-      <View style={styles.cardBody}>
+      {!edit ? <View style={styles.cardBody}>
         <View style={styles.cardTitleRow}>
-          {edit ? <>
+          <Text numberOfLines={1} style={styles.cardTitle}>{displayTitle}</Text>
+          <MonoLabel>{shortDateRangeVi(trip.start_date, trip.end_date)}</MonoLabel>
+        </View>
+        <MonoLabel style={styles.cardMeta}>{`${stopSummary} · ${budget}`}</MonoLabel>
+        {list ? list.stopStrip : trip.preview_stops?.length ? <StopStrip previewStops={trip.preview_stops} /> : null}
+      </View> : null}
+    </Pressable>
+    {list?.selectionMode ? <Pressable accessibilityLabel={`Chọn ${displayTitle}`} accessibilityRole="checkbox"
+      accessibilityState={{ checked: list.isSelected }} hitSlop={8} onPress={list.onSelect}
+      style={[styles.checkbox, list.isSelected && styles.checkboxChecked]} testID={`plan-card-checkbox-${trip.trip_id}`}>
+      {list.isSelected ? <Check color={tokens.color.white} size={16} strokeWidth={2.4} /> : null}
+    </Pressable> : list && !edit ? <Pressable accessibilityLabel={`Đổi tên kế hoạch ${displayTitle}`} accessibilityRole="button"
+      onPress={() => list.onRename(displayTitle)} style={styles.moreButton} testID={`plan-title-edit-btn-${trip.trip_id}`}>
+      <MoreHorizontal color={tokens.color.ink} size={16} strokeWidth={1.9} />
+    </Pressable> : null}
+    {edit ? <View style={styles.cardBody}>
+        <View style={styles.cardTitleRow}>
             <TextInput accessibilityLabel="Tên kế hoạch" autoFocus editable={!edit.isSaving} maxLength={255}
               onChangeText={edit.onChangeTitle} onSubmitEditing={edit.onSave} returnKeyType="done"
               style={styles.titleInput} testID={`plan-title-input-${trip.trip_id}`} value={edit.title} />
@@ -149,15 +156,10 @@ export function PlanBoardCard({ trip, cover, destinationName, list, onOpen }: {
               testID={`plan-title-save-btn-${trip.trip_id}`}>
               {edit.isSaving ? <ActivityIndicator color={tokens.color.white} size="small" /> : <Check color={tokens.color.white} size={16} strokeWidth={2.2} />}
             </Pressable>
-          </> : <>
-            <Text numberOfLines={1} style={styles.cardTitle}>{displayTitle}</Text>
-            <MonoLabel>{shortDateRangeVi(trip.start_date, trip.end_date)}</MonoLabel>
-          </>}
         </View>
         {edit?.error ? <Text style={styles.titleEditError}>{edit.error}</Text> : null}
         <MonoLabel style={styles.cardMeta}>{`${stopSummary} · ${budget}`}</MonoLabel>
         {list ? list.stopStrip : trip.preview_stops?.length ? <StopStrip previewStops={trip.preview_stops} /> : null}
-      </View>
-    </Pressable>
+      </View> : null}
   </View>;
 }

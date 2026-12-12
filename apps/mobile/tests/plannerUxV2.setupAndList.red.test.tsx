@@ -451,7 +451,7 @@ describe("AC 5: PlansListScreen Draft-Only Badge, Long-Press Multi-Select Delete
       </AuthProvider>
     );
 
-    const confirmedCard = await screen.findByTestId("plan-card-trip-confirmed-1");
+    await screen.findByTestId("plan-card-trip-confirmed-1");
     expect(screen.getByTestId("plan-card-trip-draft-2")).toBeTruthy();
 
     expect(screen.queryByText("Đã xác nhận")).toBeNull();
@@ -460,7 +460,7 @@ describe("AC 5: PlansListScreen Draft-Only Badge, Long-Press Multi-Select Delete
     expect(screen.queryByTestId("plan-card-delete-trip-draft-2")).toBeNull();
     expect(screen.queryByTestId("plan-card-checkbox-trip-confirmed-1")).toBeNull();
 
-    fireEvent(confirmedCard, "longPress");
+    fireEvent(screen.getByTestId("plan-open-trip-confirmed-1"), "longPress");
 
     expect(await screen.findByTestId("plan-card-checkbox-trip-confirmed-1")).toBeTruthy();
     expect(screen.getByTestId("plan-card-checkbox-trip-draft-2")).toBeTruthy();

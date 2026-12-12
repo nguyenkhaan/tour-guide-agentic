@@ -32,7 +32,7 @@ Khi tự lập kế hoạch du lịch, du khách thường mất nhiều thời 
 | **Ứng dụng di động**       | `apps/mobile/`       | React Native, Expo, TypeScript, React Navigation, Bun, Leaflet (OpenStreetMap), Expo Speech / Speech Recognition / Location                         |
 | **Máy chủ API & AI**         | `apps/backend/`      | Python 3.12, FastAPI, Pydantic, SQLAlchemy (async), PyJWT, LangGraph, LangChain (OpenRouter / OpenAI / Anthropic / Groq), Google Gemini Embedding 2 |
 | **Dữ liệu & Lưu trữ**      | Cloud / Local          | PostgreSQL (Supabase), Qdrant Cloud (Vector DB cho RAG), MinIO / Object Storage tương thích S3                                                   |
-| **Dịch vụ ngoài**           | Tích hợp từ Backend | Open-Meteo (thời tiết), openrouteservice / Google Routes (lộ trình), OpenStreetMap & Esri World Imagery (bản đồ), SMTP / Mailpit (OTP email) |
+| **Dịch vụ ngoài**           | Tích hợp từ Backend | Open-Meteo (thời tiết), openrouteservice / Google Routes (lộ trình), OpenStreetMap, CARTO Voyager & Esri World Imagery (bản đồ), SMTP / Mailpit (OTP email) |
 | **Web quản trị đánh giá** | `apps/dashboard/`    | React, Vite, TypeScript, Cloudflare Workers (Wrangler)                                                                                              |
 
 ---
@@ -131,7 +131,8 @@ Cấu hình địa chỉ Backend API:
 | Biến môi trường                 | Giá trị gợi ý                                                                                                                                               |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `EXPO_PUBLIC_API_BASE_URL`        | `http://10.0.2.2:4000` (Android Emulator) · `http://127.0.0.1:4000` (iOS Simulator) · `http://<IP-LAN-may-tinh>:4000` (điện thoại thật cùng Wi-Fi) |
-| `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY` | Để trống để sử dụng bản đồ **OpenStreetMap + Leaflet** miễn phí mà không cần Google key                                                    |
+| `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY` | Để trống để sử dụng bản đồ Leaflet thay cho Google Maps |
+| `EXPO_PUBLIC_CARTO_MAPS_API_KEY` | Client key công khai cho CARTO Voyager; nếu để trống dùng OpenStreetMap |
 
 > **Lưu ý bảo mật:** Không đưa tệp `.env`, khóa API hoặc chuỗi kết nối cơ sở dữ liệu lên Git.
 

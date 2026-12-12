@@ -14,7 +14,7 @@ import type { RootStackParamList } from "../../../navigation/types";
 import { tokens } from "../../../theme/tokens";
 import { useAuth } from "../../auth/AuthContext";
 import { NarrationPlayer } from "../components/NarrationPlayer";
-import { NarrationSources } from "../components/NarrationSources";
+import { formatNarrationCitations, NarrationSources } from "../components/NarrationSources";
 
 type Props = NativeStackScreenProps<RootStackParamList, "NarrationReader">;
 type Mode = "short" | "detailed";
@@ -111,7 +111,7 @@ function Reader({ route, navigation }: Props) {
   const destinationName = destinationId === "nha-trang" ? "Nha Trang" : destinationId === "da-lat" ? "Đà Lạt" : "Điểm đến";
 
   // 27-thuyet-minh: segmented length, source + language badges, 17px reading text, ink player pinned at the bottom.
-  return <AppScreen footer={showPlayer && result?.answer ? <View style={styles.playerDock}><NarrationPlayer key={`${language}:${mode}:${result.run_id}`} answer={result.answer} autoPlay={autoRead} language={language} modeLabel={mode === "short" ? "Ngắn" : "Chi tiết"} initialRate={speechPreferences.current.rate} initialVoice={speechPreferences.current.voices[language]} onPreferencesChange={(rate, voice) => { speechPreferences.current.rate = rate; speechPreferences.current.voices[language] = voice; }} /></View> : undefined}>
+  return <AppScreen footer={showPlayer && result?.answer ? <View style={styles.playerDock}><NarrationPlayer key={`${language}:${mode}:${result.run_id}`} answer={result.answer} autoPlay={autoRead} language={language} initialRate={speechPreferences.current.rate} initialVoice={speechPreferences.current.voices[language]} onPreferencesChange={(rate, voice) => { speechPreferences.current.rate = rate; speechPreferences.current.voices[language] = voice; }} /></View> : undefined}>
     <ScreenHeader backLabel="Quay lại địa điểm" onBack={() => navigation.goBack()} subtitle={`Thuyết minh · ${destinationName}`} title={title} />
     <View style={styles.content} testID="narration-reader">
       <SegmentedControl disabled={locked} onChange={(next) => select(language, next)} options={[{ id: "short", label: "Ngắn" }, { id: "detailed", label: "Chi tiết" }]} value={mode} />
@@ -125,7 +125,7 @@ function Reader({ route, navigation }: Props) {
       {result?.status === "completed" && result.language !== language ? <Text accessibilityRole="alert" style={styles.error}>Ngôn ngữ kết quả không khớp lựa chọn. App không tự đọc bằng ngôn ngữ khác; nội dung và nguồn vẫn hiển thị bên dưới.</Text> : null}
       {result ? <>
         {result.status !== "completed" ? <Text accessibilityRole="header" style={styles.heading}>Chưa đủ bằng chứng</Text> : null}
-        <Text selectable style={styles.answer}>{result.answer ?? "Chưa có đủ thông tin đã kiểm chứng cho địa điểm này."}</Text>
+        <Text selectable style={styles.answer}>{formatNarrationCitations(result.answer ?? "Chưa có đủ thông tin đã kiểm chứng cho địa điểm này.", result.citations)}</Text>
         {result.status === "completed" && result.citations.length ? <>
           <SectionHeader spaced title="Nguồn" />
           <NarrationSources citations={result.citations} />

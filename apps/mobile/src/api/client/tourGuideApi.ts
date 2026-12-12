@@ -340,7 +340,7 @@ export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideAp
       destinationId: string,
       legs: DestinationRouteLegInput[]
     ): Promise<DestinationRoutePathsResponse> {
-      const response = await client.POST("/api/destinations/{destination_id}/route-paths", {
+      const response = await agentClient.POST("/api/destinations/{destination_id}/route-paths", {
         params: { path: { destination_id: destinationId } },
         body: {
           legs: legs.map((leg) => ({

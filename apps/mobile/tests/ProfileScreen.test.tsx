@@ -50,7 +50,7 @@ describe("ProfileScreen", () => {
     fireEvent.press(screen.getByRole("button", { name: "Thông tin cá nhân" }));
 
     expect(screen.getByLabelText("Ngân sách mặc định (VND)").props.value).toBe("2000000");
-    expect(screen.getByLabelText("Ngôn ngữ")).toBeTruthy();
+    expect(screen.queryByLabelText("Ngôn ngữ")).toBeNull();
     expect(screen.queryByLabelText("Địa chỉ")).toBeNull();
     fireEvent.changeText(screen.getByLabelText("Tên hiển thị"), "Linh");
     fireEvent.changeText(screen.getByLabelText("Ngân sách mặc định (VND)"), "3000000");
@@ -59,7 +59,35 @@ describe("ProfileScreen", () => {
     fireEvent(screen.getByLabelText("Thêm giá trị cho Ẩm thực"), "endEditing", { nativeEvent: { text: "phở" } });
     fireEvent.press(screen.getByText("Lưu thay đổi"));
 
-    await waitFor(() => expect(api.updateProfile).toHaveBeenCalledWith({ display_name: "Linh", preferences_json: { food: [true, "phở"] }, default_budget_vnd: 3_000_000, locale: "vi" }));
+    await waitFor(() => expect(api.updateProfile).toHaveBeenCalledWith({ display_name: "Linh", preferences_json: { food: [true, "phở"] }, default_budget_vnd: 3_000_000 }));
+  });
+
+  it("opens language separately and saves only the selected locale", async () => {
+    const api = createApi({ updateProfile: jest.fn().mockResolvedValueOnce({ ...profile, locale: "en" }).mockResolvedValueOnce(profile) });
+    renderProfile(api);
+    fireEvent.press(await screen.findByLabelText("Ngôn ngữ hiện tại: Tiếng Việt"));
+    expect(screen.queryByLabelText("Tên hiển thị")).toBeNull();
+    fireEvent.press(screen.getByText("English"));
+    fireEvent.press(screen.getByText("Lưu thay đổi"));
+    await waitFor(() => expect(api.updateProfile).toHaveBeenCalledWith({ locale: "en" }));
+    expect(await screen.findByLabelText("Current language: English")).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Chats" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Personal information" })).toBeTruthy();
+    fireEvent.press(screen.getByLabelText("Current language: English"));
+    fireEvent.press(screen.getByText("Tiếng Việt"));
+    fireEvent.press(screen.getByText("Save changes"));
+    await waitFor(() => expect(api.updateProfile).toHaveBeenLastCalledWith({ locale: "vi" }));
+    expect(await screen.findByRole("tab", { name: "Hội thoại" })).toBeTruthy();
+  });
+
+  it("keeps Vietnamese and the selection dialog open when saving fails", async () => {
+    const api = createApi({ updateProfile: jest.fn().mockRejectedValue(new Error("offline")) });
+    renderProfile(api);
+    fireEvent.press(await screen.findByLabelText("Ngôn ngữ hiện tại: Tiếng Việt"));
+    fireEvent.press(screen.getByText("English"));
+    fireEvent.press(screen.getByText("Lưu thay đổi"));
+    expect(await screen.findByText("Không thể lưu ngôn ngữ. Hãy thử lại.")).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Hội thoại" })).toBeTruthy();
   });
 
   it("omits a group without values when saving", async () => {

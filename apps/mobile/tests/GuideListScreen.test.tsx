@@ -5,6 +5,8 @@ import { AuthProvider } from "../src/features/auth/AuthContext";
 import { GuideListScreen } from "../src/features/guide/screens/GuideListScreen";
 import { clearGuideCatalogCache } from "../src/features/guide/guideCatalog";
 import { ApiClientError } from "../src/api/client/errors";
+import { useUiLanguage } from "../src/config/uiLanguage";
+import { Button } from "react-native";
 
 afterEach(cleanup);
 
@@ -68,6 +70,18 @@ it("requests English content from both destinations when the language toggle is 
   fireEvent.press(screen.getByTestId("guide-language-toggle-en"));
   await waitFor(() => expect(listGuideEntries).toHaveBeenCalledWith("da-lat", { language: "en", kind: "poi", limit: 50 }));
   expect(listGuideEntries).toHaveBeenCalledWith("nha-trang", { language: "en", kind: "poi", limit: 50 });
+});
+
+it("changes interface language without changing the guide content language", async () => {
+  const listGuideEntries = jest.fn((destinationId: string) => Promise.resolve(listResponse(destinationId, "Địa điểm")));
+  function ChangeUiLanguage() { const { setLanguage } = useUiLanguage(); return <Button title="Change interface" onPress={() => setLanguage("en")} />; }
+  const navigation = { navigate: jest.fn(), goBack: jest.fn(), getParent: jest.fn() };
+  render(<AuthProvider api={{ listGuideEntries } as never}><ChangeUiLanguage /><GuideListScreen navigation={navigation as never} route={{ key: "guide", name: "GuideList" } as never} /></AuthProvider>);
+  await screen.findByTestId("guide-card-da-lat-cafe-1");
+  fireEvent.press(screen.getByText("Change interface"));
+  expect(screen.getByRole("header", { name: "Guide" })).toBeTruthy();
+  expect(listGuideEntries).toHaveBeenCalledTimes(2);
+  expect(screen.getByTestId("guide-language-toggle-vi").props.accessibilityState.selected).toBe(true);
 });
 
 it("uses the licensed catalog primary image when the guide entry has none, and labels categories in Vietnamese", async () => {

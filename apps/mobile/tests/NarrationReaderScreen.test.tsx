@@ -141,7 +141,7 @@ it("keeps rate and separate language voices across modes without autoplaying cac
   fireEvent.press(screen.getByText("Tiếng Việt"));
   await act(async () => { await Promise.resolve(); });
   expect(Speech.speak).toHaveBeenCalledTimes(2);
-  expect(screen.getByText("1.5x · Giọng Việt kiểm thử")).toBeTruthy();
+  expect(screen.getByText("1.5x")).toBeTruthy();
   fireEvent.press(screen.getByText("Chi tiết"));
   fireEvent.press(screen.getByText("Tạo thuyết minh"));
   await waitFor(() => expect(Speech.speak).toHaveBeenCalledTimes(3));

@@ -6,6 +6,7 @@ import { AppButton } from "./AppButton";
 import { type IconTone } from "./IconBadge";
 export { EmptyState } from "./EmptyState";
 import { styles } from "./AsyncState.styles";
+import { useUiLanguage } from "../config/uiLanguage";
 
 type RetryStateProps = {
   title: string;
@@ -19,7 +20,8 @@ type RetryStateProps = {
 
 type ScreenLoaderProps = { label?: string; Icon?: LucideIcon };
 
-export function ScreenLoader({ label = "Đang tải…", Icon: _Icon }: ScreenLoaderProps) {
+export function ScreenLoader({ label, Icon: _Icon }: ScreenLoaderProps) {
+  const { language } = useUiLanguage();
   return (
     <View accessibilityLabel="loading" style={styles.loaderContainer}>
       <View style={styles.skelTopRow}>
@@ -34,7 +36,7 @@ export function ScreenLoader({ label = "Đang tải…", Icon: _Icon }: ScreenLo
       <View style={[styles.skelBar, styles.skelBarSm]} />
       <View style={styles.skelLargeCard} />
       <View style={styles.loaderFooter}>
-        <Text style={styles.loaderCaption}>{label}</Text>
+        <Text style={styles.loaderCaption}>{label ?? (language === "en" ? "Loading…" : "Đang tải…")}</Text>
       </View>
     </View>
   );
@@ -56,7 +58,9 @@ const retryCircleColors: Record<IconTone, { bg: string; fg: string }> = {
   ink: { bg: tokens.color.ink, fg: tokens.color.lime }
 };
 
-export function RetryState({ title, message, actionLabel = "Thử lại", onRetry, Icon = CloudOff, tone = "danger" }: RetryStateProps) {
+export function RetryState({ title, message, actionLabel, onRetry, Icon = CloudOff, tone = "danger" }: RetryStateProps) {
+  const { language } = useUiLanguage();
+  const action = actionLabel ?? (language === "en" ? "Try again" : "Thử lại");
   const palette = retryCircleColors[tone];
   return (
     <View accessibilityRole="alert" style={styles.container}>
@@ -65,8 +69,8 @@ export function RetryState({ title, message, actionLabel = "Thử lại", onRetr
       </View>
       <Text style={styles.title}>{title}</Text>
       <Text style={styles.message}>{message}</Text>
-      {actionLabel && onRetry ? (
-        <AppButton icon={RefreshCw} label={actionLabel} onPress={onRetry} style={styles.action} variant="primary" />
+      {action && onRetry ? (
+        <AppButton icon={RefreshCw} label={action} onPress={onRetry} style={styles.action} variant="primary" />
       ) : null}
     </View>
   );

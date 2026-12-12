@@ -3,6 +3,7 @@ import { Book, Compass, Map, MessageSquare, User, type LucideIcon } from "lucide
 
 import { tokens } from "../theme/tokens";
 import { styles } from "./BottomNavigator.styles";
+import { useUiLanguage } from "../config/uiLanguage";
 
 export type FooterTab = "explore" | "sessions" | "guide" | "plan" | "profile";
 
@@ -18,6 +19,8 @@ const tabs: Array<{ id: FooterTab; Icon: LucideIcon; label: string; center?: boo
 
 /** Floating tab bar (`.navB`): white bar with a center notch and the raised ink planning button. */
 export function BottomNavigator({ activeTab, onSelect }: BottomNavigatorProps) {
+  const { language } = useUiLanguage();
+  const english: Record<FooterTab, string> = { explore: "Explore", sessions: "Chats", plan: "Plans", guide: "Guide", profile: "Profile" };
   const center = tabs.find((tab) => tab.center);
   const centerActive = center?.id === activeTab;
   return (
@@ -27,9 +30,10 @@ export function BottomNavigator({ activeTab, onSelect }: BottomNavigatorProps) {
       <View accessibilityRole="tablist" style={styles.items}>
         {tabs.map((tab) => {
           const active = tab.id === activeTab;
+          const label = language === "en" ? english[tab.id] : tab.label;
           return (
             <Pressable
-              accessibilityLabel={tab.label}
+              accessibilityLabel={label}
               accessibilityRole="tab"
               accessibilityState={{ selected: active }}
               key={tab.id}
@@ -38,7 +42,7 @@ export function BottomNavigator({ activeTab, onSelect }: BottomNavigatorProps) {
               testID={`bottom-tab-${tab.id}`}
             >
               {tab.center ? null : <tab.Icon color={active ? tokens.color.ink : tokens.color.faint} size={22} strokeWidth={1.9} />}
-              <Text numberOfLines={1} style={[styles.label, active && styles.active]}>{tab.label}</Text>
+              <Text numberOfLines={1} style={[styles.label, active && styles.active]}>{label}</Text>
               <View style={[styles.activeBar, active && styles.activeBarOn]} />
             </Pressable>
           );

@@ -1,4 +1,5 @@
 import type { MapLayerFilter, MapViewModel } from "../models/mapViewModel";
+import { CARTO_MAPS_API_KEY } from "../../../config/environment";
 import { LEAFLET_CSS, LEAFLET_JS } from "./vendor/leafletAsset";
 
 interface SerializedPin {
@@ -44,7 +45,7 @@ interface TileLayerConfig {
 
 const OSM_ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>';
 
-function resolveTileLayerConfig(activeLayer: MapLayerFilter): TileLayerConfig {
+function resolveTileLayerConfig(activeLayer: MapLayerFilter, cartoKey: string): TileLayerConfig {
   switch (activeLayer) {
     case "satellite":
     case "terrain":
@@ -70,11 +71,11 @@ function resolveTileLayerConfig(activeLayer: MapLayerFilter): TileLayerConfig {
     default:
       return {
         id: "standard",
-        template: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+        template: cartoKey ? `https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=${encodeURIComponent(cartoKey)}` : "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
         fallbackTemplate: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
         canvasBg: "#E6EFF9",
         tileFilter: "none",
-        attributionHtml: OSM_ATTRIBUTION
+        attributionHtml: cartoKey ? OSM_ATTRIBUTION + ' · &copy; <a href="https://carto.com/attribution/" target="_blank" rel="noopener noreferrer">CARTO</a>' : OSM_ATTRIBUTION
       };
   }
 }
@@ -108,7 +109,8 @@ function safeFinite(value: number | null | undefined, fallback: number): number 
 export function buildOsmMapHtml(
   model: MapViewModel,
   selectedPinId: string | null,
-  activeLayer: MapLayerFilter
+  activeLayer: MapLayerFilter,
+  cartoKey = CARTO_MAPS_API_KEY.trim()
 ): string {
   const verifiedPins: SerializedPin[] = [];
   const pinByOrder = new Map<number, SerializedPin>();
@@ -193,7 +195,7 @@ export function buildOsmMapHtml(
   );
   const zoomHint = safeFinite(model.zoomHint, 13);
 
-  const layerConfig = resolveTileLayerConfig(activeLayer);
+  const layerConfig = resolveTileLayerConfig(activeLayer, cartoKey);
   const routingAttribution = model.attribution.routing
     ? ` · ${escapeHtmlText(model.attribution.routing).replace(/openrouteservice/g, '<a href="https://openrouteservice.org/" target="_blank" rel="noopener noreferrer">openrouteservice</a>')}`
     : "";

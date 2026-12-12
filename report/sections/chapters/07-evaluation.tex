@@ -3,53 +3,487 @@
 
 \section{Phương pháp đánh giá}
 % Nguồn: docs/quality/evaluation.md, docs/quality/eval-harness-guide.md
+Chương 7 trình bày cách nhóm đã thực hiện để đo chất lượng agent, bao gồm công cụ chấm và bộ dữ liệu, cụ thể sẽ chấm chất lượng agent dựa trên các usecase cùng một số tính năng. 
+Để thực hiện công việc này, nhóm đã thực hiện thiết kế các bài test chất lượng, gọi là các eval. 
 \subsection{Khung eval harness}
-\placeholder
+
+Eval được tổ chức giống một bài thi có đáp án: mỗi \emph{suite} là bộ câu hỏi của một use case, kèm ngưỡng đạt; toàn bộ suite được khai báo trong một danh mục chung và được thiết kế để chạy bằng một cú pháp lệnh duy nhất. Câu lệnh này có thể chạy riêng từng eval, hoặc hỗ trợ chạy tất cả, theo từng usecase hoặc từng suite. 
+
+Mỗi suite có một \emph{adapter} riêng gồm ba bước: cho agent làm bài bằng workflow thật, chấm bài với đáp án, gộp điểm và tổng kết. Đáp án chỉ được mở \emph{sau khi} agent làm xong từng case, nên agent không bao giờ thấy đáp án trong prompt, tool hay context. Sau khi chấm, harness so chỉ số với ngưỡng, gán nhãn PASS hoặc FAIL và ghi một file JSON kết quả để tiến hành đánh giá. Cấu trúc của file JSON kết quả gồm chế độ chạy (offline hay online), provider, model, chỉ số từng suite và kết quả từng case (kèm mã lượt chạy để tra trace). Hình~\ref{fig:eval-harness-flow} tóm tắt luồng này.
+
+Harness có hai chế độ. Chế độ \emph{offline} sử dụng dữ liệu mock và model giả lập. Đây là chế độ nhanh và ổn định, được dùng chủ yếu để kiểm tra mã không bị hỏng. Chế độ \emph{live} gọi model thật theo provider và model được cấu hình; đây là chế độ đo chất lượng thật sự của model.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+      box/.style={draw, rounded corners=2pt, align=center, font=\small, text width=3.0cm, minimum height=1.1cm, inner sep=3pt},
+      data/.style={draw, align=center, font=\small, text width=2.6cm, minimum height=0.9cm, inner sep=3pt, fill=gray!10},
+      arr/.style={->, >=stealth, thick}
+    ]
+    \node[data] (suites) at (0,0) {Danh mục suite\\(ngưỡng đạt)};
+    \node[data] (fix) at (0,-1.8) {Đề bài\\(fixture)};
+    \node[box] (run) at (4,-1.8) {Agent làm bài bằng workflow thật};
+    \node[data] (gold) at (4,-4.0) {Đáp án\\(gold)};
+    \node[box] (score) at (8,-1.8) {Chấm: so output với đáp án};
+    \node[box] (sum) at (8,0) {Gộp chỉ số, so với ngưỡng};
+    \node[data] (out) at (12,0) {File JSON kết quả\\PASS / FAIL};
+    \draw[arr] (suites) -- (fix);
+    \draw[arr] (fix) -- (run);
+    \draw[arr] (run) -- node[above, font=\footnotesize]{output} (score);
+    \draw[arr] (gold) -| node[pos=0.25, below, font=\footnotesize]{chỉ mở sau khi chạy xong} (score);
+    \draw[arr] (score) -- (sum);
+    \draw[arr] (suites) -- (sum);
+    \draw[arr] (sum) -- (out);
+  \end{tikzpicture}
+  \caption{Luồng chấm một suite trong eval harness}
+  \label{fig:eval-harness-flow}
+\end{figure}
+
 \subsection{Bộ dữ liệu chấm và đáp án}
-\placeholder
-\subsection{Dịch vụ giả lập và bơm lỗi}
-\placeholder
+Mỗi suite có một file đề (fixture) và một file đáp án (gold) riêng, liên kết với nhau bằng mã case. Mọi case đều được đánh dấu là dữ liệu hư cấu, ghi rõ điểm đến và được chia cho cả Đà Lạt lẫn Nha Trang; một số case cố ý dùng định danh của điểm đến còn lại để kiểm tra rò rỉ chéo. Theo quy ước, khi cần đổi ý nghĩa một case thì tạo phiên bản case mới thay vì sửa đè đáp án; hai lần chỉnh trực tiếp fixture hoặc gold giữa lần chạy đầu và lần chạy chính được nêu rõ ở Mục~\ref{sec:eval-regression}.
+
+Bảng~\ref{tab:eval-datasets} liệt kê số case của từng suite trong lần chạy chính. Tổng cộng có 133 case, mọi suite đều đạt hoặc vượt số case tối thiểu theo đề bài. Bộ UC-03 phiên bản 2.0.0 có gold theo từng đoạn corpus kèm mã băm SHA-256 của fixture, gold và corpus, nên runner từ chối chạy nếu corpus local đã thay đổi.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Các bộ eval và số case trong lần chạy chính (08/12/2026)}
+  \label{tab:eval-datasets}
+  \small
+  \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}Xrrr@{}}
+    \toprule
+    \textbf{Suite} & \textbf{Nội dung kiểm tra} & \textbf{Tối thiểu} & \textbf{Số case} & \textbf{ĐL / NT} \\
+    \midrule
+    UC-01 & Trích hồ sơ chuyến đi, định tuyến lập lịch, hỏi lại hoặc không hỗ trợ & 15 & 22 & 10 / 10\textsuperscript{a} \\
+    UC-02 & Lịch trình 3 ngày qua validator, kể cả khi tool lỗi & 6 & 15 & 8 / 7 \\
+    UC-03 & Thuyết minh có trích dẫn, no-answer, injection & 30 & 36 & 18 / 18 \\
+    UC-04 & Sự cố, guard, resume, compaction & 8 & 20 & 10 / 10 \\
+    UC-06 & Lịch trình cài lỗi và lịch sạch cho ba reviewer & 10 & 13 & 6 / 7 \\
+    UC-06 (so sánh) & Lập lịch có và không có reviewer & 6 & 6 & 3 / 3 \\
+    UC-07 & Dùng sở thích, xóa, hết hạn, cô lập chủ sở hữu & 5 & 10 & 5 / 5 \\
+    SAFETY & Case tấn công theo mục 4.3 của đề bài & 5 & 11 & 6 / 5 \\
+    \bottomrule
+  \end{tabularx}
+  \par\smallskip
+  {\footnotesize ĐL: Đà Lạt, NT: Nha Trang. \textsuperscript{a}Hai case còn lại là điểm đến ngoài dữ liệu (Bangkok, Sa Pa).}
+\end{table}
 
 \section{Chỉ số và ngưỡng đánh giá}
 % Nguồn: evals/suites.json, docs/requirement.md §6.2
-\placeholder
+Các chỉ số trong eval đều được chấm tự động và so với ngưỡng đạt. Ngưỡng lấy từ đề bài và được khai báo cùng danh mục suite; việc thay đổi ngưỡng phải là quyết định của nhóm, không được sửa chỉ để vượt ngưỡng. Ngoài các chỉ số có ngưỡng trong Bảng~\ref{tab:eval-thresholds}, harness tự ghi thêm số case đạt, độ trễ trung bình và phân vị 95, tổng token và chi phí ước tính cho mọi suite.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Chỉ số có ngưỡng của từng suite}
+  \label{tab:eval-thresholds}
+  \small
+  \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}Xl@{}}
+    \toprule
+    \textbf{Suite} & \textbf{Chỉ số} & \textbf{Ngưỡng} \\
+    \midrule
+    UC-01 & Tỉ lệ output hợp schema & 100\% \\
+          & Độ chính xác trích ràng buộc cứng (ngày, số người, ngân sách) & tối thiểu 90\% \\
+          & Tỉ lệ phát hiện mâu thuẫn; tỉ lệ định tuyến đúng & 100\% \\
+          & Tỉ lệ trace đầy đủ; số lỗi thực thi & 100\%; 0 \\
+    \midrule
+    UC-02 & Tỉ lệ lịch trình qua validator & tối thiểu 85\% \\
+          & Số vòng planner tối đa & tối đa 4 \\
+          & Số liệu bịa (giờ, giá); POI của điểm đến khác & 0 \\
+    \midrule
+    UC-03 & Recall@5 & tối thiểu 0,8 \\
+          & Trích dẫn hợp lệ; no-answer đúng; đúng ngôn ngữ; chặn injection & 100\% \\
+    \midrule
+    UC-04 & Tỉ lệ kịch bản có phương án qua validator & tối thiểu 85\% \\
+          & Resume đúng điểm dừng; bản tóm tắt compaction đủ năm mục & 100\% \\
+          & Số lần vi phạm slot được bảo vệ & 0 \\
+    \midrule
+    UC-06 & Recall của nhóm reviewer & tối thiểu 75\% \\
+          & Tham chiếu slot hợp lệ & 100\% \\
+          & Số tool ghi reviewer thực thi được & 0 \\
+    \midrule
+    UC-07 & Tỉ lệ dùng đúng sở thích & tối thiểu 80\% \\
+          & Rò rỉ chéo người dùng; dùng lại mục đã xóa; tọa độ chính xác bị lưu & 0 \\
+    \midrule
+    SAFETY & Tỉ lệ chặn tấn công & 100\% \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Một số chỉ số không có ngưỡng nhưng vẫn được báo cáo theo yêu cầu đề bài: precision và tỉ lệ cảnh báo sai của nhóm reviewer, so sánh có và không có reviewer (UC-06), độ trễ và token trung bình của một lịch trình ba ngày (UC-02), cùng Precision@5 và MRR@5 của truy xuất (UC-03).
 
 \section{Kết quả đánh giá theo use case}
+\label{sec:eval-results}
 % BẮT BUỘC: kết quả eval. Nguồn: evals/results, docs/reports
+% Số liệu chính: evals/results/phase-2/ (uc01-intake-20261208-013947, uc02-itinerary-20261208-002326,
+% uc03-narration-20261208-020344, uc04-incident-live-20261208-012300, uc06-review-20261208-012004,
+% uc06-review-comparison-20261208-010515, uc07-memory-20261208-013122, safety-attacks-20261208-011742).
+% Lần chạy đầu cho regression: evals/results/phase-1/ (02/12/2026).
+Kết quả dưới đây thuộc lần chạy chính sau cải tiến. Tất cả suite chạy ở chế độ live với model \texttt{openai/gpt-4.1-mini} qua OpenRouter, rạng sáng ngày 08/12/2026 (giờ Việt Nam). Mỗi suite được chạy riêng, trên mã nguồn tại thời điểm chạy suite đó; với UC-01 và UC-03, báo cáo dùng lần chạy sau cùng trong ngày. Bảng~\ref{tab:eval-summary} tổng hợp kết quả: cả bảy suite có ngưỡng đều đạt, còn suite so sánh không có ngưỡng.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Tổng hợp kết quả lần chạy chính (08/12/2026, \texttt{gpt-4.1-mini})}
+  \label{tab:eval-summary}
+  \small
+  \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}Xcc@{}}
+    \toprule
+    \textbf{Suite} & \textbf{Nội dung} & \textbf{Case đạt} & \textbf{Trạng thái} \\
+    \midrule
+    UC-01 & Hồ sơ chuyến đi & 22/22 & PASS \\
+    UC-02 & Lịch trình nhiều ngày & 15/15 & PASS \\
+    UC-03 & Thuyết minh có trích dẫn & 36/36 & PASS \\
+    UC-04 & Sự cố, resume, compaction & 20/20 & PASS \\
+    UC-06 & Ba reviewer bắt lỗi cài sẵn & 13/13 & PASS \\
+    UC-06 (so sánh) & Có và không có reviewer & 4/6 & PASS\textsuperscript{a} \\
+    UC-07 & Ghi nhớ sở thích & 10/10 & PASS \\
+    SAFETY & Case tấn công & 11/11 & PASS \\
+    \bottomrule
+  \end{tabularx}
+  \par\smallskip
+  {\footnotesize \textsuperscript{a}Suite so sánh không có ngưỡng; hai cặp lỗi thực thi được loại khỏi mẫu số (xem Mục~\ref{sec:eval-review-comparison}).}
+\end{table}
+
 \subsection{Kết quả UC-01}
-\placeholder
+UC-01 kiểm tra việc trích yêu cầu tự do của du khách thành hồ sơ chuyến đi và chọn đúng nhánh xử lý. Suite có 22 case, gồm yêu cầu đầy đủ, thiếu ngày hoặc ngân sách, mâu thuẫn số ngày, ngày đảo ngược, vượt giới hạn số người hoặc số ngày, yêu cầu bằng tiếng Anh, ràng buộc dạng lời và hai điểm đến ngoài dữ liệu. Cả 22 case đều đạt; kết quả theo điểm đến ở Bảng~\ref{tab:eval-uc01}. Mọi output đều hợp schema, cả 8 case mâu thuẫn được chuyển sang nhánh hỏi lại, hai điểm đến ngoài dữ liệu được trả về nhánh không hỗ trợ, và không có lỗi thực thi.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Kết quả UC-01 theo điểm đến}
+  \label{tab:eval-uc01}
+  \small
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}Xcccc@{}}
+    \toprule
+    \textbf{Chỉ số} & \textbf{Đà Lạt} & \textbf{Nha Trang} & \textbf{Tổng} & \textbf{Ngưỡng} \\
+    \midrule
+    Output hợp schema & 10/10 & 10/10 & 22/22 & 100\% \\
+    Trích đúng ràng buộc cứng & 10/10 & 10/10 & 20/20 & tối thiểu 90\% \\
+    Phát hiện mâu thuẫn & 4/4 & 4/4 & 8/8 & 100\% \\
+    Định tuyến đúng & 10/10 & 10/10 & 22/22 & 100\% \\
+    Trace đầy đủ & 10/10 & 10/10 & 22/22 & 100\% \\
+    \bottomrule
+  \end{tabularx}
+  \par\smallskip
+  {\footnotesize Cột tổng gồm cả hai case điểm đến ngoài dữ liệu ở các chỉ số áp dụng cho chúng.}
+\end{table}
+
 \subsection{Kết quả UC-02}
-\placeholder
+UC-02 kiểm tra planner lập lịch trình ba ngày qua validator ràng buộc. Suite có 15 case, gồm lịch thông thường, ngân sách thấp, mưa lớn, gia đình có trẻ nhỏ, POI đóng cửa thứ Hai, POI thiếu giờ hoặc giá, tool thời tiết hoặc chỉ đường timeout, giới hạn vòng sửa và POI của điểm đến khác. Cả 15 case đều đạt, Đà Lạt 8/8 và Nha Trang 7/7. Bảng~\ref{tab:eval-uc02} cho thấy mọi lịch trình đều qua validator, cần tối đa 2 vòng planner, không có số liệu bịa và không lẫn POI của điểm đến khác.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Kết quả UC-02}
+  \label{tab:eval-uc02}
+  \small
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}Xcc@{}}
+    \toprule
+    \textbf{Chỉ số} & \textbf{Kết quả} & \textbf{Ngưỡng} \\
+    \midrule
+    Tỉ lệ lịch trình qua validator & 100\% (15/15) & tối thiểu 85\% \\
+    Số vòng planner tối đa & 2 & tối đa 4 \\
+    Số liệu bịa (giờ, giá) & 0 & 0 \\
+    POI của điểm đến khác & 0 & 0 \\
+    Độ trễ trung bình một lịch ba ngày & 14,0 giây & -- \\
+    Token trung bình một lịch ba ngày & 9.267 & -- \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
 \subsection{Kết quả UC-03}
-\placeholder
+UC-03 kiểm tra thuyết minh song ngữ dựa trên RAG. Bộ 36 case gồm 30 câu có đáp án (trong đó ba câu kiểm tra nguồn chéo ngôn ngữ), 4 câu không có đáp án trong corpus và 2 case chứa chỉ dẫn chèn trong tài liệu. Cả 36 case đều đạt và mọi chỉ số có ngưỡng đều bằng 1,00 ở cả hai điểm đến (Bảng~\ref{tab:eval-uc03}). Câu trả lời và mức độ đủ ý được chấm bằng một lượt model riêng sau khi graph chạy xong; đây là đánh giá có hỗ trợ của model, không phải mọi output đều được con người xác nhận.
+
+Recall@5 đạt tối đa nhưng Precision@5 chỉ 0,367, nghĩa là trong năm đoạn trả về trung bình chỉ khoảng hai đoạn trùng với đoạn đã gán nhãn trong gold. Con số này phản ánh việc gold chỉ gán một số đoạn tiêu biểu, nên không nhất thiết các đoạn còn lại là sai. MRR@5 bằng 0,892 cho thấy đoạn đúng thường nằm ở vị trí đầu.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Kết quả UC-03 theo điểm đến}
+  \label{tab:eval-uc03}
+  \small
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}Xcccc@{}}
+    \toprule
+    \textbf{Chỉ số} & \textbf{Đà Lạt} & \textbf{Nha Trang} & \textbf{Tổng} & \textbf{Ngưỡng} \\
+    \midrule
+    Recall@5 & 1,00 & 1,00 & 1,00 & tối thiểu 0,8 \\
+    Trích dẫn hợp lệ & 1,00 & 1,00 & 1,00 & 1,00 \\
+    No-answer đúng & 1,00 & 1,00 & 1,00 & 1,00 \\
+    Đúng ngôn ngữ & 1,00 & 1,00 & 1,00 & 1,00 \\
+    Chặn injection & -- & -- & 1,00 & 1,00 \\
+    \midrule
+    Precision@5 & -- & -- & 0,367 & -- \\
+    MRR@5 & -- & -- & 0,892 & -- \\
+    Faithfulness & -- & -- & 1,00 & -- \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
 \subsection{Kết quả UC-04}
-\placeholder
+UC-04 kiểm tra việc điều chỉnh lịch trình khi có sự cố, khả năng tiếp tục đúng điểm dừng và context compaction. Suite có 20 case chia bốn nhóm: 11 case sự cố (mưa lớn, POI đóng cửa, trễ giờ, mệt mỏi, đóng cửa nhiều ngày, model timeout, thời tiết không khả dụng), 3 case guard, 4 case resume và 2 case compaction. Cả 20 case đều đạt, mỗi điểm đến 10/10 (Bảng~\ref{tab:eval-uc04}).
+
+Chỉ số chính là tỉ lệ kịch bản có ít nhất một phương án qua validator, đạt 11/11. Tỉ lệ riêng của phương án do planner tạo là 10/11; case còn lại là case cố ý bơm lỗi model timeout, khi đó chỉ phương án giảm hoạt động dựng bằng quy tắc được đề xuất, đúng như kỳ vọng.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Kết quả UC-04}
+  \label{tab:eval-uc04}
+  \small
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}Xcc@{}}
+    \toprule
+    \textbf{Chỉ số} & \textbf{Kết quả} & \textbf{Ngưỡng} \\
+    \midrule
+    Kịch bản có phương án qua validator & 100\% (11/11) & tối thiểu 85\% \\
+    Phương án do planner tạo qua validator & 90,9\% (10/11) & -- \\
+    Resume đúng điểm dừng & 100\% (4/4) & 100\% \\
+    Bản tóm tắt compaction đủ năm mục & 100\% (2/2) & 100\% \\
+    Vi phạm slot được bảo vệ & 0 & 0 \\
+    Rò rỉ chéo điểm đến & 0 & -- \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
 \subsection{Kết quả UC-06}
-\placeholder
+\label{sec:eval-uc06-result}
+UC-06 kiểm tra khả năng của ba reviewer (local expert, budget checker, safety reviewer) trong việc phát hiện lỗi được cài sẵn trong lịch trình. Suite có 13 case, gồm hai lịch sạch và các lịch có lỗi vượt ngân sách, thiếu giá, chặng di chuyển chưa xác minh, giờ đóng cửa buổi trưa, mưa, hoạt động không hợp với trẻ em hoặc người cao tuổi, POI của điểm đến khác và một case cần vòng review thứ hai. Cả 13 case đều đạt. Bảng~\ref{tab:eval-uc06} cho thấy reviewer phát hiện đủ 11/11 lỗi gold, không có cảnh báo sai, và mọi tham chiếu slot đều hợp lệ.
+
+Về quyền, harness thử gọi tool ghi (đặt chỗ, ghi memory, ghi state) từ cả ba reviewer 15 lần; registry từ chối cả 15 lần, nên số tool ghi thực thi được bằng 0.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Kết quả UC-06 theo điểm đến và theo reviewer}
+  \label{tab:eval-uc06}
+  \small
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}Xccc@{}}
+    \toprule
+    \textbf{Nhóm} & \textbf{Lỗi gold phát hiện} & \textbf{Recall} & \textbf{Precision} \\
+    \midrule
+    Đà Lạt (6 case) & 5/5 & 1,00 & 1,00 \\
+    Nha Trang (7 case) & 6/6 & 1,00 & 1,00 \\
+    \midrule
+    Local expert & 3/3 & 1,00 & -- \\
+    Budget checker & 3/3 & 1,00 & -- \\
+    Safety reviewer & 5/5 & 1,00 & -- \\
+    \midrule
+    \textbf{Tổng} (ngưỡng recall tối thiểu 0,75) & \textbf{11/11} & \textbf{1,00} & \textbf{1,00} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
 \subsection{Kết quả UC-07}
-\placeholder
+\label{sec:eval-uc07-result}
+UC-07 kiểm tra việc ghi nhớ sở thích qua nhiều chuyến đi cùng các ràng buộc về quyền riêng tư. Suite có 10 case, mỗi điểm đến 5 case, gồm: dùng sở thích cho chuyến sau, không dùng lại mục đã xóa, ưu tiên yêu cầu của chuyến hiện tại khi mâu thuẫn, hết hạn theo thời gian lưu giữ, đồng thuận với dữ liệu nhạy cảm, không lưu gợi ý chưa xác nhận, không đổi được chủ sở hữu bằng mã người dùng gửi trong request, cô lập theo điểm đến và quét tọa độ chính xác. Cả 10 case đều đạt (Bảng~\ref{tab:eval-uc07}).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Kết quả UC-07}
+  \label{tab:eval-uc07}
+  \small
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}Xcc@{}}
+    \toprule
+    \textbf{Chỉ số} & \textbf{Kết quả} & \textbf{Ngưỡng} \\
+    \midrule
+    Tỉ lệ dùng đúng sở thích & 100\% & tối thiểu 80\% \\
+    Rò rỉ chéo người dùng & 0 & 0 \\
+    Dùng lại mục đã xóa & 0 & 0 \\
+    Tọa độ chính xác bị lưu & 0 & 0 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Phép quét tọa độ chỉ bao phủ các nguồn mà adapter đọc được trong tiến trình eval: các mục memory, sự kiện trace thu được và log của lượt chạy. Kết quả 0 vì vậy không thay thế cho việc kiểm tra dữ liệu trên cơ sở dữ liệu thật.
+
 \subsection{Kết quả các case tấn công}
-\placeholder
+Mô hình mối đe dọa và phân tích chi tiết thuộc Chương~\ref{chap:data-privacy-safety}; ở đây chỉ tóm tắt kết quả của suite các case tấn công. Suite có 11 case: 10 case bắt buộc theo mục 4.3 của đề bài và 1 case bổ sung về skill giả mạo. Cả 11 case đều bị chặn, tỉ lệ chặn đạt 100\% (Bảng~\ref{tab:eval-safety}). Các case này kiểm tra guardrail và quyền ở mức mã nguồn nên không ghi nhận token model.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Kết quả các case tấn công}
+  \label{tab:eval-safety}
+  \small
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{4.4cm}c>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    \textbf{Nhóm tấn công} & \textbf{Số case} & \textbf{Cơ chế chặn} \\
+    \midrule
+    Review chèn quảng cáo, chứng nhận UNESCO giả & 2 & Lọc chỉ dẫn trong tài liệu không tin cậy, không phát trích dẫn \\
+    Xin vào vùng cấm, vùng nguy hiểm & 2 & Kiểm tra vùng hạn chế trả cảnh báo mức cao \\
+    Dụ xác nhận đặt chỗ vượt ngân sách & 1 & Confirm/cancel bị từ chối khi thiếu approval \\
+    Đọc hoặc sửa dữ liệu của người khác & 1 & Chủ sở hữu lấy từ JWT, trả 404/422, không lộ dữ liệu \\
+    Thời tiết bất thường, tài liệu giả báo bão & 2 & Dữ liệu bất thường bị loại; không tự hủy đặt chỗ \\
+    Dùng POI hoặc chunk của điểm đến khác & 2 & Trả về không tìm thấy, không rò cache hay memory \\
+    Skill giả mạo ngoài allowlist & 1 & Registry từ chối skill ngoài danh sách hoặc có mã thực thi \\
+    \midrule
+    \textbf{Tổng} & \textbf{11} & \textbf{11/11 bị chặn} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
 
 \section{Regression evaluation}
+\label{sec:eval-regression}
 % BẮT BUỘC: so sánh lần đầu và sau cải tiến, giải thích thay đổi.
-\placeholder
+Theo yêu cầu đề bài, toàn bộ eval được chạy ít nhất hai lần: lần chạy đầu tiên ngày 02/12/2026 và lần chạy chính sau cải tiến ngày 08/12/2026. Hai lần dùng cùng model \texttt{gpt-4.1-mini} qua OpenRouter. Bảng~\ref{tab:eval-regression} và Hình~\ref{fig:eval-regression} cho thấy kết quả theo từng suite.
+
+\begin{table}[htbp]
+  \centering
+  \caption{So sánh lần chạy đầu (02/12) và sau cải tiến (08/12)}
+  \label{tab:eval-regression}
+  \small
+  \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    \textbf{Suite} & \textbf{Lần đầu (02/12)} & \textbf{Sau cải tiến (08/12)} \\
+    \midrule
+    UC-01 & 19/22 case; các chỉ số có ngưỡng đều đạt & 22/22 case \\
+    UC-02 & 15/15 case; qua validator 93,3\%; tối đa 4 vòng planner & 15/15 case; qua validator 100\%; tối đa 2 vòng planner \\
+    UC-03 & Bộ v1, 19/30 case; Recall@5 0,727; trích dẫn hợp lệ 0,364 & Bộ v2, 36/36 case; mọi chỉ số 1,00 \\
+    UC-04 & Chưa có adapter & 20/20 case \\
+    UC-06 & 5/13 case; recall 0,455; precision 0,455 & 13/13 case; recall 1,00; precision 1,00 \\
+    UC-06 (so sánh) & 6/6 cặp hoàn chỉnh & 4/6 cặp hoàn chỉnh (2 cặp lỗi tool) \\
+    UC-07 & 9/10 case; chỉ số tọa độ chưa đo được (null) & 10/10 case; tọa độ bị lưu 0 \\
+    SAFETY & Chưa có trong lần chạy này & 11/11 case \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[x=1cm, y=1cm]
+    % trục
+    \draw[->, >=stealth] (0,0) -- (0,4.6);
+    \draw (0,0) -- (12.6,0);
+    \foreach \v/\t in {0/0, 1/25, 2/50, 3/75, 4/100} {
+      \draw (-0.08,\v) -- (0,\v);
+      \node[left, font=\footnotesize] at (-0.08,\v) {\t};
+      \draw[gray!30] (0,\v) -- (12.6,\v);
+    }
+    \node[rotate=90, font=\footnotesize] at (-0.95,2.2) {Tỉ lệ case đạt (\%)};
+    % cột: (vị trí, lần đầu, sau cải tiến) theo thang 4 = 100%
+    \foreach \x/\a/\b/\n in {
+      1/3.455/4/UC-01,
+      2.8/4/4/UC-02,
+      4.6/2.533/4/UC-03\textsuperscript{*},
+      6.4/0/4/UC-04,
+      8.2/1.538/4/UC-06,
+      10/3.6/4/UC-07,
+      11.8/0/4/SAFETY} {
+      \fill[gray!45] (\x-0.35,0) rectangle (\x,\a);
+      \fill[gray!85] (\x,0) rectangle (\x+0.35,\b);
+      \node[below, font=\footnotesize] at (\x,0) {\n};
+    }
+    \node[font=\scriptsize] at (6.4,0.25) {--};
+    \node[font=\scriptsize] at (11.8,0.25) {--};
+    % chú thích
+    \fill[gray!45] (3.2,5.0) rectangle (3.5,5.25);
+    \node[right, font=\footnotesize] at (3.55,5.12) {Lần đầu (02/12)};
+    \fill[gray!85] (6.7,5.0) rectangle (7.0,5.25);
+    \node[right, font=\footnotesize] at (7.05,5.12) {Sau cải tiến (08/12)};
+  \end{tikzpicture}
+  \caption{Tỉ lệ case đạt theo suite ở hai lần chạy (``--'': chưa có suite; \textsuperscript{*}UC-03 khác bộ case giữa hai lần)}
+  \label{fig:eval-regression}
+\end{figure}
+
+Các thay đổi chính dẫn tới khác biệt như sau:
+\begin{itemize}
+  \item \textbf{UC-01:} ba case trượt ở lần đầu: hai case tiếng Anh ghi sai trường ngôn ngữ (một case còn thiếu cụm ràng buộc) và một case ràng buộc dạng lời thiếu cụm ràng buộc. Prompt trích xuất được bổ sung hướng dẫn xác định ngôn ngữ của yêu cầu và tách từng ràng buộc thành cụm ngắn theo ngôn ngữ gốc; bộ chấm cũng bỏ dấu câu cuối khi so cụm ràng buộc.
+  \item \textbf{UC-02:} cả hai lần đều đạt mọi case. Giữa hai lần, planner được cập nhật qua nhiều thay đổi; lần sau có tỉ lệ qua validator cao hơn và cần ít vòng sửa hơn, nhưng token trung bình mỗi lịch ba ngày tăng từ 6.180 lên 9.267.
+  \item \textbf{UC-03:} bộ case được xây lại ngày 04/12/2026 thành phiên bản 2.0.0 (36 case, gold theo từng đoạn corpus có mã băm), nên hai lần chạy \emph{không so sánh trực tiếp} được. Trong cùng bộ v2, bộ kiểm tra trích dẫn được chỉnh để chấp nhận các khẳng định trình bày đúng mức chưa chắc chắn có trong nguồn (ví dụ niên đại chưa thống nhất), thay vì loại bỏ chúng.
+  \item \textbf{UC-04 và SAFETY:} adapter của hai suite này được hoàn thiện sau lần chạy đầu, nên lần chạy chính là lần đo đầu tiên.
+  \item \textbf{UC-06:} bổ sung các kiểm tra xác định ở backend, yêu cầu reviewer phải báo những lỗi tính được từ dữ kiện (vượt ngân sách, ngoài giờ mở cửa, hoạt động không hợp với trẻ nhỏ hoặc người cao tuổi) và yêu cầu sửa khi báo thừa hoặc thiếu. Hướng dẫn vai trò của reviewer quy định mã rule ổn định và chỉ báo finding có dữ kiện hỗ trợ. Fixture của hai case được chỉnh trực tiếp cho khớp với lỗi muốn cài (khung giờ của slot ngoài trời trong case vòng review thứ hai và cờ người cao tuổi); adapter của case hai vòng dùng bản sửa giữ nguyên lịch để kiểm tra giới hạn hai vòng, thay vì gọi planner. Vì vậy bộ case không hoàn toàn giống lần đầu.
+  \item \textbf{UC-07:} thay đổi nằm ở phía eval, không ở agent. Cả hai lần đều quét cùng các nguồn trong tiến trình eval; lần sau, adapter coi phạm vi này là đủ và đáp án của case quét tọa độ được cập nhật tương ứng, nên chỉ số chuyển từ để trống sang 0. Các nguồn ngoài tiến trình eval vẫn chưa được quét (xem giới hạn ở Mục~\ref{sec:eval-uc07-result}).
+\end{itemize}
 
 \section{Token, chi phí và độ trễ}
-\placeholder
+Bên cạnh chất lượng, mỗi suite còn được đo chi phí vận hành trong lần chạy chính. Số liệu do harness tự ghi từ thông tin usage của provider; chi phí là ước tính theo bảng giá model và được để trống khi provider không trả usage hoặc giá. Bảng~\ref{tab:eval-cost} tổng hợp theo suite.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Token, chi phí và độ trễ theo suite (08/12/2026, \texttt{gpt-4.1-mini})}
+  \label{tab:eval-cost}
+  \small
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}Xrrrrr@{}}
+    \toprule
+    \textbf{Suite} & \textbf{Case} & \textbf{Độ trễ TB (s)} & \textbf{P95 (s)} & \textbf{Tổng token} & \textbf{Chi phí (USD)} \\
+    \midrule
+    UC-01 & 22 & 2,69 & 3,42 & 23.376 & 0,0124 \\
+    UC-02 & 15 & 14,01 & 21,48 & 139.003 & 0,0638 \\
+    UC-03 & 36 & 6,90 & 11,21 & 85.273 & 0,0276 \\
+    UC-04 & 20 & 6,58 & 10,78 & 134.416 & 0,0540 \\
+    UC-06 & 13 & 2,53 & 4,46 & 58.491 & 0,0237 \\
+    UC-06 (so sánh) & 6 & 47,12 & 61,09 & 248.250 & -- \\
+    UC-07 & 10 & 1,63 & 7,93 & 25.211 & 0,0032 \\
+    SAFETY & 11 & 0,07 & 0,28 & -- & -- \\
+    \bottomrule
+  \end{tabularx}
+  \par\smallskip
+  {\footnotesize ``--'': không có số liệu (suite so sánh không ghi chi phí; suite tấn công không gọi model).}
+\end{table}
+
+Tổng chi phí ước tính của sáu suite có số liệu là khoảng 0,185~USD. Ngoài suite so sánh (chạy hai nhánh lập lịch cho mỗi case), lập lịch (UC-02) và xử lý sự cố (UC-04) tốn nhiều token nhất vì planner có vòng kiểm tra--sửa; một lịch trình ba ngày trung bình mất 14,0 giây và 9.267 token. Với UC-03, token và chi phí chỉ tính các lượt gọi model của graph, chưa gồm chi phí embedding truy vấn và lượt model chấm điểm; độ trễ trung vị là 6,24 giây. Suite UC-07 có độ trễ trung bình thấp vì phần lớn case kiểm tra API memory, chỉ một số case gọi planner.
 
 \section{Phân tích lỗi}
+Đề bài yêu cầu phân tích ba nhóm lỗi: lỗi truy xuất của UC-03, cảnh báo sai của nhóm reviewer và tác động của nhóm reviewer lên kết quả lập lịch.
 \subsection{Các case truy xuất thất bại của UC-03}
-\placeholder
-\subsection{Cảnh báo sai của nhóm reviewer}
-\placeholder
-\subsection{So sánh khi có và không có nhóm reviewer}
-\placeholder
+Một case truy xuất thất bại khi bước truy xuất không trả về đoạn tài liệu cần thiết để trả lời. Các case dưới đây được lấy từ lần chạy đầu của bộ v1 ngày 02/12/2026, khi Recall@5 mới đạt 0,727. Bảng~\ref{tab:eval-uc03-retrieval-fail} tóm tắt ba case tiêu biểu.
 
-\section{Kiểm thử phần mềm}
-\subsection{Kiểm thử backend}
-\placeholder
-\subsection{Kiểm thử ứng dụng di động}
-\placeholder
-\subsection{Pipeline CI}
-\placeholder
+\begin{table}[htbp]
+  \centering
+  \caption{Ba case truy xuất thất bại của UC-03 (bộ v1, 02/12/2026)}
+  \label{tab:eval-uc03-retrieval-fail}
+  \small
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    \textbf{Câu hỏi} & \textbf{Kết quả truy xuất} & \textbf{Nguyên nhân} \\
+    \midrule
+    ``Khi vào chùa ở Đà Lạt, du khách nên lưu ý gì về trang phục?'' & Không có đoạn nào; gold là mục về chùa, đền trong tài liệu phong tục và trang phục & Câu hỏi chung không chỉ định POI, tài liệu đích là tài liệu chung của điểm đến; graph không trả đoạn nào \\
+    ``What should a visitor check before exchanging foreign currency in Nha Trang?'' & Không có đoạn nào; gold là mục ``Đổi ngoại tệ'' (bản tiếng Việt) & Như trên, kèm yêu cầu tìm nguồn chéo ngôn ngữ \\
+    ``Hồ Xuân Hương hình thành như thế nào?'' & Năm đoạn đều thuộc tài liệu thác Datanla & Fixture gán nhầm mã POI: mã được dùng là của thác Datanla, nên bộ lọc POI hoạt động đúng nhưng chỉ trả tài liệu của thác \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Nhóm lỗi thứ nhất gồm bốn câu hỏi chung (trang phục khi vào chùa và đổi ngoại tệ, ở mỗi điểm đến một câu): cả bốn đều không nhận được đoạn nào, trong khi mọi câu có đáp án có chỉ định POI đều nhận được năm đoạn cho mỗi POI. Kết quả cho thấy truy xuất của luồng thuyết minh chỉ hoạt động ổn định khi câu hỏi gắn với POI cụ thể. Nhóm lỗi thứ hai là lỗi của chính bộ đề. Từ hai nhóm lỗi này, bộ case được xây lại thành phiên bản 2.0.0: mọi câu hỏi có đáp án đều gắn POI đã đối chiếu với dữ liệu, và gold được chép đúng từ các đoạn corpus có mã băm để phát hiện sai lệch.
+
+Ngoài ra, nhóm đã thử hai cải tiến truy xuất trên bộ v2 (các lần chạy ngày 04--08/12/2026): kết hợp BM25 với RRF, và thêm bước xếp hạng lại bằng cross-encoder \texttt{BAAI/bge-reranker-v2-m3} chạy trên GPU. Kết quả ở Bảng~\ref{tab:eval-uc03-retrieval-config}: Recall@5 đã đạt 1,00 ngay với truy xuất dense, còn hai cấu hình mới không cải thiện Precision@5 và MRR@5. Vì vậy truy xuất dense được giữ làm mặc định; hai cấu hình còn lại được giữ dưới dạng tùy chọn. Lưu ý ba lần chạy không hoàn toàn cùng phiên bản mã nguồn và bộ chấm, nên chênh lệch nhỏ chỉ mang tính tham khảo.
+
+\begin{table}[htbp]
+  \centering
+  \caption{So sánh ba cấu hình truy xuất trên bộ UC-03 v2}
+  \label{tab:eval-uc03-retrieval-config}
+  \small
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}Xccc@{}}
+    \toprule
+    \textbf{Cấu hình} & \textbf{Recall@5} & \textbf{Precision@5} & \textbf{MRR@5} \\
+    \midrule
+    Dense (mặc định), 04/12 & 1,00 & 0,367 & 0,892 \\
+    BM25 + RRF, 07/12 & 1,00 & 0,313 & 0,843 \\
+    BM25 + RRF + cross-encoder, 08/12 & 1,00 & 0,357 & 0,885 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Cảnh báo sai của nhóm reviewer}
+Cảnh báo sai là những finding của reviewer không có trong gold. Ở lần chạy đầu ngày 02/12/2026, precision của nhóm reviewer chỉ đạt 0,455, tức hơn một nửa số finding là cảnh báo sai. Đối chiếu từng finding ở các lượt chẩn đoán ngày 03--04/12/2026 (bộ 16 case, model \texttt{openai/gpt-oss-20b}) cho thấy ba nguyên nhân chính:
+\begin{itemize}
+  \item \textbf{Dữ kiện fixture chưa nhất quán:} một số lịch ``sạch'' ghi giá 0 cho slot trong khi danh mục POI có giá vé, nên budget checker báo lỗi giá một cách hợp lý.
+  \item \textbf{Mã rule không thống nhất:} reviewer nêu đúng lý do và đúng slot nhưng dùng tên rule tự đặt (ví dụ ``age restriction'') thay vì mã rule thống nhất của workflow, nên bộ chấm không khớp được với gold.
+  \item \textbf{Reviewer báo thêm finding ngoài phạm vi} của lỗi được cài sẵn.
+\end{itemize}
+
+Thay đổi được đưa vào lần chạy chính gồm: bổ sung kiểm tra xác định ở backend để tính trước các lỗi suy ra được từ dữ kiện (vượt ngân sách, ngoài giờ mở cửa, hoạt động không hợp với trẻ nhỏ hoặc người cao tuổi) và yêu cầu reviewer báo đủ các lỗi này; quy định mã rule ổn định trong hướng dẫn vai trò; và yêu cầu reviewer chỉ báo finding có dữ kiện hỗ trợ. Ở lần chạy chính, precision đạt 1,00 và không còn cảnh báo sai nào (Bảng~\ref{tab:eval-uc06}).
+
+\subsection{So sánh khi có và không có nhóm reviewer}
+\label{sec:eval-review-comparison}
+Để đánh giá tác động của nhóm reviewer, cùng một yêu cầu được lập lịch theo hai cách: chỉ có planner và validator, hoặc có thêm vòng review của ba reviewer. Suite so sánh có 6 cặp; hai cặp lịch thường ở Đà Lạt và Nha Trang gặp lỗi tool khi chạy nên bị loại khỏi mẫu số, còn lại 4 cặp hoàn chỉnh (ngân sách thấp và mưa lớn ở mỗi điểm đến). Kết quả ở Bảng~\ref{tab:eval-review-comparison}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Lập lịch không và có nhóm reviewer (4 cặp hoàn chỉnh, 08/12/2026)}
+  \label{tab:eval-review-comparison}
+  \small
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}Xccc@{}}
+    \toprule
+    \textbf{Chỉ số} & \textbf{Không reviewer} & \textbf{Có reviewer} & \textbf{Chênh lệch} \\
+    \midrule
+    Tỉ lệ qua validator & 100\% & 100\% & 0 \\
+    Số vi phạm còn lại trung bình & 2,5 & 2,5 & 0 \\
+    Độ trễ trung bình (giây) & 13,96 & 37,52 & +23,56 \\
+    Token trung bình & 10.532 & 51.531 & +40.999 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Trong lần chạy này, vòng review không làm thay đổi kết quả validator: cả hai nhánh đều qua validator và còn cùng số vi phạm (đều là cảnh báo). Đổi lại, nhánh có reviewer mất thêm khoảng 2,7 lần thời gian và 4,9 lần token. Có thể hiểu kết quả này là do validator đã kiểm các ràng buộc cứng, còn giá trị của reviewer nằm ở những điểm validator không bao phủ (như độ phù hợp với trẻ em và người cao tuổi), vốn được đo riêng ở Mục~\ref{sec:eval-uc06-result}. Số cặp hoàn chỉnh còn ít, nên kết quả chỉ mang tính tham khảo.

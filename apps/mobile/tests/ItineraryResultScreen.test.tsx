@@ -140,14 +140,15 @@ function ScreenWithDraft({
   );
 }
 
-it("shows unavailable review/alert status without inventing reports or warnings after provider failure", async () => {
+it("keeps the itinerary visible without a generic status banner after provider failure", async () => {
   const api = createMockTripApi({
     getTripReviews: jest.fn().mockRejectedValue(new ApiClientError("unavailable", "Synthetic outage")),
     getTripAlerts: jest.fn().mockRejectedValue(new ApiClientError("unavailable", "Synthetic outage")),
   });
   render(<ScreenWithDraft customApi={api} />);
   await waitFor(() => expect(api.getTripReviews).toHaveBeenCalled());
-  expect(await screen.findByText(/^Một số trạng thái chưa khả dụng\./)).toBeTruthy();
+  await waitFor(() => expect(screen.queryByText("Đang cập nhật trạng thái chuyến đi")).toBeNull());
+  expect(screen.queryByText(/^Một số trạng thái chưa khả dụng\./)).toBeNull();
   expect(screen.queryByTestId("trip-review-summary")).toBeNull();
   expect(screen.queryByText(/Kết quả kiểm tra và cảnh báo minh hoạ/)).toBeNull();
 });
@@ -1112,6 +1113,13 @@ describe("Fix Round 3: EmptyState, getTrip hydration, unverified prices, no fake
     );
     expect(slotView.queryByText(/01\/11\/2026/)).toBeNull();
     expect(slotView.queryByText(/15\/11\/2026/)).toBeNull();
+  });
+
+  it("shows travel time and distance without the routing provider in the transit pill", () => {
+    const slot = { ...getItineraryFixture("valid", "da-lat").itinerary.days[0].slots[1], travel_minutes_from_prev: 8, travel_distance_m_from_prev: 3400, route_status: "verified", route_source: "openrouteservice", route_verified_at: "2026-11-15T00:00:00Z" } as SlotContract;
+    const view = render(<TransitPill slot={slot} />);
+    expect(view.getByText(/8 phút.*3,4 km/)).toBeTruthy();
+    expect(view.queryByText(/openrouteservice/)).toBeNull();
   });
 
   it("resets stale activeDayNumber when itinerary shrinks from 3-day valid to 1-day null_prices and avoids 0h fallback", () => {
