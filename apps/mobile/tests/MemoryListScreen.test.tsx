@@ -2,7 +2,7 @@ import { useIsFocused } from "@react-navigation/native";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 
 import type { MemoryItem } from "../src/api/client/memoryApi";
-import { createTourGuideApi, type AuthApi, type AuthTokens } from "../src/api/client/tourGuideApi";
+import { createTourGuideApi, type AuthTokens } from "../src/api/client/tourGuideApi";
 import { AppButton } from "../src/components/AppButton";
 import { AuthProvider, useAuth } from "../src/features/auth/AuthContext";
 import { MemoryListScreen } from "../src/features/profile/screens/MemoryListScreen";
@@ -47,10 +47,10 @@ function App() {
 }
 
 async function mount() {
-  const authApi: AuthApi = {
+  const authApi = {
     ...createTourGuideApi(),
     getSession: jest.fn(), register: jest.fn(), login: jest.fn().mockResolvedValue(authTokens),
-    refresh: jest.fn(), logout: jest.fn()
+    refresh: jest.fn(), logout: jest.fn(), getProfile: jest.fn().mockResolvedValue({ locale: "vi" })
   };
   const view = () => <AuthProvider api={authApi}><App /></AuthProvider>;
   const result = render(view());

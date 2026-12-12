@@ -29,7 +29,7 @@ import { styles as bubbles } from "../../conversation/components/ChatParts.style
 import { PlanBoardCard } from "../../trip/components/PlanBoardCard";
 import { ChatPlanInterruption, ChatPlanProgressBanner } from "../components/ChatPlanProgressBanner";
 import { PlanMemoryRow } from "../components/PlanMemoryRow";
-import { NarrationSourceButton, narrationCitations } from "../components/NarrationSources";
+import { formatNarrationCitations, NarrationSourceButton, narrationCitations } from "../components/NarrationSources";
 import { useChatPlanJobs } from "../hooks/useChatPlanJobs";
 import { nearbyPoiIds } from "../narrationLocation";
 import { styles } from "./NarrationChatScreen.styles";
@@ -80,9 +80,7 @@ function mergeMessages(existing: Message[], incoming: Message[]): Message[] {
       byId.set(item.message_id, item);
     }
   }
-  return [...byId.values()].sort(
-    (a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.message_id.localeCompare(b.message_id)
-  );
+  return [...byId.values()];
 }
 
 function applySessionPlanState(items: Message[], planState: SessionPlanState): Message[] {
@@ -338,8 +336,8 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
       setBusy(false);
       sending.current = false;
     }
-    if (response.status === "generation_failed" && !response.plan_proposal && !response.created_plans?.length) { setError("Chưa tạo được câu trả lời hợp lệ. Đây là lỗi xử lý, không phải kết luận kho thiếu thông tin. Bạn có thể thử lại."); return; }
-    if (response.status === "provider_unavailable" && !response.created_plans?.length) { setError(response.error_code === "timeout" ? "Tạo câu trả lời quá thời gian chờ. Bạn có thể thử lại." : "Dịch vụ trả lời tạm thời gián đoạn hoặc đang giới hạn lượt gọi. Bạn có thể thử lại."); return; }
+    if (response.status === "generation_failed" && !response.plan_proposal && !response.created_plans?.length) { setQuestion((draft) => draft || text); setError("Chưa tạo được câu trả lời hợp lệ. Đây là lỗi xử lý, không phải kết luận kho thiếu thông tin. Bạn có thể thử lại."); return; }
+    if (response.status === "provider_unavailable" && !response.created_plans?.length) { setQuestion((draft) => draft || text); setError(response.error_code === "timeout" ? "Tạo câu trả lời quá thời gian chờ. Bạn có thể thử lại." : "Dịch vụ trả lời tạm thời gián đoạn hoặc đang giới hạn lượt gọi. Bạn có thể thử lại."); return; }
     const transientClarification = response.status === "needs_clarification" && response.persisted === false;
     const planningClarification = response.status === "needs_clarification" && chatIntent === "auto" &&
       !transientClarification && (response.persisted === true || Boolean(response.progress?.some((step) => step.stage === "clarifying")));
@@ -371,6 +369,7 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
 
   const send = async (text = pendingRequest.current?.question ?? question.trim(), scope = poiIds, nextMode = mode, planAction?: { action: PlanAction; proposal_id: string }) => {
     if (loading || initializationFailed || sending.current || !text || text.length > 500 || !destination || session?.status === "archived") return;
+    if (!planAction) setQuestion("");
     const epoch = beginHistoryScope();
     sending.current = true; setBusy(true); setError(null); setStage(null); setPlanProgress(null); followBottom.current = true;
     let current = session;
@@ -418,6 +417,7 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
       await finish(run.plan_job && !run.result.plan_job ? { ...run.result, plan_job: run.plan_job } : run.result, submitted.question, current, epoch);
     } catch (caught) {
       if (isCurrentHistory(epoch)) {
+        if (!planAction) setQuestion((draft) => draft || text);
         if ([404, 409].includes(asApiClientError(caught).status ?? 0)) { activeRun.current = null; pendingRequest.current = null; setPendingQuestion(""); }
         setError(errorCopy(caught));
       }
@@ -518,7 +518,7 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
   const renderAssistantTurn = (content: string, citations: ReturnType<typeof narrationCitations>, planning: PlanningFields, key?: string) => (
     <View key={key} style={styles.assistantTurn}>
       <View style={[bubbles.bubble, bubbles.assistantBubble]}>
-        <Text selectable style={bubbles.assistantText}>{content}</Text>
+        <Text selectable style={bubbles.assistantText}>{formatNarrationCitations(content, citations)}</Text>
         <NarrationSourceButton citations={citations} />
         {renderProposal(planning.plan_proposal)}
         {renderPlanMemory(planning.plan_proposal)}

@@ -37,6 +37,7 @@ import { navigateFooterTab, startTripFlow } from "../../../navigation/footerNavi
 import { openTripFromAnyTab } from "../../../navigation/tripRouting";
 import type { RootStackParamList } from "../../../navigation/types";
 import { tokens } from "../../../theme/tokens";
+import { useUiLanguage } from "../../../config/uiLanguage";
 import { useAuth } from "../../auth/AuthContext";
 import { useTripDraft } from "../TripDraftContext";
 import { HOME_DEMO_DESTINATIONS } from "../home.demo";
@@ -91,6 +92,8 @@ const FOCUS_REFETCH_GAP_MS = 1000;
 
 export function HomeScreen({ navigation }: Props) {
   const { api, identity } = useAuth();
+  const { language } = useUiLanguage();
+  const en = language === "en";
   const { resetForDestination } = useTripDraft();
   const [destinations, setDestinations] = useState<DestinationSummary[]>([]);
   const [trips, setTrips] = useState<TripResponse[]>([]);
@@ -187,7 +190,7 @@ export function HomeScreen({ navigation }: Props) {
     startTripFlow(navigation, destination.destination_id);
   };
 
-  const displayName = identity?.display_name?.trim() || "Khách du lịch";
+  const displayName = identity?.display_name?.trim() || (en ? "Traveler" : "Khách du lịch");
   const initial = displayName.charAt(0).toLocaleUpperCase("vi");
   const weatherDestination = destinations.find((item) => item.destination_id === priorityTrip?.destination_id) ?? destinations[0] ?? null;
   const weather = useTodayWeather(state === "ready" ? api : null, weatherDestination?.destination_id ?? null);
@@ -208,11 +211,11 @@ export function HomeScreen({ navigation }: Props) {
       <View testID="home-screen">
         <View style={styles.greetingRow}>
           <View style={styles.greetingLeft}>
-            <View accessibilityLabel={`Ảnh đại diện ${displayName}`} style={styles.avatar}>
+            <View accessibilityLabel={en ? `${displayName}'s avatar` : `Ảnh đại diện ${displayName}`} style={styles.avatar}>
               <Text style={styles.avatarText}>{initial}</Text>
             </View>
             <View style={styles.greetingCopy}>
-              <Text numberOfLines={1} style={styles.greetingSubtitle}>Chào mừng trở lại</Text>
+              <Text numberOfLines={1} style={styles.greetingSubtitle}>{en ? "Welcome back" : "Chào mừng trở lại"}</Text>
               <Text accessibilityRole="header" numberOfLines={1} style={styles.greetingTitle}>{displayName}</Text>
             </View>
           </View>
@@ -227,30 +230,27 @@ export function HomeScreen({ navigation }: Props) {
           ) : null}
         </View>
 
-        <Text style={styles.displayHeadline}>
-          Để <Text style={styles.displayHeadlineBold}>AI lên lịch</Text>
-          {"\n"}cho chuyến đi hoàn hảo
-        </Text>
+        <Text style={styles.displayHeadline}>{en ? <>Let <Text style={styles.displayHeadlineBold}>AI plan</Text>{"\n"}your perfect trip</> : <>Để <Text style={styles.displayHeadlineBold}>AI lên lịch</Text>{"\n"}cho chuyến đi hoàn hảo</>}</Text>
 
         <View style={styles.hero} testID="home-hero">
-          <Pressable accessibilityLabel="Hỏi bất cứ điều gì về chuyến đi" accessibilityRole="button" onPress={() => openAssistant(undefined, "auto")} style={styles.heroPromptRow} testID="home-quick-assistant">
+          <Pressable accessibilityLabel={en ? "Ask anything about your trip" : "Hỏi bất cứ điều gì về chuyến đi"} accessibilityRole="button" onPress={() => openAssistant(undefined, "auto")} style={styles.heroPromptRow} testID="home-quick-assistant">
             <View importantForAccessibility="no" style={styles.heroSpark}>
               <Sparkles color={tokens.color.ink} size={16} strokeWidth={1.9} />
             </View>
-            <Text style={styles.heroPromptText}>Hỏi bất cứ điều gì về chuyến đi…</Text>
+            <Text style={styles.heroPromptText}>{en ? "Ask anything about your trip…" : "Hỏi bất cứ điều gì về chuyến đi…"}</Text>
             <View importantForAccessibility="no" style={styles.heroMic}>
               <Mic color={tokens.color.white} size={16} strokeWidth={1.9} />
             </View>
           </Pressable>
           <View style={styles.heroChipsRow}>
             <Pressable accessibilityRole="button" onPress={() => startTripFlow(navigation)} style={({ pressed }) => [styles.heroChipLime, pressed && styles.heroChipPressed]} testID="home-start-trip">
-              <Text style={styles.heroChipLimeText}>Lên kế hoạch</Text>
+              <Text style={styles.heroChipLimeText}>{en ? "Plan a trip" : "Lên kế hoạch"}</Text>
             </Pressable>
             <Pressable accessibilityRole="button" onPress={askWeather} style={({ pressed }) => [styles.heroChipGhost, pressed && styles.heroChipPressed]} testID="home-ask-weather">
-              <Text style={styles.heroChipGhostText}>Thời tiết</Text>
+              <Text style={styles.heroChipGhostText}>{en ? "Weather" : "Thời tiết"}</Text>
             </Pressable>
             <Pressable accessibilityRole="button" onPress={() => openAssistant(`Món nên thử ở ${weatherDestination ? destinationLabel(weatherDestination) : "điểm đến"}?`)} style={({ pressed }) => [styles.heroChipGhost, pressed && styles.heroChipPressed]} testID="home-ask-food">
-              <Text style={styles.heroChipGhostText}>Món nên thử</Text>
+              <Text style={styles.heroChipGhostText}>{en ? "Food to try" : "Món nên thử"}</Text>
             </Pressable>
           </View>
         </View>
@@ -301,19 +301,19 @@ export function HomeScreen({ navigation }: Props) {
           </View>
         ) : null}
 
-        <SectionHeader spaced title="Truy cập nhanh" />
+        <SectionHeader spaced title={en ? "Quick access" : "Truy cập nhanh"} />
         <View style={styles.tileGrid}>
-          <ActionTile Icon={Map} caption="Lịch trình đã tạo" label="Kế hoạch" onPress={() => selectTab("plan")} testID="home-quick-plans" tone="green" />
-          <ActionTile Icon={Book} caption="Tri thức có nguồn" label="Cẩm nang" onPress={() => selectTab("guide")} testID="home-quick-guide" tone="sky" />
+          <ActionTile Icon={Map} caption={en ? "Your itineraries" : "Lịch trình đã tạo"} label={en ? "Plans" : "Kế hoạch"} onPress={() => selectTab("plan")} testID="home-quick-plans" tone="green" />
+          <ActionTile Icon={Book} caption={en ? "Knowledge with sources" : "Tri thức có nguồn"} label={en ? "Guide" : "Cẩm nang"} onPress={() => selectTab("guide")} testID="home-quick-guide" tone="sky" />
           <ActionTile
             Icon={Star}
-            caption="AI ghi nhớ"
-            label="Sở thích"
+            caption={en ? "AI remembers" : "AI ghi nhớ"}
+            label={en ? "Preferences" : "Sở thích"}
             onPress={() => navigation.getParent()?.dispatch(TabActions.jumpTo("ProfileTab", { screen: "MemoryList", initial: false }))}
             testID="home-quick-preferences"
             tone="lime"
           />
-          <ActionTile Icon={MessageSquare} caption="Hỏi về điểm đến" label="Trợ lý" onPress={() => selectTab("sessions")} testID="home-quick-sessions" tone="clay" />
+          <ActionTile Icon={MessageSquare} caption={en ? "Ask about places" : "Hỏi về điểm đến"} label={en ? "Assistant" : "Trợ lý"} onPress={() => selectTab("sessions")} testID="home-quick-sessions" tone="clay" />
         </View>
 
         {state === "ready" ? (

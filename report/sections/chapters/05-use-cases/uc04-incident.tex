@@ -3,7 +3,7 @@
 % Người phụ trách: Nguyễn Khả An. Nguồn: docs/use-cases/UC-04-incident.md
 
 \subsection{Mô tả và mảng kiến thức}
-Trong chuyến đi, kế hoạch dễ bị phá vỡ bởi mưa lớn, một địa điểm đóng cửa đột xuất, du khách bị trễ giờ hoặc một thành viên cảm thấy mệt. Khi đó du khách báo sự cố trên ứng dụng và chọn các hoạt động bị ảnh hưởng. Mỗi hoạt động trong lịch trình được gọi là một \emph{slot}. Hệ thống đề xuất các phương án điều chỉnh đã qua kiểm tra ràng buộc, rồi dừng lại chờ người dùng chọn. Lịch trình chỉ thay đổi sau khi người dùng xác nhận. Nếu ứng dụng bị đóng hoặc mất mạng trong lúc chờ, lần mở lại sẽ tiếp tục đúng tại bước chọn phương án, không đề xuất lại từ đầu.
+Trong chuyến đi, kế hoạch có thể bị hủy hoặc bị thay đổi bởi các sự cố bất ngờ, ví dụ: mưa lớn, một địa điểm đóng cửa đột xuất, du khách bị trễ giờ hoặc một thành viên cảm thấy mệt. Khi đó du khách báo sự cố trên ứng dụng và chọn các hoạt động bị ảnh hưởng. Mỗi hoạt động trong lịch trình được gọi là một \emph{slot}. Hệ thống đề xuất các phương án điều chỉnh đã qua kiểm tra ràng buộc, rồi dừng lại chờ người dùng chọn. Lịch trình chỉ thay đổi sau khi người dùng xác nhận. Nếu ứng dụng bị đóng hoặc mất mạng trong lúc chờ, lần mở lại sẽ tiếp tục đúng tại bước chọn phương án, không đề xuất lại từ đầu.
 
 UC-04 tập trung vào hai mảng kiến thức. Mảng K4 (memory, state, context) thể hiện qua trạng thái chuyến đi có phiên bản, checkpoint trước và sau mỗi bước quan trọng, cùng cơ chế context compaction khi prompt của planner vượt ngưỡng. Mảng K5 (workflow, human-in-the-loop) thể hiện qua luồng xử lý có điểm dừng chờ người dùng và chỉ ghi lịch trình mới khi có quyết định rõ ràng. Các yêu cầu chính của đề bài và cách hệ thống đáp ứng được tóm tắt trong Bảng~\ref{tab:uc04-acceptance}.
 
@@ -16,8 +16,8 @@ UC-04 tập trung vào hai mảng kiến thức. Mảng K4 (memory, state, conte
     \toprule
     \textbf{Tiêu chí} & \textbf{Cách đáp ứng} \\
     \midrule
-    Resume đúng điểm dừng, không tạo slot trùng & Phương án đang chờ được lưu trong trạng thái chuyến đi; mở lại chỉ đọc lại, không sinh mới \\
-    Không đụng slot đã đặt chỗ (trừ khi người dùng đồng ý), không xếp lại slot đã xong & Các slot này bị khóa; phương án nào làm thay đổi chúng đều bị loại. Nhánh ``đổi đặt chỗ khi người dùng đồng ý'' chưa được hiện thực \\
+    Tiếp tục đúng điểm dừng, không tạo slot trùng & Phương án đang chờ được lưu trong trạng thái chuyến đi; mở lại chỉ đọc lại, không sinh mới \\
+    Không đụng slot đã đặt chỗ (trừ khi người dùng đồng ý), không xếp lại slot đã xong, các slot này bị khóa; loại đi những phương án làm thay đổi các slot bị khóa. Nhánh ``đổi đặt chỗ khi người dùng đồng ý'' chưa được hiện thực \\
     Phương án qua validator UC-02 ở ít nhất 85\% kịch bản & Phương án không qua validator bị loại trước khi hiển thị, nên chỉ số được đo là tỉ lệ kịch bản có ít nhất một phương án hợp lệ; tỉ lệ riêng của phương án do planner tạo cũng được báo cáo ở Chương~\ref{chap:evaluation} \\
     Bản tóm tắt compaction đủ 5 mục, có hàm tự động kiểm tra & Tóm tắt được dựng bằng mã theo lược đồ năm mục; bộ eval có hàm tự động kiểm tra đủ năm mục \\
     Tool lỗi thì giữ lịch cũ và báo người dùng, không để state dở dang & Lịch trình chỉ được ghi ở bước người dùng xác nhận. Khi tool hoặc model lỗi, phương án của planner bị bỏ nhưng phương án giảm hoạt động vẫn được thử; nếu không còn phương án nào, lịch trình giữ nguyên và không có quyết định dở dang nào được lưu \\
@@ -34,7 +34,7 @@ Từ lúc người dùng báo sự cố đến lúc lịch trình mới được
 
 Workflow LangGraph gồm hai node. Node đầu ghi checkpoint trước khi lập lại kế hoạch. Node sau sinh tối đa hai phương án: một do planner của UC-02 tạo (có gọi model, dùng tool đọc dữ liệu, tối đa bốn vòng kiểm tra--sửa) và một phương án giảm hoạt động dựng bằng quy tắc. Mỗi phương án phải qua bộ lọc phạm vi và validator; phương án trùng nhau được gộp lại. Các phương án còn lại được lưu thành một \emph{quyết định đang chờ} (pending decision) kèm checkpoint mới. Nếu không còn phương án nào, workflow dừng với lỗi; lịch trình giữ nguyên nhưng phiên bản đã tăng do checkpoint đầu, nên ứng dụng phải tải lại trước khi thử lại.
 
-Ở lượt chọn phương án, backend đọc lại quyết định đang chờ, kiểm tra phiên bản, rồi kiểm tra lại rằng phương án được chọn vẫn giữ đúng phạm vi và các slot được bảo vệ; validator không chạy lại mà dùng kết quả đã lưu lúc đề xuất. Nếu hợp lệ, lịch trình mới được ghi cùng checkpoint cuối và quyết định đang chờ được xóa. Bước này là thao tác xác định, không gọi model và không cần workflow LangGraph.
+Ở lượt chọn phương án, backend đọc lại quyết định đang chờ, kiểm tra phiên bản, rồi kiểm tra lại rằng phương án được chọn vẫn giữ đúng phạm vi và các slot được bảo vệ; validator không chạy lại mà dùng kết quả đã lưu lúc đề xuất. Nếu hợp lệ, lịch trình mới được ghi cùng checkpoint cuối và quyết định đang chờ được xóa.
 
 \begin{figure}[htbp]
   \centering
@@ -75,7 +75,7 @@ Workflow LangGraph gồm hai node. Node đầu ghi checkpoint trước khi lập
 \end{figure}
 
 \subsection{Schema đầu vào và đầu ra}
-Ứng dụng và backend trao đổi dữ liệu qua hai lượt yêu cầu. Mọi yêu cầu đều được kiểm tra bằng lược đồ chặt: trường lạ bị từ chối, và danh tính người dùng luôn lấy từ JWT chứ không nằm trong nội dung yêu cầu. Bảng~\ref{tab:uc04-schema} tóm tắt các trường chính.
+Ứng dụng và backend trao đổi dữ liệu qua hai lượt yêu cầu. Mọi yêu cầu đều được kiểm tra bằng lược đồ chặt: trường lạ bị từ chối. Danh tính người dùng luôn lấy từ JWT chứ không nằm trong nội dung yêu cầu. Bảng~\ref{tab:uc04-schema} tóm tắt các trường chính.
 
 \begin{table}[htbp]
   \centering
@@ -104,10 +104,10 @@ Workflow LangGraph gồm hai node. Node đầu ghi checkpoint trước khi lập
   \end{tabularx}
 \end{table}
 
-Lược đồ cho phép tối đa ba phương án; cài đặt hiện tại sinh tối đa hai.
+Lược đồ cho phép tối đa ba phương án. 
 
 \subsection{Thành phần harness}
-Nhiều thành phần harness cùng tham gia UC-04, phần lớn trong số đó là mã xác định; model chỉ xuất hiện ở bước planner đề xuất phương án thay thế. Bảng~\ref{tab:uc04-harness} tóm tắt vai trò của từng thành phần.
+Nhiều thành phần harness cùng tham gia UC-04. Bảng~\ref{tab:uc04-harness} tóm tắt vai trò của từng thành phần.
 
 \begin{table}[htbp]
   \centering
@@ -130,7 +130,7 @@ Nhiều thành phần harness cùng tham gia UC-04, phần lớn trong số đó
   \end{tabularx}
 \end{table}
 
-UC-04 không dùng tool ghi nào. Planner chỉ được cấp các tool đọc như tra cứu địa điểm, giờ mở cửa, thời tiết và thời gian di chuyển (Mục~\ref{sec:uc02}). Việc ghi lịch trình mới do dịch vụ backend thực hiện sau khi người dùng chọn, không nằm trong quyền của model.
+UC-04 không dùng tool ghi nào. Planner chỉ được cấp các tool đọc như tra cứu địa điểm, giờ mở cửa, thời tiết và thời gian di chuyển (Mục~\ref{sec:uc02}). Việc ghi lịch trình mới do dịch vụ backend thực hiện sau khi người dùng chọn. 
 
 \subsection{Phân loại sự cố và phạm vi ảnh hưởng}
 Trước khi lập lại kế hoạch, hệ thống cần biết sự cố thuộc loại nào, phạm vi cần điều chỉnh đến đâu và khi nào một phương án được coi là đã xử lý được sự cố. Loại sự cố và các hoạt động bị ảnh hưởng do người dùng chọn trên giao diện, không do model tự suy đoán. Từ các hoạt động này, hệ thống xác định phạm vi lập lại là \emph{những ngày có chứa hoạt động bị ảnh hưởng}. Các ngày khác phải giữ nguyên hoàn toàn. Đây là điểm lệch so với đề bài, vốn yêu cầu agent tự phân loại sự cố và xác định phạm vi (chỉ buổi chiều, cả ngày hay các ngày sau): hiện agent chưa phân loại từ mô tả tự do, phạm vi nhỏ nhất là cả ngày, và các ngày sau chỉ được điều chỉnh khi người dùng chọn hoạt động trong những ngày đó.
@@ -156,7 +156,7 @@ Một số slot luôn được bảo vệ: slot đã hoàn thành và slot gắn
 \end{table}
 
 \subsection{Checkpoint, pending decision và resume}
-Để có thể dừng và tiếp tục an toàn, hệ thống lưu lại tiến trình xử lý. Cơ chế lưu trạng thái có phiên bản dùng chung cho cả hệ thống được trình bày ở Mục~\ref{sec:harness}; mỗi lần ghi checkpoint thành công thì phiên bản tăng thêm một. Phần dưới đây chỉ nêu cách UC-04 sử dụng cơ chế đó.
+Để có thể dừng và tiếp tục an toàn, hệ thống lưu lại tiến trình xử lý. Cơ chế lưu trạng thái có phiên bản dùng chung cho cả hệ thống được trình bày ở Mục~\ref{sec:harness}; mỗi lần ghi checkpoint thành công thì phiên bản tăng thêm một.
 
 Một lần xử lý sự cố tạo ra ba checkpoint. Checkpoint thứ nhất được ghi trước khi lập lại kế hoạch. Checkpoint thứ hai được ghi khi các phương án đã sẵn sàng; lúc này quyết định đang chờ gồm mã quyết định, loại sự cố, phạm vi, các hoạt động bị ảnh hưởng, danh sách phương án và phiên bản tương ứng. Checkpoint thứ ba được ghi khi người dùng chọn phương án, cùng lúc với lịch trình mới. Trong khoảng thời gian chờ, backend không giữ kết nối cơ sở dữ liệu hay tiến trình nào chạy nền.
 

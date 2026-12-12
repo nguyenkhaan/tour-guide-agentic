@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { UiLanguageContext, type UiLanguage } from "../../config/uiLanguage";
 import { createMemoryApi, type MemoryApi, type TripOnlyMemory } from "../../api/client/memoryApi";
 import { createBookingApi, type BookingApi } from "../../api/client/bookingApi";
 import { ApiClientError } from "../../api/client/errors";
@@ -52,6 +53,9 @@ export function AuthProvider({ children, api, tripApi, memoryApi, bookingApi }: 
   const sessionRef = useRef(0);
   const [sessionVersion, setSessionVersion] = useState(0);
   const [identity, setIdentity] = useState<AuthIdentity | null>(null);
+  const [language, setLanguageState] = useState<UiLanguage>("vi");
+  const languageVersion = useRef(0);
+  const setLanguage = useCallback((next: UiLanguage) => { languageVersion.current++; setLanguageState(next); }, []);
   // A null entry keeps the warning for a trip after its access token changes.
   const [tripOnlyMemory, setTripOnlyMemory] = useState<Map<string, TripOnlyState>>(() => new Map());
   const authApi = useMemo(() => api ?? createTourGuideApi(), [api]);
@@ -64,7 +68,8 @@ export function AuthProvider({ children, api, tripApi, memoryApi, bookingApi }: 
     setTripOnlyMemory(new Map());
     setSessionVersion(sessionRef.current);
     setIdentity(null);
-  }, []);
+    setLanguage("vi");
+  }, [setLanguage]);
 
   const setTokens = useCallback((tokens: AuthTokens) => {
     sessionRef.current += 1;
@@ -116,6 +121,16 @@ export function AuthProvider({ children, api, tripApi, memoryApi, bookingApi }: 
       bookingApi: bookingApi ?? createBookingApi(options)
     };
   }, [api, tripApi, memoryApi, bookingApi, refreshAccessToken, sessionVersion]);
+
+  useEffect(() => {
+    if (!identity || typeof clients.api.getProfile !== "function") return;
+    const version = languageVersion.current;
+    let active = true;
+    void clients.api.getProfile().then((profile) => {
+      if (active && version === languageVersion.current) setLanguage(profile.locale === "en" ? "en" : "vi");
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [clients.api, identity, setLanguage]);
 
   const authenticate = useCallback(async (request: () => Promise<AuthTokens>) => {
     clearTokens();
@@ -207,7 +222,7 @@ export function AuthProvider({ children, api, tripApi, memoryApi, bookingApi }: 
     logout
   ]);
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={value}><UiLanguageContext.Provider value={{ language, setLanguage }}>{children}</UiLanguageContext.Provider></AuthContext.Provider>;
 }
 
 export function useAuth(): AuthContextValue {

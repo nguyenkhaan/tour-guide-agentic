@@ -7,8 +7,8 @@ import * as Speech from "../narrationSpeechEngine";
 import { tokens } from "../../../theme/tokens";
 import { narrationSpeechText, narrationVoices, speechChunk } from "../narrationSpeech";
 
-export function NarrationPlayer({ answer, language, autoPlay = false, modeLabel, initialRate = 1, initialVoice, onPreferencesChange }: {
-  answer: string; language: "vi" | "en"; autoPlay?: boolean; modeLabel?: string;
+export function NarrationPlayer({ answer, language, autoPlay = false, initialRate = 1, initialVoice, onPreferencesChange }: {
+  answer: string; language: "vi" | "en"; autoPlay?: boolean;
   initialRate?: number; initialVoice?: string;
   onPreferencesChange?: (rate: number, voice: string | undefined) => void;
 }) {
@@ -16,7 +16,6 @@ export function NarrationPlayer({ answer, language, autoPlay = false, modeLabel,
   const navigation = useContext(NavigationContext);
   const [playing, setPlaying] = useState(false);
   const [preparing, setPreparing] = useState(false);
-  const [paused, setPaused] = useState(false);
   const [position, setPosition] = useState(0);
   const [rate, setRate] = useState(initialRate);
   const [voice, setVoice] = useState(initialVoice);
@@ -48,7 +47,7 @@ export function NarrationPlayer({ answer, language, autoPlay = false, modeLabel,
     clearWatchdog();
     void stopEngine();
   }, [clearWatchdog, stopEngine]);
-  const pause = useCallback(() => { stop(); setPlaying(false); setPreparing(false); setPaused(true); }, [stop]);
+  const pause = useCallback(() => { stop(); setPlaying(false); setPreparing(false); }, [stop]);
   const loadVoices = useCallback(async () => {
     const requestedLanguage = options.current.language;
     const request = ++voiceRequest.current;
@@ -74,7 +73,7 @@ export function NarrationPlayer({ answer, language, autoPlay = false, modeLabel,
     }
     const id = ++epoch.current;
     clearWatchdog();
-    setError(null); setPlaying(false); setPreparing(true); setPaused(false);
+    setError(null); setPlaying(false); setPreparing(true);
     watchdog.current = setTimeout(() => {
       if (!mounted.current || epoch.current !== id) return;
       pause(); setError("Chuẩn bị giọng đọc quá lâu. Hãy thử lại.");
@@ -138,7 +137,7 @@ export function NarrationPlayer({ answer, language, autoPlay = false, modeLabel,
 
   useEffect(() => {
     mounted.current = true;
-    cursor.current = 0; setPosition(0); setPlaying(false); setPreparing(false); setPaused(false); setWordProgress(false);
+    cursor.current = 0; setPosition(0); setPlaying(false); setPreparing(false); setWordProgress(false);
     void loadVoices().catch(() => undefined);
     const listener = AppState.addEventListener("change", (state) => { if (state === "background") pause(); });
     const blur = navigation?.addListener("blur", pause);
@@ -158,8 +157,6 @@ export function NarrationPlayer({ answer, language, autoPlay = false, modeLabel,
   }, [autoPlay, language, loadVoices, navigation, pause, play, stop, text]);
 
   const progress = text.length ? Math.min(100, Math.floor(position / text.length * 100)) : 0;
-  const status = preparing ? "Đang chuẩn bị" : playing ? "Đang đọc" : progress === 100 ? "Hoàn tất" : paused || position > 0 ? "Tạm dừng" : "Sẵn sàng đọc";
-  const filledBars = Math.round(WAVE.length * progress / 100);
   const selectedVoice = voice ? voices.find((item) => item.identifier === voice) : voices[0];
   const missingVoice = !voicesLoading && !voiceError && Boolean(voice) && !selectedVoice;
   const canApply = !voicesLoading && !voiceError && Boolean(selectedVoice) && Boolean(text);
@@ -201,25 +198,22 @@ export function NarrationPlayer({ answer, language, autoPlay = false, modeLabel,
           {playing || preparing ? <Pause size={22} color={tokens.color.ink} strokeWidth={1.9} /> : <Play size={22} color={tokens.color.ink} strokeWidth={1.9} />}
         </Pressable>
         <View style={styles.playerBody}>
-          <View style={styles.playerHead}>
-            <Text style={styles.playerTitle}>{modeLabel ? `${status} · ${modeLabel}` : status}</Text>
-            <Text style={styles.progressLabel}>{progress === 100 ? "Đã đọc xong" : `Đã đọc ${progress}% nội dung`}</Text>
-          </View>
-          <View accessibilityRole="progressbar" accessibilityLabel="Tiến độ đọc nội dung" accessibilityHint={wordProgress ? "Cập nhật theo vị trí từ đang đọc" : "Cập nhật theo đoạn hoàn tất khi thiết bị không cung cấp vị trí từng từ"} accessibilityValue={{ min: 0, max: 100, now: progress }} style={styles.wave}>
-            {WAVE.map((height, index) => <View key={index} style={[styles.bar, { height }, index >= filledBars && styles.barRest]} />)}
+          <View style={styles.progressRow}>
+            <View accessibilityRole="progressbar" accessibilityLabel="Tiến độ đọc nội dung" accessibilityHint={wordProgress ? "Cập nhật theo vị trí từ đang đọc" : "Cập nhật theo đoạn hoàn tất khi thiết bị không cung cấp vị trí từng từ"} accessibilityValue={{ min: 0, max: 100, now: progress }} style={styles.progressTrack}>
+              <View style={[styles.progressFill, { width: `${progress}%` }]} />
+            </View>
+            <Text style={styles.progressLabel}>{progress === 100 ? "Đã đọc xong" : `${progress}%`}</Text>
           </View>
         </View>
       </View>
       <View style={styles.playerTools}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Nghe lại từ đầu" disabled={!text} hitSlop={6} onPress={() => void play(true)} style={styles.tool}><RotateCcw size={14} color={tokens.color.white} /><Text style={styles.toolText}>Nghe lại</Text></Pressable>
-        <Pressable accessibilityRole="button" accessibilityState={{ expanded: settings }} hitSlop={6} onPress={() => setSettings(!settings)} style={styles.tool}><SlidersHorizontal size={14} color={tokens.color.white} /><Text style={styles.toolText}>Giọng đọc · Tốc độ</Text></Pressable>
-        <Text numberOfLines={1} style={styles.toolMeta}>{`${rate.toFixed(rate === 1 ? 1 : 2).replace(/0$/, rate === 1 ? "0" : "")}x${selectedVoice ? ` · ${selectedVoice.name}` : ""}`}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Nghe lại từ đầu" disabled={!text} onPress={() => void play(true)} style={styles.tool}><RotateCcw size={14} color={tokens.color.greenDark} /><Text style={styles.toolText}>Nghe lại</Text></Pressable>
+        <Pressable accessibilityRole="button" accessibilityState={{ expanded: settings }} onPress={() => setSettings(!settings)} style={styles.tool}><SlidersHorizontal size={14} color={tokens.color.greenDark} /><Text style={styles.toolText}>Giọng đọc · Tốc độ</Text></Pressable>
+        <Text numberOfLines={1} style={styles.toolMeta}>{`${rate.toFixed(rate === 1 ? 1 : 2).replace(/0$/, rate === 1 ? "0" : "")}x`}</Text>
       </View>
     </View>
   </View>;
 }
-
-const WAVE = [8, 14, 20, 12, 18, 24, 10, 16, 22, 12, 8, 18, 14, 20, 10, 6, 12, 16, 20, 10, 14, 8];
 
 const styles = StyleSheet.create({
   section: { gap: 10 },
@@ -236,19 +230,17 @@ const styles = StyleSheet.create({
   selectedText: { color: tokens.color.white },
   link: { color: tokens.color.ink, fontFamily: tokens.font.semibold, fontSize: 13.5 },
   caption: { color: tokens.color.muted, fontFamily: tokens.font.regular, fontSize: 13, lineHeight: 20 },
-  player: { backgroundColor: tokens.color.ink, borderRadius: 28, paddingHorizontal: 14, paddingVertical: 12, ...tokens.shadow.floating },
+  player: { backgroundColor: tokens.color.card, borderColor: tokens.color.line, borderWidth: 1, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 8, ...tokens.shadow.floating },
   playerRow: { alignItems: "center", flexDirection: "row", gap: 12 },
-  play: { alignItems: "center", backgroundColor: tokens.color.lime, borderRadius: 25, height: 50, justifyContent: "center", width: 50 },
+  play: { alignItems: "center", backgroundColor: tokens.color.lime, borderRadius: 22, height: 44, justifyContent: "center", width: 44 },
   playerBody: { flex: 1, minWidth: 0 },
-  playerHead: { alignItems: "center", flexDirection: "row", gap: 8, justifyContent: "space-between" },
-  playerTitle: { color: tokens.color.white, flexShrink: 1, fontFamily: tokens.font.bold, fontSize: 13.5 },
-  progressLabel: { color: "rgba(255,255,255,0.7)", fontFamily: tokens.font.monoSemibold, fontSize: 10, letterSpacing: 1, textTransform: "uppercase" },
-  wave: { alignItems: "center", flexDirection: "row", gap: 3, height: 26, marginTop: 4, overflow: "hidden" },
-  bar: { backgroundColor: tokens.color.lime, borderRadius: 2, width: 3 },
-  barRest: { opacity: 0.3 },
-  playerTools: { alignItems: "center", flexDirection: "row", gap: 14, marginTop: 10 },
-  tool: { alignItems: "center", flexDirection: "row", gap: 5, minHeight: 28 },
-  toolText: { color: tokens.color.white, fontFamily: tokens.font.semibold, fontSize: 12 },
-  toolMeta: { color: "rgba(255,255,255,0.6)", flex: 1, fontFamily: tokens.font.monoMedium, fontSize: 10.5, textAlign: "right" },
+  toolMeta: { color: tokens.color.muted, fontFamily: tokens.font.monoMedium, fontSize: 11, marginLeft: "auto" },
+  progressRow: { alignItems: "center", flexDirection: "row", gap: 8 },
+  progressTrack: { backgroundColor: tokens.color.sunk, borderRadius: 4, flex: 1, height: 4, overflow: "hidden" },
+  progressFill: { backgroundColor: tokens.color.green, borderRadius: 4, height: "100%" },
+  progressLabel: { color: tokens.color.muted, fontFamily: tokens.font.monoSemibold, fontSize: 11 },
+  playerTools: { alignItems: "center", flexDirection: "row", gap: 6, marginTop: 2 },
+  tool: { alignItems: "center", backgroundColor: tokens.color.greenSoft, borderRadius: tokens.radius.pill, flexDirection: "row", gap: 4, minHeight: 44, paddingHorizontal: 8 },
+  toolText: { color: tokens.color.greenDark, fontFamily: tokens.font.semibold, fontSize: 11 },
   error: { color: tokens.color.red, fontFamily: tokens.font.medium, fontSize: 13, lineHeight: 20 }
 });

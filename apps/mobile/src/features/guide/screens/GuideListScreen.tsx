@@ -18,6 +18,7 @@ import { navigateFooterTab } from "../../../navigation/footerNavigation";
 import type { RootStackParamList } from "../../../navigation/types";
 import { poiCategoryMeta } from "../../../theme/icons";
 import { tokens } from "../../../theme/tokens";
+import { useUiLanguage } from "../../../config/uiLanguage";
 import { useAuth } from "../../auth/AuthContext";
 import { GuideLanguageSwitch } from "../components/GuideLanguageSwitch";
 import { DEMO_GUIDE_CARDS } from "../guide.demo";
@@ -48,6 +49,8 @@ const destinationFilters: Array<{ id: DestinationFilter; label: string }> = [
 
 export function GuideListScreen({ navigation }: Props) {
   const { api } = useAuth();
+  const { language: uiLanguage } = useUiLanguage();
+  const en = uiLanguage === "en";
   const [language, setLanguage] = useState<GuideLanguage>("vi");
   const [items, setItems] = useState<GuideCardItem[]>([]);
   const [query, setQuery] = useState("");
@@ -116,31 +119,31 @@ export function GuideListScreen({ navigation }: Props) {
 
   const listHeader = (
     <>
-      <ScreenHeader right={<GuideLanguageSwitch onChange={setLanguage} testID="guide-language-toggle" value={language} />} subtitle="Địa điểm đã kiểm duyệt ở Đà Lạt và Nha Trang" title="Cẩm nang" variant="large" />
+      <ScreenHeader right={<GuideLanguageSwitch onChange={setLanguage} testID="guide-language-toggle" value={language} />} subtitle={en ? "Reviewed places in Đà Lạt and Nha Trang" : "Địa điểm đã kiểm duyệt ở Đà Lạt và Nha Trang"} title={en ? "Guide" : "Cẩm nang"} variant="large" />
       <View style={styles.container} testID="guide-list-screen">
         <View style={styles.search}>
           <Search color={tokens.color.faint} size={22} strokeWidth={1.9} />
-          <TextInput accessibilityLabel="Tìm địa điểm" onChangeText={setQuery} placeholder="Tìm địa điểm, món ăn, trải nghiệm…" placeholderTextColor={tokens.color.faint} style={styles.searchInput} value={query} />
-          {query ? <Pressable accessibilityLabel="Xoá từ khoá" accessibilityRole="button" hitSlop={12} onPress={() => setQuery("")}><X color={tokens.color.muted} size={18} /></Pressable> : null}
+          <TextInput accessibilityLabel={en ? "Search places" : "Tìm địa điểm"} onChangeText={setQuery} placeholder={en ? "Search places, food, experiences…" : "Tìm địa điểm, món ăn, trải nghiệm…"} placeholderTextColor={tokens.color.faint} style={styles.searchInput} value={query} />
+          {query ? <Pressable accessibilityLabel={en ? "Clear search" : "Xoá từ khoá"} accessibilityRole="button" hitSlop={12} onPress={() => setQuery("")}><X color={tokens.color.muted} size={18} /></Pressable> : null}
         </View>
         <ScrollView contentContainerStyle={styles.chipRow} horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
-          {destinationFilters.map((item) => <Chip active={destination === item.id} key={item.id} label={item.label} onPress={() => setDestination(item.id)} />)}
-          {showList ? <Chip Icon={Filter} active={category !== "all" || showCategories} label={category === "all" ? "Mọi loại" : poiCategoryMeta(category).label} onPress={() => setShowCategories((value) => !value)} /> : null}
+          {destinationFilters.map((item) => <Chip active={destination === item.id} key={item.id} label={en && item.id === "all" ? "All" : item.label} onPress={() => setDestination(item.id)} />)}
+          {showList ? <Chip Icon={Filter} active={category !== "all" || showCategories} label={category === "all" ? (en ? "All categories" : "Mọi loại") : poiCategoryMeta(category).label} onPress={() => setShowCategories((value) => !value)} /> : null}
         </ScrollView>
         {showList && showCategories ? <ScrollView contentContainerStyle={styles.chipRow} horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
-          {categories.map((item) => <Chip active={category === item} key={item} label={item === "all" ? "Mọi loại" : poiCategoryMeta(item).label} onPress={() => { setCategory(item); setShowCategories(false); }} />)}
+          {categories.map((item) => <Chip active={category === item} key={item} label={item === "all" ? (en ? "All categories" : "Mọi loại") : poiCategoryMeta(item).label} onPress={() => { setCategory(item); setShowCategories(false); }} />)}
         </ScrollView> : null}
 
-        <ListItem dark end="chevron" leading={<View style={styles.qaIcon}><Sparkles color={tokens.color.ink} size={21} strokeWidth={1.9} /></View>} caption="Câu trả lời có trích dẫn nguồn" onPress={openQa} style={styles.qaRow} title="Hỏi đáp địa điểm" />
+        <ListItem dark end="chevron" leading={<View style={styles.qaIcon}><Sparkles color={tokens.color.ink} size={21} strokeWidth={1.9} /></View>} caption={en ? "Answers with cited sources" : "Câu trả lời có trích dẫn nguồn"} onPress={openQa} style={styles.qaRow} title={en ? "Ask about places" : "Hỏi đáp địa điểm"} />
 
         {state === "demo" ? <DemoBanner actionLabel="Thử kết nối lại" onAction={retry} /> : null}
         {state === "basic" ? <StatusRow consequence="Đang hiển thị thông tin cơ bản" label="Nội dung chi tiết chưa tải được" variant="info" /> : null}
         {partial ? <><StatusRow consequence="Phần còn lại vẫn hiển thị" label="Một phần nội dung chưa tải được" /><AppButton label="Tải lại nội dung" onPress={retry} variant="outline" /></> : null}
-        {state === "loading" ? <ScreenLoader label="Đang tải cẩm nang…" /> : null}
+        {state === "loading" ? <ScreenLoader label={en ? "Loading guide…" : "Đang tải cẩm nang…"} /> : null}
         {errorState ? <RetryState actionLabel="Tải lại" message={errorState === "unauthorized" ? "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại." : "Không thể tải cẩm nang lúc này."} onRetry={retry} title={errorState === "unauthorized" ? "Cần đăng nhập" : "Cẩm nang chưa khả dụng"} /> : null}
 
         {showList ? <>
-          <View style={styles.sec}><Text style={styles.secTitle}>{filtered ? "Kết quả" : "Nổi bật"}</Text>{filtered ? <Text style={styles.secMeta}>{filteredItems.length} địa điểm</Text> : null}</View>
+          <View style={styles.sec}><Text style={styles.secTitle}>{en ? (filtered ? "Results" : "Highlights") : (filtered ? "Kết quả" : "Nổi bật")}</Text>{filtered ? <Text style={styles.secMeta}>{filteredItems.length} {en ? "places" : "địa điểm"}</Text> : null}</View>
           {!filteredItems.length ? <EmptyState Icon={Search} actionLabel="Xoá bộ lọc" message="Thử từ khoá khác hoặc bỏ bớt bộ lọc." onRetry={() => { setQuery(""); setCategory("all"); setDestination("all"); }} title="Không có địa điểm phù hợp" /> : null}
         </> : null}
       </View>

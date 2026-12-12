@@ -1,6 +1,6 @@
 import React from "react";
 import { StyleSheet, type StyleProp, type ViewStyle } from "react-native";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 
 import { ApiClientError } from "../src/api/client/errors";
 import type {
@@ -230,7 +230,7 @@ describe("PlansListScreen", () => {
     });
     const { navigation } = renderPlansList(api);
 
-    const daLatCard = await screen.findByTestId("plan-card-trip-dl-1");
+    const daLatCard = await screen.findByTestId("plan-open-trip-dl-1");
     expect(screen.getByTestId("plan-card-trip-nt-2")).toBeTruthy();
     expect(screen.getByText(/Nghỉ dưỡng Đà Lạt 3N2Đ/)).toBeTruthy();
     expect(screen.getByText(/Biển Nha Trang cuối tuần/)).toBeTruthy();
@@ -342,7 +342,7 @@ describe("PlansListScreen", () => {
     });
     const { navigation } = renderPlansList(api);
 
-    const card = await screen.findByTestId("plan-card-trip-dl-1");
+    const card = await screen.findByTestId("plan-open-trip-dl-1");
     fireEvent(card, "longPress");
     fireEvent.press(screen.getByTestId("plans-bulk-delete-btn"));
 
@@ -371,7 +371,7 @@ describe("PlansListScreen", () => {
     });
     renderPlansList(api);
 
-    const card = await screen.findByTestId("plan-card-trip-dl-1");
+    const card = await screen.findByTestId("plan-open-trip-dl-1");
     fireEvent(card, "longPress");
     fireEvent.press(screen.getByTestId("plans-bulk-delete-btn"));
     fireEvent.press(screen.getByTestId("plans-list-delete-confirm-btn"));
@@ -394,10 +394,12 @@ describe("PlansListScreen", () => {
     const { navigation } = renderPlansList(api);
 
     const editBtn = await screen.findByTestId("plan-title-edit-btn-trip-dl-1");
+    expect(within(screen.getByTestId("plan-open-trip-dl-1")).queryByTestId("plan-title-edit-btn-trip-dl-1")).toBeNull();
     fireEvent.press(editBtn, { stopPropagation: jest.fn() });
 
     expect(navigation.navigate).not.toHaveBeenCalled();
     const input = screen.getByTestId("plan-title-input-trip-dl-1");
+    expect(within(screen.getByTestId("plan-open-trip-dl-1")).queryByTestId("plan-title-save-btn-trip-dl-1")).toBeNull();
     expect(input.props.value).toBe("Nghỉ dưỡng Đà Lạt 3N2Đ");
 
     fireEvent.changeText(input, "  Đà Lạt mùa hoa  ");
@@ -519,7 +521,7 @@ describe("PlansListScreen", () => {
     });
     renderPlansList(api);
 
-    const card = await screen.findByTestId("plan-card-trip-dl-1");
+    const card = await screen.findByTestId("plan-open-trip-dl-1");
     expect(screen.getByTestId("plan-title-edit-btn-trip-dl-1")).toBeTruthy();
 
     fireEvent(card, "longPress");

@@ -59,7 +59,6 @@ export function TransitPill({
         <Text style={[styles.text, isUnverified && styles.warn]}>
           {`${travelMinutesLabel} ${modeLabel}`}
           {isUnverified ? <>{" · "}<Text>Khoảng cách/tuyến đường chưa xác minh</Text></> : formattedDistance ? ` · ${formattedDistance}` : ""}
-          {!isUnverified && slot.route_verified_at ? ` · ${slot.route_source || "Nguồn chưa xác minh"}` : ""}
         </Text>
       )}
     </View>

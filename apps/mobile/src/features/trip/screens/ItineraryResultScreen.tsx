@@ -387,8 +387,6 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
       if (cancelled) return;
       if (alerts.status === "fulfilled" && alerts.value) setTripAlerts(alerts.value);
       if (summary.status === "fulfilled" && summary.value) setTripSummary(summary.value);
-      const rejected = [alerts, summary].filter((result) => result.status === "rejected");
-      setTripStatusError(rejected.length ? "Một số trạng thái chưa khả dụng." : null);
       setTripStatusState("ready");
     });
     return () => { cancelled = true; };
@@ -1271,9 +1269,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
           {waitingForRestrictionFix ? <View style={styles.gapTop}>{restrictionReviewStatus}</View> : null}
 
           {tripStatusState === "loading" || loadingReviews ? <View style={styles.gapTop}><StatusRow label="Đang cập nhật trạng thái chuyến đi" variant="info" /></View> : null}
-          {tripStatusError || (canLoadReviews && !loadingReviews && !ownReviews) ? (
-            <View style={styles.gapTop}><StatusRow label={tripStatusError ?? "Một số trạng thái chưa khả dụng."} consequence="Bạn vẫn có thể xem lịch trình" /></View>
-          ) : null}
+          {tripStatusError ? <View style={styles.gapTop}><StatusRow label={tripStatusError} /></View> : null}
           {tripSummary && (tripSummary.is_stale || tripSummary.generated_from_version < (tripVersion ?? itinerary.version)) ? <View style={styles.gapTop}><StatusRow label="Tóm tắt chuyến đi chưa cập nhật" consequence="Lịch trình hiện tại vẫn là nguồn chính" /></View> : null}
           {tripAlerts?.items.map((alert: TripAlert) => <View key={alert.trip_alert_id} style={styles.gapTop}><TripAlertRow alert={alert} onResolve={handleResolveTripAlert} resolving={resolvingAlertId === alert.trip_alert_id} /></View>)}
           {!isDraft && !selectedScenario && needsItineraryReload ? (
