@@ -39,8 +39,8 @@ const stepTitlesEn: Record<Step, { light: string; bold: string }> = {
   4: { light: "Confirm ", bold: "changes" },
   5: { light: "Itinerary ", bold: "updated" }
 };
-/** 19-bao-su-co shows three steps: problem + affected stops, options, confirmation. */
-const displayStep: Record<Step, number> = { 1: 1, 2: 1, 3: 2, 4: 3, 5: 3 };
+/** 05-on-trip.html shows 4 steps: INC-01 problem, INC-02 affected schedule, INC-03 options, INC-04 confirm/done. */
+const displayStep: Record<Step, number> = { 1: 1, 2: 2, 3: 3, 4: 4, 5: 4 };
 
 function tripDayIndex(start: string | null, end: string | null): number | null {
   if (!start || !end) return null;
@@ -218,13 +218,20 @@ function IncidentFlow({ api, tripId, onBack, onReplan }: { api: TripApi; tripId:
     }
   };
 
+  const handleHeaderBack = () => {
+    if (step === 2 && !busy) { setStep(1); return; }
+    if (step === 3 && !busy) { setStep(2); return; }
+    if (step === 4 && !busy) { setStep(3); return; }
+    onBack();
+  };
+
   const header = (
     <View style={styles.steps}>
-      <Pressable accessibilityLabel={en ? "Back to itinerary" : "Quay lại lịch trình"} accessibilityRole="button" hitSlop={6} onPress={onBack} style={styles.backButton}>
+      <Pressable accessibilityLabel={en ? "Back to itinerary" : "Quay lại lịch trình"} accessibilityRole="button" hitSlop={6} onPress={handleHeaderBack} style={styles.backButton}>
         <MaterialIcons color={tokens.color.inkSoft} name={step === 1 || step === 5 ? "close" : "arrow-back-ios-new"} size={18} />
       </Pressable>
-      <View style={styles.progress}><StepProgressBar currentStep={displayStep[step]} totalSteps={3} /></View>
-      <MonoLabel color={tokens.color.slateMuted}>{`${displayStep[step]} / 3`}</MonoLabel>
+      <View style={styles.progress}><StepProgressBar currentStep={displayStep[step]} totalSteps={4} /></View>
+      <MonoLabel color={tokens.color.slateMuted}>{`${displayStep[step]} / 4`}</MonoLabel>
     </View>
   );
   if (status === "loading") return <>{header}<StatusRow label={en ? "Loading incident report form" : "Đang tải biểu mẫu báo sự cố"} variant="info" /></>;
@@ -244,7 +251,7 @@ function IncidentFlow({ api, tripId, onBack, onReplan }: { api: TripApi; tripId:
       <Text style={styles.typeCaption}>{step <= 2 ? (en ? "1. Sent incident and affected schedule" : "1. Đã gửi sự cố và phần lịch bị ảnh hưởng") : (en ? "1. Sent your confirmed option" : "1. Đã gửi phương án bạn xác nhận")}</Text>
       <StatusRow label={step <= 2 ? (en ? "Finding adjustment options for selected stops…" : "Đang tìm phương án điều chỉnh cho phần lịch đã chọn…") : (en ? "Saving your confirmed option…" : "Đang lưu phương án đã xác nhận…")} variant="info" />
     </View> : null}
-    {step === 1 || step === 2 ? <>
+    {step === 1 ? <>
       <View style={styles.grid}>
         {incidentTypes.map((item) => {
           const active = type === item.id;
@@ -271,6 +278,15 @@ function IncidentFlow({ api, tripId, onBack, onReplan }: { api: TripApi; tripId:
           );
         })}
       </View>
+      <AppButton
+        disabled={!type || busy}
+        icon={ArrowForwardMatIcon}
+        label={en ? "Continue" : "Tiếp tục"}
+        onPress={() => setStep(2)}
+        testID="incident-next-scope"
+      />
+    </> : null}
+    {step === 2 ? <>
       <SectionHeader spaced title={en ? "Select days to adjust" : "Chọn ngày điều chỉnh"} />
       <View style={styles.dayChipsRow}>
         {trip.itinerary.days.map((day) => {
