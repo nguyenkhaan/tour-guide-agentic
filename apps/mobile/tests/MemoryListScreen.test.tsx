@@ -303,11 +303,15 @@ it("clears private rows when the screen loses focus and reloads on return", asyn
   expect(fetchSpy).toHaveBeenCalledTimes(2);
 });
 
-it("keeps the text typed before choosing a kind and carries it when switching kinds", async () => {
+it("opens the typed form ready to fill, keeps described text and carries it when switching kinds", async () => {
   jest.spyOn(global, "fetch").mockResolvedValueOnce(page([]));
   await mount();
   fireEvent.press(await screen.findByRole("button", { name: "Thêm sở thích" }));
   const form = within(screen.getByTestId("memory-create-form"));
+  // One step: food fields are shown immediately; the describe-in-words path is collapsed.
+  expect(form.getByLabelText("Món ăn hoặc loại ẩm thực")).toBeTruthy();
+  expect(form.queryByLabelText("Sở thích mới")).toBeNull();
+  fireEvent.press(form.getByText("Hoặc mô tả bằng lời để trợ lý gợi ý"));
   fireEvent.changeText(form.getByLabelText("Sở thích mới"), "Thích đi dạo hồ buổi sáng");
 
   fireEvent.press(form.getByRole("button", { name: "Ghi chú chung" }));

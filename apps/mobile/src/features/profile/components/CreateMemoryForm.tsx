@@ -56,8 +56,10 @@ const sensitivityLabels = { normal: "Thông thường", sensitive: "Nhạy cảm
 
 export function CreateMemoryForm({ catalogApi, busy, error, onCancel, onSave, onSuggest }: Props) {
   const [statement, setStatement] = useState("");
-  const [kind, setKind] = useState<Kind | null>(null);
-  const [value, setValue] = useState<CreateMemory["value"] | null>(null);
+  // The typed form is the main path and opens ready to fill (food is the most common kind).
+  const [kind, setKind] = useState<Kind | null>("food_preference");
+  const [value, setValue] = useState<CreateMemory["value"] | null>(() => valueFor("food_preference", ""));
+  const [describing, setDescribing] = useState(false);
   const [scope, setScope] = useState<Scope>("global");
   const [destination, setDestination] = useState<DestinationSummary | null>(null);
   const [sensitivity, setSensitivity] = useState<CreateMemory["sensitivity"]>("normal");
@@ -112,11 +114,6 @@ export function CreateMemoryForm({ catalogApi, busy, error, onCancel, onSave, on
       </Pressable>
       <Text accessibilityRole="header" style={styles.cardTitle}>Thêm sở thích</Text>
     </View>
-    {!kind ? <>
-      <TextInput accessibilityLabel="Sở thích mới" placeholder="Mô tả sở thích để nhận đề xuất" placeholderTextColor={tokens.color.slateMuted} style={styles.input}
-        editable={!busy} value={statement} onChangeText={setStatement} />
-      <AppButton label="Xem đề xuất" variant="outline" disabled={busy || !statement.trim()} onPress={() => onSuggest(statement.trim())} />
-    </> : null}
     <MemoryChoices label="Loại sở thích" labels={kindLabels} selected={kind} disabled={busy} onSelect={changeKind} />
     {kind === "visited_poi" ? <Text style={styles.meta}>Địa điểm đã ghé chỉ áp dụng cho điểm đến đã chọn.</Text>
       : kind ? <MemoryChoices label="Phạm vi" labels={scopeLabels} selected={scope} disabled={busy}
@@ -138,6 +135,20 @@ export function CreateMemoryForm({ catalogApi, busy, error, onCancel, onSave, on
       normalized.visited_date > new Date().toISOString().slice(0, 10) ?
       <Text accessibilityRole="alert" style={styles.errorText}>Ngày đã ghé không thể ở tương lai.</Text> : null}
     {error ? <Text accessibilityRole="alert" style={styles.errorText}>{error}</Text> : null}
+    {/* Secondary path: describe in words and let the server classify it into a proposal (UC-07). */}
+    <View style={styles.describe}>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: describing, disabled: busy }} disabled={busy}
+        onPress={() => setDescribing((open) => !open)} style={styles.describeToggle}>
+        <MaterialIcons color={tokens.color.roamBlue} name="auto-awesome" size={18} />
+        <Text style={styles.describeToggleText}>Hoặc mô tả bằng lời để trợ lý gợi ý</Text>
+        <MaterialIcons color={tokens.color.roamBlue} name={describing ? "expand-less" : "expand-more"} size={20} />
+      </Pressable>
+      {describing ? <>
+        <TextInput accessibilityLabel="Sở thích mới" placeholder="Ví dụ: Gia đình mình thích ăn chay buổi sáng" placeholderTextColor={tokens.color.slateMuted}
+          style={styles.input} editable={!busy} value={statement} onChangeText={setStatement} multiline />
+        <AppButton label="Xem đề xuất" variant="soft" disabled={busy || !statement.trim()} onPress={() => onSuggest(statement.trim())} />
+      </> : null}
+    </View>
     <View style={styles.createFooter}>
       <AppButton label="Lưu sở thích" disabled={!ready} loading={busy} onPress={submit} />
     </View>

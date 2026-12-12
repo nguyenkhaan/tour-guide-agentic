@@ -49,6 +49,7 @@ it("loads subsequent memory pages and saves proposals only after explicit confir
   await waitFor(() => expect(memory.listMemory).toHaveBeenCalledWith({ cursor: "next" }, expect.anything()));
   memory.listMemory.mockResolvedValue(page([item]));
   fireEvent.press(await screen.findByLabelText("Thêm sở thích"));
+  fireEvent.press(screen.getByText("Hoặc mô tả bằng lời để trợ lý gợi ý"));
   fireEvent.changeText(screen.getByLabelText("Sở thích mới"), item.source);
   fireEvent.press(screen.getByText("Xem đề xuất"));
   const save = within(await screen.findByTestId("memory-suggestion-dialog")).getByText("Đồng ý lưu");
