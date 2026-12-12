@@ -126,7 +126,7 @@ Hình~\ref{fig:sys-erd} khái quát kiến trúc quan hệ giữa bảng tài kh
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=\linewidth]{04-system-design/erd-full.jpg}
+  \includegraphics[width=\linewidth]{04-system-design/erd-full.png}
   \caption{Sơ đồ quan hệ thực thể}
   \label{fig:sys-erd}
 \end{figure}
@@ -346,11 +346,135 @@ Mỗi tab duy trì một ngăn xếp màn hình (\emph{stack}) độc lập tron
 \subsection{Các màn hình chính}
 Mỗi use case cốt lõi đều có một đường thao tác liền mạch từ giao diện đến kết quả xác thực từ máy chủ. Bảng~\ref{tab:sys-screens} tổng hợp các nhóm màn hình chính và chức năng cốt lõi tương ứng.
 
-% TODO: Bạn có thể chèn 1 hình tổng hợp (3 ảnh chụp màn hình ghép ngang kiểu minipage giống uc04-incident.tex) minh họa các màn hình tiêu biểu như Trang chủ/Cẩm nang, Lịch trình & Bản đồ, và Hồ sơ/Memory ngay dưới bảng này.
+\noindent\textbf{- Màn hình Chọn điểm đến:}
+\begin{figure}[htbp]
+  \centering
+  {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=0.42\linewidth]{04-system-design/destination-select-page.png}}}
+  \caption{Màn hình Chọn điểm đến}
+  \label{fig:ui-destination-select}
+\end{figure}
+\FloatBarrier
+
+\noindent\textbf{- Màn hình Kết quả lịch trình:}
+\begin{figure}[htbp]
+  \centering
+  {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=0.42\linewidth]{04-system-design/itinerary-result-page.png}}}
+  \caption{Màn hình Kết quả lịch trình}
+  \label{fig:ui-itinerary-result}
+\end{figure}
+\FloatBarrier
+
+\noindent\textbf{- Màn hình Bản đồ lịch trình:}
+\begin{figure}[htbp]
+  \centering
+  {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=0.42\linewidth]{04-system-design/itinerary-map-page.png}}}
+  \caption{Màn hình Bản đồ lịch trình}
+  \label{fig:ui-itinerary-map}
+\end{figure}
+\FloatBarrier
+
+\noindent\textbf{- Màn hình Cẩm nang địa điểm:}
+\begin{figure}[htbp]
+  \centering
+  {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=0.42\linewidth]{04-system-design/guide-list-page.png}}}
+  \caption{Màn hình Cẩm nang địa điểm}
+  \label{fig:ui-guide-list}
+\end{figure}
+\FloatBarrier
+
+\noindent\textbf{- Màn hình Chi tiết địa điểm:}
+\begin{figure}[htbp]
+  \centering
+  {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=0.42\linewidth]{04-system-design/guide-detail-page.png}}}
+  \caption{Màn hình Chi tiết địa điểm}
+  \label{fig:ui-guide-detail}
+\end{figure}
+\FloatBarrier
+
+\noindent\textbf{- Màn hình Trình đọc thuyết minh (trạng thái đang tạo):}
+\begin{figure}[htbp]
+  \centering
+  {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=0.42\linewidth]{04-system-design/narration-loading-page.png}}}
+  \caption{Màn hình Trình đọc thuyết minh ở trạng thái đang tạo}
+  \label{fig:ui-narration-loading}
+\end{figure}
+\FloatBarrier
+
+\noindent\textbf{- Màn hình Trình đọc thuyết minh:}
+\begin{figure}[htbp]
+  \centering
+  {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=0.42\linewidth]{04-system-design/narration-reader-page.png}}}
+  \caption{Màn hình Trình đọc thuyết minh có trích dẫn và giọng đọc}
+  \label{fig:ui-narration-reader}
+\end{figure}
+\FloatBarrier
+
+\noindent\textbf{- Màn hình Báo sự cố (chọn loại sự cố và hoạt động):}
+\begin{figure}[htbp]
+  \centering
+  {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=0.42\linewidth]{04-system-design/incident-report-page.png}}}
+  \caption{Màn hình Báo sự cố (chọn loại sự cố và hoạt động)}
+  \label{fig:ui-incident-report}
+\end{figure}
+\FloatBarrier
+
+\noindent\textbf{- Màn hình Báo sự cố (tiến trình xử lý):}
+\begin{figure}[htbp]
+  \centering
+  {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=0.42\linewidth]{04-system-design/incident-processing-page.png}}}
+  \caption{Màn hình Báo sự cố (tiến trình xử lý)}
+  \label{fig:ui-incident-processing}
+\end{figure}
+\FloatBarrier
+
+\noindent\textbf{- Màn hình Báo sự cố (chọn phương án điều chỉnh):}
+\begin{figure}[htbp]
+  \centering
+  {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=0.42\linewidth]{04-system-design/incident-options-page.png}}}
+  \caption{Màn hình Báo sự cố (chọn phương án điều chỉnh)}
+  \label{fig:ui-incident-options}
+\end{figure}
+\FloatBarrier
+
+\noindent\textbf{- Màn hình Báo sự cố (đã cập nhật lịch trình):}
+\begin{figure}[htbp]
+  \centering
+  {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=0.42\linewidth]{04-system-design/incident-updated-page.png}}}
+  \caption{Màn hình Báo sự cố (đã cập nhật lịch trình)}
+  \label{fig:ui-incident-updated}
+\end{figure}
+\FloatBarrier
+
+\noindent\textbf{- Màn hình Sở thích đã ghi nhớ:}
+\begin{figure}[htbp]
+  \centering
+  {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=0.42\linewidth]{04-system-design/memory-list-page.png}}}
+  \caption{Màn hình Sở thích đã ghi nhớ}
+  \label{fig:ui-memory-list}
+\end{figure}
+\FloatBarrier
+
+\noindent\textbf{- Màn hình Trung tâm quyền riêng tư:}
+\begin{figure}[htbp]
+  \centering
+  {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=0.42\linewidth]{04-system-design/privacy-center-page.png}}}
+  \caption{Màn hình Trung tâm quyền riêng tư}
+  \label{fig:ui-privacy-center}
+\end{figure}
+\FloatBarrier
+
+\noindent\textbf{- Màn hình Minh bạch hệ thống (tiến trình xử lý):}
+\begin{figure}[htbp]
+  \centering
+  {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=0.42\linewidth]{04-system-design/trace-summary-page.png}}}
+  \caption{Màn hình Minh bạch hệ thống (tiến trình xử lý)}
+  \label{fig:ui-trace-summary}
+\end{figure}
+\FloatBarrier
 
 \begin{table}[htbp]
   \centering
-  \caption{Tổng hợp các nhóm màn hình chính trên ứng dụng di động}
+  \caption{Tổng hợp các nhóm màn hình}
   \label{tab:sys-screens}
   \small
   \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{4.4cm}@{}}
@@ -361,9 +485,9 @@ Mỗi use case cốt lõi đều có một đường thao tác liền mạch t�
     \addlinespace
     Lịch trình, bản đồ và review (UC-02, UC-06) & Xem lịch trình theo ngày và trên bản đồ, kiểm tra chi phí, kết quả đánh giá riêng của ba reviewer, chỉnh sửa thủ công và xác nhận kế hoạch & Giờ mở cửa hoặc giá chưa xác minh; còn cảnh báo mức cao cần đồng ý tường minh \\
     \addlinespace
-    Cẩm nang, thuyết minh và trợ lý (UC-03, D-27) & Duyệt danh mục địa điểm, hỏi đáp có trích dẫn nguồn, nghe thuyết minh đọc văn bản (TTS) hoặc trò chuyện với Trợ lý hành trình gắn chuyến đi & Kho tri thức chưa có thông tin; phân biệt thiếu bằng chứng với lỗi quá thời gian chờ \\
+    Cẩm nang, thuyết minh và trợ lý (UC-03) & Duyệt danh mục địa điểm, hỏi đáp có trích dẫn nguồn, nghe thuyết minh đọc văn bản (TTS) hoặc trò chuyện với Trợ lý hành trình gắn chuyến đi & Kho tri thức chưa có thông tin; phân biệt thiếu bằng chứng với lỗi quá thời gian chờ \\
     \addlinespace
-    Xử lý sự cố và đặt chỗ giả lập (UC-04, D-25) & Báo sự cố, so sánh và chọn phương án điều chỉnh; giữ chỗ, xem chính sách giá và xác nhận hoặc hủy đặt chỗ giả lập & Khôi phục đúng quyết định chờ sau khi đóng ứng dụng; giá thay đổi cần duyệt lại \\
+    Xử lý sự cố và đặt chỗ giả lập (UC-04) & Báo sự cố, so sánh và chọn phương án điều chỉnh; giữ chỗ, xem chính sách giá và xác nhận hoặc hủy đặt chỗ giả lập & Khôi phục đúng quyết định chờ sau khi đóng ứng dụng; giá thay đổi cần duyệt lại \\
     \addlinespace
     Sở thích, quyền riêng tư và truy vết (UC-07) & Xem, lọc, sửa, xóa từng mục memory; quản lý quyền vị trí; xem tiến trình xử lý theo từng lượt chạy của agent & Đồng thuận riêng 30 ngày cho mục nhạy cảm; che hoàn toàn payload kỹ thuật \\
     \bottomrule
