@@ -4,29 +4,38 @@ import { tokens } from "../../../theme/tokens";
 
 export const styles = StyleSheet.create({
   container: { gap: 12, marginTop: 16, paddingBottom: tokens.spacing.md },
-  addButton: { alignItems: "center", backgroundColor: tokens.color.green, borderRadius: 22, height: 44, justifyContent: "center", width: 44 },
+  addHit: { alignItems: "center", height: tokens.size.touchTarget, justifyContent: "center", width: tokens.size.touchTarget },
+  // `.icon-btn` filled blue
+  addButton: { alignItems: "center", backgroundColor: tokens.color.roamBlue, borderRadius: 20, height: 40, justifyContent: "center", width: 40 },
   addButtonDisabled: { opacity: 0.5 },
-  // `.alert.l`
-  alert: { backgroundColor: tokens.color.limeSoft, borderRadius: tokens.radius.alert, flexDirection: "row", gap: 12, paddingHorizontal: 16, paddingVertical: 14 },
-  alertText: { color: tokens.color.limeInk, flex: 1, fontFamily: tokens.font.regular, fontSize: 13, lineHeight: 18.9 },
-  chipScroll: { marginHorizontal: -20, marginTop: 16 },
-  chipRow: { gap: 8, paddingHorizontal: 20 },
-  card: { backgroundColor: tokens.color.card, borderRadius: tokens.radius.xl, padding: 16, ...tokens.shadow.card },
-  cardSensitive: { borderLeftColor: tokens.color.red, borderLeftWidth: 4 },
+  // `.banner.info`
+  alert: { alignItems: "flex-start", backgroundColor: tokens.color.roamBlueWash, borderRadius: tokens.radius.lg, flexDirection: "row", gap: 12, marginTop: 8, padding: 14 },
+  alertText: { color: tokens.color.roamBlueDeep, flex: 1, fontFamily: tokens.font.medium, fontSize: 13.5, lineHeight: 20 },
+  chipScroll: { marginHorizontal: -24, marginTop: 16 },
+  chipRow: { gap: 8, paddingHorizontal: 24 },
+  // `.mem` / `.mem.sens`
+  card: { backgroundColor: tokens.color.card, borderRadius: tokens.radius.xl, paddingHorizontal: 16, paddingVertical: 14, ...tokens.shadow.card },
+  cardSensitive: { backgroundColor: tokens.color.alertWash, elevation: 0, shadowOpacity: 0 },
   cardHead: { alignItems: "center", flexDirection: "row", justifyContent: "space-between" },
-  cardTitle: { color: tokens.color.ink, fontFamily: tokens.font.bold, fontSize: 16, marginBottom: 6, marginTop: 8 },
-  metaMono: { fontFamily: tokens.font.monoMedium },
-  createHeader: { alignItems: "center", flexDirection: "row", gap: tokens.spacing.sm },
-  createClose: { alignItems: "center", borderRadius: tokens.radius.pill, height: 44, justifyContent: "center", width: 44 },
-  createClosePressed: { backgroundColor: tokens.color.sunk },
+  overlineRow: { alignItems: "center", flexDirection: "row", gap: 4 },
+  overline: { color: tokens.color.slateMuted, fontFamily: tokens.font.bold, fontSize: 11, letterSpacing: 0.8, lineHeight: 16, textTransform: "uppercase" },
+  overlineSensitive: { color: tokens.color.alertRed },
+  cardTitle: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: 16, lineHeight: 24, marginTop: 4 },
+  cardMeta: { color: tokens.color.slateMuted, fontFamily: tokens.font.medium, fontSize: 12, lineHeight: 16, marginTop: 4 },
+  cardMetaSensitive: { color: tokens.color.alertRed },
+  // CreateMemoryForm card
+  createHeader: { alignItems: "center", flexDirection: "row", gap: tokens.spacing.sm, marginBottom: 8 },
+  createClose: { alignItems: "center", backgroundColor: tokens.color.skyGround, borderRadius: tokens.radius.pill, height: 44, justifyContent: "center", width: 44 },
+  createClosePressed: { backgroundColor: tokens.color.mist },
   createCloseDisabled: { opacity: 0.45 },
-  createFooter: { borderTopColor: tokens.color.borderSubtle, borderTopWidth: StyleSheet.hairlineWidth, marginTop: tokens.spacing.sm, paddingTop: tokens.spacing.md },
-  meta: { color: tokens.color.muted, fontFamily: tokens.font.regular, fontSize: tokens.type.small },
-  detail: { marginTop: 12, borderTopColor: tokens.color.borderSubtle, borderTopWidth: StyleSheet.hairlineWidth, gap: tokens.spacing.xs, paddingTop: tokens.spacing.sm },
-  detailRow: { alignItems: "flex-start", flexDirection: "row", gap: tokens.spacing.sm },
-  detailLabel: { color: tokens.color.muted, fontFamily: tokens.font.medium, fontSize: 13, width: 84 },
-  detailValue: { color: tokens.color.text, flex: 1, fontFamily: tokens.font.regular, fontSize: 13 },
+  createFooter: { borderTopColor: tokens.color.mist, borderTopWidth: 1, marginTop: 12, paddingTop: 16 },
+  meta: { color: tokens.color.slateMuted, fontFamily: tokens.font.medium, fontSize: 13 },
+  detail: { borderTopColor: tokens.color.mist, borderTopWidth: 1, gap: 8, marginTop: 12, paddingTop: 12 },
+  detailRow: { alignItems: "flex-start", flexDirection: "row", gap: 8 },
+  detailLabel: { color: tokens.color.slateMuted, fontFamily: tokens.font.medium, fontSize: 13, width: 88 },
+  detailValue: { color: tokens.color.inkSoft, flex: 1, fontFamily: tokens.font.regular, fontSize: 13.5, lineHeight: 19 },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: tokens.spacing.sm },
-  input: { backgroundColor: tokens.color.bg, borderColor: tokens.color.borderSubtle, borderRadius: tokens.radius.input, borderWidth: 1, color: tokens.color.text, fontFamily: tokens.font.regular, fontSize: 14, minHeight: 46, paddingHorizontal: tokens.spacing.md },
-  errorText: { color: tokens.color.red, fontFamily: tokens.font.medium, fontSize: 13 }
+  // `.input`
+  input: { backgroundColor: tokens.color.skyGround, borderColor: tokens.color.mistTrack, borderRadius: tokens.radius.md, borderWidth: 1, color: tokens.color.inkSoft, fontFamily: tokens.font.regular, fontSize: 15, marginVertical: 6, minHeight: 52, paddingHorizontal: 16 },
+  errorText: { color: tokens.color.alertRed, fontFamily: tokens.font.medium, fontSize: 13.5 }
 });

@@ -27,6 +27,13 @@ export const variantStyles = StyleSheet.create({
     borderWidth: 1,
     minHeight: 52
   },
+  // `.btn-outline` with `color: var(--bad)` (logout, destructive entry points)
+  dangerOutline: {
+    backgroundColor: tokens.color.card,
+    borderColor: tokens.color.mistTrack,
+    borderWidth: 1,
+    minHeight: 52
+  },
   soft: {
     backgroundColor: tokens.color.roamBlueWash,
     borderColor: tokens.color.roamBlueWash,
@@ -54,6 +61,7 @@ export const labelStyles = StyleSheet.create({
   lime: { color: tokens.color.roamBlue },
   green: { color: tokens.color.white },
   outline: { color: tokens.color.inkSoft },
+  dangerOutline: { color: tokens.color.alertRed },
   soft: { color: tokens.color.roamBlue },
   ghost: { color: tokens.color.roamBlue },
   danger: { color: tokens.color.white },

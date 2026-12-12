@@ -4,7 +4,7 @@ import type { AppIcon } from "../theme/icons";
 import { tokens } from "../theme/tokens";
 import { labelStyles, sizeLabelStyles, sizeStyles, styles, variantStyles } from "./AppButton.styles";
 
-export type ButtonVariant = "primary" | "tonal" | "lime" | "green" | "outline" | "soft" | "ghost" | "danger" | "text";
+export type ButtonVariant = "primary" | "tonal" | "lime" | "green" | "outline" | "dangerOutline" | "soft" | "ghost" | "danger" | "text";
 export type ButtonSize = "md" | "sm" | "compact" | "chip";
 
 type AppButtonProps = {
@@ -49,7 +49,7 @@ export function AppButton({
     styles.button,
     sizeStyles[size],
     variantStyles[variant],
-    compact && (variant === "outline" ? styles.compactOutline : styles.compactBorderless),
+    compact && (variant === "outline" || variant === "dangerOutline" ? styles.compactOutline : styles.compactBorderless),
     inactive && isSolid && styles.solidDisabled
   ];
 

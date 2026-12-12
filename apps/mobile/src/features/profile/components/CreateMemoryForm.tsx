@@ -1,4 +1,4 @@
-import { ShieldAlert, X } from "lucide-react-native";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 
@@ -6,6 +6,7 @@ import type { CreateMemory } from "../../../api/client/memoryApi";
 import type { DestinationPoiSummary, DestinationSummary, TourGuideApi } from "../../../api/client/tourGuideApi";
 import { AppButton } from "../../../components/AppButton";
 import { RetryState, ScreenLoader } from "../../../components/AsyncState";
+import { materialIcon } from "../../../theme/icons";
 import { tokens } from "../../../theme/tokens";
 import { normalizeSearch } from "../../guide/guideCatalog";
 import { styles } from "../screens/MemoryListScreen.styles";
@@ -13,6 +14,7 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { MemoryChoices, MemoryValueEditor, normalizeMemoryValue } from "./MemoryValueEditor";
 
 type Kind = CreateMemory["kind"];
+const ConsentIcon = materialIcon("health-and-safety");
 type Scope = CreateMemory["scope"];
 type CatalogApi = Pick<TourGuideApi, "getDestinations" | "getDestinationPois">;
 type Props = {
@@ -91,12 +93,12 @@ export function CreateMemoryForm({ catalogApi, busy, error, onCancel, onSave, on
       <Pressable accessibilityLabel="Hủy thêm sở thích" accessibilityRole="button"
         accessibilityState={{ disabled: busy }} disabled={busy} onPress={onCancel}
         style={({ pressed }) => [styles.createClose, pressed && styles.createClosePressed, busy && styles.createCloseDisabled]}>
-        <X color={tokens.color.textSecondary} size={20} strokeWidth={2} />
+        <MaterialIcons color={tokens.color.inkSoft} name="close" size={20} />
       </Pressable>
       <Text accessibilityRole="header" style={styles.cardTitle}>Thêm sở thích</Text>
     </View>
     {!kind ? <>
-      <TextInput accessibilityLabel="Sở thích mới" placeholder="Mô tả sở thích để nhận đề xuất" style={styles.input}
+      <TextInput accessibilityLabel="Sở thích mới" placeholder="Mô tả sở thích để nhận đề xuất" placeholderTextColor={tokens.color.slateMuted} style={styles.input}
         editable={!busy} value={statement} onChangeText={setStatement} />
       <AppButton label="Xem đề xuất" variant="outline" disabled={busy || !statement.trim()} onPress={() => onSuggest(statement.trim())} />
     </> : null}
@@ -124,7 +126,7 @@ export function CreateMemoryForm({ catalogApi, busy, error, onCancel, onSave, on
     <View style={styles.createFooter}>
       <AppButton label="Lưu sở thích" disabled={!ready} loading={busy} onPress={submit} />
     </View>
-    <ConfirmDialog Icon={ShieldAlert} title="Lưu thông tin nhạy cảm?" tone="warning"
+    <ConfirmDialog Icon={ConsentIcon} title="Lưu thông tin nhạy cảm?" tone="warning"
       message="Nếu bạn đồng ý, sở thích này được lưu trong 30 ngày kể từ lần xác nhận."
       cancelLabel="Không lưu" confirmLabel="Đồng ý lưu" testID="memory-create-consent"
       visible={pendingConsent !== null} onCancel={() => setPendingConsent(null)}

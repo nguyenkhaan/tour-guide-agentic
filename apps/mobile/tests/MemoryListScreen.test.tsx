@@ -197,7 +197,7 @@ it("loads and paginates authenticated memories with scope, sensitivity and expir
   expect(screen.getByText("Mọi chuyến đi · hết hạn 17/02/2099")).toBeTruthy();
   fireEvent.press(screen.getByRole("button", { name: "Xem thêm" }));
   expect(await screen.findByText(/nhạy cảm$/)).toBeTruthy();
-  expect(screen.getByText("Đà Lạt · hết hạn 17/02/2099")).toBeTruthy();
+  expect(screen.getByText("Đà Lạt · nhạy cảm · đã đồng ý lưu · hết hạn 17/02/2099")).toBeTruthy();
   expect(new URL((fetchSpy.mock.calls[1][0] as Request).url).searchParams.get("cursor")).toBe("sample-cursor");
   for (const [request] of fetchSpy.mock.calls) {
     expect((request as Request).headers.get("Authorization")).toBe(`Bearer ${authTokens.access_token}`);

@@ -1,4 +1,4 @@
-import { Star } from "lucide-react-native";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 
@@ -159,15 +159,20 @@ function ProposalDialog({ proposal, notice, onDecision, onResolve }: {
     : canApplyToTrip ? "Bạn muốn dùng sở thích này thế nào?" : "Lưu sở thích cho chuyến sau?";
   return <SuggestionModal title={title} onBack={goBack}>
     {notice ? <Text accessibilityLiveRegion="polite" style={styles.text}>{notice}</Text> : null}
-    {/* 30-de-xuat-luu-so-thich: the user's own words, then scope and retention as key/value rows */}
+    {/* PRO-03: the user's own words, a `.mem` summary (red wash when sensitive), then real scope and retention */}
     <Text style={styles.text}>Trợ lý nhận thấy bạn muốn <Text style={styles.quote}>“{proposal.source}”</Text>. Lưu lại cho các chuyến sau?</Text>
-    <View style={styles.preview}>
-      <View style={styles.kv}><Text style={styles.kvKey}>Nội dung</Text><Text style={styles.kvValue}>{memoryTitle(proposal.value)}</Text></View>
-      <View style={styles.kv}><Text style={styles.kvKey}>Loại</Text><Text style={styles.kvValue}>{kindLabels[proposal.kind]} · {proposal.sensitivity === "sensitive" ? "Nhạy cảm" : "Thông thường"}</Text></View>
+    <View style={[styles.mem, sensitive && styles.memSensitive]}>
+      <View style={styles.memOverline}>
+        {sensitive ? <MaterialIcons color={tokens.color.alertRed} name="lock" size={13} /> : null}
+        <Text style={[styles.overline, sensitive && styles.overlineSensitive]}>{`${kindLabels[proposal.kind]} · ${sensitive ? "nhạy cảm" : "thông thường"}`}</Text>
+      </View>
+      <Text style={styles.memTitle}>{memoryTitle(proposal.value)}</Text>
       <View style={styles.kv}><Text style={styles.kvKey}>Phạm vi</Text><Text style={styles.kvValue}>{proposal.scope === "global" ? "Mọi chuyến đi" : destinationLabel(proposal.destination_id ?? "")}</Text></View>
       <View style={[styles.kv, styles.kvLast]}><Text style={styles.kvKey}>Thời hạn</Text><Text style={styles.kvValue}>{proposal.retention_days} ngày</Text></View>
     </View>
-    {consenting ? <Text style={styles.text}>Bạn đồng ý lưu thông tin nhạy cảm trong 30 ngày kể từ lúc xác nhận.</Text> : null}
+    <Text style={styles.caption}>{consenting
+      ? "Bạn đồng ý lưu thông tin nhạy cảm trong 30 ngày kể từ lúc xác nhận."
+      : `Nếu bạn đồng ý, nội dung được lưu trong ${proposal.retention_days} ngày. Bạn có thể xóa bất cứ lúc nào.`}</Text>
     {!consenting && needsReplacement ? <>
       <Text style={styles.summary}>{canApplyToTrip
         ? "Khi lưu cho chuyến sau, chọn sở thích đã lưu mà bạn muốn thay thế"
@@ -185,16 +190,17 @@ function ProposalDialog({ proposal, notice, onDecision, onResolve }: {
       <MemoryDetails item={selected} />
     </View> : null}
     {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
-    {!consenting && canApplyToTrip ? <AppButton label="Chỉ dùng cho chuyến này" variant="soft"
-      disabled={busy} loading={pendingAction === "trip_only"} onPress={() => void respond("trip_only")} /> : null}
+    {/* Stacked like the kit sheet: save first, trip-only when offered, then decline/back */}
     <View style={styles.actions}>
-      {consenting || actions.includes("discard") ? <AppButton label={consenting ? "Quay lại" : "Không lưu"} variant="outline"
-        fullWidth={false} disabled={busy} onPress={goBack} style={styles.action} /> : null}
       {actions.includes("save") ? <AppButton label={consenting ? "Xác nhận lưu" : needsReplacement ? "Lưu thay thế" : "Đồng ý lưu"}
-        fullWidth={false} disabled={busy || (needsReplacement && !selected)} loading={pendingAction === "save"} style={styles.action} onPress={() => {
+        disabled={busy || (needsReplacement && !selected)} loading={pendingAction === "save"} onPress={() => {
           if (sensitive && !consenting) { setError(null); setConsenting(true); }
           else void respond("save", consenting);
         }} /> : null}
+      {!consenting && canApplyToTrip ? <AppButton label="Chỉ dùng cho chuyến này" variant="soft"
+        disabled={busy} loading={pendingAction === "trip_only"} onPress={() => void respond("trip_only")} /> : null}
+      {consenting || actions.includes("discard") ? <AppButton label={consenting ? "Quay lại" : "Không lưu"} variant="outline"
+        disabled={busy} onPress={goBack} /> : null}
     </View>
     {error || (!actions.includes("save") && !actions.includes("discard") && !canApplyToTrip) ?
       <AppButton label="Đóng đề xuất" variant="outline" disabled={busy} onPress={() => onResolve()} /> : null}
@@ -215,12 +221,19 @@ function MemoryDetails({ item }: { item: MemoryItem | MemoryProposal }) {
   </>;
 }
 
+/** PRO-03 bottom sheet: grab, `psychology` itile + title, scrollable body. */
 function SuggestionModal({ title, onBack, children }: { title: string; onBack: () => void; children: React.ReactNode }) {
-  return <Modal transparent animationType="fade" visible onRequestClose={onBack}>
+  return <Modal transparent animationType="slide" visible onRequestClose={onBack}>
     <View style={styles.backdrop}>
       <View accessibilityViewIsModal style={styles.card} testID="memory-suggestion-dialog">
-        <View importantForAccessibility="no" style={styles.icon}><Star color={tokens.color.ink} size={28} strokeWidth={1.9} /></View>
-        <Text accessibilityRole="header" style={styles.title}>{title}</Text>
+        <View style={styles.grab} />
+        <View style={styles.header}>
+          <View importantForAccessibility="no" style={styles.icon}><MaterialIcons color={tokens.color.roamBlue} name="psychology" size={22} /></View>
+          <View style={styles.headerCopy}>
+            <Text accessibilityRole="header" style={styles.title}>{title}</Text>
+            <Text style={styles.caption}>Trợ lý muốn ghi nhớ cho chuyến sau</Text>
+          </View>
+        </View>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>{children}</ScrollView>
       </View>
     </View>

@@ -453,13 +453,14 @@ Mọi mục dưới đây đã được đối chiếu trực tiếp giữa HTML
   - Dialog xác nhận giữa màn hình (`ConfirmDialog`) với icon đỏ `delete_forever`, giữ nguyên vòng lặp `deleteMemory` tuần tự + truy vấn lại `listAllMemory` để xác minh số lượng còn lại + thông báo partial failure.
 
 **Checklist:**
-- [ ] Mở rộng tests cho `ProfileScreen` (ngân sách sai/đúng, đổi ngôn ngữ inline có lỗi, `DemoSurfaceCatalog`), `MemoryListScreen` (OCC 409, sensitive edit consent, create form), `MemorySuggestionDialog` (2-step sensitive consent, conflict replacement, `trip_only`, expire), `PrivacyCenterScreen` (xóa toàn bộ + re-verify).
-- [ ] Redesign `ProfileScreen`, `SettingsRow`, `DemoSurfaceCatalog` khớp `PRO-01`.
-- [ ] Redesign `MemoryListScreen`, `CreateMemoryForm`, `MemoryValueEditor` khớp `PRO-02`.
-- [ ] Redesign `MemorySuggestionDialog` khớp `PRO-03`.
-- [ ] Redesign `PrivacyCenterScreen` và `ConfirmDialog` khớp `PRO-04`.
-- [ ] Chạy tests liên quan, cổng kiểm tra chung và so ảnh `PRO-01..04` trên Android (gồm font scale 1.3 & thao tác hủy).
-- [ ] Tick `[x]` Task 9 và commit dưới tên người dùng (không coauthor).
+- [x] Mở rộng tests cho `ProfileScreen` (ngân sách sai/đúng, đổi ngôn ngữ inline có lỗi, `DemoSurfaceCatalog`), `MemoryListScreen` (OCC 409, sensitive edit consent, create form), `MemorySuggestionDialog` (2-step sensitive consent, conflict replacement, `trip_only`, expire), `PrivacyCenterScreen` (xóa toàn bộ + re-verify).
+- [x] Redesign `ProfileScreen`, `SettingsRow`, `DemoSurfaceCatalog` khớp `PRO-01`.
+- [x] Redesign `MemoryListScreen`, `CreateMemoryForm`, `MemoryValueEditor` khớp `PRO-02`.
+- [x] Redesign `MemorySuggestionDialog` khớp `PRO-03`.
+- [x] Redesign `PrivacyCenterScreen` và `ConfirmDialog` khớp `PRO-04`.
+- [ ] (Đã chạy tests liên quan + lint/typecheck/`api:check-generated`; **chưa** so ảnh Android, font scale 1.3) Chạy tests liên quan, cổng kiểm tra chung và so ảnh `PRO-01..04` trên Android (gồm font scale 1.3 & thao tác hủy).
+- [x] Tick `[x]` Task 9 và commit dưới tên người dùng (không coauthor).
+- Ghi chú: ngôn ngữ đổi inline (bỏ modal ngôn ngữ); thông tin cá nhân mở từ nút `settings` trên header và nút `edit` kính trên card danh tính (bỏ hàng "Thông tin cá nhân" vì mockup không có). `DemoSurfaceCatalog` thành hàng "Tính năng đang thử" có badge Demo trong nhóm Bảo mật & minh bạch, phụ đề ghi số thật (API/Demo) thay cho "Chưa có backend". Công tắc vị trí giả ở PRO-04 thay bằng badge "Hỏi trước: đang bật" (không phải control). `ConfirmDialog` dùng chung đổi sang `.dialog` (nút chính ở trên) nên Booking/Memory/Privacy đều đổi theo. Thêm biến thể nút `dangerOutline`.
 
 ---
 
