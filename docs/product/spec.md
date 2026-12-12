@@ -88,7 +88,7 @@ Scaffold FastAPI và Expo đã có manifest/lockfile cùng các lệnh đã đư
 | Test component mobile | `cd apps/mobile && bun run test` |
 | Test tích hợp mobile–FastAPI local | `cd apps/mobile && bun run test:integration` |
 | Narration E2E qua HTTP/PostgreSQL test | `cd apps/mobile && bun run test:e2e:narration` |
-| Khởi động mobile app | `cd apps/mobile && bun run start` |
+| Khởi động mobile app | `cd apps/mobile && bun run start` (Bun chạy Expo Go qua LAN với `--offline`, không gọi đăng nhập CLI trực tuyến; backend vẫn dùng mạng) |
 | Quét secret | `./scripts/check-secrets.sh` |
 | Pipeline CI kiểm tra toàn bộ | `./scripts/run-ci.sh` (hoặc `./scripts/run-ci.sh --all` kèm integration và Playwright controlled; bắt buộc Bun 1.3.14, generated artifacts khớp HEAD, không bỏ qua integration/E2E; database suite cần `RUN_LIVE_LLM_TESTS=1`, cấu hình `AGENT_*`, MinIO và schema test sẵn sàng) |
 | Khởi động đồng thời dev | `./scripts/run-dev.sh` |

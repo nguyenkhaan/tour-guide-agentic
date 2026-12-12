@@ -171,6 +171,8 @@ bun run start
 
 Sau khi Expo khởi động, nhấn `a` để mở Android Emulator, `i` để mở iOS Simulator, hoặc quét mã QR bằng **Expo Go** trên điện thoại.
 
+`bun run start` chạy Expo CLI bằng Bun với `--go --offline`. Expo vẫn phục vụ qua LAN để quét QR trên điện thoại cùng Wi-Fi; `--offline` chỉ tắt các yêu cầu trực tuyến của CLI, tránh lời nhắc đăng nhập và lỗi mở trình duyệt trên Windows. Backend và các API ngoài vẫn dùng mạng bình thường. Không ghép `--offline` với `--lan`, `--localhost` hoặc `--tunnel` vì Expo coi chúng là các lựa chọn loại trừ nhau. Khi đổi Wi-Fi, kiểm tra lại `EXPO_PUBLIC_API_BASE_URL` theo IP LAN hiện tại của máy tính và khởi động lại Expo.
+
 ---
 
 ## 5. Cấu trúc thư mục

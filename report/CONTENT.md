@@ -122,8 +122,8 @@ Báo cáo
 │   │   ├── 5.3.1 – 5.3.4 Mô tả · Luồng xử lý · Schema · Thành phần harness
 │   │   ├── 5.3.5 Pipeline ingestion, chunking và embedding
 │   │   ├── 5.3.6 Truy xuất: dense, hybrid BM25 + RRF và reranking
-│   │   ├── 5.3.7 Kiểm tra trích dẫn và từ chối khi thiếu bằng chứng
-│   │   └── 5.3.8 – 5.3.10 Xử lý lỗi · Giao diện người dùng · Trace minh họa
+│   │   ├── 5.3.7 Sinh câu trả lời và cơ chế checker
+│   │   └── 5.3.8 – 5.3.10 Xử lý lỗi · Giao diện người dùng · Trace và kiểm tra hành vi
 │   ├── 5.4 UC-04: Điều chỉnh lịch trình khi có sự cố
 │   │   ├── 5.4.1 – 5.4.4 Mô tả · Luồng xử lý · Schema · Thành phần harness
 │   │   ├── 5.4.5 Phân loại sự cố và phạm vi ảnh hưởng
