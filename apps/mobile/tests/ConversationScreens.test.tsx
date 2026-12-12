@@ -92,6 +92,43 @@ describe("AgentSessionsScreen", () => {
     expect(await screen.findByText("Khôi phục hội thoại để mở lại.")).toBeTruthy();
   });
 
+  it("archives on long press and undoes from the floating snackbar", async () => {
+    const active = { agent_session_id: "rag-1", title: "Hỏi về Đà Lạt", destination_id: "da-lat", trip_id: null, status: "active", updated_at: "2026-11-22T00:00:00Z" };
+    const updateAgentSession = jest.fn()
+      .mockResolvedValueOnce({ ...active, status: "archived" })
+      .mockResolvedValueOnce(active);
+    const api = createApi({ listAgentSessions: jest.fn().mockResolvedValue({ items: [active] }), updateAgentSession } as never);
+    renderList(api);
+    fireEvent(await screen.findByText("Hỏi về Đà Lạt"), "longPress");
+    expect(await screen.findByText("Đã lưu trữ hội thoại")).toBeTruthy();
+    expect(updateAgentSession).toHaveBeenCalledWith("rag-1", { status: "archived" });
+    expect(screen.queryByText("Hỏi về Đà Lạt")).toBeNull();
+    fireEvent.press(screen.getByText("Hoàn tác"));
+    await waitFor(() => expect(updateAgentSession).toHaveBeenLastCalledWith("rag-1", { status: "active" }));
+    expect(await screen.findByText("Hỏi về Đà Lạt")).toBeTruthy();
+    expect(screen.queryByText("Đã lưu trữ hội thoại")).toBeNull();
+  });
+
+  it("asks for confirmation before restoring and explains a companion 409 conflict", async () => {
+    const archived = { agent_session_id: "companion-old", kind: "trip_companion", title: "Trợ lý hành trình", destination_id: "da-lat", trip_id: "trip-1", status: "archived", summary: null, updated_at: "2026-11-27T00:00:00Z" };
+    const updateAgentSession = jest.fn().mockRejectedValue(new ApiClientError("conflict", "private detail", 409));
+    const api = createApi({ listAgentSessions: jest.fn().mockResolvedValue({ items: [archived] }), updateAgentSession } as never);
+    renderList(api);
+    fireEvent.press(await screen.findByText("Đã lưu trữ"));
+    expect(await screen.findByText("Nhấn giữ một hội thoại để khôi phục.")).toBeTruthy();
+
+    fireEvent(await screen.findByText("Trò chuyện xuyên suốt chuyến đi."), "longPress");
+    expect(await screen.findByText("Khôi phục hội thoại?")).toBeTruthy();
+    fireEvent.press(screen.getByText("Hủy"));
+    expect(updateAgentSession).not.toHaveBeenCalled();
+
+    fireEvent(screen.getByText("Trò chuyện xuyên suốt chuyến đi."), "longPress");
+    fireEvent.press(await screen.findByTestId("sessions-restore-confirm"));
+    await waitFor(() => expect(updateAgentSession).toHaveBeenCalledWith("companion-old", { status: "active" }));
+    expect(await screen.findByText(/Chuyến đi này đang có một cuộc trò chuyện với trợ lý hành trình/)).toBeTruthy();
+    expect(screen.queryByText("private detail")).toBeNull();
+  });
+
   it("shows labeled demo sessions when the session API fails with a server error", async () => {
     const api = createApi({ listAgentSessions: jest.fn().mockRejectedValue(new ApiClientError("server", "column agent_sessions.trip_id does not exist", 500)) });
     renderList(api);

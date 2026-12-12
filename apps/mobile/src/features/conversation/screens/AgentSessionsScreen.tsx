@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Pressable, Text, View } from "react-native";
-import { BookOpen, Inbox, MessageSquare, Plus, Sparkles } from "lucide-react-native";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
+import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { CommonActions } from "@react-navigation/native";
 
@@ -10,14 +10,13 @@ import { AppScreen } from "../../../components/AppScreen";
 import { BottomNavigator, type FooterTab } from "../../../components/BottomNavigator";
 import { EmptyState, RetryState, ScreenLoader } from "../../../components/AsyncState";
 import { DemoBanner } from "../../../components/DemoBanner";
-import { IconBadge } from "../../../components/IconBadge";
-import { MonoLabel } from "../../../components/MonoLabel";
+import { AppButton } from "../../../components/AppButton";
 import { ScreenHeader } from "../../../components/ScreenHeader";
 import { SegmentedControl } from "../../../components/SegmentedControl";
 import { StatusRow } from "../../../components/StatusRow";
 import { navigateFooterTab } from "../../../navigation/footerNavigation";
 import type { RootStackParamList } from "../../../navigation/types";
-import { featureIcons } from "../../../theme/icons";
+import { featureIcons, materialIcon, type MaterialIconName } from "../../../theme/icons";
 import { tokens } from "../../../theme/tokens";
 import { useUiLanguage } from "../../../config/uiLanguage";
 import type { UiLanguage } from "../../../config/uiLanguage";
@@ -43,6 +42,10 @@ const filters: Array<{ id: Filter; label: string }> = [
   { id: "archived", label: "Đã lưu trữ" }
 ];
 
+const UNDO_VISIBLE_MS = 8000;
+const InboxIcon = materialIcon("inbox");
+const UnarchiveIcon = materialIcon("unarchive");
+
 // Backend maximum page size: fewer sequential requests for long session lists.
 const SESSION_PAGE_LIMIT = 100;
 const FOCUS_REFETCH_GAP_MS = 1000;
@@ -55,6 +58,7 @@ export function AgentSessionsScreen({ navigation }: Props) {
   const [state, setState] = useState<ScreenState>("loading");
   const [actionError, setActionError] = useState<string | null>(null);
   const [undo, setUndo] = useState<AgentSession | null>(null);
+  const [restoreTarget, setRestoreTarget] = useState<AgentSession | null>(null);
   const request = useRef(0);
   const currentFilter = useRef(filter);
   const lastLoadAt = useRef(0);
@@ -171,38 +175,88 @@ export function AgentSessionsScreen({ navigation }: Props) {
     }
   };
 
+  // The floating snackbar dismisses itself; undo stays available until then.
+  useEffect(() => {
+    if (!undo) return;
+    const timer = setTimeout(() => setUndo(null), UNDO_VISIBLE_MS);
+    return () => clearTimeout(timer);
+  }, [undo]);
+
+  const confirmRestore = () => {
+    const session = restoreTarget;
+    setRestoreTarget(null);
+    if (session) void setStatus(session, "active");
+  };
+
   const selectTab = (tab: FooterTab) => navigateFooterTab(navigation, tab, "sessions");
   const showList = state === "ready" || state === "demo";
 
-  return <AppScreen footer={<BottomNavigator activeTab="sessions" onSelect={selectTab} />}>
-    <ScreenHeader
-      onBack={navigation.canGoBack?.() ? () => navigation.goBack() : undefined}
-      right={<Pressable accessibilityLabel={language === "en" ? "New conversation" : "Cuộc trò chuyện mới"} accessibilityRole="button" hitSlop={4} onPress={create} style={({ pressed }) => [styles.newButton, pressed && styles.pressed]} testID="sessions-create"><Plus color={tokens.color.white} size={22} strokeWidth={1.9} /></Pressable>}
-      subtitle={language === "en" ? "Place questions and trip assistance" : "Hỏi đáp địa điểm và đồng hành cùng chuyến đ"}
-      title={language === "en" ? "Conversations" : "Hội thoại"}
-      variant="large"
-    />
-    <View style={styles.content}>
-      <SegmentedControl onChange={(next) => { request.current++; currentFilter.current = next; setUndo(null); setFilter(next); }} options={language === "en" ? [{ id: "active", label: "Active" }, { id: "archived", label: "Archived" }] : filters} value={filter} />
+  return <AppScreen footer={<BottomNavigator activeTab="sessions" onSelect={selectTab} />} scroll={false}>
+    <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+      <ScreenHeader
+        onBack={navigation.canGoBack?.() ? () => navigation.goBack() : undefined}
+        subtitle={language === "en" ? "Place questions and trip assistance" : "Hỏi đáp địa điểm và đồng hành cùng chuyến đi"}
+        title={language === "en" ? "Conversations" : "Hội thoại"}
+        variant="large"
+      />
+      <View style={styles.content}>
+        <SegmentedControl onChange={(next) => { request.current++; currentFilter.current = next; setUndo(null); setFilter(next); }} options={language === "en" ? [{ id: "active", label: "Active" }, { id: "archived", label: "Archived" }] : filters} value={filter} />
 
-      {state === "demo" ? <DemoBanner actionLabel={language === "en" ? "Retry connection" : "Thử kết nối lại"} onAction={() => void load()} /> : null}
-      {actionError ? <StatusRow label={actionError} variant="danger" /> : null}
-      {undo ? <View style={styles.undo}><Text style={styles.undoText}>{language === "en" ? "Archived" : "Đã lưu trữ"} “{undo.title ?? (language === "en" ? "Conversation" : "Cuộc trò chuyện")}”</Text><Pressable accessibilityRole="button" hitSlop={10} onPress={() => void undoArchive()}><Text style={styles.undoAction}>{language === "en" ? "Undo" : "Hoàn tác"}</Text></Pressable></View> : null}
+        {state === "demo" ? <DemoBanner actionLabel={language === "en" ? "Retry connection" : "Thử kết nối lại"} onAction={() => void load()} /> : null}
+        {actionError ? <StatusRow label={actionError} variant="danger" /> : null}
 
-      {state === "loading" ? <ScreenLoader label={language === "en" ? "Loading conversations…" : "Đang tải hội thoại…"} /> : null}
-      {state === "unauthorized" ? <RetryState actionLabel={language === "en" ? "Sign out" : "Đăng xuất"} message={language === "en" ? "Your session has expired." : "Phiên đăng nhập đã hết hạn."} onRetry={() => void logout()} title={language === "en" ? "Sign in required" : "Cần đăng nhập"} /> : null}
-      {!showList && state !== "loading" && state !== "unauthorized" ? <RetryState message={language === "en" ? (state === "conflict" ? "The list changed. Please refresh." : "Could not load the list right now.") : (state === "conflict" ? "Danh sách đã thay đổi, hãy tải lại." : "Không thể tải danh sách lúc này.")} onRetry={() => void load()} title={language === "en" ? "Could not load conversations" : "Chưa tải được hội thoại"} /> : null}
+        {state === "loading" ? <ScreenLoader label={language === "en" ? "Loading conversations…" : "Đang tải hội thoại…"} /> : null}
+        {state === "unauthorized" ? <RetryState actionLabel={language === "en" ? "Sign out" : "Đăng xuất"} message={language === "en" ? "Your session has expired." : "Phiên đăng nhập đã hết hạn."} onRetry={() => void logout()} title={language === "en" ? "Sign in required" : "Cần đăng nhập"} /> : null}
+        {!showList && state !== "loading" && state !== "unauthorized" ? <RetryState message={language === "en" ? (state === "conflict" ? "The list changed. Please refresh." : "Could not load the list right now.") : (state === "conflict" ? "Danh sách đã thay đổi, hãy tải lại." : "Không thể tải danh sách lúc này.")} onRetry={() => void load()} title={language === "en" ? "Could not load conversations" : "Chưa tải được hội thoại"} /> : null}
 
-      {showList && !sessions.length ? <EmptyState Icon={filter === "active" ? featureIcons.conversations : Inbox} message={language === "en" ? (filter === "active" ? "Ask about history, culture and places with sources." : "Archived conversations appear here.") : (filter === "active" ? "Bắt đầu hỏi đáp về lịch sử, văn hóa và các địa điểm với nguồn tham khảo." : "Hội thoại đã lưu trữ sẽ xuất hiện ở đây.")} title={language === "en" ? (filter === "active" ? "No conversations yet" : "No archived conversations") : (filter === "active" ? "Chưa có hội thoại" : "Chưa có hội thoại lưu trữ")} /> : null}
-      {showList && sessions.length ? <Text style={styles.hint}>{language === "en" ? (filter === "active" ? "Press and hold a conversation to archive it." : "Press and hold a conversation to restore it.") : (filter === "active" ? "Nhấn giữ một hội thoại để lưu trữ." : "Nhấn giữ một hội thoại để khôi phục.")}</Text> : null}
-      {showList ? <View style={styles.list}>{sessions.map((item) => <SessionCard key={item.agent_session_id} onOpen={() => openSession(item)} onToggleArchive={() => void setStatus(item, item.status === "active" ? "archived" : "active")} session={item} />)}</View> : null}
+        {showList && !sessions.length ? <EmptyState Icon={filter === "active" ? featureIcons.conversations : InboxIcon} message={language === "en" ? (filter === "active" ? "Ask about history, culture and places with sources." : "Archived conversations appear here.") : (filter === "active" ? "Bắt đầu hỏi đáp về lịch sử, văn hóa và các địa điểm với nguồn tham khảo." : "Hội thoại đã lưu trữ sẽ xuất hiện ở đây.")} title={language === "en" ? (filter === "active" ? "No conversations yet" : "No archived conversations") : (filter === "active" ? "Chưa có hội thoại" : "Chưa có hội thoại lưu trữ")} /> : null}
+        {/* SES-02 `.banner.info` with touch_app; active list keeps the hint quiet */}
+        {showList && sessions.length && filter === "archived" ? <View style={styles.banner}><MaterialIcons color={tokens.color.roamBlueDeep} name="touch-app" size={20} /><Text style={styles.bannerText}>{language === "en" ? "Press and hold a conversation to restore it." : "Nhấn giữ một hội thoại để khôi phục."}</Text></View> : null}
+        {showList && sessions.length && filter === "active" ? <Text style={styles.hint}>{language === "en" ? "Press and hold a conversation to archive it." : "Nhấn giữ một hội thoại để lưu trữ."}</Text> : null}
+        {showList ? <View style={styles.list}>{sessions.map((item) => <SessionCard key={item.agent_session_id} onOpen={() => openSession(item)} onToggleArchive={() => { if (item.status === "active") void setStatus(item, "archived"); else setRestoreTarget(item); }} session={item} />)}</View> : null}
+      </View>
+    </ScrollView>
+
+    {/* `.snack` floating undo + `.fab-ext` "Hội thoại mới" */}
+    <View pointerEvents="box-none" style={styles.overlay}>
+      {undo ? <View accessibilityLiveRegion="polite" style={styles.snack}>
+        <MaterialIcons color={tokens.color.white} name="archive" size={20} />
+        <Text numberOfLines={2} style={styles.snackText}>{language === "en" ? "Conversation archived" : "Đã lưu trữ hội thoại"}</Text>
+        <Pressable accessibilityRole="button" hitSlop={10} onPress={() => void undoArchive()}><Text style={styles.snackAction}>{language === "en" ? "Undo" : "Hoàn tác"}</Text></Pressable>
+      </View> : null}
+      <Pressable accessibilityLabel={language === "en" ? "New conversation" : "Cuộc trò chuyện mới"} accessibilityRole="button" onPress={create} style={({ pressed }) => [styles.fab, pressed && styles.pressed]} testID="sessions-create">
+        <MaterialIcons color={tokens.color.white} name="add-comment" size={22} />
+        <Text style={styles.fabText}>{language === "en" ? "New chat" : "Hội thoại mới"}</Text>
+      </Pressable>
     </View>
+
+    {/* SES-02 restore confirmation bottom sheet */}
+    <Modal animationType="slide" onRequestClose={() => setRestoreTarget(null)} transparent visible={restoreTarget !== null}>
+      <View style={styles.sheetOverlay}>
+        <Pressable accessibilityLabel={language === "en" ? "Close" : "Đóng"} accessibilityRole="button" onPress={() => setRestoreTarget(null)} style={styles.sheetDismiss} />
+        <View style={styles.sheet} testID="sessions-restore-sheet">
+          <View style={styles.grab} />
+          <Text accessibilityRole="header" style={styles.sheetTitle}>{language === "en" ? "Restore conversation?" : "Khôi phục hội thoại?"}</Text>
+          <Text style={styles.sheetBody}>{language === "en" ? "It moves back to Active so you can open it again." : "Hội thoại sẽ quay về mục Đang hoạt động để bạn mở lại."}</Text>
+          <View style={styles.sheetActions}>
+            <AppButton icon={UnarchiveIcon} label={language === "en" ? "Restore conversation" : "Khôi phục hội thoại"} onPress={confirmRestore} testID="sessions-restore-confirm" />
+            <AppButton label={language === "en" ? "Cancel" : "Hủy"} onPress={() => setRestoreTarget(null)} variant="outline" />
+          </View>
+        </View>
+      </View>
+    </Modal>
   </AppScreen>;
 }
 
 function sessionKindLabel(session: AgentSession, language: UiLanguage = "vi"): string {
   if (session.kind === "trip_companion") return language === "en" ? "Trip assistant" : "Trợ lý hành trình";
   return session.trip_id ? (language === "en" ? "Questions with sources" : "Hỏi đáp có nguồn") : (language === "en" ? "Place questions" : "Hỏi đáp địa điểm");
+}
+
+/** Kind → `.itile` icon and tone: blue `smart_toy` for the trip companion, lagoon for sourced Q&A and chats. */
+function sessionIcon(session: AgentSession): MaterialIconName {
+  if (session.kind === "trip_companion") return "smart-toy";
+  return session.trip_id || session.destination_id ? "menu-book" : "forum";
 }
 
 function SessionCard({ session, onOpen, onToggleArchive }: { session: AgentSession; onOpen: () => void; onToggleArchive: () => void }) {
@@ -213,6 +267,7 @@ function SessionCard({ session, onOpen, onToggleArchive }: { session: AgentSessi
   const hasPlace = Boolean(session.trip_id || session.destination_id);
   const title = session.title && session.title !== sessionKindLabel(session) && session.title !== kindLabel ? session.title : null;
   const preview = title ?? session.summary ?? (language === "en" ? (companion ? "A conversation for your trip." : "No summary yet.") : (companion ? "Trò chuyện xuyên suốt chuyến đi." : "Chưa có tóm tắt."));
+  const iconColor = !active ? tokens.color.slate : companion ? tokens.color.roamBlue : tokens.color.lagoonInk;
   return <Pressable
     accessibilityActions={[{ name: "longpress", label: language === "en" ? (active ? "Archive conversation" : "Restore conversation") : (active ? "Lưu trữ hội thoại" : "Khôi phục hội thoại") }]}
     accessibilityHint={language === "en" ? (active ? "Press and hold to archive" : "Press and hold to restore") : (active ? "Nhấn giữ để lưu trữ" : "Nhấn giữ để khôi phục")}
@@ -220,16 +275,21 @@ function SessionCard({ session, onOpen, onToggleArchive }: { session: AgentSessi
     onAccessibilityAction={(event) => { if (event.nativeEvent.actionName === "longpress") onToggleArchive(); }}
     onLongPress={onToggleArchive}
     onPress={onOpen}
-    style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+    style={({ pressed }) => [styles.card, !active && styles.cardArchived, pressed && styles.pressed]}
   >
-    <IconBadge Icon={companion ? Sparkles : session.trip_id || session.destination_id ? BookOpen : MessageSquare} tone={companion ? "ink" : hasPlace ? "green" : "neutral"} />
+    <View style={[styles.icon, !active ? styles.iconMist : companion ? styles.iconBlue : styles.iconLagoon]}>
+      <MaterialIcons color={iconColor} name={sessionIcon(session)} size={22} />
+    </View>
     <View style={styles.cardCopy}>
       <View style={styles.titleRow}>
         <Text numberOfLines={1} style={styles.cardTitle}>{kindLabel}</Text>
-        <MonoLabel style={styles.time}>{relativeDate(session.updated_at, new Date(), language)}</MonoLabel>
+        <Text style={styles.time}>{relativeDate(session.updated_at, new Date(), language)}</Text>
       </View>
       <Text numberOfLines={1} style={styles.summary}>{preview}</Text>
-      {hasPlace ? <MonoLabel color={tokens.color.green} style={styles.place}>{destinationLabel(session.destination_id, language)}</MonoLabel> : null}
+      {hasPlace ? <View style={styles.place}>
+        <MaterialIcons color={tokens.color.slate} name="location-on" size={13} />
+        <Text numberOfLines={1} style={styles.placeText}>{destinationLabel(session.destination_id, language)}</Text>
+      </View> : null}
     </View>
   </Pressable>;
 }

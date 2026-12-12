@@ -416,11 +416,12 @@ Mọi mục dưới đây đã được đối chiếu trực tiếp giữa HTML
   - Rà soát sau khi Task 7 hoàn tất (cả hai đều bọc `NarrationConversation`), đảm bảo header, back, history/new hoạt động đồng nhất theo bộ kit mới.
 
 **Checklist:**
-- [ ] Mở rộng tests cho `AgentSessionsScreen` (routing theo kind, archived `trip_companion` read-only, archive + undo, restore confirmation + 409 conflict, pagination).
-- [ ] Redesign `AgentSessionsScreen` khớp `SES-01`, `SES-02` (sửa typo subtitle, thêm restore confirmation sheet & floating undo snackbar, giữ `testID="sessions-create"`).
-- [ ] Kiểm tra hiển thị `AgentSessionDetailScreen` và `TripAssistantScreen` theo kit mới.
-- [ ] Chạy tests liên quan, cổng kiểm tra chung và so ảnh `SES-01`, `SES-02` trên Android.
-- [ ] Tick `[x]` Task 8 và commit dưới tên người dùng (không coauthor).
+- [x] Mở rộng tests cho `AgentSessionsScreen` (routing theo kind, archived `trip_companion` read-only, archive + undo, restore confirmation + 409 conflict, pagination).
+- [x] Redesign `AgentSessionsScreen` khớp `SES-01`, `SES-02` (sửa typo subtitle, thêm restore confirmation sheet & floating undo snackbar, giữ `testID="sessions-create"`).
+- [x] Kiểm tra hiển thị `AgentSessionDetailScreen` và `TripAssistantScreen` theo kit mới.
+- [ ] (Đã chạy tests liên quan + lint/typecheck/`api:check-generated`; **chưa** so ảnh Android) Chạy tests liên quan, cổng kiểm tra chung và so ảnh `SES-01`, `SES-02` trên Android.
+- [x] Tick `[x]` Task 8 và commit dưới tên người dùng (không coauthor).
+- Ghi chú: hai màn chi tiết đều bọc `NarrationConversation` (đã theo kit ở Task 7); xoá `AgentSessionDetailScreen.styles.ts` và `TripAssistantScreen.styles.ts` vì không còn được dùng. Tab "Đang hoạt động" vẫn giữ dòng gợi ý nhỏ "Nhấn giữ … để lưu trữ" vì app dùng nhấn giữ thay cho thao tác vuốt trong mockup. Snackbar "Hoàn tác" tự ẩn sau 8 giây.
 
 ---
 
