@@ -168,22 +168,55 @@ Hệ thống phân tách rõ lỗi thiếu dữ kiện tạm thời với lỗi 
 \end{table}
 
 \subsection{Giao diện người dùng}
-Trên ứng dụng di động (\texttt{apps/mobile/src/features/trip/screens/}), luồng UC-02 được thể hiện qua ba màn hình chính kết nối trực tiếp với API backend:
+Trên ứng dụng di động (\texttt{apps/mobile/src/features/trip/screens/}), luồng UC-02 được thể hiện qua ba màn hình chính kết nối trực tiếp với API backend, được minh họa trong Hình~\ref{fig:uc02-ui-plan} và Hình~\ref{fig:uc02-ui-edit}:
 \begin{itemize}
-  \item \textbf{Màn hình tiến trình lập lịch (\texttt{PlanGeneratingScreen}):} Hiển thị trực quan 5 giai đoạn xử lý từ API polling (\texttt{gather\_facts}, \texttt{draft\_itinerary}, \texttt{enrich\_slots}, \texttt{validate\_draft} và \texttt{review\_draft}), huy hiệu số vòng lập kế hoạch/kiểm duyệt (tối đa 4 vòng lập và 2 vòng kiểm duyệt), mẹo du lịch theo điểm đến cùng nút hủy hoặc thử lại an toàn.
-  \item \textbf{Màn hình kết quả lịch trình (\texttt{ItineraryResultScreen}):} Trình bày lịch trình theo từng ngày dạng dòng thời gian (\texttt{TimelineSlotCard}) xen kẽ thẻ thời gian di chuyển (\texttt{TransitPill}), thanh thời tiết theo ngày (\texttt{WeatherAndToolBanner}), khung cảnh báo vi phạm (\texttt{ViolationBanner}), bản đồ tuyến đi tương tác (\texttt{TripMapScreen} trên nền Leaflet/OpenStreetMap), khu vực tổng hợp góp ý của ba tác tử rà soát (\texttt{ReviewSummary}) và nút xác nhận lưu lịch trình. Mọi mục thiếu giá vé, giờ mở cửa hoặc thời gian di chuyển đều gắn nhãn chưa xác minh rõ ràng.
-  \item \textbf{Màn hình chỉnh sửa và lập lại lịch trình (\texttt{ItineraryEditScreen}):} Cho phép người dùng chỉnh sửa trực tiếp từng slot (ghi chú, đổi POI cùng điểm đến, đổi khung giờ, thêm/xóa slot qua \texttt{PATCH /api/trips/\{trip\_id\}/itinerary}) hoặc yêu cầu lập lại có phạm vi (\texttt{replan}) theo ngày mục tiêu, chọn nhanh tiêu chí thời tiết/nhịp độ/quãng đường và các địa điểm bắt buộc giữ hoặc loại trừ.
+  \item \textbf{Màn hình tiến trình lập lịch (\texttt{PlanGeneratingScreen}):} Hiển thị trực quan 5 giai đoạn xử lý từ API polling (\texttt{gather\_facts}, \texttt{draft\_itinerary}, \texttt{enrich\_slots}, \texttt{validate\_draft} và \texttt{review\_draft}), huy hiệu số vòng lập kế hoạch/kiểm duyệt (tối đa 4 vòng lập và 2 vòng kiểm duyệt), mẹo du lịch theo điểm đến cùng nút hủy hoặc thử lại an toàn (Hình~\ref{fig:uc02-ui-plan}(a), (b)).
+  \item \textbf{Màn hình kết quả lịch trình (\texttt{ItineraryResultScreen}):} Trình bày lịch trình theo từng ngày dạng dòng thời gian (\texttt{TimelineSlotCard}) xen kẽ thẻ thời gian di chuyển (\texttt{TransitPill}), thanh thời tiết theo ngày (\texttt{WeatherAndToolBanner}), khung cảnh báo vi phạm (\texttt{ViolationBanner}), bản đồ tuyến đi tương tác (\texttt{TripMapScreen} trên nền Leaflet/OpenStreetMap), khu vực tổng hợp góp ý của ba tác tử rà soát (\texttt{ReviewSummary}) và nút xác nhận lưu lịch trình. Mọi mục thiếu giá vé, giờ mở cửa, dịch vụ gửi hành lý hoặc dự báo ngoài phạm vi 15 ngày đều gắn nhãn chưa xác minh rõ ràng (Hình~\ref{fig:uc02-ui-plan}(c) và Hình~\ref{fig:uc02-ui-edit}(c)).
+  \item \textbf{Màn hình chỉnh sửa và lập lại lịch trình (\texttt{ItineraryEditScreen}):} Cho phép người dùng chỉnh sửa trực tiếp từng slot (ghi chú, đổi POI cùng điểm đến, đổi khung giờ, thêm/xóa slot qua \texttt{PATCH /api/trips/\{trip\_id\}/itinerary}) hoặc yêu cầu lập lại có phạm vi (\texttt{replan}) theo ngày mục tiêu, chọn nhanh tiêu chí thời tiết/không gian/nhịp độ/quãng đường và các ghi chú bổ sung (Hình~\ref{fig:uc02-ui-edit}(a), (b)).
 \end{itemize}
 
-% TODO: bổ sung ảnh chụp màn hình UI UC-02 (PlanGeneratingScreen, ItineraryResultScreen, ItineraryEditScreen) sau khi người dùng cung cấp ảnh.
-% \begin{figure}[htbp]
-%   \centering
-%   \includegraphics[width=0.46\linewidth]{05-use-cases/uc02-generating.png}
-%   \hfill
-%   \includegraphics[width=0.46\linewidth]{05-use-cases/uc02-result.png}
-%   \caption{Giao diện tiến trình lập lịch và kết quả lịch trình nhiều ngày của UC-02}
-%   \label{fig:uc02-ui}
-% \end{figure}
+\begin{figure}[htbp]
+  \centering
+  \begin{minipage}[t]{0.31\linewidth}
+    \centering
+    {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=\dimexpr\linewidth-0.8pt\relax]{05-use-cases/uc02/uc02-generating-start.png}}}\\[2pt]
+    {\small (a) Bắt đầu lập lịch (Vòng 1/4)}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.31\linewidth}
+    \centering
+    {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=\dimexpr\linewidth-0.8pt\relax]{05-use-cases/uc02/uc02-generating-progress.png}}}\\[2pt]
+    {\small (b) Tiến trình 5 bước đang chạy}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.31\linewidth}
+    \centering
+    {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=\dimexpr\linewidth-0.8pt\relax]{05-use-cases/uc02/uc02-result-day1.png}}}\\[2pt]
+    {\small (c) Kết quả lịch trình Ngày 1}
+  \end{minipage}
+  \caption{Giao diện tiến trình lập lịch và kết quả lịch trình nhiều ngày của UC-02 tại Đà Lạt}
+  \label{fig:uc02-ui-plan}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{minipage}[t]{0.31\linewidth}
+    \centering
+    {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=\dimexpr\linewidth-0.8pt\relax]{05-use-cases/uc02/uc02-edit-slot.png}}}\\[2pt]
+    {\small (a) Chỉnh sửa điểm dừng thủ công}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.31\linewidth}
+    \centering
+    {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=\dimexpr\linewidth-0.8pt\relax]{05-use-cases/uc02/uc02-replan-options.png}}}\\[2pt]
+    {\small (b) Tùy chọn tối ưu lại lịch trình}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.31\linewidth}
+    \centering
+    {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=\dimexpr\linewidth-0.8pt\relax]{05-use-cases/uc02/uc02-result-optimized.png}}}\\[2pt]
+    {\small (c) Lịch trình sau khi tối ưu lại}
+  \end{minipage}
+  \caption{Giao diện chỉnh sửa điểm dừng, tùy chọn lập lại có phạm vi và kết quả sau tối ưu}
+  \label{fig:uc02-ui-edit}
+\end{figure}
+% TODO: bổ sung ảnh chụp tab bản đồ tuyến đi (TripMapScreen) nếu người dùng cung cấp thêm ảnh.
 
 \subsection{Trace minh họa}
 Để minh họa khả năng quan sát toàn bộ vòng lặp lập kế hoạch và sửa lỗi mà không làm lộ dữ liệu cá nhân hay tọa độ chính xác, Bảng~\ref{tab:uc02-trace} trích dẫn chuỗi 6 sự kiện từ tệp trace mẫu đã che dữ liệu \texttt{docs/traces/UC-02-itinerary.jsonl} (\texttt{run\_id = run\_01JCF8B100DA1A700000000001}, điểm đến \texttt{da-lat}, nhịp độ \texttt{relaxed}). Kịch bản cho thấy dự báo mưa lớn buổi chiều ($12{,}5$ mm trong khung \texttt{14:00--17:00}) khiến validator phát hiện vi phạm \texttt{heavy\_rain\_outdoor} ở vòng 1; sau đó planner thay thế \texttt{day1-slot3} bằng điểm trong nhà \texttt{da-lat:poi:003} ở vòng 2 và vượt qua validator với 0 vi phạm (\texttt{state\_version = 3}). Ngoài bản tóm tắt này, kho mã nguồn còn lưu các trace thực thi đầy đủ cho cả hai điểm đến tại \texttt{docs/traces/PS3.1.6-UC02-repair-da-lat.jsonl} và \texttt{docs/traces/PS3.1.6-UC02-repair-nha-trang.jsonl}.

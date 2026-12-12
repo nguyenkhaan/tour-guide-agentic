@@ -104,29 +104,79 @@ Các đặc điểm chính của mô hình triển khai bao gồm:
 \end{itemize}
 
 \section{Kết quả giao diện}
-Giao diện ứng dụng di động được thiết kế xuyên suốt theo hành trình thực tế của du khách từ trước chuyến đi đến trong chuyến đi, đảm bảo hiển thị đầy đủ tiến trình tác tử, nhãn minh bạch cho dữ liệu chưa xác minh và các điểm xác nhận của người dùng cho cả 6 use case nộp cùng chức năng đặt chỗ giả lập.
+Giao diện ứng dụng di động được thiết kế xuyên suốt theo hành trình thực tế của du khách từ trước chuyến đi đến trong chuyến đi, đảm bảo hiển thị đầy đủ tiến trình tác tử, nhãn minh bạch cho dữ liệu chưa xác minh và các điểm xác nhận của người dùng cho các use case đã nộp cùng chức năng đặt chỗ giả lập.
 
-Các nhóm màn hình chính cần minh họa cho toàn bộ hành trình gồm:
+Các nhóm màn hình chính đã chạy thử trên môi trường thực tế gồm:
 \begin{enumerate}
-  \item \textbf{Xác thực và khám phá điểm đến:} Màn hình đăng nhập/đăng ký, màn hình chính (\texttt{HomeScreen}) chọn điểm đến Đà Lạt hoặc Nha Trang từ \texttt{DestinationRegistry} và tab \texttt{Cẩm nang}.
-  \item \textbf{Thu thập nhu cầu và hồ sơ chuyến đi (UC-01):} Giao diện tạo chuyến đi (\texttt{CreateTripScreen} / \texttt{TripBasicScreen} / \texttt{TripPreferencesScreen}), hộp thoại hỏi làm rõ thông tin thiếu/mâu thuẫn và màn hình tổng hợp hồ sơ \texttt{TripProfileSummaryScreen}.
-  \item \textbf{Lập lịch trình, bản đồ và rà soát đa tác tử (UC-02 \& UC-06):} Màn hình tiến trình 5 bước (\texttt{PlanGeneratingScreen}), màn hình lịch trình nhiều ngày kèm bản đồ OpenStreetMap/Leaflet (\texttt{ItineraryResultScreen}), bảng tổng hợp nhận xét từ 3 tác tử rà soát (\texttt{ReviewSummary}) và màn hình chỉnh sửa/lập lại lịch (\texttt{ItineraryEditScreen}).
-  \item \textbf{Thuyết minh song ngữ có trích dẫn (UC-03):} Giao diện Trợ lý hỏi đáp kiến thức điểm tham quan Việt--Anh hiển thị trích dẫn nguồn, trạng thái từ chối khi thiếu bằng chứng và tùy chọn đọc thuyết minh.
-  \item \textbf{Ứng phó sự cố và đặt chỗ giả lập (UC-04 \& Booking):} Màn hình báo sự cố, chọn phương án thay thế có khả năng khôi phục sau ngắt phiên, cùng màn hình xác nhận đặt chỗ giả lập hiển thị giá, chính sách hủy và ngân sách còn lại trước khi phê duyệt.
-  \item \textbf{Quản lý bộ nhớ và quyền riêng tư (UC-07):} Màn hình xem, sửa, xóa từng mục sở thích đã lưu, bật/tắt đồng thuận dữ liệu nhạy cảm và kiểm soát quyền truy cập vị trí.
+  \item \textbf{Chọn điểm đến và thu thập hồ sơ chuyến đi (UC-01):} Người dùng chọn điểm đến được hỗ trợ (Đà Lạt hoặc Nha Trang từ \texttt{DestinationRegistry}), nhập thời gian, số thành viên (kèm tuổi trẻ em) và rà soát toàn bộ hồ sơ \texttt{TripProfile} trước khi tạo lịch trình (Hình~\ref{fig:demo-ui-uc01}).
+  \item \textbf{Lập lịch trình, chỉnh sửa và tối ưu lại (UC-02):} Màn hình tiến trình 5 bước (\texttt{PlanGeneratingScreen}), kết quả lịch trình nhiều ngày gắn nhãn minh bạch dữ liệu chưa xác minh (\texttt{ItineraryResultScreen}) và giao diện chỉnh sửa/tối ưu lại (\texttt{ItineraryEditScreen}) đã được minh họa chi tiết ở Mục~\ref{sec:uc02} (Hình~\ref{fig:uc02-ui-plan} và Hình~\ref{fig:uc02-ui-edit}).
+  \item \textbf{Thuyết minh song ngữ (UC-03), báo sự cố (UC-04) và bộ nhớ sở thích (UC-07):} Hình~\ref{fig:demo-ui-companion} minh họa màn hình thuyết minh điểm tham quan có trích dẫn nguồn \texttt{[1]--[4]} kèm thanh phát âm thanh (UC-03), màn hình báo sự cố chọn ngày và hoạt động bị ảnh hưởng (UC-04), cùng danh sách sở thích đã ghi nhớ phân loại rõ mục nhạy cảm và ngày hết hạn (UC-07).
+  \item \textbf{Quyền riêng tư và đặt chỗ giả lập có cổng phê duyệt:} Hình~\ref{fig:demo-ui-privacy-booking} minh họa màn hình kiểm soát quyền vị trí/thời hạn lưu giữ dữ liệu (90 ngày thường, 30 ngày nhạy cảm) và quy trình đặt chỗ giả lập gồm hộp thoại xác nhận giá dùng một lần và trạng thái đã xác nhận cập nhật ngân sách còn lại.
 \end{enumerate}
 
-% TODO: chèn bộ ảnh chụp màn hình giao diện ứng dụng thực tế vào report/figures/08-deployment-demo/ sau khi người dùng cung cấp ảnh.
-% \begin{figure}[htbp]
-%   \centering
-%   \includegraphics[width=0.31\linewidth]{08-deployment-demo/ui-home.png}
-%   \hfill
-%   \includegraphics[width=0.31\linewidth]{08-deployment-demo/ui-itinerary.png}
-%   \hfill
-%   \includegraphics[width=0.31\linewidth]{08-deployment-demo/ui-map.png}
-%   \caption{Một số màn hình giao diện chính của ứng dụng di động TGA Lang Thang}
-%   \label{fig:demo-ui-overview}
-% \end{figure}
+\begin{figure}[htbp]
+  \centering
+  \begin{minipage}[t]{0.31\linewidth}
+    \centering
+    {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=\dimexpr\linewidth-0.8pt\relax]{08-deployment-demo/uc01-profile/choose-destination.png}}}\\[2pt]
+    {\small (a) Chọn điểm đến hỗ trợ}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.31\linewidth}
+    \centering
+    {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=\dimexpr\linewidth-0.8pt\relax]{08-deployment-demo/uc01-profile/trip-setup-step1.jpg}}}\\[2pt]
+    {\small (b) Thiết lập thời gian \& nhóm}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.31\linewidth}
+    \centering
+    {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=\dimexpr\linewidth-0.8pt\relax]{08-deployment-demo/uc01-profile/trip-profile-summary.jpg}}}\\[2pt]
+    {\small (c) Tổng quan hồ sơ chuyến đi}
+  \end{minipage}
+  \caption{Giao diện chọn điểm đến và hoàn thiện hồ sơ chuyến đi (UC-01)}
+  \label{fig:demo-ui-uc01}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{minipage}[t]{0.31\linewidth}
+    \centering
+    {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=\dimexpr\linewidth-0.8pt\relax]{08-deployment-demo/uc03-narration/narration-da-lat.png}}}\\[2pt]
+    {\small (a) Thuyết minh có trích dẫn (UC-03)}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.31\linewidth}
+    \centering
+    {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=\dimexpr\linewidth-0.8pt\relax]{08-deployment-demo/uc04-incident/report-incident.jpg}}}\\[2pt]
+    {\small (b) Báo sự cố trong chuyến đi (UC-04)}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.31\linewidth}
+    \centering
+    {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=\dimexpr\linewidth-0.8pt\relax]{08-deployment-demo/uc07-memory-privacy/saved-memories.png}}}\\[2pt]
+    {\small (c) Sở thích đã ghi nhớ (UC-07)}
+  \end{minipage}
+  \caption{Giao diện thuyết minh song ngữ, báo sự cố và quản lý bộ nhớ sở thích}
+  \label{fig:demo-ui-companion}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{minipage}[t]{0.31\linewidth}
+    \centering
+    {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=\dimexpr\linewidth-0.8pt\relax]{08-deployment-demo/uc07-memory-privacy/privacy-settings.png}}}\\[2pt]
+    {\small (a) Cài đặt quyền riêng tư (UC-07)}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.31\linewidth}
+    \centering
+    {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=\dimexpr\linewidth-0.8pt\relax]{08-deployment-demo/booking/booking-approval-modal.png}}}\\[2pt]
+    {\small (b) Phê duyệt đặt chỗ dùng một lần}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.31\linewidth}
+    \centering
+    {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=\dimexpr\linewidth-0.8pt\relax]{08-deployment-demo/booking/booking-confirmed.png}}}\\[2pt]
+    {\small (c) Xác nhận và cập nhật ngân sách}
+  \end{minipage}
+  \caption{Giao diện quyền riêng tư và quy trình đặt chỗ giả lập qua cổng phê duyệt}
+  \label{fig:demo-ui-privacy-booking}
+\end{figure}
+% TODO: bổ sung ảnh chụp màn hình bản đồ tuyến đi (TripMapScreen) và màn hình tổng hợp rà soát 3 tác tử (UC-06 ReviewSummary) sau khi người dùng cung cấp thêm ảnh.
 
 \section{Video demo và trace mẫu}
 % Nguồn: docs/traces/
