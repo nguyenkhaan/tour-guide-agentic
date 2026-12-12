@@ -1,0 +1,28 @@
+% Sơ đồ TikZ theo định dạng đen trắng của báo cáo.
+\begin{tikzpicture}[
+ box/.style={draw,rounded corners=2pt,align=center,font=\small,text width=2.7cm,minimum height=1.5cm,inner sep=3pt},
+ data/.style={box,rounded corners=0pt,fill=gray!10},
+ arr/.style={->,>=stealth,thick},
+ lbl/.style={font=\footnotesize,align=center,fill=white,inner sep=1pt}
+]
+
+\node[anchor=west,font=\small\bfseries] at (-1.4,1.25) {Chuẩn bị kho tri thức};
+\node[data] (c) at (0,0) {Corpus đã duyệt\\văn bản và metadata};
+\node[box] (s) at (4,0) {Chia theo đề mục\\tối đa 1.200 ký tự};
+\node[box] (e) at (8,0) {Gemini Embedding 2\\vector 768 chiều};
+\node[data] (db) at (12,0) {Qdrant Cloud\\vector và payload};
+\draw[arr] (c)--(s);\draw[arr] (s)--(e);\draw[arr] (e)--(db);
+\node[anchor=west,font=\small\bfseries] at (-1.4,-1.85) {Xử lý câu hỏi};
+\node[data] (q) at (0,-3.2) {Câu hỏi\\POI, ngôn ngữ};
+\node[box] (qe) at (4,-3.2) {Xử lý câu hỏi\\tạo embedding};
+\node[box] (r) at (8,-3.2) {Dense / hybrid\\lọc điểm đến, POI};
+\node[data] (top) at (12,-3.2) {Top 5 mỗi POI\\văn bản và mã chunk};
+\draw[arr] (q)--(qe);\draw[arr] (qe)--(r);\draw[arr] (r)--(top);
+\draw[arr] (db.south)--(12,-1.4)--(8,-1.4)--(r.north);
+\node[box] (gen) at (12,-5.9) {Sinh bản nháp\\claim và mã chunk};
+\node[box] (check) at (8,-5.9) {Kiểm tra hai lớp\\ID và nội dung};
+\node[box] (cite) at (4,-5.9) {Backend dựng\\citation và URL};
+\node[box] (app) at (0,-5.9) {Ứng dụng hiển thị\\câu trả lời và nguồn};
+\draw[arr] (top)--(gen);\draw[arr] (gen)--(check);\draw[arr] (check)--(cite);\draw[arr] (cite)--(app);
+
+\end{tikzpicture}

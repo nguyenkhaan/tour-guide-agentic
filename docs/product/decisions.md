@@ -24,6 +24,8 @@
 | D-18 | Supabase chỉ được dùng như PostgreSQL managed; không dùng Supabase Auth. FastAPI sở hữu đăng ký, đăng nhập, phát và xác thực JWT: access token ký bằng `ACCESS_SECRET`, refresh token ký bằng `REFRESH_SECRET`, cả hai có `jti`; không lưu session phía server. Refresh token còn được kiểm tra theo trạng thái mật khẩu (D-28). | Đã chốt (2026-11-12: chuyển sang JWT stateless) | Password chỉ lưu dạng hash; JWT `sub` là `user_id`, claim `role` dùng cho phân quyền; mobile chỉ gọi FastAPI |
 | D-19 | Sáu UC là lát cắt agentic để chấm/eval, không phải toàn bộ phạm vi ứng dụng. Mọi năng lực ứng dụng đã duyệt vẫn cần API FastAPI đầy đủ; luồng agentic được điều phối bằng LangGraph bên trong backend. | Đã chốt | Không bỏ qua auth, session, persistence, API/UI/error/permission chỉ vì không thuộc sáu UC; không tách top-level `ai/` service |
 
+D-12 — Khởi động mobile: `bun run start` dùng Bun chạy Expo CLI với `--go --offline`; Expo vẫn phục vụ LAN cho điện thoại cùng Wi-Fi. Chế độ này tránh lời nhắc đăng nhập/ký manifest trực tuyến làm CLI thoát khi mở trình duyệt thất bại trên Windows; không tắt mạng của ứng dụng hoặc backend. Không ghép `--offline` với cờ chọn host khác. Đã kiểm chứng manifest Android có yêu cầu chữ ký trả về không cần đăng nhập, bundle Android HTTP 200 và backend liveness qua LAN.
+
 Preview corpus UC-03 theo D-12 chạy từ root bằng `uv run --locked --directory apps/backend python -B -m scripts.prepare_corpus`. Xem [cách chuẩn bị và tạo embedding](../design/rag.md#chuẩn-bị-và-tạo-embedding-cho-corpus).
 
 Lệnh smoke narration UC-03 của D-12 nằm trong [thiết kế thuyết minh](../design/rag.md#câu-trả-lời).
