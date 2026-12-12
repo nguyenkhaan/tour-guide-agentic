@@ -220,20 +220,22 @@ export function TripProfileSummaryScreen({ navigation }: Props) {
             />
           )}
           <View pointerEvents="none" style={styles.heroScrim} />
-          <Text style={styles.heroHeadline}>
-            {(() => {
-              const dc = computeDayCountIso(profile?.start_date, profile?.end_date);
-              return dc ? `${destName} · ${dc} ngày` : destName;
-            })()}
-          </Text>
-          <Text style={styles.heroDates}>
-            {(() => {
-              const s = formatHeroDateVi(profile?.start_date);
-              const e = formatHeroDateVi(profile?.end_date);
-              if (s && e) return s === e ? s : `${s} – ${e}`;
-              return `${formatDate(profile?.start_date)} – ${formatDate(profile?.end_date)}`;
-            })()}
-          </Text>
+          <View style={styles.heroOverlay}>
+            <Text style={styles.heroHeadline}>
+              {(() => {
+                const dc = computeDayCountIso(profile?.start_date, profile?.end_date);
+                return dc ? `${destName} · ${dc} ngày` : destName;
+              })()}
+            </Text>
+            <Text style={styles.heroDates}>
+              {(() => {
+                const s = formatHeroDateVi(profile?.start_date);
+                const e = formatHeroDateVi(profile?.end_date);
+                if (s && e) return s === e ? s : `${s} – ${e}`;
+                return `${formatDate(profile?.start_date)} – ${formatDate(profile?.end_date)}`;
+              })()}
+            </Text>
+          </View>
         </View>
 
         <View style={ready ? styles.readyNotice : styles.pendingNotice}>

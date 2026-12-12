@@ -25,16 +25,34 @@ export const styles = StyleSheet.create({
     backgroundColor: tokens.color.roamBlue,
     borderRadius: tokens.radius.sheet,
     height: 150,
-    justifyContent: "flex-end",
     overflow: "hidden",
-    padding: 18,
     position: "relative",
+    width: "100%",
     ...tokens.shadow.hero,
     ...heroGradient
   },
   heroScrim: {
-    ...StyleSheet.absoluteFill,
+    bottom: 0,
+    left: 0,
+    position: "absolute",
+    right: 0,
+    top: 0,
     backgroundColor: "rgba(15, 23, 42, 0.36)"
+  },
+  heroOverlay: {
+    bottom: 16,
+    left: 18,
+    position: "absolute",
+    right: 18
+  },
+  heroImageFallback: {
+    bottom: 0,
+    height: 150,
+    left: 0,
+    position: "absolute",
+    right: 0,
+    top: 0,
+    width: "100%"
   },
   heroHeadline: {
     color: tokens.color.white,
@@ -65,11 +83,6 @@ export const styles = StyleSheet.create({
     justifyContent: "center",
     width: 44,
     ...tokens.shadow.card
-  },
-  heroImageFallback: {
-    ...StyleSheet.absoluteFill,
-    height: "100%",
-    width: "100%"
   },
   editTextBtn: {
     alignItems: "center",
