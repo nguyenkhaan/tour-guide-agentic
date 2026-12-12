@@ -207,7 +207,7 @@ describe("AgentSessionsScreen", () => {
       now.mockReturnValue(1_010_000);
       listAgentSessions.mockRejectedValueOnce(new ApiClientError("unavailable", "offline", 503));
       act(() => listeners.forEach((listener) => listener()));
-      expect(screen.queryByText("Đang tải hội thoại…")).toBeNull();
+      expect(screen.queryByLabelText("Đang tải hội thoại…")).toBeNull();
       await waitFor(() => expect(listAgentSessions).toHaveBeenCalledTimes(2));
       expect(screen.getByText(session.title)).toBeTruthy();
       expect(screen.queryByText("Chưa tải được hội thoại")).toBeNull();

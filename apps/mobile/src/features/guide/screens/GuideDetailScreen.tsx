@@ -9,7 +9,8 @@ import { asApiClientError } from "../../../api/client/errors";
 import type { DestinationPoiSummary, GuideEntryDetail, GuideLanguage } from "../../../api/client/tourGuideApi";
 import { AppScreen } from "../../../components/AppScreen";
 import { BottomNavigator, type FooterTab } from "../../../components/BottomNavigator";
-import { RetryState, ScreenLoader } from "../../../components/AsyncState";
+import { RetryState } from "../../../components/AsyncState";
+import { SkeletonBlock, SkeletonGroup } from "../../../components/Skeleton";
 import { DemoBanner } from "../../../components/DemoBanner";
 import { ScreenHeader } from "../../../components/ScreenHeader";
 import { StatusRow } from "../../../components/StatusRow";
@@ -82,7 +83,18 @@ export function GuideDetailScreen({ navigation, route }: Props) {
       <AppScreen footer={<BottomNavigator activeTab="guide" onSelect={selectTab} />}>
         <ScreenHeader backLabel="Quay lại cẩm nang" onBack={() => navigation.goBack()} right={languageSwitch} title="Chi tiết địa điểm" variant="centered" />
         <View style={styles.container} testID="guide-detail-screen">
-          {state === "loading" ? <ScreenLoader label="Đang mở nội dung địa điểm…" /> : null}
+          {state === "loading" ? <SkeletonGroup label="Đang mở nội dung địa điểm…">
+            <SkeletonBlock height={240} radius={24} />
+            <SkeletonBlock height={10} width={110} />
+            <SkeletonBlock height={28} width="70%" />
+            <SkeletonBlock height={14} width="90%" />
+            <View style={styles.skeletonBadges}>
+              <SkeletonBlock height={22} radius={999} width={80} />
+              <SkeletonBlock height={22} radius={999} width={110} />
+            </View>
+            <SkeletonBlock height={76} radius={24} />
+            <SkeletonBlock height={72} radius={24} />
+          </SkeletonGroup> : null}
           {errorState ? <RetryState actionLabel="Tải lại" message={errorState === "unauthorized" ? "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại." : "Không thể tải nội dung địa điểm lúc này."} onRetry={() => setAttempt((value) => value + 1)} title={errorState === "unauthorized" ? "Cần đăng nhập" : "Chi tiết chưa khả dụng"} /> : null}
         </View>
       </AppScreen>

@@ -906,7 +906,7 @@ describe("Fix Round 3: EmptyState, getTrip hydration, unverified prices, no fake
       customApi
     );
 
-    expect(screen.getByText("Đang tải và tối ưu lịch trình AI...")).toBeTruthy();
+    expect(screen.getByLabelText("Đang tải và tối ưu lịch trình AI...")).toBeTruthy();
 
     await waitFor(() => expect(screen.getByText("Thác Datanla")).toBeTruthy());
     expect(getTrip).toHaveBeenCalledWith("trip-hydrate-1");

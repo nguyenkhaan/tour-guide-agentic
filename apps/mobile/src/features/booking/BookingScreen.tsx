@@ -10,7 +10,7 @@ import { ActionDock } from "../../components/ActionDock";
 import { AppButton } from "../../components/AppButton";
 import { AppScreen } from "../../components/AppScreen";
 import { Badge } from "../../components/Badge";
-import { RetryState, ScreenLoader } from "../../components/AsyncState";
+import { RetryState } from "../../components/AsyncState";
 import { ScreenHeader } from "../../components/ScreenHeader";
 import { StatusRow } from "../../components/StatusRow";
 import type { RootStackParamList } from "../../navigation/types";
@@ -19,6 +19,7 @@ import { tokens } from "../../theme/tokens";
 import { useUiLanguage, type UiLanguage } from "../../config/uiLanguage";
 import { useAuth } from "../auth/AuthContext";
 import { ConfirmDialog } from "../profile/components/ConfirmDialog";
+import { SkeletonBlock, SkeletonGroup, SkeletonRowCard } from "../../components/Skeleton";
 
 type Props = NativeStackScreenProps<RootStackParamList, "Booking">;
 type Action = { action: "confirm"; quote: BookingHold } | { action: "cancel"; quote: BookingRecord };
@@ -262,7 +263,12 @@ function BookingFlow({ api, tripId, onBack, header }: { api: BookingApi; tripId:
           </View>
         ) : null}
 
-        {loading ? <ScreenLoader /> : null}
+        {loading ? <SkeletonGroup label={en ? "Loading mock booking options…" : "Đang tải lựa chọn đặt chỗ…"}>
+        <SkeletonBlock height={64} radius={24} />
+        <SkeletonBlock height={20} width="40%" />
+        <SkeletonRowCard tile={84} />
+        <SkeletonRowCard tile={84} />
+      </SkeletonGroup> : null}
         {error ? (
           <View accessibilityRole="alert" style={[styles.banner, styles.bannerAlert]}>
             <MaterialIcons color={tokens.color.alertRed} name="error" size={20} />

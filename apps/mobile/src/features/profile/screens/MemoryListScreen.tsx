@@ -9,7 +9,7 @@ import type { CreateMemory, createMemoryApi, MemoryItem, UpdateMemory } from "..
 import type { TourGuideApi } from "../../../api/client/tourGuideApi";
 import { AppButton } from "../../../components/AppButton";
 import { AppScreen } from "../../../components/AppScreen";
-import { EmptyState, RetryState, ScreenLoader } from "../../../components/AsyncState";
+import { EmptyState, RetryState } from "../../../components/AsyncState";
 import { BottomNavigator } from "../../../components/BottomNavigator";
 import { ChoiceChip } from "../../../components/FormControls";
 import { ScreenHeader } from "../../../components/ScreenHeader";
@@ -24,6 +24,7 @@ import { useMemorySuggestion } from "../components/MemorySuggestionDialog";
 import { CreateMemoryForm } from "../components/CreateMemoryForm";
 import { formatMemoryDate, memoryTitle, MemoryValueEditor, normalizeMemoryValue } from "../components/MemoryValueEditor";
 import { styles } from "./MemoryListScreen.styles";
+import { SkeletonList } from "../../../components/Skeleton";
 
 type Props = NativeStackScreenProps<RootStackParamList, "MemoryList">;
 const EditIcon = materialIcon("edit");
@@ -300,7 +301,7 @@ function MemoryList({ api, catalogApi, proposalIds, onBack }: { api: MemoryApi; 
     <View style={styles.container}>
     {notice && !creating ? <Text accessibilityRole={notice.error ? "alert" : undefined}
       style={notice.error ? styles.errorText : styles.meta}>{notice.message}</Text> : null}
-    {!loaded && busy ? <ScreenLoader label="Đang tải sở thích…" /> : null}
+    {!loaded && busy ? <SkeletonList count={3} label="Đang tải sở thích…" variant="text" /> : null}
     {listError ? <RetryState title="Không tải được sở thích" message={listError}
       onRetry={busy ? undefined : () => void run((signal) => readPage(loaded ? nextCursor : null, signal))} /> : null}
     {creating ? <CreateMemoryForm catalogApi={catalogApi} busy={busy} onSave={addItem} onSuggest={suggest} error={notice?.message}

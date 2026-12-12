@@ -19,7 +19,6 @@ import { ChoiceChip, TextField } from "../../../components/FormControls";
 import { MonoLabel } from "../../../components/MonoLabel";
 import { SegmentedControl } from "../../../components/SegmentedControl";
 import { ScreenHeader } from "../../../components/ScreenHeader";
-import { ScreenLoader } from "../../../components/AsyncState";
 import type { RootStackParamList } from "../../../navigation/types";
 import { tokens } from "../../../theme/tokens";
 import { materialIcon } from "../../../theme/icons";
@@ -36,6 +35,7 @@ import {
 } from "../models/itineraryContracts";
 import { styles } from "./ItineraryEditScreen.styles";
 import { remoteImageSource } from "../../../components/remoteImageSource";
+import { SkeletonBlock, SkeletonGroup, SkeletonRowCard } from "../../../components/Skeleton";
 
 type Props = NativeStackScreenProps<RootStackParamList, "ItineraryEdit">;
 type TopMode = "slot" | "add_slot" | "replan";
@@ -523,7 +523,14 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
   if (status === "loading" || (!itinerary && !message)) {
     return (
       <AppScreen scroll={false}>
-        <ScreenLoader label="Đang tải lịch trình…" />
+        <ScreenHeader onBack={() => navigation.goBack()} title={mode === "replan" ? "Tối ưu lịch trình" : mode === "add_slot" ? "Thêm điểm dừng" : "Chỉnh sửa điểm dừng"} variant="centered" />
+        <SkeletonGroup label="Đang tải lịch trình…">
+          <SkeletonBlock height={52} radius={16} />
+          <SkeletonBlock height={18} width="45%" />
+          <SkeletonRowCard pill={false} tile={44} />
+          <SkeletonRowCard pill={false} tile={44} />
+          <SkeletonBlock height={120} radius={24} />
+        </SkeletonGroup>
       </AppScreen>
     );
   }

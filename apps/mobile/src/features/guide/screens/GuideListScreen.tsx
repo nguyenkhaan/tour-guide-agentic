@@ -8,7 +8,7 @@ import type { ApiErrorKind } from "../../../api/client/errors";
 import { AppScreen } from "../../../components/AppScreen";
 import { AppButton } from "../../../components/AppButton";
 import { BottomNavigator, type FooterTab } from "../../../components/BottomNavigator";
-import { EmptyState, RetryState, ScreenLoader } from "../../../components/AsyncState";
+import { EmptyState, RetryState } from "../../../components/AsyncState";
 import { ChoiceChip } from "../../../components/FormControls";
 import { DemoBanner } from "../../../components/DemoBanner";
 import { ScreenHeader } from "../../../components/ScreenHeader";
@@ -36,6 +36,7 @@ import {
   type GuideCardItem
 } from "../guideCatalog";
 import { styles } from "./GuideListScreen.styles";
+import { SkeletonGrid } from "../../../components/Skeleton";
 
 type Props = NativeStackScreenProps<RootStackParamList, "GuideList">;
 const SearchIcon = materialIcon("search");
@@ -158,7 +159,7 @@ export function GuideListScreen({ navigation }: Props) {
         {state === "demo" ? <DemoBanner actionLabel="Thử kết nối lại" onAction={retry} /> : null}
         {state === "basic" ? <StatusRow consequence="Đang hiển thị thông tin cơ bản" label="Nội dung chi tiết chưa tải được" variant="info" /> : null}
         {partial ? <><StatusRow consequence="Phần còn lại vẫn hiển thị" label="Một phần nội dung chưa tải được" /><AppButton label="Tải lại nội dung" onPress={retry} variant="outline" /></> : null}
-        {state === "loading" ? <ScreenLoader label={en ? "Loading guide…" : "Đang tải cẩm nang…"} /> : null}
+        {state === "loading" ? <View style={styles.skeleton}><SkeletonGrid count={4} label={en ? "Loading guide…" : "Đang tải cẩm nang…"} /></View> : null}
         {errorState ? <RetryState actionLabel="Tải lại" message={errorState === "unauthorized" ? "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại." : "Không thể tải cẩm nang lúc này."} onRetry={retry} title={errorState === "unauthorized" ? "Cần đăng nhập" : "Cẩm nang chưa khả dụng"} /> : null}
 
         {showList ? <>

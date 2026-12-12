@@ -5,6 +5,8 @@ import { tokens } from "../../../theme/tokens";
 // Mirrors docs/html/12-ket-qua-lich-trinh.html and 13-luu-lich-trinh-3-nguoi-kiem-tra.html.
 export const styles = StyleSheet.create({
   root: { backgroundColor: tokens.color.bg, flex: 1 },
+  skeletonWrap: { flex: 1, paddingHorizontal: tokens.spacing.lg, paddingTop: tokens.spacing.sm },
+  skeletonChips: { flexDirection: "row", gap: 8 },
   body: { flex: 1 },
   scrollBody: { flex: 1 },
   scrollContent: { paddingBottom: 28, paddingHorizontal: 20, paddingTop: 10 },

@@ -138,7 +138,7 @@ it("refreshes quietly on return without a loader, a duplicate mount fetch or los
     act(() => jest.advanceTimersByTime(5_000));
     mockApi.listTrips.mockRejectedValueOnce(new Error("offline"));
     act(() => listeners.forEach((listener) => listener()));
-    expect(screen.queryByText("Đang chuẩn bị trang chủ…")).toBeNull();
+    expect(screen.queryByLabelText("Đang chuẩn bị trang chủ…")).toBeNull();
     await act(async () => { await Promise.resolve(); });
     expect(mockApi.listTrips).toHaveBeenCalledTimes(2);
     expect(screen.getByTestId("home-open-trip")).toBeTruthy();

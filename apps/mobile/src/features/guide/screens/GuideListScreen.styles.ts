@@ -52,6 +52,7 @@ export const styles = StyleSheet.create({
   sec: { alignItems: "center", flexDirection: "row", justifyContent: "space-between", marginTop: 24 },
   secTitle: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: tokens.type.title, lineHeight: 28 },
   secMeta: { color: tokens.color.slateMuted, fontFamily: tokens.font.medium, fontSize: 12 },
+  skeleton: { marginTop: 24 },
   gridRow: { gap: 12, marginBottom: 12 },
   // `.feat`: 210px photo card, radius 24, white caption box docked at the bottom
   card: { backgroundColor: tokens.color.mist, borderRadius: tokens.radius.xl, flex: 1, height: 210, maxWidth: "50%", overflow: "hidden", ...tokens.shadow.card },

@@ -8,6 +8,7 @@ const idCardGradient = {
 } as unknown as ViewStyle;
 
 export const styles = StyleSheet.create({
+  dimmed: { opacity: 0.5 },
   headerHit: { alignItems: "center", height: tokens.size.touchTarget, justifyContent: "center", width: tokens.size.touchTarget },
   // `.icon-btn`
   iconButton: { alignItems: "center", backgroundColor: tokens.color.card, borderColor: tokens.color.mist, borderRadius: 20, borderWidth: 1, height: 40, justifyContent: "center", width: 40, ...tokens.shadow.hairline },
@@ -25,6 +26,7 @@ export const styles = StyleSheet.create({
   stats: { flexDirection: "row", gap: 8, marginTop: 18 },
   stat: { backgroundColor: "rgba(15,23,42,0.18)", borderRadius: tokens.radius.lg, flex: 1, paddingHorizontal: 12, paddingVertical: 10 },
   statValue: { color: tokens.color.white, fontFamily: tokens.font.extrabold, fontSize: 22, lineHeight: 28 },
+  statSkeleton: { backgroundColor: "rgba(255,255,255,0.35)", borderRadius: 6, height: 22, marginVertical: 3, width: 28 },
   statLabel: { color: tokens.color.white, fontFamily: tokens.font.regular, fontSize: 12 },
   // `.t-over.grp-title`
   groupTitle: { color: tokens.color.slateMuted, fontFamily: tokens.font.bold, fontSize: 11, letterSpacing: 0.8, lineHeight: 16, marginBottom: 10, marginTop: 24 },

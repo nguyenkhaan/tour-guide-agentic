@@ -12,6 +12,8 @@ const promoGradient = {
 } as unknown as ViewStyle;
 
 export const styles = StyleSheet.create({
+  homeSkeleton: { marginTop: 24, paddingHorizontal: tokens.spacing.lg },
+  homeSkeletonGap: { marginTop: 12 },
   pressed: { opacity: 0.9 },
   homeHead: {
     alignItems: "flex-start",

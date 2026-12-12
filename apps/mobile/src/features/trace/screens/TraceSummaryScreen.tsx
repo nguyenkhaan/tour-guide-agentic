@@ -21,6 +21,7 @@ import { useUiLanguage, type UiLanguage } from "../../../config/uiLanguage";
 import { useAuth } from "../../auth/AuthContext";
 import { errorMessages, TraceEvent, TraceRunSummary, unknown } from "./TraceRunSummary";
 import { styles } from "./TraceSummaryScreen.styles";
+import { SkeletonList } from "../../../components/Skeleton";
 
 type Props = NativeStackScreenProps<RootStackParamList, "TraceSummary">;
 
@@ -187,7 +188,7 @@ function TraceTimeline({ api, tripId, onChangeTrip }: { api: TripApi; tripId: st
     </ScrollView> : null}
     {summary ? <Text style={styles.cost}>{en ? "Total cost (USD): " : "Tổng chi phí (USD): "}{summary.total_api_cost_usd ?? (en ? "Unverified" : unknown)} · {summary.cost_status === "complete" ? (en ? "Complete" : "Đầy đủ") : summary.cost_status === "incomplete" ? (en ? "Incomplete" : "Chưa đầy đủ") : (en ? "Unavailable" : "Chưa khả dụng")}</Text> : null}
     {summary?.truncated ? <StatusRow label={en ? "Summary is truncated; not all steps are shown." : "Bản tóm tắt đã rút gọn; chưa hiển thị đầy đủ các bước."} variant="muted" /> : null}
-    {status === "loading" ? <StatusRow label={en ? "Loading activity trace" : "Đang tải tiến trình"} variant="info" /> : null}
+    {status === "loading" ? <SkeletonList count={2} label={en ? "Loading activity trace" : "Đang tải tiến trình"} variant="text" /> : null}
     {status === "error" ? <><Text style={styles.stepTitle}>{en ? "Could not load trace" : "Chưa tải được tiến trình"}</Text>{error && errorMessages[error] ? <Text style={styles.stepDetail}>{errorMessages[error]}</Text> : null}<StatusRow label={en ? "Unable to load activity trace" : "Không thể tải tiến trình"} variant="danger" /><AppButton label={en ? "Retry" : "Thử lại"} variant="outline" onPress={() => setRequest({ ...request })} /></> : null}
     {status === "ready" && visible.length === 0 ? <EmptyState title={en ? "No activity yet" : "Chưa có tiến trình"} message={en ? "No trace events have been recorded yet" : "Chưa có tiến trình được ghi nhận"} actionLabel={en ? "Retry" : "Thử lại"} onRetry={() => setRequest({ ...request })} /> : null}
     {groups.map((group) => {
@@ -285,7 +286,7 @@ function TripTracePicker({ api, initialTripId }: { api: TripApi; initialTripId?:
     {!initialTripId && picking ? <View style={styles.picker}>
       <MonoLabel>{en ? "Select a trip" : "Chọn chuyến đi"}</MonoLabel>
       {trips.map((trip) => <TripRow key={trip.trip_id} language={language} onPress={() => { setSelected(trip.trip_id); setPicking(false); }} trip={trip} />)}
-      {status === "loading" ? <StatusRow label={en ? "Loading trips" : "Đang tải chuyến đi"} variant="info" /> : null}
+      {status === "loading" ? <SkeletonList count={3} label={en ? "Loading trips" : "Đang tải chuyến đi"} /> : null}
       {status === "error" ? <><StatusRow label={en ? "Could not load trips" : "Không thể tải chuyến đi"} variant="danger" /><AppButton label={en ? "Retry" : "Thử lại"} variant="outline" onPress={() => setRequest({ ...request })} /></> : null}
       {status === "ready" && trips.length === 0 ? <StatusRow label={en ? "No trips yet" : "Chưa có chuyến đi"} variant="muted" /> : null}
       {next && status === "ready" ? <AppButton label={en ? "Load more trips" : "Tải thêm chuyến đi"} variant="outline" onPress={() => setRequest({ cursor: next })} /> : null}

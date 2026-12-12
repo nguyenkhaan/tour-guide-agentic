@@ -5,12 +5,13 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { ApiClientError, asApiClientError, type ApiErrorKind } from "../../../api/client/errors";
 import type { TraceSummaryEvent, TraceSummaryResponse } from "../../../api/client/tourGuideApi";
 import { AppScreen } from "../../../components/AppScreen";
-import { EmptyState, RetryState, ScreenLoader } from "../../../components/AsyncState";
+import { EmptyState, RetryState } from "../../../components/AsyncState";
 import { ScreenHeader } from "../../../components/ScreenHeader";
 import { StatusRow } from "../../../components/StatusRow";
 import { useAuth } from "../../auth/AuthContext";
 import type { RootStackParamList } from "../../../navigation/types";
 import { styles } from "./TraceSummaryScreen.styles";
+import { SkeletonList } from "../../../components/Skeleton";
 
 type Props = NativeStackScreenProps<RootStackParamList, "TraceSummary">;
 type Result = { selection: string; data?: TraceSummaryResponse; error?: ApiErrorKind; missing?: boolean };
@@ -136,7 +137,7 @@ export function TraceRunSummary({ navigation, route }: Props) {
     <View style={styles.container} testID="trace-summary-screen" accessibilityLiveRegion="polite">
       {missing || current?.missing ? <EmptyState title="Chọn chuyến đi để xem tiến trình" message="Mở lịch trình của chuyến đi và chọn Tiến trình xử lý. Cần chuyến đi hoặc lần chạy cùng điểm đến đã xác định." />
         : current?.error ? <RetryState title="Chưa tải được tiến trình" message={errorMessages[current.error] ?? "Chưa kết nối được dịch vụ tiến trình. Vui lòng thử lại."} onRetry={() => setRetry((value) => value + 1)} />
-        : !data ? <ScreenLoader label="Đang tải tiến trình…" />
+        : !data ? <SkeletonList count={3} label="Đang tải tiến trình…" variant="text" />
         : <>
           <StatusRow label="Chỉ hiển thị bản tóm tắt đã che dữ liệu riêng tư" variant="muted" />
           <Text style={styles.stepDetail}>Tổng chi phí (USD): {data.total_api_cost_usd ?? unknown}</Text>

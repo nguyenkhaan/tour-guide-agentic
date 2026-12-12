@@ -8,7 +8,7 @@ import { asApiClientError, type ApiClientError, type ApiErrorKind } from "../../
 import type { AgentSession } from "../../../api/client/tourGuideApi";
 import { AppScreen } from "../../../components/AppScreen";
 import { BottomNavigator, type FooterTab } from "../../../components/BottomNavigator";
-import { EmptyState, RetryState, ScreenLoader } from "../../../components/AsyncState";
+import { EmptyState, RetryState } from "../../../components/AsyncState";
 import { DemoBanner } from "../../../components/DemoBanner";
 import { AppButton } from "../../../components/AppButton";
 import { ScreenHeader } from "../../../components/ScreenHeader";
@@ -24,6 +24,7 @@ import { useAuth } from "../../auth/AuthContext";
 import { actionErrorCopy, destinationLabel, isDemoFallbackKind, relativeDate } from "../conversationCopy";
 import { demoSessions, isDemoId } from "../conversation.demo";
 import { styles } from "./AgentSessionsScreen.styles";
+import { SkeletonList } from "../../../components/Skeleton";
 
 type Props = NativeStackScreenProps<RootStackParamList, "AgentSessions">;
 
@@ -245,7 +246,7 @@ export function AgentSessionsScreen({ navigation }: Props) {
         {state === "demo" ? <DemoBanner actionLabel={language === "en" ? "Retry connection" : "Thử kết nối lại"} onAction={() => void load()} /> : null}
         {actionError ? <StatusRow label={actionError} variant="danger" /> : null}
 
-        {state === "loading" ? <ScreenLoader label={language === "en" ? "Loading conversations…" : "Đang tải hội thoại…"} /> : null}
+        {state === "loading" ? <SkeletonList count={4} label={language === "en" ? "Loading conversations…" : "Đang tải hội thoại…"} /> : null}
         {state === "unauthorized" ? <RetryState actionLabel={language === "en" ? "Sign out" : "Đăng xuất"} message={language === "en" ? "Your session has expired." : "Phiên đăng nhập đã hết hạn."} onRetry={() => void logout()} title={language === "en" ? "Sign in required" : "Cần đăng nhập"} /> : null}
         {!showList && state !== "loading" && state !== "unauthorized" ? <RetryState message={language === "en" ? (state === "conflict" ? "The list changed. Please refresh." : "Could not load the list right now.") : (state === "conflict" ? "Danh sách đã thay đổi, hãy tải lại." : "Không thể tải danh sách lúc này.")} onRetry={() => void load()} title={language === "en" ? "Could not load conversations" : "Chưa tải được hội thoại"} /> : null}
 

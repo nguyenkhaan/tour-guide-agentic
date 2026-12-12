@@ -27,7 +27,7 @@ import type {
   TripReviews,
   TripSummary
 } from "../../../api/client/tourGuideApi";
-import { EmptyState, RetryState, ScreenLoader } from "../../../components/AsyncState";
+import { EmptyState, RetryState } from "../../../components/AsyncState";
 import { AppButton } from "../../../components/AppButton";
 import { BottomNavigator } from "../../../components/BottomNavigator";
 import { navigateFooterTab } from "../../../navigation/footerNavigation";
@@ -74,6 +74,7 @@ import { StatusRow } from "../../../components/StatusRow";
 import { ScreenHeader } from "../../../components/ScreenHeader";
 import { openGuideFromAnyTab } from "../../../navigation/tripRouting";
 import { styles } from "./ItineraryResultScreen.styles";
+import { SkeletonBlock, SkeletonGroup, SkeletonRowCard } from "../../../components/Skeleton";
 
 type Props = NativeStackScreenProps<RootStackParamList, "ItineraryResult">;
 type TripProfileResponseWithCompletion = TripProfileResponse & { completed_slot_ids?: string[] };
@@ -984,7 +985,20 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
   if (testState === "loading" || isHydrating) {
     return (
       <SafeAreaView edges={["top", "bottom"]} style={styles.root}>
-        <ScreenLoader label={en ? "Loading and optimizing AI itinerary..." : "Đang tải và tối ưu lịch trình AI..."} />
+        {/* The header and back action work immediately; only the itinerary body waits for data. */}
+        <View style={styles.skeletonWrap}>
+          <ScreenHeader backLabel={en ? "Back to plans" : "Về danh sách kế hoạch"} onBack={() => navigation.navigate("PlansList")} title={en ? "Itinerary" : "Lịch trình"} />
+          <SkeletonGroup label={en ? "Loading and optimizing AI itinerary..." : "Đang tải và tối ưu lịch trình AI..."}>
+            <SkeletonBlock height={26} width="65%" />
+            <SkeletonBlock height={14} width="40%" />
+            <View style={styles.skeletonChips}>
+              {[0, 1, 2].map((index) => <SkeletonBlock height={40} key={index} radius={999} width={88} />)}
+            </View>
+            <SkeletonRowCard tile={56} />
+            <SkeletonRowCard tile={56} />
+            <SkeletonRowCard tile={56} />
+          </SkeletonGroup>
+        </View>
       </SafeAreaView>
     );
   }

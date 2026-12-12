@@ -8,7 +8,7 @@ import { asApiClientError, type ApiClientError } from "../../../api/client/error
 import type { ClarificationQuestion } from "../../../api/client/tourGuideApi";
 import { AppButton } from "../../../components/AppButton";
 import { AppScreen } from "../../../components/AppScreen";
-import { EmptyState, RetryState, ScreenLoader } from "../../../components/AsyncState";
+import { EmptyState, RetryState } from "../../../components/AsyncState";
 import { BottomNavigator } from "../../../components/BottomNavigator";
 import { ChoiceChip, TextField } from "../../../components/FormControls";
 import { MonoLabel } from "../../../components/MonoLabel";
@@ -25,6 +25,7 @@ import { useMemorySuggestion } from "../../profile/components/MemorySuggestionDi
 import { useTripDraft } from "../TripDraftContext";
 import { useTripSuggestions } from "../useTripSuggestions";
 import { styles } from "./TripSuggestionsScreen.styles";
+import { SkeletonList } from "../../../components/Skeleton";
 
 const ArrowForwardIcon = materialIcon("arrow-forward");
 
@@ -266,7 +267,7 @@ export function TripSuggestionsScreen({ navigation }: Props) {
                     <Text style={styles.messageTitle}>Bạn muốn ghé những địa điểm nào?</Text>
                   </View>
                 </View>
-                {loading ? <ScreenLoader label="Đang tìm gợi ý phù hợp…" /> : null}
+                {loading ? <SkeletonList count={3} label="Đang tìm gợi ý phù hợp…" /> : null}
                 {suggestionsError ? (
                   <RetryState
                     message={errorMessage(suggestionsError)}

@@ -17,7 +17,7 @@ import { asApiClientError } from "../../../api/client/errors";
 import type { TourGuideApi, TripResponse } from "../../../api/client/tourGuideApi";
 import { AppButton } from "../../../components/AppButton";
 import { AppScreen } from "../../../components/AppScreen";
-import { RetryState, ScreenLoader } from "../../../components/AsyncState";
+import { RetryState } from "../../../components/AsyncState";
 import { BottomNavigator, type FooterTab } from "../../../components/BottomNavigator";
 import type { RootStackParamList } from "../../../navigation/types";
 import { navigateFooterTab } from "../../../navigation/footerNavigation";
@@ -31,6 +31,7 @@ import { normalizeSearch } from "../../guide/guideCatalog";
 import { PlanBoardCard, readTripBudgetVnd, tripDisplayTitle } from "../components/PlanBoardCard";
 import { useTripDraft } from "../TripDraftContext";
 import { styles } from "./PlansListScreen.styles";
+import { SkeletonList } from "../../../components/Skeleton";
 
 export interface PlansListScreenProps {
   apiOverride?: Pick<
@@ -375,7 +376,7 @@ export function PlansListScreen({ navigation, apiOverride }: Props) {
 
   const renderBody = () => {
     if (listState === "loading") {
-      return <ScreenLoader label={en ? "Loading plans…" : "Đang tải danh sách kế hoạch…"} />;
+      return <SkeletonList count={3} label={en ? "Loading plans…" : "Đang tải danh sách kế hoạch…"} />;
     }
 
     if (listState === "unauthorized") {

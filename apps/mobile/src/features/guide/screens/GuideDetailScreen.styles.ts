@@ -9,6 +9,7 @@ export const styles = StyleSheet.create({
   flush: { paddingTop: 0 },
   notice: { marginTop: 2 },
   pressed: { opacity: 0.9 },
+  skeletonBadges: { flexDirection: "row", gap: 8 },
   rowCopy: { flex: 1, minWidth: 0 },
   // `.narr-card`: ink card, blue itile
   narrCard: { alignItems: "center", backgroundColor: tokens.color.ink, borderRadius: tokens.radius.xl, flexDirection: "row", gap: 14, marginTop: 8, padding: 16 },

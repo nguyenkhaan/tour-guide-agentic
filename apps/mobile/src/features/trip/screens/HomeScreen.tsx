@@ -14,7 +14,7 @@ import type {
 } from "../../../api/client/tourGuideApi";
 import { AppButton } from "../../../components/AppButton";
 import { AppScreen } from "../../../components/AppScreen";
-import { EmptyState, RetryState, ScreenLoader } from "../../../components/AsyncState";
+import { EmptyState, RetryState } from "../../../components/AsyncState";
 import { BottomNavigator, type FooterTab } from "../../../components/BottomNavigator";
 import { DemoBanner } from "../../../components/DemoBanner";
 import { ChoiceChip } from "../../../components/FormControls";
@@ -31,6 +31,7 @@ import { useAuth } from "../../auth/AuthContext";
 import { useTripDraft } from "../TripDraftContext";
 import { HOME_DEMO_DESTINATIONS } from "../home.demo";
 import { styles } from "./HomeScreen.styles";
+import { SkeletonBlock, SkeletonGroup, SkeletonRowCard } from "../../../components/Skeleton";
 
 const LandscapeIcon = materialIcon("landscape");
 const BeachIcon = materialIcon("beach-access");
@@ -269,7 +270,14 @@ export function HomeScreen({ navigation }: Props) {
         ) : null}
 
         {state === "loading" ? (
-          <ScreenLoader label={en ? "Preparing home…" : "Đang chuẩn bị trang chủ…"} />
+          // Header, search and quick actions are already on screen; only the trip/feed area waits.
+          <SkeletonGroup label={en ? "Preparing home…" : "Đang chuẩn bị trang chủ…"} style={styles.homeSkeleton}>
+            <SkeletonBlock height={22} width="45%" />
+            <SkeletonBlock height={220} radius={32} />
+            <SkeletonBlock height={22} width="35%" style={styles.homeSkeletonGap} />
+            <SkeletonRowCard tile={76} />
+            <SkeletonRowCard tile={76} />
+          </SkeletonGroup>
         ) : null}
 
         {state === "ready" ? (
