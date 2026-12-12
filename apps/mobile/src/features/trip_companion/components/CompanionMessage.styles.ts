@@ -4,7 +4,7 @@ import { tokens } from "../../../theme/tokens";
 
 export const styles = StyleSheet.create({
   userWrap: { alignSelf: "flex-end", maxWidth: "84%", gap: 4, alignItems: "flex-end" },
-  user: { backgroundColor: tokens.color.ink, borderRadius: 22, borderBottomRightRadius: 8, paddingHorizontal: 15, paddingVertical: 12 },
+  user: { backgroundColor: tokens.color.roamBlue, borderRadius: 22, borderBottomRightRadius: 8, paddingHorizontal: 15, paddingVertical: 12, ...tokens.shadow.cta },
   userText: { color: tokens.color.white, fontFamily: tokens.font.regular, fontSize: 14, lineHeight: 21.7 },
   pending: { opacity: 0.6 },
   assistant: { alignSelf: "flex-start", maxWidth: "84%", backgroundColor: tokens.color.card, borderRadius: 22, borderBottomLeftRadius: 8, paddingHorizontal: 15, paddingVertical: 12, gap: 8, ...tokens.shadow.card },

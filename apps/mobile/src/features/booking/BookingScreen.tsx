@@ -1,6 +1,7 @@
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useEffect, useRef, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
-import { BedDouble, CalendarCheck, Clock, Info, Shield, TriangleAlert } from "lucide-react-native";
+import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { CalendarCheck } from "lucide-react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import type { BookingApi, BookingApproval, BookingHold, BookingRecord, BookingSearch } from "../../api/client/bookingApi";
@@ -8,12 +9,11 @@ import { asApiClientError } from "../../api/client/errors";
 import { AppButton } from "../../components/AppButton";
 import { AppScreen } from "../../components/AppScreen";
 import { Badge } from "../../components/Badge";
-import { MonoLabel } from "../../components/MonoLabel";
-import { SectionHeader } from "../../components/SectionHeader";
 import { RetryState, ScreenLoader } from "../../components/AsyncState";
 import { ScreenHeader } from "../../components/ScreenHeader";
 import { StatusRow } from "../../components/StatusRow";
 import type { RootStackParamList } from "../../navigation/types";
+import { materialIcon } from "../../theme/icons";
 import { tokens } from "../../theme/tokens";
 import { useUiLanguage, type UiLanguage } from "../../config/uiLanguage";
 import { useAuth } from "../auth/AuthContext";
@@ -22,6 +22,14 @@ import { ConfirmDialog } from "../profile/components/ConfirmDialog";
 type Props = NativeStackScreenProps<RootStackParamList, "Booking">;
 type Action = { action: "confirm"; quote: BookingHold } | { action: "cancel"; quote: BookingRecord };
 type Pending = { selection: Action; key: string; approval?: BookingApproval };
+
+const BookmarkAddedIcon = materialIcon("bookmark-added");
+const HelpIcon = materialIcon("help");
+const HOTEL_PHOTOS = [
+  "https://samtenhills.vn/wp-content/uploads/2025/02/DJI_0371-Enhanced-NR-2048x1151.jpg",
+  "https://homepage.momocdn.net/blogscontents/momo-upload-api-220815163232-637961779527631639.jpeg"
+];
+
 const money = (value: number | null | undefined, en = false) =>
   value == null
     ? (en ? "Unverified" : "Chưa xác minh")
@@ -32,19 +40,35 @@ export function BookingScreen({ navigation, route }: Props) {
   const { bookingApi, identity } = useAuth();
   const { language } = useUiLanguage();
   const en = language === "en";
-  return <AppScreen>
-    <ScreenHeader backLabel={en ? "Back to itinerary" : "Quay lại lịch trình"} onBack={() => navigation.goBack()} subtitle={en ? "Trip itinerary" : "Lịch trình chuyến đi"} title={en ? "Mock booking" : "Đặt chỗ giả lập"} />
-    {identity ? <BookingFlow key={identity.email + ":" + route.params.tripId} api={bookingApi} tripId={route.params.tripId} />
-      : <StatusRow label={en ? "Sign in to view mock bookings" : "Đăng nhập để xem đặt chỗ"} variant="muted" />}
-  </AppScreen>;
+  return (
+    <AppScreen>
+      <ScreenHeader
+        backLabel={en ? "Back to itinerary" : "Quay lại lịch trình"}
+        onBack={() => navigation.goBack()}
+        subtitle={en ? "Trip itinerary" : "Lịch trình chuyến đi"}
+        title={en ? "Mock booking" : "Đặt chỗ giả lập"}
+      />
+      {identity ? (
+        <BookingFlow
+          key={identity.email + ":" + route.params.tripId}
+          api={bookingApi}
+          onBack={() => navigation.goBack()}
+          tripId={route.params.tripId}
+        />
+      ) : (
+        <StatusRow label={en ? "Sign in to view mock bookings" : "Đăng nhập để xem đặt chỗ"} variant="muted" />
+      )}
+    </AppScreen>
+  );
 }
 
-function BookingFlow({ api, tripId }: { api: BookingApi; tripId: string }) {
+function BookingFlow({ api, tripId, onBack }: { api: BookingApi; tripId: string; onBack: () => void }) {
   const { language } = useUiLanguage();
   const en = language === "en";
   const [catalog, setCatalog] = useState<BookingSearch | null>(null);
   const [records, setRecords] = useState<BookingRecord[]>([]);
   const [hold, setHold] = useState<BookingHold | null>(null);
+  const [selectedOptionId, setSelectedOptionId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -55,6 +79,7 @@ function BookingFlow({ api, tripId }: { api: BookingApi; tripId: string }) {
   const locked = useRef(false);
   const pending = useRef<Pending | null>(null);
   const holdRequest = useRef<{ option_id: string; idempotency_key: string } | null>(null);
+  const holdNameById = useRef<Record<string, string>>({});
 
   useEffect(() => {
     active.current = true;
@@ -67,7 +92,14 @@ function BookingFlow({ api, tripId }: { api: BookingApi; tripId: string }) {
         if (cancelled) return;
         setRecords(history.items);
         const search = await api.search(tripId);
-        if (!cancelled) setCatalog(search);
+        if (!cancelled) {
+          setCatalog(search);
+          setSelectedOptionId((prev) =>
+            prev && search.items.some((item) => item.option_id === prev)
+              ? prev
+              : (search.items[0]?.option_id ?? null)
+          );
+        }
       } catch {
         if (!cancelled) setError(en ? "Could not load bookings. Please try again." : "Chưa tải được đặt chỗ. Hãy thử lại.");
       } finally {
@@ -85,7 +117,12 @@ function BookingFlow({ api, tripId }: { api: BookingApi; tripId: string }) {
     if (holdRequest.current?.option_id !== optionId) holdRequest.current = { option_id: optionId, idempotency_key: operationKey() };
     try {
       const quote = await api.hold(tripId, holdRequest.current);
-      if (active.current) { setHold(quote); holdRequest.current = null; }
+      if (active.current) {
+        const optionName = catalog?.items.find((item) => item.option_id === optionId)?.name;
+        if (optionName) holdNameById.current[quote.hold_id] = optionName;
+        setHold(quote);
+        holdRequest.current = null;
+      }
     } catch (failure) {
       if (active.current) {
         if (asApiClientError(failure).kind === "conflict") holdRequest.current = null;
@@ -151,88 +188,307 @@ function BookingFlow({ api, tripId }: { api: BookingApi; tripId: string }) {
 
   const holdOption = hold ? catalog?.items.find((item) => item.option_id === hold.option_id) ?? null : null;
   const destination = catalog ? destinationName(catalog.destination_id, language) : null;
+  const confirmedRecord = records.find((record) => record.status === "confirmed") ?? null;
+  const activeOptionId = selectedOptionId ?? catalog?.items[0]?.option_id ?? null;
 
-  return <View style={styles.content} testID="booking-screen">
-    {/* 18-dat-cho-gia-lap */}
-    <View style={[styles.alert, styles.alertLime]}>
-      <Info color={tokens.color.limeInk} size={22} strokeWidth={1.9} />
-      <View style={styles.alertCopy}>
-        <Text style={[styles.alertTitle, styles.limeInk]}>{en ? "Simulation only — no real payment" : "Chỉ giả lập, không thanh toán thật"}</Text>
-        <Text style={[styles.alertText, styles.limeInk]}>{en ? "No real transaction or reservation is made." : "Không có giao dịch hay đặt chỗ thật nào được thực hiện."}</Text>
-      </View>
+  const optionNameForRecord = (record: BookingRecord): string => {
+    const remembered = holdNameById.current[record.hold_id];
+    if (remembered) return remembered;
+    const byPrice = catalog?.items.find((item) => item.price_vnd === record.price_vnd);
+    if (byPrice?.name) return byPrice.name;
+    return catalog?.items[0]?.name ?? destination ?? (en ? "Accommodation" : "Chỗ nghỉ giả lập");
+  };
+
+  return (
+    <View style={styles.content} testID="booking-screen">
+      {/* BK-01 & BK-02 top simulation pill (BK-03 renders "Không có giao dịch thật" inside hero) */}
+      {!confirmedRecord ? (
+        <View style={styles.simPill}>
+          <MaterialIcons color={tokens.color.cautionAmber} name="science" size={16} />
+          <Text style={styles.simPillText}>
+            {en ? "Simulation only — no real payment" : "Chỉ giả lập, không thanh toán thật"}
+          </Text>
+        </View>
+      ) : null}
+
+      {/* BK-01 2-col stat-strip */}
+      {catalog && !hold && !confirmedRecord ? (
+        <View style={styles.statStrip}>
+          <View style={styles.statCol}>
+            <Text style={styles.statVal}>{money(catalog.total_planned_cost_vnd, en)}</Text>
+            <Text style={styles.statOver}>{en ? "ESTIMATED TOTAL" : "TỔNG CHI DỰ KIẾN"}</Text>
+          </View>
+          <View style={styles.statDivider} />
+          <View style={styles.statCol}>
+            <Text style={[styles.statVal, styles.statValOk]}>{money(catalog.budget_remaining_vnd, en)}</Text>
+            <Text style={styles.statOver}>{en ? "REMAINING BUDGET" : "NGÂN SÁCH CÒN LẠI"}</Text>
+          </View>
+        </View>
+      ) : null}
+
+      {loading ? <ScreenLoader /> : null}
+      {error ? (
+        <View accessibilityRole="alert" style={[styles.banner, styles.bannerAlert]}>
+          <MaterialIcons color={tokens.color.alertRed} name="error" size={20} />
+          <Text style={[styles.bannerText, styles.alertInk]}>{error}</Text>
+        </View>
+      ) : null}
+      {retry ? <AppButton disabled={busy} label={en ? "Retry request" : "Thử lại giao dịch"} onPress={() => void execute()} /> : null}
+      {!loading && !catalog && !retry ? (
+        <RetryState
+          message={en ? "Reload to check the current status." : "Tải lại để kiểm tra trạng thái hiện tại."}
+          onRetry={() => setReload((value) => value + 1)}
+          title={en ? "Booking unavailable" : "Đặt chỗ chưa khả dụng"}
+        />
+      ) : null}
+      {!loading && catalog?.items.length === 0 ? (
+        <StatusRow label={en ? "No mock options available" : "Không có chỗ giả lập khả dụng"} variant="muted" />
+      ) : null}
+
+      {/* BK-03 Confirmed hero + price card */}
+      {confirmedRecord ? (
+        <>
+          <View style={styles.confirmedHero}>
+            <View style={styles.confirmedIconTile}>
+              <MaterialIcons color={tokens.color.verifiedGreen} name="check-circle" size={32} />
+            </View>
+            <Text style={styles.confirmedTitle}>{en ? "Mock booking confirmed" : "Đã xác nhận giả lập"}</Text>
+            <Text style={styles.confirmedSub}>{optionNameForRecord(confirmedRecord)}</Text>
+            <View style={styles.simPill}>
+              <MaterialIcons color={tokens.color.cautionAmber} name="science" size={16} />
+              <Text style={styles.simPillText}>
+                {en ? "No real transaction" : "Không có giao dịch thật"}
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.card}>
+            <View style={styles.moneyRow}>
+              <Text style={styles.moneyKey}>{en ? "Booking price" : "Giá đặt chỗ"}</Text>
+              <Text style={styles.moneyVal}>{money(confirmedRecord.price_vnd, en)}</Text>
+            </View>
+            <View style={styles.divider} />
+            <View style={styles.moneyRow}>
+              <Text style={styles.moneyKey}>{en ? "Remaining budget" : "Ngân sách còn lại"}</Text>
+              <Text style={[styles.moneyVal, styles.statValOk]}>
+                {money(confirmedRecord.budget_remaining_vnd ?? catalog?.budget_remaining_vnd, en)}
+              </Text>
+            </View>
+          </View>
+        </>
+      ) : null}
+
+      {/* BK-03 Grouped Booking History (`.group` + `.gi`) */}
+      {records.length > 0 ? (
+        <View style={styles.recordsSection}>
+          <Text style={styles.secTitle}>{en ? "Booking history" : "Lịch sử đặt chỗ"}</Text>
+          <View style={styles.historyGroup}>
+            {records.map((record, idx) => {
+              const isConfirmed = record.status === "confirmed";
+              const isCancelled = record.status === "cancelled";
+              const subLabel = isConfirmed
+                ? (en ? `Confirmed · ${money(record.price_vnd, true)}` : `Xác nhận · ${money(record.price_vnd)}`)
+                : isCancelled
+                  ? (en ? "Mock booking cancelled" : "Đã hủy giả lập")
+                  : (en ? "Mock hold active" : "Đang giữ chỗ giả lập");
+              return (
+                <View
+                  key={record.booking_id}
+                  style={[styles.historyRow, idx > 0 && styles.historyRowBorder]}
+                  testID="booking-record"
+                >
+                  <View style={[styles.recordIconTile, isConfirmed ? styles.recordIconOk : styles.recordIconMist]}>
+                    <MaterialIcons
+                      color={isConfirmed ? tokens.color.verifiedGreen : tokens.color.slateMuted}
+                      name="hotel"
+                      size={18}
+                    />
+                  </View>
+                  <View style={styles.optionCopy}>
+                    <Text numberOfLines={1} style={styles.cardTitle}>{optionNameForRecord(record)}</Text>
+                    <Text style={styles.recordMeta}>{subLabel}</Text>
+                  </View>
+                  <Badge
+                    label={isConfirmed ? (en ? "Confirmed" : "Đã xác nhận") : isCancelled ? (en ? "Cancelled" : "Đã hủy") : (en ? "Held" : "Đang giữ")}
+                    tone={isConfirmed ? "green" : "neutral"}
+                  />
+                </View>
+              );
+            })}
+          </View>
+          {confirmedRecord ? (
+            <View style={styles.confirmedActions}>
+              <AppButton label={en ? "Back to itinerary" : "Quay lại lịch trình"} onPress={onBack} variant="outline" />
+              <Pressable
+                accessibilityRole="button"
+                disabled={busy || retry}
+                onPress={() => setSelection({ action: "cancel", quote: confirmedRecord })}
+                style={styles.dangerTextBtn}
+              >
+                <Text style={styles.dangerTextBtnLabel}>{en ? "Cancel mock booking" : "Hủy đặt chỗ giả lập"}</Text>
+              </Pressable>
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+
+      {/* BK-01 Selectable options + single primary CTA */}
+      {!loading && catalog && catalog.items.length > 0 && !hold && !confirmedRecord ? (
+        <>
+          <Text style={styles.secTitle}>{en ? "Available options" : "Chỗ có thể giữ"}</Text>
+          {catalog.items.map((item, idx) => {
+            const isSelected = activeOptionId === item.option_id;
+            return (
+              <Pressable
+                accessibilityRole="radio"
+                accessibilityState={{ selected: isSelected }}
+                key={item.option_id}
+                onPress={() => setSelectedOptionId(item.option_id)}
+                style={[styles.hotelCard, isSelected && styles.hotelCardSelected]}
+                testID={`booking-option-${item.option_id}`}
+              >
+                <View style={styles.hotelRow}>
+                  <Image
+                    accessibilityLabel={item.name}
+                    resizeMode="cover"
+                    source={{ uri: HOTEL_PHOTOS[idx % HOTEL_PHOTOS.length] }}
+                    style={styles.hotelPhoto}
+                  />
+                  <View style={styles.optionCopy}>
+                    <Text numberOfLines={2} style={styles.cardTitle}>{item.name}</Text>
+                    {destination ? <Text style={styles.optionSub}>{destination}</Text> : null}
+                    {item.price_vnd != null ? (
+                      <Text style={styles.hotelPrice}>{money(item.price_vnd, en)}</Text>
+                    ) : (
+                      <Badge Icon={HelpIcon} label={en ? "Unverified price" : "Giá chưa xác minh"} tone="clay" />
+                    )}
+                    <View style={styles.policyPill}>
+                      <Text numberOfLines={2} style={styles.policyText}>{item.cancellation_policy}</Text>
+                    </View>
+                  </View>
+                </View>
+              </Pressable>
+            );
+          })}
+          <View style={[styles.banner, styles.bannerMist]}>
+            <MaterialIcons color={tokens.color.slateMuted} name="info" size={18} />
+            <Text style={styles.bannerText}>
+              {en ? "No real transaction or reservation is made." : "Không có giao dịch hay đặt chỗ thật nào được thực hiện."}
+            </Text>
+          </View>
+          <AppButton
+            disabled={!activeOptionId || busy || retry}
+            icon={BookmarkAddedIcon}
+            label={en ? "Hold mock booking" : "Giữ chỗ giả lập"}
+            onPress={() => { if (activeOptionId) void createHold(activeOptionId); }}
+            style={styles.primaryAction}
+            variant="primary"
+          />
+        </>
+      ) : null}
+
+      {/* BK-02 Active hold & price approval */}
+      {hold ? (
+        <>
+          <View style={styles.sec}>
+            <Text style={styles.secTitle}>{en ? "Current hold" : "Chỗ đang giữ"}</Text>
+            <Countdown expiresAt={hold.expires_at} language={language} />
+          </View>
+
+          <View style={styles.card} testID="booking-hold">
+            <View style={styles.hotelRow}>
+              <Image
+                accessibilityLabel={holdOption?.name ?? "Hotel"}
+                resizeMode="cover"
+                source={{ uri: HOTEL_PHOTOS[0] }}
+                style={styles.holdThumb}
+              />
+              <View style={styles.optionCopy}>
+                <Text style={styles.cardTitle}>{holdOption?.name ?? (en ? "Current hold" : "Chỗ đang giữ")}</Text>
+                <Text style={styles.optionSub}>
+                  {`${en ? "Held until" : "Giữ đến"} ${new Date(hold.expires_at).toLocaleTimeString(en ? "en-US" : "vi-VN", { hour: "2-digit", minute: "2-digit" })}`}
+                </Text>
+              </View>
+            </View>
+          </View>
+
+          <View style={styles.card}>
+            <View style={styles.moneyRow}>
+              <Text style={styles.moneyKey}>{en ? "Hold price" : "Giá giữ chỗ"}</Text>
+              <Text style={styles.moneyVal}>{money(hold.price_vnd, en)}</Text>
+            </View>
+            <View style={styles.moneyRow}>
+              <Text style={styles.moneyKey}>{en ? "Cancellation policy" : "Chính sách hủy"}</Text>
+              <View style={styles.policyPill}>
+                <Text style={styles.policyText}>{hold.cancellation_policy}</Text>
+              </View>
+            </View>
+            <View style={styles.moneyRow}>
+              <Text style={styles.moneyKey}>{en ? "Remaining budget" : "Ngân sách còn lại"}</Text>
+              <Text style={styles.moneyVal}>{money(hold.budget_remaining_vnd, en)}</Text>
+            </View>
+            <View style={styles.divider} />
+            <Text style={styles.statOver}>{en ? "TOTAL AFTER BOOKING" : "TỔNG CHI SAU ĐẶT CHỖ"}</Text>
+            <View style={styles.totalRow}>
+              <Text style={styles.totalPrice}>{money(hold.total_planned_cost_vnd, en)}</Text>
+              <Badge
+                label={hold.over_budget ? (en ? "Over budget" : "Vượt ngân sách") : (en ? "Within budget" : "Trong ngân sách")}
+                tone={hold.over_budget ? "red" : "green"}
+              />
+            </View>
+          </View>
+
+          {hold.over_budget ? <StatusRow label={en ? "Total cost exceeds budget" : "Tổng chi vượt ngân sách"} variant="danger" /> : null}
+          {hold.price_changed !== "none" ? (
+            <View style={[styles.banner, styles.bannerWarn]}>
+              <MaterialIcons color={tokens.color.cautionAmber} name="sync-problem" size={20} />
+              <Text style={[styles.bannerText, styles.warnInk]}>
+                {en ? "Price has changed; re-confirmation required" : "Giá đã thay đổi; cần xác nhận lại"}
+              </Text>
+            </View>
+          ) : null}
+
+          <View style={[styles.banner, styles.bannerInfo]}>
+            <MaterialIcons color={tokens.color.roamBlue} name="verified-user" size={20} />
+            <Text style={[styles.bannerText, styles.infoInk]}>
+              {en ? "You are approving the exact displayed price. Approval is single-use." : "Bạn xác nhận đúng giá đang hiển thị. Phê duyệt chỉ dùng một lần."}
+            </Text>
+          </View>
+
+          <AppButton
+            disabled={busy || retry}
+            label={en ? "Approve price & book" : "Đồng ý giá và đặt chỗ"}
+            onPress={() => setSelection({ action: "confirm", quote: hold })}
+            style={styles.primaryAction}
+          />
+          <Pressable
+            accessibilityRole="button"
+            disabled={busy}
+            onPress={() => setHold(null)}
+            style={styles.dangerTextBtn}
+          >
+            <Text style={styles.dangerTextBtnLabel}>{en ? "Release hold" : "Hủy giữ chỗ"}</Text>
+          </Pressable>
+        </>
+      ) : null}
+
+      <ConfirmDialog
+        cancelLabel={en ? "Go back" : "Quay lại"}
+        confirmLabel={selection?.action === "cancel" ? (en ? "Approve mock cancellation" : "Đồng ý hủy giả lập") : (en ? "Approve mock price" : "Xác nhận giá giả lập")}
+        Icon={CalendarCheck}
+        message={selection ? (en
+          ? `Price: ${money(selection.quote.price_vnd, true)}. Displayed total cost: ${money(selection.quote.total_planned_cost_vnd, true)}. ${"cancellation_policy" in selection.quote ? selection.quote.cancellation_policy : "Cancel the confirmed booking."}`
+          : `Giá: ${money(selection.quote.price_vnd)}. Tổng chi hiện hiển thị: ${money(selection.quote.total_planned_cost_vnd)}. ${"cancellation_policy" in selection.quote ? selection.quote.cancellation_policy : "Hủy đặt chỗ đã xác nhận."}`) : ""}
+        onCancel={() => setSelection(null)}
+        onConfirm={() => { if (selection) void execute(selection); }}
+        title={selection?.action === "cancel" ? (en ? "Confirm mock cancellation" : "Xác nhận hủy giả lập") : (en ? "Confirm mock booking" : "Xác nhận đặt chỗ giả lập")}
+        visible={selection !== null}
+      />
     </View>
-    {catalog ? <View style={styles.summary}>
-      <View style={styles.kvRow}><Text style={styles.kvKey}>{en ? "Estimated total cost" : "Tổng chi dự kiến"}</Text><Text style={styles.kvValue}>{money(catalog.total_planned_cost_vnd, en)}</Text></View>
-      <View style={[styles.kvRow, styles.kvLast]}><Text style={styles.kvKey}>{en ? "Remaining budget" : "Ngân sách còn lại"}</Text><Text style={styles.kvValue}>{money(catalog.budget_remaining_vnd, en)}</Text></View>
-    </View> : null}
-    {loading ? <ScreenLoader /> : null}
-    {error ? <View accessibilityRole="alert" style={[styles.alert, styles.alertRed]}><TriangleAlert color={tokens.color.redDark} size={22} strokeWidth={1.9} /><Text style={[styles.alertText, styles.redInk]}>{error}</Text></View> : null}
-    {retry ? <AppButton label={en ? "Retry request" : "Thử lại giao dịch"} disabled={busy} onPress={() => void execute()} /> : null}
-    {!loading && !catalog && !retry ? <RetryState title={en ? "Booking unavailable" : "Đặt chỗ chưa khả dụng"} message={en ? "Reload to check the current status." : "Tải lại để kiểm tra trạng thái hiện tại."} onRetry={() => setReload((value) => value + 1)} /> : null}
-    {!loading && catalog?.items.length === 0 ? <StatusRow label={en ? "No mock options available" : "Không có chỗ giả lập khả dụng"} variant="muted" /> : null}
-
-    {records.map((record) => <View key={record.booking_id} style={styles.card} testID="booking-record">
-      <View style={styles.cardHead}>
-        <Text style={styles.cardTitle}>{(en
-          ? { held: "Mock hold active", confirmed: "Mock booking confirmed", cancelled: "Mock booking cancelled" }
-          : { held: "Đang giữ chỗ giả lập", confirmed: "Đã xác nhận giả lập", cancelled: "Đã hủy giả lập" })[record.status]}</Text>
-        <Badge label={record.status === "confirmed" ? (en ? "Mock" : "Giả lập") : record.status === "cancelled" ? (en ? "Cancelled" : "Đã hủy") : (en ? "Held" : "Đang giữ")} tone={record.status === "confirmed" ? "green" : "neutral"} />
-      </View>
-      <View style={styles.kvBox}><View style={[styles.kvRow, styles.kvLast]}><Text style={styles.kvKey}>{en ? "Booking price" : "Giá đặt chỗ"}</Text><Text style={styles.price}>{money(record.price_vnd, en)}</Text></View></View>
-      {record.status === "confirmed" ? <AppButton label={en ? "Cancel mock booking" : "Hủy đặt chỗ giả lập"} variant="outline" disabled={busy || retry} onPress={() => setSelection({ action: "cancel", quote: record })} /> : null}
-    </View>)}
-
-    {!loading && catalog && !hold && !records.some((record) => record.status === "confirmed") ? <>
-      <SectionHeader title={en ? "Available options" : "Chỗ có thể giữ"} />
-      {catalog.items.map((item) => <View key={item.option_id} style={styles.card}>
-        <View style={styles.optionRow}>
-          <View style={styles.thumb}><BedDouble color={tokens.color.white} size={26} strokeWidth={1.9} /></View>
-          <View style={styles.optionCopy}><Text style={styles.cardTitle}>{item.name}</Text>{destination ? <MonoLabel style={styles.optionMeta}>{destination}</MonoLabel> : null}</View>
-        </View>
-        <View style={styles.kvBox}>
-          <View style={styles.kvRow}><Text style={styles.kvKey}>{en ? "Price" : "Giá"}</Text><Text style={styles.price}>{money(item.price_vnd, en)}</Text></View>
-          <View style={[styles.kvRow, styles.kvLast]}><Text style={styles.kvKey}>{en ? "Cancellation policy" : "Chính sách hủy"}</Text><Text style={styles.kvValue}>{item.cancellation_policy}</Text></View>
-        </View>
-        <AppButton label={en ? "Hold mock booking" : "Giữ chỗ giả lập"} disabled={busy || retry} onPress={() => void createHold(item.option_id)} variant="outline" />
-      </View>)}
-    </> : null}
-
-    {hold ? <>
-      <View style={styles.sec}>
-        <Text style={styles.secTitle}>{en ? "Current hold" : "Chỗ đang giữ"}</Text>
-        <Countdown expiresAt={hold.expires_at} language={language} />
-      </View>
-      <View style={[styles.card, styles.holdCard]} testID="booking-hold">
-        <View style={styles.optionRow}>
-          <View style={styles.thumb}><BedDouble color={tokens.color.white} size={26} strokeWidth={1.9} /></View>
-          <View style={styles.optionCopy}><Text style={styles.cardTitle}>{holdOption?.name ?? (en ? "Current hold" : "Chỗ đang giữ")}</Text><MonoLabel style={styles.optionMeta}>{`${en ? "Held until" : "Giữ đến"} ${new Date(hold.expires_at).toLocaleTimeString(en ? "en-US" : "vi-VN", { hour: "2-digit", minute: "2-digit" })}`}</MonoLabel></View>
-        </View>
-        <View style={styles.kvBox}>
-          <View style={styles.kvRow}><Text style={styles.kvKey}>{en ? "Hold price" : "Giá giữ chỗ"}</Text><Text style={styles.price}>{money(hold.price_vnd, en)}</Text></View>
-          <View style={styles.kvRow}><Text style={styles.kvKey}>{en ? "Cancellation policy" : "Chính sách hủy"}</Text><Text style={styles.kvValue}>{hold.cancellation_policy}</Text></View>
-          <View style={styles.kvRow}><Text style={styles.kvKey}>{en ? "Total after booking" : "Tổng chi sau đặt chỗ"}</Text><Text style={styles.kvValue}>{money(hold.total_planned_cost_vnd, en)}</Text></View>
-          <View style={[styles.kvRow, styles.kvLast]}><Text style={styles.kvKey}>{en ? "Remaining budget" : "Ngân sách còn lại"}</Text><Text style={styles.kvValue}>{money(hold.budget_remaining_vnd, en)}</Text></View>
-        </View>
-      </View>
-      {hold.over_budget ? <StatusRow label={en ? "Total cost exceeds budget" : "Tổng chi vượt ngân sách"} /> : null}
-      {hold.price_changed !== "none" ? <StatusRow label={en ? "Price has changed; re-confirmation required" : "Giá đã thay đổi; cần xác nhận lại"} /> : null}
-      <View style={[styles.alert, styles.alertSky]}>
-        <Shield color={tokens.color.skyDark} size={22} strokeWidth={1.9} />
-        <Text style={[styles.alertText, styles.skyInk]}>{en ? "You are approving the exact displayed price. Approval is single-use." : "Bạn xác nhận đúng giá đang hiển thị. Phê duyệt chỉ dùng một lần."}</Text>
-      </View>
-      <AppButton label={en ? "Approve price & book" : "Đồng ý giá và đặt chỗ"} disabled={busy || retry} onPress={() => setSelection({ action: "confirm", quote: hold })} style={styles.primaryAction} />
-      <AppButton label={en ? "Release hold" : "Hủy giữ chỗ"} disabled={busy} onPress={() => setHold(null)} variant="outline" />
-    </> : null}
-    <ConfirmDialog visible={selection !== null} Icon={CalendarCheck} title={selection?.action === "cancel" ? (en ? "Confirm mock cancellation" : "Xác nhận hủy giả lập") : (en ? "Confirm mock booking" : "Xác nhận đặt chỗ giả lập")}
-      message={selection ? (en
-        ? `Price: ${money(selection.quote.price_vnd, true)}. Displayed total cost: ${money(selection.quote.total_planned_cost_vnd, true)}. ${"cancellation_policy" in selection.quote ? selection.quote.cancellation_policy : "Cancel the confirmed booking."}`
-        : `Giá: ${money(selection.quote.price_vnd)}. Tổng chi hiện hiển thị: ${money(selection.quote.total_planned_cost_vnd)}. ${"cancellation_policy" in selection.quote ? selection.quote.cancellation_policy : "Hủy đặt chỗ đã xác nhận."}`) : ""}
-      confirmLabel={selection?.action === "cancel" ? (en ? "Approve mock cancellation" : "Đồng ý hủy giả lập") : (en ? "Approve mock price" : "Xác nhận giá giả lập")} cancelLabel={en ? "Go back" : "Quay lại"}
-      onConfirm={() => { if (selection) void execute(selection); }} onCancel={() => setSelection(null)} />
-  </View>;
+  );
 }
 
-/** Live `mm:ss` hold countdown in a clay badge; `00:00` once the hold expired. */
+/** Live `mm:ss` hold countdown in amber wash pill matching `.count` in 05-on-trip.html. */
 function Countdown({ expiresAt, language }: { expiresAt: string; language: UiLanguage }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -241,7 +497,11 @@ function Countdown({ expiresAt, language }: { expiresAt: string; language: UiLan
   }, []);
   const left = Math.max(0, Math.floor((Date.parse(expiresAt) - now) / 1000));
   const label = Number.isNaN(left) ? "--:--" : `${String(Math.floor(left / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}`;
-  return <View accessibilityLabel={language === "en" ? `${label} remaining on hold` : `Còn ${label} giữ chỗ`} style={styles.countdown}><Clock color={tokens.color.clay} size={13} strokeWidth={2} /><Text style={styles.countdownText}>{label}</Text></View>;
+  return (
+    <View accessibilityLabel={language === "en" ? `${label} remaining on hold` : `Còn ${label} giữ chỗ`} style={styles.countdown}>
+      <Text style={styles.countdownText}>{language === "en" ? label : `Còn ${label}`}</Text>
+    </View>
+  );
 }
 
 function destinationName(id: string, language: UiLanguage): string {
@@ -250,34 +510,269 @@ function destinationName(id: string, language: UiLanguage): string {
 
 const styles = StyleSheet.create({
   content: { gap: 14, paddingBottom: tokens.spacing.xl },
-  alert: { borderRadius: tokens.radius.alert, flexDirection: "row", gap: 12, paddingHorizontal: 16, paddingVertical: 14 },
-  alertLime: { backgroundColor: tokens.color.limeSoft },
-  alertSky: { backgroundColor: tokens.color.skySoft },
-  alertRed: { backgroundColor: tokens.color.redSoft },
-  alertCopy: { flex: 1 },
-  alertTitle: { fontFamily: tokens.font.bold, fontSize: 14, marginBottom: 2 },
-  alertText: { flex: 1, fontFamily: tokens.font.regular, fontSize: 13, lineHeight: 18.9 },
-  limeInk: { color: tokens.color.limeInk },
-  skyInk: { color: tokens.color.skyDark },
-  redInk: { color: tokens.color.redDark },
-  summary: { backgroundColor: tokens.color.card, borderRadius: tokens.radius.xl, paddingHorizontal: 18, paddingVertical: 4, ...tokens.shadow.card },
-  sec: { alignItems: "center", flexDirection: "row", justifyContent: "space-between", marginTop: 16 },
-  secTitle: { color: tokens.color.ink, fontFamily: tokens.font.bold, fontSize: tokens.type.section, letterSpacing: -0.3 },
-  countdown: { alignItems: "center", backgroundColor: tokens.color.claySoft, borderRadius: tokens.radius.pill, flexDirection: "row", gap: 5, paddingHorizontal: 10, paddingVertical: 5 },
-  countdownText: { color: tokens.color.clay, fontFamily: tokens.font.monoSemibold, fontSize: 11.5 },
-  card: { backgroundColor: tokens.color.card, borderRadius: tokens.radius.xl, gap: 10, padding: 18, ...tokens.shadow.card },
-  holdCard: { padding: 10 },
-  cardHead: { alignItems: "center", flexDirection: "row", gap: 10, justifyContent: "space-between" },
-  cardTitle: { color: tokens.color.ink, flexShrink: 1, fontFamily: tokens.font.bold, fontSize: 16 },
-  optionRow: { alignItems: "center", flexDirection: "row", gap: 14 },
-  thumb: { alignItems: "center", backgroundColor: "#B8A88E", borderRadius: 18, height: 84, justifyContent: "center", width: 84 },
-  optionCopy: { flex: 1, minWidth: 0 },
-  optionMeta: { marginTop: 4 },
-  kvBox: { paddingHorizontal: 8, paddingTop: 4 },
-  kvRow: { borderBottomColor: tokens.color.line, borderBottomWidth: 1, flexDirection: "row", gap: 12, justifyContent: "space-between", paddingVertical: 13 },
-  kvLast: { borderBottomWidth: 0 },
-  kvKey: { color: tokens.color.muted, fontFamily: tokens.font.regular, fontSize: 14 },
-  kvValue: { color: tokens.color.ink, flexShrink: 1, fontFamily: tokens.font.semibold, fontSize: 14, textAlign: "right" },
-  price: { color: tokens.color.ink, fontFamily: tokens.font.monoSemibold, fontSize: 20 },
-  primaryAction: { marginTop: 6 }
+  simPill: {
+    alignItems: "center",
+    alignSelf: "center",
+    backgroundColor: tokens.color.cautionWash,
+    borderRadius: tokens.radius.pill,
+    flexDirection: "row",
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 6
+  },
+  simPillText: {
+    color: tokens.color.cautionAmber,
+    fontFamily: tokens.font.bold,
+    fontSize: 12.5
+  },
+  statStrip: {
+    alignItems: "center",
+    backgroundColor: tokens.color.card,
+    borderRadius: tokens.radius.xl,
+    flexDirection: "row",
+    paddingVertical: 14,
+    ...tokens.shadow.card
+  },
+  statCol: {
+    alignItems: "center",
+    flex: 1,
+    gap: 4,
+    paddingHorizontal: 10
+  },
+  statDivider: {
+    backgroundColor: tokens.color.mist,
+    height: 36,
+    width: 1
+  },
+  statVal: {
+    color: tokens.color.ink,
+    fontFamily: tokens.font.extrabold,
+    fontSize: 17
+  },
+  statValOk: {
+    color: tokens.color.verifiedGreen
+  },
+  statOver: {
+    color: tokens.color.slateMuted,
+    fontFamily: tokens.font.bold,
+    fontSize: 10.5,
+    letterSpacing: 0.7
+  },
+  banner: {
+    alignItems: "flex-start",
+    borderRadius: tokens.radius.lg,
+    flexDirection: "row",
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 12
+  },
+  bannerInfo: { backgroundColor: tokens.color.roamBlueWash },
+  bannerWarn: { backgroundColor: tokens.color.cautionWash },
+  bannerAlert: { backgroundColor: tokens.color.alertWash },
+  bannerMist: { backgroundColor: tokens.color.mist },
+  bannerText: {
+    color: tokens.color.slate,
+    flex: 1,
+    fontFamily: tokens.font.medium,
+    fontSize: 13,
+    lineHeight: 19
+  },
+  infoInk: { color: tokens.color.roamBlueDeep },
+  warnInk: { color: tokens.color.cautionAmber },
+  alertInk: { color: tokens.color.alertRed },
+  sec: {
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginTop: 4
+  },
+  secTitle: {
+    color: tokens.color.ink,
+    fontFamily: tokens.font.extrabold,
+    fontSize: tokens.type.title,
+    letterSpacing: -0.3
+  },
+  countdown: {
+    backgroundColor: tokens.color.cautionWash,
+    borderRadius: tokens.radius.pill,
+    paddingHorizontal: 12,
+    paddingVertical: 5
+  },
+  countdownText: {
+    color: tokens.color.cautionAmber,
+    fontFamily: tokens.font.monoMedium,
+    fontSize: 13
+  },
+  hotelCard: {
+    backgroundColor: tokens.color.card,
+    borderColor: "transparent",
+    borderRadius: tokens.radius.xl,
+    borderWidth: 2,
+    padding: 12,
+    ...tokens.shadow.card
+  },
+  hotelCardSelected: {
+    borderColor: tokens.color.roamBlue
+  },
+  hotelRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 12
+  },
+  hotelPhoto: {
+    backgroundColor: tokens.color.mist,
+    borderRadius: tokens.radius.md,
+    height: 84,
+    width: 84
+  },
+  holdThumb: {
+    backgroundColor: tokens.color.mist,
+    borderRadius: tokens.radius.md,
+    height: 64,
+    width: 64
+  },
+  optionCopy: {
+    flex: 1,
+    gap: 4,
+    minWidth: 0
+  },
+  cardTitle: {
+    color: tokens.color.inkSoft,
+    fontFamily: tokens.font.bold,
+    fontSize: 15.5
+  },
+  optionSub: {
+    color: tokens.color.slateMuted,
+    fontFamily: tokens.font.medium,
+    fontSize: 12.5
+  },
+  hotelPrice: {
+    color: tokens.color.ink,
+    fontFamily: tokens.font.extrabold,
+    fontSize: 16
+  },
+  policyPill: {
+    alignSelf: "flex-start",
+    backgroundColor: tokens.color.mist,
+    borderRadius: tokens.radius.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 3
+  },
+  policyText: {
+    color: tokens.color.slate,
+    fontFamily: tokens.font.semibold,
+    fontSize: 11.5
+  },
+  card: {
+    backgroundColor: tokens.color.card,
+    borderRadius: tokens.radius.xl,
+    gap: 10,
+    padding: 18,
+    ...tokens.shadow.card
+  },
+  moneyRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 12,
+    justifyContent: "space-between",
+    paddingVertical: 4
+  },
+  moneyKey: {
+    color: tokens.color.slate,
+    fontFamily: tokens.font.regular,
+    fontSize: 14.5
+  },
+  moneyVal: {
+    color: tokens.color.inkSoft,
+    fontFamily: tokens.font.bold,
+    fontSize: 15
+  },
+  divider: {
+    backgroundColor: tokens.color.mist,
+    height: 1,
+    marginVertical: 4
+  },
+  totalRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    justifyContent: "space-between"
+  },
+  totalPrice: {
+    color: tokens.color.roamBlue,
+    fontFamily: tokens.font.extrabold,
+    fontSize: 28,
+    letterSpacing: -0.6
+  },
+  primaryAction: { marginTop: 4 },
+  dangerTextBtn: {
+    alignItems: "center",
+    justifyContent: "center",
+    minHeight: 44
+  },
+  dangerTextBtnLabel: {
+    color: tokens.color.alertRed,
+    fontFamily: tokens.font.bold,
+    fontSize: 14.5
+  },
+  confirmedHero: {
+    alignItems: "center",
+    gap: 8,
+    paddingVertical: 8
+  },
+  confirmedIconTile: {
+    alignItems: "center",
+    backgroundColor: tokens.color.verifiedWash,
+    borderRadius: tokens.radius.lg,
+    height: 56,
+    justifyContent: "center",
+    width: 56
+  },
+  confirmedTitle: {
+    color: tokens.color.ink,
+    fontFamily: tokens.font.extrabold,
+    fontSize: tokens.type.headline
+  },
+  confirmedSub: {
+    color: tokens.color.slate,
+    fontFamily: tokens.font.medium,
+    fontSize: 14.5
+  },
+  recordsSection: { gap: 10 },
+  historyGroup: {
+    backgroundColor: tokens.color.card,
+    borderRadius: tokens.radius.xl,
+    overflow: "hidden",
+    ...tokens.shadow.card
+  },
+  historyRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14
+  },
+  historyRowBorder: {
+    borderTopColor: tokens.color.mist,
+    borderTopWidth: 1
+  },
+  recordIconTile: {
+    alignItems: "center",
+    borderRadius: 12,
+    height: 36,
+    justifyContent: "center",
+    width: 36
+  },
+  recordIconOk: { backgroundColor: tokens.color.verifiedWash },
+  recordIconMist: { backgroundColor: tokens.color.mist },
+  recordMeta: {
+    color: tokens.color.slateMuted,
+    fontFamily: tokens.font.medium,
+    fontSize: 12.5
+  },
+  confirmedActions: {
+    gap: 8,
+    marginTop: 8
+  }
 });

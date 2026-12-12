@@ -1,4 +1,5 @@
-import { Map, ShieldCheck } from "lucide-react-native";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
+import { Map } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
@@ -55,10 +56,10 @@ type TimelineTone = { color: string; label: string; group: "done" | "check" | "e
 
 function eventTone(item: TraceSummaryItem, language: UiLanguage = "vi"): TimelineTone {
   const en = language === "en";
-  if (item.status === "error" || item.event_type === "error") return { color: tokens.color.red, label: en ? "Error" : "Gặp lỗi", group: "error" };
-  if (item.status === "success") return { color: tokens.color.green, label: en ? "Completed" : "Hoàn tất", group: "done" };
-  if (item.status === "unavailable") return { color: tokens.color.clay, label: en ? "Unavailable" : "Không khả dụng", group: "check" };
-  return { color: tokens.color.clay, label: en ? "Recorded" : "Đã ghi nhận", group: "check" };
+  if (item.status === "error" || item.event_type === "error") return { color: tokens.color.alertRed, label: en ? "Error" : "Gặp lỗi", group: "error" };
+  if (item.status === "success") return { color: tokens.color.verifiedGreen, label: en ? "Completed" : "Hoàn tất", group: "done" };
+  if (item.status === "unavailable") return { color: tokens.color.cautionAmber, label: en ? "Unavailable" : "Không khả dụng", group: "check" };
+  return { color: tokens.color.cautionAmber, label: en ? "Recorded" : "Đã ghi nhận", group: "check" };
 }
 
 /** `1,8S` like the mono timeline labels; `—` when the duration was not recorded. */
@@ -140,13 +141,13 @@ function TraceTimeline({ api, tripId, onChangeTrip }: { api: TripApi; tripId: st
 
   return <>
     {trip ? <TripRow language={language} onPress={onChangeTrip} trip={trip} /> : null}
-    <View style={styles.alert}><ShieldCheck color={tokens.color.skyDark} size={22} strokeWidth={1.9} /><Text style={styles.alertText}>{en ? "Only redacted summaries are shown; private data is hidden." : "Chỉ hiển thị bản tóm tắt đã che dữ liệu riêng tư."}</Text></View>
+    <View style={styles.alert}><MaterialIcons color={tokens.color.slateMuted} name="visibility-off" size={20} /><Text style={styles.alertText}>{en ? "Only redacted summaries are shown; private data is hidden." : "Chỉ hiển thị bản tóm tắt đã che dữ liệu riêng tư."}</Text></View>
     {summary ? <Text style={styles.cost}>{en ? "Total cost (USD): " : "Tổng chi phí (USD): "}{summary.total_api_cost_usd ?? (en ? "Unverified" : unknown)} · {summary.cost_status === "complete" ? (en ? "Complete" : "Đầy đủ") : summary.cost_status === "incomplete" ? (en ? "Incomplete" : "Chưa đầy đủ") : (en ? "Unavailable" : "Chưa khả dụng")}</Text> : null}
     {summary?.truncated ? <StatusRow label={en ? "Summary is truncated; not all steps are shown." : "Bản tóm tắt đã rút gọn; chưa hiển thị đầy đủ các bước."} variant="muted" /> : null}
     {visible.length > 0 ? <View style={styles.stats}>
-      <Stat color={tokens.color.green} label={en ? "Completed" : "Hoàn tất"} value={counts.done} />
-      <Stat color={tokens.color.clay} label={en ? "Needs check" : "Cần kiểm tra"} value={counts.check} />
-      <Stat color={tokens.color.muted} label={en ? "Errors" : "Gặp lỗi"} value={counts.error} />
+      <Stat color={tokens.color.verifiedGreen} label={en ? "Completed" : "Hoàn tất"} value={counts.done} />
+      <Stat color={tokens.color.cautionAmber} label={en ? "Needs check" : "Cần kiểm tra"} value={counts.check} />
+      <Stat color={tokens.color.alertRed} label={en ? "Errors" : "Gặp lỗi"} value={counts.error} />
     </View> : null}
     {runs.length > 1 ? <ScrollView contentContainerStyle={styles.chips} horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
       {[null, ...runs].map((id, index) => <ChoiceChip key={id ?? "all"} label={index === 0 ? (en ? "All" : "Tất cả") : (en ? `Run ${index}` : `Lần xử lý ${index}`)} onPress={() => setRun(id)} selected={run === id} />)}
@@ -160,11 +161,17 @@ function TraceTimeline({ api, tripId, onChangeTrip }: { api: TripApi; tripId: st
         const tone = eventTone(item, language);
         return <View key={item.event_id}>
           <View style={styles.tlh}>
-            <View style={[styles.dot, tone.group === "done" ? styles.dotInk : { backgroundColor: tone.color, borderColor: tone.color }]} />
-            <MonoLabel color={tokens.color.ink}>{durationLabel(item.duration_ms, language)}</MonoLabel>
+            <View style={[styles.dot, tone.group === "done" ? styles.dotDone : tone.group === "error" ? styles.dotError : styles.dotWarn]}>
+              <MaterialIcons
+                color={tone.color}
+                name={tone.group === "done" ? "check" : tone.group === "error" ? "close" : "priority-high"}
+                size={14}
+              />
+            </View>
+            <MonoLabel color={tokens.color.slateMuted}>{durationLabel(item.duration_ms, language)}</MonoLabel>
             <View style={styles.tlhLine} />
           </View>
-          <View style={[styles.step, { borderLeftColor: tone.color }]}>
+          <View style={styles.step}>
             {item.summary ? <TraceEvent event={item.summary} /> : <>
               <Text style={styles.stepTitle}>{(item.node && Object.prototype.hasOwnProperty.call(nodeLabels, item.node) ? nodeLabels[item.node] : null) ?? eventLabels[item.event_type]}</Text>
               <Text style={styles.stepDetail}><Text style={{ color: tone.color }}>{tone.label}</Text> · {new Date(item.created_at).toLocaleString(en ? "en-US" : "vi-VN")}</Text>

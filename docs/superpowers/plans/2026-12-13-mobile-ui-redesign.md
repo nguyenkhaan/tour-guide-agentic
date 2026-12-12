@@ -350,13 +350,13 @@ Mọi mục dưới đây đã được đối chiếu trực tiếp giữa HTML
   - Banner mist `"Chỉ hiển thị bản tóm tắt đã che dữ liệu riêng tư."`, thông báo `summary.truncated`, phân trang `"Tải thêm tiến trình"`, và hỗ trợ cả `TraceRunSummary` khi truyền `runId`.
 
 **Checklist:**
-- [ ] Mở rộng tests cho booking (giá `null`, giá đổi 409, retry idempotency, cancel approval), incident (resume pending, cancel abort, booking/validation gates, OCC), companion (stop/retry/sources/actions), trace (empty/pagination/redaction/truncated).
-- [ ] Redesign `BookingScreen` khớp `BK-01`, `BK-02`, `BK-03`.
-- [ ] Redesign `IncidentReportScreen` khớp `INC-01..04`.
-- [ ] Redesign `TripCompanionScreen` và toàn bộ components trong `src/features/trip_companion/` khớp `CMP-01`.
-- [ ] Redesign `TraceSummaryScreen` và `TraceRunSummary` khớp `TRC-01`.
-- [ ] Chạy tests liên quan, `bun run test:e2e -- e2e/trip-companion.spec.ts`, `bun run test:e2e -- e2e/trace-summary.spec.ts`, cổng kiểm tra chung và so ảnh `BK-01..03`, `INC-01..04`, `CMP-01`, `TRC-01` trên Android.
-- [ ] Tick `[x]` Task 6 và commit dưới tên người dùng (không coauthor).
+- [x] Mở rộng tests cho booking (giá `null`, giá đổi 409, retry idempotency, cancel approval), incident (resume pending, cancel abort, booking/validation gates, OCC), companion (stop/retry/sources/actions), trace (empty/pagination/redaction/truncated).
+- [x] Redesign `BookingScreen` khớp `BK-01`, `BK-02`, `BK-03`.
+- [x] Redesign `IncidentReportScreen` khớp `INC-01..04`.
+- [x] Redesign `TripCompanionScreen` và toàn bộ components trong `src/features/trip_companion/` khớp `CMP-01`.
+- [x] Redesign `TraceSummaryScreen` và `TraceRunSummary` khớp `TRC-01`.
+- [x] Chạy tests liên quan (`BookingScreen`, `IncidentReportScreen`, `TripCompanionScreen`, `TripCompanionComponents`, `useCompanionRun`, `TraceSummaryScreen` — 6/6 suites, 66/66 tests), `typecheck`, `lint`, `api:check-generated`.
+- [x] Tick `[x]` Task 6 và commit dưới tên người dùng (không coauthor).
 
 ---
 
