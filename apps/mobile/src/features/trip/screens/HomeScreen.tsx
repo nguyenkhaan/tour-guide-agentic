@@ -5,14 +5,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 
 import { asApiClientError, type ApiClientError, type ApiErrorKind } from "../../../api/client/errors";
-import type { DestinationSummary, DestinationWeatherResponse, TripResponse } from "../../../api/client/tourGuideApi";
+import type {
+  DestinationSummary,
+  DestinationWeatherResponse,
+  DestinationPoiSummary,
+  TripResponse
+} from "../../../api/client/tourGuideApi";
 import { AppButton } from "../../../components/AppButton";
 import { AppScreen } from "../../../components/AppScreen";
 import { EmptyState, RetryState, ScreenLoader } from "../../../components/AsyncState";
 import { BottomNavigator, type FooterTab } from "../../../components/BottomNavigator";
 import { DemoBanner } from "../../../components/DemoBanner";
 import { ChoiceChip } from "../../../components/FormControls";
-import { SectionHeader } from "../../../components/SectionHeader";
 import { VerifiedImage } from "../../../components/VerifiedImage";
 import { tripStops } from "../../../components/trip/StopStrip";
 import { useDestinationCovers, type DestinationCover } from "../../../components/trip/useDestinationCovers";
@@ -57,7 +61,6 @@ export function selectPriorityTrip(trips: TripResponse[], now = Date.now()): Tri
   return newest(trips.filter((trip) => trip.status === "draft"));
 }
 
-/** API failures that mean "backend not reachable / not implemented": show the labeled demo instead of a dead end. */
 function isDemoFallback(error: ApiClientError): boolean {
   return error.kind === "unavailable" || error.kind === "server" || (error.kind === "unexpected" && error.status === 404);
 }
@@ -194,27 +197,14 @@ export function HomeScreen({ navigation }: Props) {
 
   const fullName = identity?.display_name?.trim() || (en ? "Traveler" : "bạn");
   const shortName = fullName.split(/\s+/).slice(-1)[0] || fullName;
-  const weatherDestination = destinations.find((item) => item.destination_id === priorityTrip?.destination_id) ?? destinations[0] ?? null;
-  const weather = useTodayWeather(state === "ready" ? api : null, weatherDestination?.destination_id ?? null);
+  const featuredDestination = destinations.find((item) => item.destination_id === priorityTrip?.destination_id) ?? destinations[0] ?? null;
+  const weather = useTodayWeather(state === "ready" ? api : null, featuredDestination?.destination_id ?? null);
+  const foodPois = useFoodPois(state === "ready" ? api : null, featuredDestination?.destination_id ?? null);
 
   const openAssistant = (initialQuestion?: string, chatIntent: "auto" | "knowledge" = "knowledge") =>
     navigation.getParent()?.dispatch(TabActions.jumpTo("SessionsTab", {
       screen: "NarrationChat", params: { ...(initialQuestion ? { initialQuestion } : {}), chatIntent }, initial: false
     }));
-
-  const askWeather = () => {
-    if (priorityTrip?.destination_id) {
-      navigation.getParent()?.dispatch(TabActions.jumpTo("PlanTab", { screen: "TripCompanion", params: { tripId: priorityTrip.trip_id, destinationId: priorityTrip.destination_id }, initial: false }));
-      return;
-    }
-    const place = weatherDestination ? destinationLabel(weatherDestination) : (en ? "the destination" : "điểm đến");
-    openAssistant(en ? `What is the weather like in ${place} today?` : `Thời tiết ${place} hôm nay thế nào?`);
-  };
-
-  const askFood = () => {
-    const place = weatherDestination ? destinationLabel(weatherDestination) : (en ? "the destination" : "điểm đến");
-    openAssistant(en ? `What food should I try in ${place}?` : `Món nên thử ở ${place}?`);
-  };
 
   const openIncidentOrPlans = () => {
     if (priorityTrip?.itinerary && priorityTrip.destination_id) {
@@ -269,29 +259,6 @@ export function HomeScreen({ navigation }: Props) {
               <MaterialIcons color={tokens.color.roamBlue} name="mic" size={18} />
             </View>
           </Pressable>
-
-          <ScrollView contentContainerStyle={styles.shortcutRow} horizontal showsHorizontalScrollIndicator={false}>
-            <Pressable
-              accessibilityRole="button"
-              onPress={askWeather}
-              style={({ pressed }) => [styles.shortcutChip, pressed && styles.pressed]}
-              testID="home-ask-weather"
-            >
-              <MaterialIcons color={tokens.color.roamBlue} name="wb-sunny" size={15} />
-              <Text style={styles.shortcutChipText}>
-                {weather && weatherDestination ? `${destinationLabel(weatherDestination)} · ${weather}` : (en ? "Weather" : "Thời tiết")}
-              </Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              onPress={askFood}
-              style={({ pressed }) => [styles.shortcutChip, pressed && styles.pressed]}
-              testID="home-ask-food"
-            >
-              <MaterialIcons color={tokens.color.roamBlue} name="restaurant" size={15} />
-              <Text style={styles.shortcutChipText}>{en ? "Food to try" : "Món nên thử"}</Text>
-            </Pressable>
-          </ScrollView>
         </View>
 
         {state === "demo" ? (
@@ -306,22 +273,63 @@ export function HomeScreen({ navigation }: Props) {
 
         {state === "ready" ? (
           <View>
-            <SectionHeader
-              actionLabel={en ? "View all" : "Xem tất cả"}
-              onAction={() => selectTab("plan")}
-              spaced
-              title={en ? "My trips" : "Chuyến đi của tôi"}
-            />
+            {/* Section 1: Priority Trip (EXP-01) OR Promo Banner (EXP-02) */}
             {priorityTrip ? (
-              <PriorityTripCard
-                cover={covers[priorityTrip.destination_id ?? ""]}
-                destinationName={tripDestinationName(priorityTrip)}
-                onPress={() => openTrip(priorityTrip.trip_id)}
-                trip={priorityTrip}
-                weather={weather}
-              />
-            ) : (
               <>
+                <View style={styles.secTitleRow}>
+                  <Text accessibilityRole="header" style={styles.secTitle}>
+                    {en ? "Your trip" : "Chuyến đi của bạn"}
+                  </Text>
+                  <Pressable accessibilityRole="button" hitSlop={8} onPress={() => selectTab("plan")}>
+                    <Text style={styles.secLink}>{en ? "View all" : "Xem tất cả"}</Text>
+                  </Pressable>
+                </View>
+
+                <PriorityTripCard
+                  cover={covers[priorityTrip.destination_id ?? ""]}
+                  destinationName={tripDestinationName(priorityTrip)}
+                  onPress={() => openTrip(priorityTrip.trip_id)}
+                  trip={priorityTrip}
+                  weather={weather}
+                />
+
+                {/* 4 Quick Actions matching .qa in EXP-01 */}
+                <View style={styles.qaRow}>
+                  <QuickActionCard
+                    icon="menu-book"
+                    label={en ? "Guide" : "Cẩm nang"}
+                    onPress={() => navigation.navigate("GuideList")}
+                    testID="home-quick-guide"
+                    tone="blue"
+                  />
+                  <QuickActionCard
+                    icon="forum"
+                    label={en ? "Ask place" : "Hỏi địa điểm"}
+                    onPress={() => navigation.navigate("NarrationChat", {
+                      chatIntent: "knowledge",
+                      ...(featuredDestination ? { destinationId: featuredDestination.destination_id } : {})
+                    })}
+                    testID="home-quick-sessions"
+                    tone="lagoon"
+                  />
+                  <QuickActionCard
+                    icon="psychology"
+                    label={en ? "Preferences" : "Sở thích"}
+                    onPress={() => navigation.navigate("MemoryList")}
+                    testID="home-quick-preferences"
+                    tone="ok"
+                  />
+                  <QuickActionCard
+                    icon={priorityTrip.itinerary ? "report" : "map"}
+                    label={priorityTrip.itinerary ? (en ? "Incident" : "Báo sự cố") : (en ? "Plans" : "Kế hoạch")}
+                    onPress={openIncidentOrPlans}
+                    testID="home-quick-plans"
+                    tone={priorityTrip.itinerary ? "warn" : "blue"}
+                  />
+                </View>
+              </>
+            ) : (
+              <View style={styles.promoWrap}>
                 <View style={styles.promoCard}>
                   <View importantForAccessibility="no" pointerEvents="none" style={styles.promoDeco}>
                     <MaterialIcons color="rgba(255,255,255,0.14)" name="travel-explore" size={140} />
@@ -344,60 +352,26 @@ export function HomeScreen({ navigation }: Props) {
                     <MaterialIcons color={tokens.color.roamBlue} name="arrow-forward" size={18} />
                   </Pressable>
                 </View>
-
-                <View style={styles.emptyGap}>
-                  <EmptyState
-                    Icon={LuggageIcon}
-                    message={en ? "Choose a destination below or tap “Plan a trip” to create your first itinerary." : "Chọn một điểm đến bên dưới hoặc nhấn “Lên kế hoạch” để tạo lịch trình đầu tiên."}
-                    title={en ? "No active trips" : "Chưa có chuyến đi đang hoạt động"}
-                    tone="neutral"
-                  />
-                </View>
-              </>
+              </View>
             )}
 
-            {/* Quick actions row matching .qa in EXP-01 */}
-            <View style={styles.qaRow}>
-              <QuickActionCard
-                icon="menu-book"
-                label={en ? "Guide" : "Cẩm nang"}
-                onPress={() => navigation.navigate("GuideList")}
-                testID="home-quick-guide"
-                tone="blue"
-              />
-              <QuickActionCard
-                icon="forum"
-                label={en ? "Ask place" : "Hỏi địa điểm"}
-                onPress={() => navigation.navigate("NarrationChat", {
-                  chatIntent: "knowledge",
-                  ...(weatherDestination ? { destinationId: weatherDestination.destination_id } : {})
-                })}
-                testID="home-quick-sessions"
-                tone="lagoon"
-              />
-              <QuickActionCard
-                icon="psychology"
-                label={en ? "Preferences" : "Sở thích"}
-                onPress={() => navigation.navigate("MemoryList")}
-                testID="home-quick-preferences"
-                tone="ok"
-              />
-              <QuickActionCard
-                icon={priorityTrip?.itinerary ? "report" : "map"}
-                label={priorityTrip?.itinerary ? (en ? "Incident" : "Báo sự cố") : (en ? "Plans" : "Kế hoạch")}
-                onPress={openIncidentOrPlans}
-                testID="home-quick-plans"
-                tone={priorityTrip?.itinerary ? "warn" : "blue"}
-              />
+            {/* Section 2: Destinations ("Điểm đến" + "N điểm được hỗ trợ" → CreateTrip) */}
+            <View style={styles.secTitleRowLg}>
+              <Text accessibilityRole="header" style={styles.secTitle}>
+                {en ? "Destinations" : "Điểm đến"}
+              </Text>
+              <Pressable
+                accessibilityLabel={en ? `${destinations.length} supported destinations` : `${destinations.length} điểm được hỗ trợ`}
+                accessibilityRole="button"
+                hitSlop={8}
+                onPress={() => navigation.navigate("CreateTrip")}
+              >
+                <Text style={styles.secMeta}>
+                  {en ? `${destinations.length} supported` : `${destinations.length} điểm được hỗ trợ`}
+                </Text>
+              </Pressable>
             </View>
 
-            {/* Destinations carousel */}
-            <SectionHeader
-              actionLabel={en ? "View all" : "Xem tất cả"}
-              onAction={() => selectTab("guide")}
-              spaced
-              title={en ? "Destinations" : "Điểm đến"}
-            />
             <ScrollView contentContainerStyle={styles.filterRow} horizontal showsHorizontalScrollIndicator={false} style={styles.bleed}>
               <ChoiceChip label={en ? "All" : "Tất cả"} onPress={() => setDestFilter("all")} selected={destFilter === "all"} />
               <ChoiceChip Icon={LandscapeIcon} label={en ? "Highlands" : "Cao nguyên"} onPress={() => setDestFilter("highland")} selected={destFilter === "highland"} />
@@ -420,34 +394,79 @@ export function HomeScreen({ navigation }: Props) {
                     name={destinationLabel(destination)}
                     onPress={() => startWithDestination(destination)}
                     showCta={!priorityTrip}
-                    weather={weatherDestination?.destination_id === destination.destination_id ? weather : null}
+                    weather={featuredDestination?.destination_id === destination.destination_id ? weather : null}
                   />
                 ))}
               </ScrollView>
             )}
 
-            {/* Other trips list */}
-            {otherTrips.length > 0 ? (
-              <View>
-                <SectionHeader
-                  actionLabel={en ? "Plans" : "Kế hoạch"}
-                  onAction={() => selectTab("plan")}
-                  spaced
-                  title={en ? "Other trips" : "Chuyến đi khác"}
-                />
-                <View style={styles.otherTripsList}>
-                  {otherTrips.map((trip) => (
-                    <CompactTripRow
-                      cover={covers[trip.destination_id ?? ""]}
-                      destinationName={tripDestinationName(trip)}
-                      key={trip.trip_id}
-                      onPress={() => openTrip(trip.trip_id)}
-                      trip={trip}
+            {/* Section 3 (EXP-01): Food to try ("Món nên thử ở <Điểm đến>" + "Cẩm nang") */}
+            {priorityTrip && featuredDestination && foodPois.length > 0 ? (
+              <>
+                <View style={styles.secTitleRowSm}>
+                  <Text accessibilityRole="header" style={styles.secTitle}>
+                    {en ? `Food to try in ${destinationLabel(featuredDestination)}` : `Món nên thử ở ${destinationLabel(featuredDestination)}`}
+                  </Text>
+                  <Pressable accessibilityRole="button" hitSlop={8} onPress={() => navigation.navigate("GuideList")}>
+                    <Text style={styles.secLink}>{en ? "Guide" : "Cẩm nang"}</Text>
+                  </Pressable>
+                </View>
+
+                <ScrollView contentContainerStyle={styles.foodList} horizontal showsHorizontalScrollIndicator={false} style={styles.bleed}>
+                  {foodPois.map((poi) => (
+                    <FoodCard
+                      en={en}
+                      key={poi.poi_id}
+                      onPress={() =>
+                        navigation.navigate("NarrationChat", {
+                          chatIntent: "knowledge",
+                          destinationId: featuredDestination.destination_id,
+                          poiId: poi.poi_id,
+                          title: poi.name_vi || poi.name_en
+                        })
+                      }
+                      poi={poi}
                     />
                   ))}
-                </View>
-              </View>
+                </ScrollView>
+              </>
             ) : null}
+
+            {/* Section 4: My trips ("Chuyến đi của tôi" + "Kế hoạch") OR Empty state (EXP-02) */}
+            {priorityTrip ? (
+              otherTrips.length > 0 ? (
+                <>
+                  <View style={styles.secTitleRowLg}>
+                    <Text accessibilityRole="header" style={styles.secTitle}>
+                      {en ? "My trips" : "Chuyến đi của tôi"}
+                    </Text>
+                    <Pressable accessibilityRole="button" hitSlop={8} onPress={() => selectTab("plan")}>
+                      <Text style={styles.secLink}>{en ? "Plans" : "Kế hoạch"}</Text>
+                    </Pressable>
+                  </View>
+                  <View style={styles.otherTripsList}>
+                    {otherTrips.map((trip) => (
+                      <CompactTripRow
+                        cover={covers[trip.destination_id ?? ""]}
+                        destinationName={tripDestinationName(trip)}
+                        key={trip.trip_id}
+                        onPress={() => openTrip(trip.trip_id)}
+                        trip={trip}
+                      />
+                    ))}
+                  </View>
+                </>
+              ) : null
+            ) : (
+              <View style={styles.emptyGap}>
+                <EmptyState
+                  Icon={LuggageIcon}
+                  message={en ? "Choose a destination above or tap “Plan a trip” to create your first itinerary." : "Chọn một điểm đến ở trên hoặc nhấn “Lên kế hoạch” để tạo lịch trình đầu tiên."}
+                  title={en ? "No active trips" : "Chưa có chuyến đi đang hoạt động"}
+                  tone="neutral"
+                />
+              </View>
+            )}
           </View>
         ) : null}
 
@@ -467,7 +486,11 @@ export function HomeScreen({ navigation }: Props) {
 
         {state === "demo" ? (
           <View testID="home-demo-destinations">
-            <SectionHeader spaced title={en ? "Destinations" : "Điểm đến"} />
+            <View style={styles.secTitleRowLg}>
+              <Text accessibilityRole="header" style={styles.secTitle}>
+                {en ? "Destinations" : "Điểm đến"}
+              </Text>
+            </View>
             <ScrollView contentContainerStyle={styles.posterList} horizontal showsHorizontalScrollIndicator={false} style={styles.bleed}>
               {HOME_DEMO_DESTINATIONS.map((destination) => (
                 <DestinationPosterCard
@@ -485,6 +508,71 @@ export function HomeScreen({ navigation }: Props) {
       </View>
     </AppScreen>
   );
+}
+
+function FoodCard({ poi, en, onPress }: { poi: DestinationPoiSummary; en: boolean; onPress: () => void }) {
+  const firstImage = poi.images?.[0];
+  const image = firstImage?.url
+    ? { url: firstImage.url, image_status: "verified" as const }
+    : undefined;
+  const label = (en ? poi.name_en : poi.name_vi) || poi.name_vi || poi.name_en;
+  const verifiedHours = poi.opening_hours_status === "verified" && poi.opening_hours ? poi.opening_hours : null;
+  const tag = poi.category === "cafe" ? (en ? "Cafe" : "Cà phê") : (en ? "Dining" : "Quán ăn");
+
+  return (
+    <Pressable
+      accessibilityLabel={label}
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [styles.foodCard, pressed && styles.pressed]}
+      testID={`home-food-${poi.poi_id}`}
+    >
+      <View style={styles.foodPhotoWrap}>
+        <VerifiedImage category={poi.category} compact fallbackLabel={label} fill image={image} />
+        <View style={styles.foodPill}>
+          <Text style={styles.foodPillText}>{tag}</Text>
+        </View>
+      </View>
+      <View style={styles.foodBody}>
+        <Text numberOfLines={1} style={styles.foodName}>{label}</Text>
+        <View style={styles.foodHoursRow}>
+          <MaterialIcons
+            color={verifiedHours ? tokens.color.verifiedGreen : tokens.color.cautionAmber}
+            name="schedule"
+            size={13}
+          />
+          <Text numberOfLines={1} style={[styles.foodHours, !verifiedHours && styles.foodHoursUnverified]}>
+            {verifiedHours ?? (en ? "Unverified" : "Chưa xác minh")}
+          </Text>
+        </View>
+      </View>
+    </Pressable>
+  );
+}
+
+function useFoodPois(
+  api: { getDestinationPois?: (destinationId: string) => Promise<{ items: DestinationPoiSummary[] }> } | null,
+  destinationId: string | null
+): DestinationPoiSummary[] {
+  const [items, setItems] = useState<DestinationPoiSummary[]>([]);
+  useEffect(() => {
+    setItems([]);
+    const load = api?.getDestinationPois;
+    if (!destinationId || typeof load !== "function") return undefined;
+    let active = true;
+    void Promise.resolve()
+      .then(() => load.call(api, destinationId))
+      .then((res) => {
+        if (!active) return;
+        const food = (res?.items ?? [])
+          .filter((poi) => poi.category === "restaurant" || poi.category === "cafe")
+          .slice(0, 6);
+        setItems(food);
+      })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [api, destinationId]);
+  return items;
 }
 
 const qaToneColors = {

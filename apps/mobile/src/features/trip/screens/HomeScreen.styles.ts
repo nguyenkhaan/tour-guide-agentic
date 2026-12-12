@@ -48,8 +48,49 @@ export const styles = StyleSheet.create({
     elevation: 3
   },
   searchWrap: {
-    gap: 10,
     marginTop: 20
+  },
+  secTitleRow: {
+    alignItems: "baseline",
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginBottom: 12,
+    marginTop: 24
+  },
+  secTitleRowLg: {
+    alignItems: "baseline",
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginBottom: 12,
+    marginTop: 32
+  },
+  secTitleRowSm: {
+    alignItems: "baseline",
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginBottom: 12,
+    marginTop: 8
+  },
+  secTitle: {
+    color: tokens.color.inkSoft,
+    flex: 1,
+    fontFamily: tokens.font.bold,
+    fontSize: tokens.type.title,
+    lineHeight: 28,
+    marginRight: 8
+  },
+  secLink: {
+    color: tokens.color.roamBlue,
+    fontFamily: tokens.font.bold,
+    fontSize: tokens.type.supporting
+  },
+  secMeta: {
+    color: tokens.color.slateMuted,
+    fontFamily: tokens.font.medium,
+    fontSize: tokens.type.caption
+  },
+  promoWrap: {
+    marginTop: 24
   },
   searchBar: {
     alignItems: "center",
@@ -354,6 +395,71 @@ export const styles = StyleSheet.create({
     color: tokens.color.roamBlue,
     fontFamily: tokens.font.bold,
     fontSize: 13
+  },
+  // Food to try (.food in EXP-01)
+  foodList: {
+    gap: 12,
+    paddingBottom: 12,
+    paddingHorizontal: tokens.spacing.lg
+  },
+  foodCard: {
+    backgroundColor: tokens.color.card,
+    borderColor: tokens.color.mist,
+    borderRadius: tokens.radius.lg,
+    borderWidth: 1,
+    padding: 4,
+    width: 172,
+    ...tokens.shadow.card
+  },
+  foodPhotoWrap: {
+    borderRadius: tokens.radius.md,
+    height: 100,
+    overflow: "hidden",
+    position: "relative"
+  },
+  foodPill: {
+    backgroundColor: tokens.color.roamBlue,
+    borderColor: tokens.color.white,
+    borderRadius: tokens.radius.pill,
+    borderWidth: 2,
+    bottom: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    position: "absolute",
+    right: 6
+  },
+  foodPillText: {
+    color: tokens.color.white,
+    fontFamily: tokens.font.bold,
+    fontSize: 10.5,
+    letterSpacing: 0.3,
+    textTransform: "uppercase"
+  },
+  foodBody: {
+    paddingBottom: 6,
+    paddingHorizontal: 6,
+    paddingTop: 8
+  },
+  foodName: {
+    color: tokens.color.inkSoft,
+    fontFamily: tokens.font.bold,
+    fontSize: 14,
+    lineHeight: 19
+  },
+  foodHoursRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 4,
+    marginTop: 3
+  },
+  foodHours: {
+    color: tokens.color.verifiedGreen,
+    flex: 1,
+    fontFamily: tokens.font.semibold,
+    fontSize: 12
+  },
+  foodHoursUnverified: {
+    color: tokens.color.cautionAmber
   },
   // Other trips list rows
   otherTripsList: { gap: 12 },
