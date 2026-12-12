@@ -678,7 +678,9 @@ describe("Itinerary save navigation", () => {
     fireEvent.press(screen.getByTestId("acknowledge-review-findings"));
     fireEvent.press(screen.getByTestId("confirm-itinerary-button"));
     await waitFor(() => expect(confirmItinerary).toHaveBeenLastCalledWith("trip-1", 2, true));
-    await waitFor(() => expect(dispatch).toHaveBeenCalled());
+    // Saving keeps the user on the itinerary (3b5b863): the save sheet closes, no navigation.
+    await waitFor(() => expect(screen.queryByTestId("save-itinerary-screen")).toBeNull());
+    expect(dispatch).not.toHaveBeenCalled();
   });
 
   it.each([

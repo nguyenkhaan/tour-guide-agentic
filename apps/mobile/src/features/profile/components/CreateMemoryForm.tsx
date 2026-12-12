@@ -1,6 +1,7 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
+import { fetchPoiCatalog } from "../../../api/client/poiCatalogCache";
 
 import type { CreateMemory } from "../../../api/client/memoryApi";
 import type { DestinationPoiSummary, DestinationSummary, TourGuideApi } from "../../../api/client/tourGuideApi";
@@ -200,7 +201,7 @@ function PoiPicker({ api, destinationId, selectedId, disabled, onSelect }: {
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(8);
   const load = useCallback(async () => {
-    const response = await api.getDestinationPois(destinationId);
+    const response = await fetchPoiCatalog(api, destinationId);
     if (response.destination_id !== destinationId) throw new Error("Unexpected POI catalog destination");
     return response.items.filter((item) => item.destination_id === destinationId && item.poi_id.startsWith(destinationId + ":poi:"));
   }, [api, destinationId]);

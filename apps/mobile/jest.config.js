@@ -7,5 +7,6 @@ module.exports = {
     "^lucide-react-native$": "<rootDir>/tests/mocks/lucideReactNative.tsx",
     "^react-native-webview$": "<rootDir>/tests/mocks/reactNativeWebview.tsx"
   },
+  setupFilesAfterEnv: ["<rootDir>/tests/setup/resetCaches.ts"],
   clearMocks: true
 };

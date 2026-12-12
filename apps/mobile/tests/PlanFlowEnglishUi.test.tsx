@@ -86,7 +86,7 @@ it("renders PlansListScreen in English when system language is en", async () => 
   render(wrapEn(<PlansListScreen navigation={nav} route={{ key: "p", name: "PlansList" } as never} />, api));
   expect((await screen.findAllByText("Plans")).length).toBeGreaterThanOrEqual(2);
   expect(await screen.findByText("All")).toBeTruthy();
-  expect(screen.getByText("Newest")).toBeTruthy();
+  expect(screen.getByLabelText("Sort: Newest")).toBeTruthy();
   expect(screen.getByText("Upcoming")).toBeTruthy();
 });
 
@@ -116,12 +116,13 @@ it("renders ItineraryResultScreen quick actions and header in English when syste
       api
     )
   );
-  expect(await screen.findByText("Mock booking")).toBeTruthy();
-  expect(screen.getByText("Report incident")).toBeTruthy();
+  // Chips show short labels; the full English names are their accessibility labels.
+  expect(await screen.findByLabelText("Mock booking")).toBeTruthy();
+  expect(screen.getByLabelText("Report incident")).toBeTruthy();
   expect(screen.getByText("Cited Q&A")).toBeTruthy();
-  expect(screen.getByText("Activity trace")).toBeTruthy();
+  expect(screen.getByLabelText("Activity trace")).toBeTruthy();
   expect(screen.getByText("Edit profile")).toBeTruthy();
-  expect(screen.getByText("Re-optimize plan")).toBeTruthy();
+  expect(screen.getByLabelText("Re-optimize plan")).toBeTruthy();
   expect(screen.getByText("Delete plan")).toBeTruthy();
   expect(screen.getByText("Edit")).toBeTruthy();
 });

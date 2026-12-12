@@ -3,6 +3,7 @@ import { ActivityIndicator, FlatList, Keyboard, KeyboardAvoidingView, Modal, Pla
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
+import { fetchPoiCatalog } from "../../../api/client/poiCatalogCache";
 
 import { asApiClientError } from "../../../api/client/errors";
 import type { MemoryProposal } from "../../../api/client/memoryApi";
@@ -331,7 +332,7 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
     locationEpoch.current++; setNearby([]); setLocationNote(""); setLocationGranted(false); setLocationStep("consent"); setPois([]); setCatalogError(false);
     if (!destination) return;
     setCatalogLoading(true);
-    void api.getDestinationPois(destination).then((catalog) => { if (active) { setPois(catalog.items); setCatalogLoading(false); } })
+    void fetchPoiCatalog(api, destination).then((catalog) => { if (active) { setPois(catalog.items); setCatalogLoading(false); } })
       .catch(() => { if (active) { setCatalogError(true); setCatalogLoading(false); } });
     return () => { active = false; };
   }, [api, destination, catalogAttempt]);

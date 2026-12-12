@@ -13,7 +13,6 @@ import {
   ShieldAlert,
   Sparkles,
   Ticket,
-  Timer,
   TreePine,
   Utensils,
   Waves,
@@ -423,19 +422,7 @@ export function PoiDetailSheet({
                 </View>
               </View>
 
-              {/* Visit duration if available */}
-              {visitDurationLabel ? (
-                <>
-                  <View style={styles.rowDivider} />
-                  <View style={styles.infoRow}>
-                    <Timer size={16} color={tokens.color.primary} />
-                    <View style={styles.infoCol}>
-                      <Text style={styles.infoLabel}>Thời lượng tham quan</Text>
-                      <Text style={styles.infoValue}>{visitDurationLabel}</Text>
-                    </View>
-                  </View>
-                </>
-              ) : null}
+              {/* Visit duration is shown once, in the THỜI LƯỢNG summary tile above. */}
 
               {/* Best time to visit if available */}
               {poi.best_time_to_visit ? (

@@ -3,6 +3,7 @@ import { TabActions } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
+import { fetchPoiCatalog } from "../../../api/client/poiCatalogCache";
 
 import { asApiClientError, type ApiClientError, type ApiErrorKind } from "../../../api/client/errors";
 import type {
@@ -570,8 +571,7 @@ function useFeaturedPois(
     const load = api?.getDestinationPois;
     if (!destinationId || typeof load !== "function") return undefined;
     let active = true;
-    void Promise.resolve()
-      .then(() => load.call(api, destinationId))
+    void fetchPoiCatalog(api!, destinationId)
       .then((res) => {
         if (!active) return;
         const all = (res?.items ?? []).filter((poi) => poi.category !== "accommodation");

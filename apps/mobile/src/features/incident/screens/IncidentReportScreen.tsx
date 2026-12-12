@@ -106,7 +106,6 @@ function IncidentFlow({ api, tripId, onBack, onReplan }: { api: TripApi; tripId:
   const [type, setType] = useState<IncidentType | null>(null);
   const [affected, setAffected] = useState<string[]>([]);
   const [selectedDays, setSelectedDays] = useState<number[]>([]);
-  const [seconds, setSeconds] = useState(0);
   const reportController = useRef<AbortController | null>(null);
   const [optionId, setOptionId] = useState<string | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
@@ -116,14 +115,6 @@ function IncidentFlow({ api, tripId, onBack, onReplan }: { api: TripApi; tripId:
   const [reload, setReload] = useState(0);
   const active = useRef(false);
   const inFlight = useRef(false);
-
-  useEffect(() => {
-    if (!busy) return;
-    const started = Date.now();
-    setSeconds(0);
-    const timer = setInterval(() => setSeconds(Math.floor((Date.now() - started) / 1000)), 1000);
-    return () => clearInterval(timer);
-  }, [busy]);
 
   useEffect(() => {
     active.current = true;
@@ -268,7 +259,7 @@ function IncidentFlow({ api, tripId, onBack, onReplan }: { api: TripApi; tripId:
     {error ? <><StatusRow label={error} variant="danger" />{needsReplan ? <AppButton label={en ? "Re-optimize itinerary" : "Tối ưu lại lịch trình"} onPress={onReplan} testID="incident-replan-entry" /> : <AppButton label={en ? "Reload progress" : "Tải lại tiến trình"} variant="outline" disabled={busy} onPress={refresh} />}</> : null}
     {busy ? <View style={styles.card} accessibilityLiveRegion="polite">
       <ActivityIndicator color={tokens.color.primary} />
-      <Text style={styles.typeCaption}>{en ? `Elapsed ${seconds}s` : `Đã chờ ${seconds} giây`}</Text>
+      <ElapsedSeconds en={en} />
       <Text style={styles.cardTitle}>{en ? "Incident handling progress" : "Tiến trình xử lý sự cố"}</Text>
       <Text style={styles.typeCaption}>{step <= 2 ? (en ? "1. Sent incident and affected schedule" : "1. Đã gửi sự cố và phần lịch bị ảnh hưởng") : (en ? "1. Sent your confirmed option" : "1. Đã gửi phương án bạn xác nhận")}</Text>
       <StatusRow label={step <= 2 ? (en ? "Finding adjustment options for selected stops…" : "Đang tìm phương án điều chỉnh cho phần lịch đã chọn…") : (en ? "Saving your confirmed option…" : "Đang lưu phương án đã xác nhận…")} variant="info" />
@@ -433,6 +424,17 @@ function optionChanges(original: IncidentOption["itinerary"], revised: IncidentO
     added: fresh.filter((item) => !moved.some((pair) => pair.to === item)),
     moved
   };
+}
+
+/** Mounted only while a request is busy; ticks on its own so the incident flow does not re-render every second. */
+function ElapsedSeconds({ en }: { en: boolean }) {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const started = Date.now();
+    const timer = setInterval(() => setSeconds(Math.floor((Date.now() - started) / 1000)), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  return <Text style={styles.typeCaption}>{en ? `Elapsed ${seconds}s` : `Đã chờ ${seconds} giây`}</Text>;
 }
 
 function OptionCard({ option, original, index, active, language, onPress }: { option: IncidentOption; original: IncidentOption["itinerary"]; index: number; active: boolean; language: UiLanguage; onPress?: () => void }) {

@@ -95,6 +95,29 @@ function errorMessage(error: unknown, isReplan: boolean): string {
   return isReplan ? "Không thể tối ưu lại lịch trình." : "Không thể tạo lịch trình.";
 }
 
+/** Seconds since mount, ticking only while `running`; re-key the caller to restart from 0. */
+function useElapsedSeconds(running: boolean): number {
+  const [elapsed, setElapsed] = useState(0);
+  useEffect(() => {
+    if (!running) return undefined;
+    const timer = setInterval(() => setElapsed((current) => current + 1), 1000);
+    return () => clearInterval(timer);
+  }, [running]);
+  return elapsed;
+}
+
+/** Only this line re-renders every second, not the whole generating screen. */
+function ElapsedText({ running }: { running: boolean }) {
+  const elapsed = useElapsedSeconds(running);
+  return <Text style={styles.elapsedText}>{`Đã chờ ${formatElapsed(elapsed)}`}</Text>;
+}
+
+function WaitingMessage({ running }: { running: boolean }) {
+  const elapsed = useElapsedSeconds(running);
+  const message = PLAN_GENERATING_WAITING_MESSAGES[Math.floor(elapsed / WAITING_MESSAGE_INTERVAL_SECONDS) % PLAN_GENERATING_WAITING_MESSAGES.length];
+  return <Text accessibilityLiveRegion="polite" style={styles.waitingMessage} testID="generating-waiting-message">{message}</Text>;
+}
+
 function formatElapsed(seconds: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
@@ -121,7 +144,8 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
   const replanRequest = route?.params?.replanRequest;
 
   const [error, setError] = useState<PlanError | null>(null);
-  const [elapsed, setElapsed] = useState(0);
+  // Bumped to restart the elapsed clock; the per-second ticking lives in small child components.
+  const [elapsedEpoch, setElapsedEpoch] = useState(0);
   const [runStatus, setRunStatus] = useState<ItineraryRunStatusResponse | null>(null);
   const started = useRef(false);
   const mounted = useRef(true);
@@ -177,7 +201,7 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
     async (acknowledgedRenewal = false) => {
       if (!activeTripId) return;
       setError(null);
-      setElapsed(0);
+      setElapsedEpoch((value) => value + 1);
       setRunStatus(null);
       cancelled.current = false;
       const getRunStatus = tripApi.getItineraryRunStatus;
@@ -393,12 +417,6 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
     void generate();
   }, [generate]);
 
-  useEffect(() => {
-    if (error) return undefined;
-    const timer = setInterval(() => setElapsed((current) => current + 1), 1000);
-    return () => clearInterval(timer);
-  }, [error]);
-
   const stepStatusMap = useMemo(() => {
     const map = new Map<ItineraryRunStepStatus["step"], ItineraryRunStepStatus["status"]>();
     for (const item of runStatus?.steps ?? []) {
@@ -407,8 +425,6 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
     return map;
   }, [runStatus]);
 
-  const waitingMessage =
-    PLAN_GENERATING_WAITING_MESSAGES[Math.floor(elapsed / WAITING_MESSAGE_INTERVAL_SECONDS) % PLAN_GENERATING_WAITING_MESSAGES.length];
   const hasActiveTripNotes = activeTripId ? readTripOnlyMemory(activeTripId).ids.length > 0 : false;
   const continueLabel = isReplan
     ? "Bỏ lưu ý hết hiệu lực"
@@ -481,7 +497,7 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
                   ? "Hệ thống đang điều chỉnh lịch trình theo ưu tiên mới và giữ nguyên các điểm đã hoàn tất."
                   : "Hệ thống đang chọn điểm tham quan, kiểm tra thời tiết, đường đi và giờ mở cửa."}
               </Text>
-              <Text style={styles.elapsedText}>{`Đã chờ ${formatElapsed(elapsed)}`}</Text>
+              <ElapsedText key={`elapsed-${elapsedEpoch}`} running={!error} />
             </View>
 
             <View style={styles.timelineCard}>
@@ -551,9 +567,7 @@ export function PlanGeneratingScreen({ navigation, route, pollIntervalMs = 750 }
             <View style={styles.infoBanner}>
               <MaterialIcons color={tokens.color.roamBlue} name="lightbulb" size={20} />
               <View style={styles.infoBannerCopy}>
-                <Text accessibilityLiveRegion="polite" style={styles.waitingMessage} testID="generating-waiting-message">
-                  {waitingMessage}
-                </Text>
+                <WaitingMessage key={`waiting-${elapsedEpoch}`} running={!error} />
                 <Text style={styles.tipText}>{`Mẹo hữu ích khi khám phá ${destinationName}: ${destinationTip}`}</Text>
               </View>
             </View>

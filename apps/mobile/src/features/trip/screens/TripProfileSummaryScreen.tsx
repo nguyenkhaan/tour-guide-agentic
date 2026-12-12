@@ -27,6 +27,7 @@ import daLatHero from "../../../../assets/auth/langbiang-login.jpg";
 import { styles } from "./TripProfileSummaryScreen.styles";
 
 type Props = NativeStackScreenProps<RootStackParamList, "TripProfileSummary">;
+const FOCUS_REFETCH_GAP_MS = 1000;
 type PlanningMemoryLoad = { key: string; data?: TripPlanningMemories; errorKind?: ApiErrorKind };
 const paceLabels = { relaxed: "Thong thả", moderate: "Cân bằng", packed: "Nhanh · Check-in" };
 const UNVERIFIED = "Chưa xác minh";
@@ -115,11 +116,14 @@ export function TripProfileSummaryScreen({ navigation }: Props) {
   useEffect(() => {
     if (!memoryKey || !tripId || !getPlanningMemories) return;
     let controller: AbortController | undefined;
-    const load = () => {
+    let lastLoadAt = 0;
+    const load = (silent = false) => {
       controller?.abort();
       const request = new AbortController();
       controller = request;
-      setMemoryLoad({ key: memoryKey });
+      lastLoadAt = Date.now();
+      // A focus refresh keeps the rows on screen; only the first load shows the loading state.
+      if (!silent) setMemoryLoad({ key: memoryKey });
       void getPlanningMemories(tripId, request.signal)
         .then((data) => {
           if (request.signal.aborted) return;
@@ -130,11 +134,17 @@ export function TripProfileSummaryScreen({ navigation }: Props) {
           );
         })
         .catch((caught: unknown) => {
-          if (!request.signal.aborted) setMemoryLoad({ key: memoryKey, errorKind: asApiClientError(caught).kind });
+          if (request.signal.aborted) return;
+          // A failed background refresh keeps the rows that are already shown.
+          setMemoryLoad((current) => current?.key === memoryKey && current.data && silent ? current : { key: memoryKey, errorKind: asApiClientError(caught).kind });
         });
     };
     load();
-    const unsubscribe = navigation.addListener?.("focus", load);
+    // React Navigation also emits "focus" right after mount; skip that duplicate request.
+    const unsubscribe = navigation.addListener?.("focus", () => {
+      if (Date.now() - lastLoadAt < FOCUS_REFETCH_GAP_MS) return;
+      load(true);
+    });
     return () => {
       unsubscribe?.();
       controller?.abort();

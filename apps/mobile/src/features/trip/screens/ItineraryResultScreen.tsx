@@ -14,6 +14,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Check, FilePen, Trash2, UserPen, X } from "lucide-react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
+import { fetchPoiCatalog } from "../../../api/client/poiCatalogCache";
 
 import { ApiClientError, asApiClientError } from "../../../api/client/errors";
 import type {
@@ -412,7 +413,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
 
     void (async () => {
       try {
-        const catalog = await tripApi.getDestinationPois!(destinationId);
+        const catalog = await fetchPoiCatalog(tripApi, destinationId);
         if (cancelled || !catalog?.items) return;
 
         const nextMap: Record<string, PoiDisplayInfo> = {};

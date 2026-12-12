@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Image, Pressable, Text, TextInput, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { ChevronRight, MapPin, Route, Sparkles, TriangleAlert } from "lucide-react-native";
+import { fetchPoiCatalog } from "../../../api/client/poiCatalogCache";
 
 import { ApiClientError, asApiClientError } from "../../../api/client/errors";
 import type {
@@ -240,7 +241,7 @@ export function ItineraryEditScreen({ route, navigation }: Props) {
     setPoisLoading(true);
     setPoisError(null);
     try {
-      const response = await tripApi.getDestinationPois(destinationId);
+      const response = await fetchPoiCatalog(tripApi, destinationId);
       const merged = (response.items ?? []).map((item) =>
         mergeDestinationPoiSummary(destinationId, item, lookupCatalogPoi(destinationId, item.poi_id))
       );
