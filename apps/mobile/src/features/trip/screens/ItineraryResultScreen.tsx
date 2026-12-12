@@ -1,3 +1,4 @@
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import {
   ActivityIndicator,
@@ -11,7 +12,7 @@ import {
   View
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Activity, BookOpen, Check, ChevronLeft, ChevronRight, Clock, Cloud, FilePen, Map as MapIcon, MapPin, MessageSquare, Pencil, RefreshCw, Route, ShieldCheck, Ticket, Trash2, TriangleAlert, UserPen, Wallet, X, type LucideIcon } from "lucide-react-native";
+import { Activity, BookOpen, Check, ChevronLeft, ChevronRight, Clock, Cloud, FilePen, Map as MapIcon, MapPin, Pencil, RefreshCw, Route, ShieldCheck, Ticket, Trash2, TriangleAlert, UserPen, Wallet, X, type LucideIcon } from "lucide-react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { ApiClientError, asApiClientError } from "../../../api/client/errors";
@@ -1178,7 +1179,10 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
       style={styles.titlePress}
       testID="itinerary-title-edit-btn"
     >
-      <Text numberOfLines={1} style={styles.destinationTitle}>{planTitle}</Text>
+      <View style={styles.titleRowInline}>
+        <Text numberOfLines={1} style={styles.destinationTitle}>{planTitle}</Text>
+        <MaterialIcons color={tokens.color.slateMuted} name="edit" size={17} />
+      </View>
     </Pressable>
   ) : (
     <Text numberOfLines={1} style={styles.destinationTitle}>{destinationNameVi}</Text>
@@ -1193,10 +1197,10 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
           refreshControl={<RefreshControl onRefresh={() => void handleRefresh()} refreshing={isRefreshing} />}
           style={styles.scrollBody}
         >
-          {/* `.top`: back · mono date range + title · assistant */}
+          {/* `.iti-head`: back · date range + title · forum assistant */}
           <View style={styles.topNav}>
             <Pressable accessibilityLabel={backLabel} accessibilityRole="button" hitSlop={8} onPress={handleBack} style={styles.iconButton} testID="itinerary-back-to-plans">
-              <ChevronLeft color={tokens.color.ink} size={22} strokeWidth={1.9} />
+              <MaterialIcons color={tokens.color.inkSoft} name="arrow-back-ios-new" size={18} />
             </Pressable>
             <View style={styles.navTitles}>
               {dateRangeLabel ? <MonoLabel style={styles.dateSubtitle}>{dateRangeLabel}</MonoLabel> : null}
@@ -1205,10 +1209,32 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
             </View>
             {canEdit ? (
               <Pressable accessibilityLabel={en ? "Open trip assistant" : "Mở trợ lý chuyến đi"} accessibilityRole="button" onPress={() => navigation.navigate("TripCompanion", { tripId: tripId!, destinationId })} style={styles.iconButton} testID="trip-assistant-entry">
-                <MessageSquare color={tokens.color.ink} size={22} strokeWidth={1.9} />
+                <MaterialIcons color={tokens.color.inkSoft} name="forum" size={22} />
               </Pressable>
             ) : null}
           </View>
+
+          {/* ITI-02 horizontal quick-action chips row (`.act-row`) when saved */}
+          {!isDraft && canEdit ? (
+            <ScrollView contentContainerStyle={styles.actRow} horizontal showsHorizontalScrollIndicator={false} style={styles.actRowScroll}>
+              <Pressable accessibilityRole="button" onPress={() => navigation.navigate("TripCompanion", { tripId: tripId!, destinationId })} style={[styles.actChip, styles.actChipSoft]}>
+                <MaterialIcons color={tokens.color.roamBlue} name="smart-toy" size={16} />
+                <Text style={[styles.actChipText, styles.actChipTextSoft]}>{en ? "Assistant" : "Trợ lý"}</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" onPress={() => navigation.navigate("Booking", { tripId: tripId! })} style={styles.actChip}>
+                <MaterialIcons color={tokens.color.inkSoft} name="hotel" size={16} />
+                <Text style={styles.actChipText}>{en ? "Booking" : "Đặt chỗ"}</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" onPress={() => navigation.navigate("IncidentReport", { tripId, destinationId })} style={styles.actChip}>
+                <MaterialIcons color={tokens.color.inkSoft} name="report" size={16} />
+                <Text style={styles.actChipText}>{en ? "Incident" : "Báo sự cố"}</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" onPress={() => navigation.navigate("TraceSummary", { tripId, destinationId })} style={styles.actChip}>
+                <MaterialIcons color={tokens.color.inkSoft} name="timeline" size={16} />
+                <Text style={styles.actChipText}>{en ? "Trace" : "Tiến trình"}</Text>
+              </Pressable>
+            </ScrollView>
+          ) : null}
 
           {/* Day tabs: mono `NGÀY 01` with an ink underline, plus the map tab */}
           {availableDays.length > 0 ? (
@@ -1511,6 +1537,11 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
           setSelectedDetailContext(null);
           navigation.navigate("NarrationChat", { destinationId, poiId: poi.poi_id, ...(tripId ? { tripId } : {}) });
         }}
+        onEdit={canEdit && selectedDetailContext?.slotId ? () => {
+          const targetSlotId = selectedDetailContext.slotId;
+          setSelectedDetailContext(null);
+          if (targetSlotId) handleEditSlot(targetSlotId);
+        } : undefined}
         onOpenGuide={selectedScenario ? undefined : (poi) => {
           setSelectedDetailContext(null);
           openGuideFromAnyTab(navigation, destinationId, poi.poi_id);
