@@ -240,36 +240,102 @@ Backend FastAPI tự quản lý toàn bộ vòng đời tài khoản và phiên 
 \begin{figure}[htbp]
   \centering
   \begin{tikzpicture}[
-      auth/.style={draw, rounded corners=2pt, align=center, font=\small, text width=7.2cm, minimum height=0.8cm, inner sep=3pt, fill=gray!8},
-      tab/.style={draw, rounded corners=2pt, align=center, font=\small\bfseries, text width=2.25cm, minimum height=0.75cm, inner sep=3pt, fill=gray!14},
-      scr/.style={draw, rounded corners=2pt, align=center, font=\footnotesize, text width=2.35cm, minimum height=1.65cm, inner sep=3pt},
+      auth/.style={draw, rounded corners=2pt, align=center, font=\footnotesize\bfseries, text width=6.2cm, minimum height=0.7cm, inner sep=3pt, fill=gray!8},
+      tab/.style={draw, rounded corners=2pt, align=center, font=\footnotesize\bfseries, text width=2.35cm, minimum height=0.65cm, inner sep=3pt, fill=gray!14},
+      scr/.style={draw, rounded corners=2pt, align=center, font=\scriptsize, text width=2.35cm, minimum height=0.65cm, inner sep=2.5pt},
+      key/.style={draw, rounded corners=2pt, align=center, font=\scriptsize\bfseries, text width=2.8cm, minimum height=0.75cm, inner sep=3pt, fill=gray!14},
+      act/.style={draw, rounded corners=2pt, align=center, font=\scriptsize, text width=2.7cm, minimum height=0.65cm, inner sep=2.5pt, fill=gray!6},
       arr/.style={->, >=stealth, thick}
     ]
     \node[auth] (auth) at (0,0) {Luồng xác thực (AuthNavigator)};
 
-    \node[tab] (t1) at (-5.4,-1.9) {Khám phá};
-    \node[tab] (t2) at (-2.7,-1.9) {Hội thoại};
-    \node[tab, fill=gray!24] (t3) at (0,-1.9) {Kế hoạch};
-    \node[tab] (t4) at (2.7,-1.9) {Cẩm nang};
-    \node[tab] (t5) at (5.4,-1.9) {Hồ sơ};
+    % 5 tabs
+    \node[tab] (t1) at (-6.0,-1.4) {Khám phá};
+    \node[tab] (t2) at (-3.0,-1.4) {Hội thoại};
+    \node[tab, fill=gray!24] (t3) at (0,-1.4) {Kế hoạch};
+    \node[tab] (t4) at (3.0,-1.4) {Cẩm nang};
+    \node[tab] (t5) at (6.0,-1.4) {Hồ sơ};
 
-    \node[scr] (s1) at (-5.4,-4.2) {Trang chủ\\Chọn điểm đến};
-    \node[scr] (s2) at (-2.7,-4.2) {Danh sách phiên\\Hỏi đáp có nguồn\\Trợ lý hành trình};
-    \node[scr] (s3) at (0,-4.2) {Danh sách kế hoạch\\Tạo hồ sơ 4 bước\\Lịch trình, Review\\Sự cố, Đặt chỗ};
-    \node[scr] (s4) at (2.7,-4.2) {Danh mục địa điểm\\Chi tiết cẩm nang\\Trình đọc thuyết minh};
-    \node[scr] (s5) at (5.4,-4.2) {Thông tin cá nhân\\Sở thích đã ghi nhớ\\Quyền riêng tư\\Tiến trình xử lý};
+    % Tab 1: Kham pha
+    \node[scr] (e1) at (-6.0,-2.7) {Trang chủ};
+    \node[scr] (e2) at (-6.0,-3.9) {Chọn điểm đến};
 
-    \draw[arr] (auth.south) -- (0,-0.95) -| (t1.north);
-    \draw[arr] (auth.south) -- (0,-0.95) -| (t2.north);
+    % Tab 2: Hoi thoai
+    \node[scr] (c1) at (-3.0,-2.7) {Danh sách phiên};
+    \node[scr] (c2) at (-3.0,-3.9) {Chi tiết phiên};
+    \node[scr] (c3) at (-3.0,-5.1) {Hỏi đáp có nguồn};
+    \node[scr] (c4) at (-3.0,-6.3) {Trợ lý hành trình};
+
+    % Tab 3: Ke hoach
+    \node[scr] (p1) at (0,-2.7) {Danh sách kế hoạch};
+    \node[scr] (p2) at (0,-3.9) {Chọn điểm đến};
+    \node[scr] (p3) at (0,-5.1) {Thiết lập cơ bản};
+    \node[scr] (p4) at (0,-6.3) {Sở thích chuyến đi};
+    \node[scr] (p5) at (0,-7.5) {Gợi ý và làm rõ};
+    \node[scr] (p6) at (0,-8.7) {Tổng quan hồ sơ};
+    \node[scr] (p7) at (0,-9.9) {Đang tạo lịch trình};
+    \node[key] (p8) at (0,-11.2) {Kết quả lịch trình\\và Bản đồ};
+
+    % Cac man hinh tac vu mo tu Lich trinh
+    \node[act] (a1) at (-4.8,-12.8) {Chỉnh sửa lịch trình};
+    \node[act] (a2) at (-1.6,-12.8) {Đặt chỗ giả lập};
+    \node[act] (a3) at (1.6,-12.8) {Báo sự cố};
+    \node[act] (a4) at (4.8,-12.8) {Tiến trình xử lý};
+
+    % Tab 4: Cam nang
+    \node[scr] (g1) at (3.0,-2.7) {Danh mục địa điểm};
+    \node[scr] (g2) at (3.0,-3.9) {Chi tiết địa điểm};
+    \node[scr] (g3) at (3.0,-5.1) {Trình đọc thuyết minh};
+    \node[scr] (g4) at (3.0,-6.3) {Hỏi đáp có nguồn};
+
+    % Tab 5: Ho so
+    \node[scr] (u1) at (6.0,-2.7) {Hồ sơ cá nhân};
+    \node[scr] (u2) at (6.0,-3.9) {Sở thích đã ghi nhớ};
+    \node[scr] (u3) at (6.0,-5.1) {Quyền riêng tư};
+    \node[scr] (u4) at (6.0,-6.3) {Tiến trình xử lý};
+
+    % Auth -> 5 tabs
+    \draw[arr] (auth.south) -- (0,-0.7) -| (t1.north);
+    \draw[arr] (auth.south) -- (0,-0.7) -| (t2.north);
     \draw[arr] (auth.south) -- (t3.north);
-    \draw[arr] (auth.south) -- (0,-0.95) -| (t4.north);
-    \draw[arr] (auth.south) -- (0,-0.95) -| (t5.north);
+    \draw[arr] (auth.south) -- (0,-0.7) -| (t4.north);
+    \draw[arr] (auth.south) -- (0,-0.7) -| (t5.north);
 
-    \draw[arr] (t1) -- (s1);
-    \draw[arr] (t2) -- (s2);
-    \draw[arr] (t3) -- (s3);
-    \draw[arr] (t4) -- (s4);
-    \draw[arr] (t5) -- (s5);
+    % Tab 1 flow
+    \draw[arr] (t1) -- (e1);
+    \draw[arr] (e1) -- (e2);
+
+    % Tab 2 flow
+    \draw[arr] (t2) -- (c1);
+    \draw[arr] (c1.west) -- (-4.5,-2.7) |- (c2.west);
+    \draw[arr] (-4.5,-3.9) |- (c3.west);
+    \draw[arr] (-4.5,-5.1) |- (c4.west);
+
+    % Tab 3 flow
+    \draw[arr] (t3) -- (p1);
+    \draw[arr] (p1) -- (p2);
+    \draw[arr] (p2) -- (p3);
+    \draw[arr] (p3) -- (p4);
+    \draw[arr] (p4) -- (p5);
+    \draw[arr] (p5) -- (p6);
+    \draw[arr] (p6) -- (p7);
+    \draw[arr] (p7) -- (p8);
+    \draw[arr] (p8.south) -- (0,-12.0) -| (a1.north);
+    \draw[arr] (p8.south) -- (0,-12.0) -| (a2.north);
+    \draw[arr] (p8.south) -- (0,-12.0) -| (a3.north);
+    \draw[arr] (p8.south) -- (0,-12.0) -| (a4.north);
+
+    % Tab 4 flow
+    \draw[arr] (t4) -- (g1);
+    \draw[arr] (g1) -- (g2);
+    \draw[arr] (g2.east) -- (4.5,-3.9) |- (g3.east);
+    \draw[arr] (4.5,-5.1) |- (g4.east);
+
+    % Tab 5 flow
+    \draw[arr] (t5) -- (u1);
+    \draw[arr] (u1.east) -- (7.5,-2.7) |- (u2.east);
+    \draw[arr] (7.5,-3.9) |- (u3.east);
+    \draw[arr] (7.5,-5.1) |- (u4.east);
   \end{tikzpicture}
   \caption{Cấu trúc điều hướng năm tab độc lập của ứng dụng di động}
   \label{fig:sys-nav}
