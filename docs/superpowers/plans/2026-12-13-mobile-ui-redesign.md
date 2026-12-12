@@ -139,14 +139,14 @@ Mọi mục dưới đây đã được đối chiếu trực tiếp giữa HTML
   - `ST-02`: 4 banner trạng thái chuẩn (`bad` mạng/5xx, `warn` 401 hết phiên, `info` 409 OCC, `mist` dịch vụ ngoài Open-Meteo/ORS) + Snackbar nền `#0F172A`.
 
 **Checklist:**
-- [ ] Áp dụng quyết định `D-UI-1` cho `src/theme/icons.ts` (giữ nguyên toàn bộ từ vựng ngữ nghĩa `featureIcons`, `poiCategoryMeta`, `ruleIcons`, `statusIcons`).
-- [ ] Cập nhật `src/theme/tokens.ts` và `src/theme/theme.ts` theo bảng màu, chữ, bo góc, bóng đổ mới của `DESIGN.md`.
-- [ ] Cập nhật toàn bộ shared components trong `src/components/` khớp `09-kit.html` (giữ nguyên props, `testID`, `accessibilityLabel` và hành vi).
-- [ ] Redesign `BottomNavigator` + `IndependentTabs` khớp thanh tab nổi 40px và nút giữa nổi; giữ 5 stack độc lập + Android Back.
-- [ ] Cập nhật `AsyncState`, `EmptyState`, `StatusRow` khớp `ST-01` & `ST-02`.
-- [ ] Cập nhật/bổ sung unit tests (`themeTokens`, `designSystem`, `IndependentTabs`, `sharedStatusComponents`, `AppScreen`) và chạy toàn bộ cổng kiểm tra (`lint`, `typecheck`, `api:check-generated`, `test`).
-- [ ] Smoke-test toàn app (5 tab, auth, itinerary, chat, profile) trên Android để đảm bảo đổi token không gây vỡ/mất chữ trên các màn chưa redesign; so ảnh `09-kit.html` (`ST-01`, `ST-02`).
-- [ ] Tick `[x]` Task 1 và commit dưới tên người dùng (không coauthor).
+- [x] Áp dụng quyết định `D-UI-1` cho `src/theme/icons.ts` (giữ nguyên toàn bộ từ vựng ngữ nghĩa `featureIcons`, `poiCategoryMeta`, `ruleIcons`, `statusIcons`).
+- [x] Cập nhật `src/theme/tokens.ts` và `src/theme/theme.ts` theo bảng màu, chữ, bo góc, bóng đổ mới của `DESIGN.md`.
+- [x] Cập nhật toàn bộ shared components trong `src/components/` khớp `09-kit.html` (giữ nguyên props, `testID`, `accessibilityLabel` và hành vi).
+- [x] Redesign `BottomNavigator` + `IndependentTabs` khớp thanh tab nổi 40px và nút giữa nổi; giữ 5 stack độc lập + Android Back.
+- [x] Cập nhật `AsyncState`, `EmptyState`, `StatusRow` khớp `ST-01` & `ST-02`.
+- [x] Cập nhật/bổ sung unit tests (`themeTokens`, `designSystem`, `IndependentTabs`, `sharedStatusComponents`, `AppScreen`) và chạy toàn bộ cổng kiểm tra (`lint`, `typecheck`, `api:check-generated`, `test`: 76/76 suites · 733/733 tests passed).
+- [ ] Smoke-test toàn app (5 tab, auth, itinerary, chat, profile) trên Android để đảm bảo đổi token không gây vỡ/mất chữ trên các màn chưa redesign; so ảnh `09-kit.html` (`ST-01`, `ST-02`). *(Sẽ kiểm tra tổng thể trên thiết bị/emulator Android.)*
+- [x] Tick `[x]` Task 1 và commit dưới tên người dùng (không coauthor).
 
 ---
 

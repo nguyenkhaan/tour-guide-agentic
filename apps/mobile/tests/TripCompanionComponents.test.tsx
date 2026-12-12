@@ -58,10 +58,10 @@ describe("ThinkingSteps", () => {
     const lines = screen.getAllByTestId("thinking-step");
     const textStyle = (index: number) => Object.assign({}, ...[within(lines[index]).getByText(/…$/).props.style].flat(3));
     expect(textStyle(0).fontSize).toBe(11.5);
-    // Badge text: green-dark on green-soft for finished steps, lime-ink on lime-soft for the current one
+    // Badge text: verified-green on verified-wash for finished steps, roam-blue-deep on roam-blue-wash for the current one
     // (both above 4.5:1); no opacity fade.
-    expect(textStyle(0).color).toBe("#21503A");
-    expect(textStyle(1).color).toBe("#4F5A0B");
+    expect(textStyle(0).color).toBe("#15803D");
+    expect(textStyle(1).color).toBe("#1D4ED8");
     lines.forEach((line) => expect(Object.assign({}, ...[line.props.style].flat(3)).opacity).toBeUndefined());
   });
 

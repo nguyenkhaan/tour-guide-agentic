@@ -1,19 +1,19 @@
-import type { LucideIcon } from "lucide-react-native";
 import { Text, View, type StyleProp, type ViewStyle } from "react-native";
 
-import { badgeLabelStyles, badgeToneStyles, badgeTextColors, styles } from "./Badge.styles";
+import type { AppIcon } from "../theme/icons";
+import { badgeLabelStyles, badgeTextColors, badgeToneStyles, styles } from "./Badge.styles";
 
-export type BadgeTone = "green" | "lime" | "clay" | "red" | "neutral" | "sky" | "white" | "ink";
+export type BadgeTone = "green" | "lime" | "clay" | "red" | "neutral" | "sky" | "blue" | "lagoon" | "white" | "ink";
 
 type BadgeProps = {
   label: string;
   tone?: BadgeTone;
-  Icon?: LucideIcon;
+  Icon?: AppIcon;
   style?: StyleProp<ViewStyle>;
   testID?: string;
 };
 
-/** Compact pill badge matching 00-bo-nhan-dien (.badge / .b-*). */
+/** Compact pill badge matching 09-kit.html (`.badge` / `.pill`). */
 export function Badge({ label, tone = "neutral", Icon, style, testID }: BadgeProps) {
   return (
     <View style={[styles.badge, badgeToneStyles[tone], style]} testID={testID}>
@@ -26,4 +26,3 @@ export function Badge({ label, tone = "neutral", Icon, style, testID }: BadgePro
     </View>
   );
 }
-

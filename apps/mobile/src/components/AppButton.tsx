@@ -1,10 +1,10 @@
-import type { LucideIcon } from "lucide-react-native";
 import { ActivityIndicator, Pressable, Text, View, type StyleProp, type ViewStyle } from "react-native";
 
-import { labelStyles, sizeLabelStyles, sizeStyles, styles, variantStyles } from "./AppButton.styles";
+import type { AppIcon } from "../theme/icons";
 import { tokens } from "../theme/tokens";
+import { labelStyles, sizeLabelStyles, sizeStyles, styles, variantStyles } from "./AppButton.styles";
 
-export type ButtonVariant = "primary" | "lime" | "green" | "outline" | "soft" | "ghost" | "danger" | "text";
+export type ButtonVariant = "primary" | "tonal" | "lime" | "green" | "outline" | "soft" | "ghost" | "danger" | "text";
 export type ButtonSize = "md" | "sm" | "compact" | "chip";
 
 type AppButtonProps = {
@@ -18,13 +18,13 @@ type AppButtonProps = {
   fullWidth?: boolean;
   style?: StyleProp<ViewStyle>;
   testID?: string;
-  /** Optional leading icon that restates the label (e.g. Sparkles for an AI action). */
-  icon?: LucideIcon;
-  /** Optional trailing icon (e.g. ArrowRight for forward CTA). */
-  trailingIcon?: LucideIcon;
+  /** Optional leading icon that restates the label. */
+  icon?: AppIcon;
+  /** Optional trailing icon (e.g. arrow_forward for forward CTA). */
+  trailingIcon?: AppIcon;
 };
 
-const solidVariants = new Set<ButtonVariant>(["primary", "lime", "green"]);
+const solidVariants = new Set<ButtonVariant>(["primary", "green", "danger"]);
 
 export function AppButton({
   label,
@@ -43,8 +43,8 @@ export function AppButton({
   const inactive = disabled || loading;
   const isSolid = solidVariants.has(variant);
   const compact = size === "compact" || size === "chip";
-  const iconColor = inactive && isSolid ? tokens.color.white : labelStyles[variant].color;
-  const iconSize = size === "md" ? 18 : 16;
+  const iconColor = inactive && isSolid ? tokens.color.slate : labelStyles[variant].color;
+  const iconSize = size === "md" ? 20 : 16;
   const surface = [
     styles.button,
     sizeStyles[size],
@@ -64,14 +64,20 @@ export function AppButton({
         compact ? styles.compactTarget : surface,
         fullWidth && styles.fullWidth,
         inactive && !isSolid && styles.disabled,
-        pressed && !inactive && (compact ? styles.compactPressed : styles.pressed),
+        pressed && !inactive && (
+          compact
+            ? styles.compactPressed
+            : variant === "primary"
+              ? styles.primaryPressed
+              : styles.pressed
+        ),
         style
       ]}
       testID={testID}
     >
       <View style={[styles.content, compact && surface, compact && fullWidth && styles.fullWidth]}>
         {loading ? (
-          <ActivityIndicator color={iconColor} />
+          <ActivityIndicator color={loading && variant === "primary" ? tokens.color.white : iconColor} size="small" />
         ) : Icon ? (
           <View importantForAccessibility="no">
             <Icon color={iconColor} size={iconSize} strokeWidth={2.1} />
@@ -83,7 +89,7 @@ export function AppButton({
             styles.label,
             sizeLabelStyles[size],
             labelStyles[variant],
-            inactive && isSolid && styles.solidDisabledLabel
+            inactive && isSolid && !loading && styles.solidDisabledLabel
           ]}
         >
           {label}

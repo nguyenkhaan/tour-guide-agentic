@@ -1,58 +1,103 @@
-import { StyleSheet } from "react-native";
+import { StyleSheet, type ViewStyle } from "react-native";
 
 import { tokens } from "../theme/tokens";
 
-// `.navB{left:14px;right:14px;bottom:14px;height:96px}` with a 70px white bar, a notch of depth 38
-// and the 58px center button sitting 42px above the bar's bottom edge.
+// `.bnav` in docs/design/ui-redesign/assets/ds.css & DESIGN.md:
+// 72px white bar, border-radius 40px, 16px horizontal margin, 12px bottom margin,
+// active regular tab has 40px #2563EB circle, center FAB is 56px raised above bar with 4px white border.
+const fabGradientStyle = {
+  experimental_backgroundImage: tokens.gradient.fab
+} as unknown as ViewStyle;
+
 export const styles = StyleSheet.create({
-  wrap: { height: 96, marginBottom: 14, marginHorizontal: 14 },
+  wrap: {
+    height: 92,
+    marginBottom: 12,
+    marginHorizontal: tokens.spacing.md
+  },
   bar: {
     backgroundColor: tokens.color.card,
-    borderRadius: 26,
+    borderColor: tokens.color.mist,
+    borderRadius: tokens.radius.hero,
+    borderWidth: 1,
     bottom: 0,
-    height: 70,
+    height: tokens.size.footer,
     left: 0,
     position: "absolute",
     right: 0,
-    shadowColor: tokens.color.ink,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.14,
-    shadowRadius: 18,
-    elevation: 6
+    ...tokens.shadow.nav
   },
-  notch: {
-    alignSelf: "center",
-    backgroundColor: tokens.color.bg,
-    borderRadius: 38,
-    height: 76,
+  items: {
+    alignItems: "center",
+    bottom: 0,
+    elevation: 9,
+    flexDirection: "row",
+    height: tokens.size.footer,
+    left: 0,
+    paddingHorizontal: 6,
     position: "absolute",
-    top: -12,
-    width: 76,
-    elevation: 7
+    right: 0
   },
-  items: { alignItems: "center", bottom: 0, flexDirection: "row", height: 70, left: 0, paddingBottom: 6, paddingHorizontal: 4, position: "absolute", right: 0, elevation: 8 },
-  tab: { alignItems: "center", flex: 1, gap: 5, height: "100%", justifyContent: "center", minWidth: 0 },
-  centerTab: { justifyContent: "flex-end", paddingTop: 30 },
+  tab: {
+    alignItems: "center",
+    flex: 1,
+    gap: 2,
+    height: "100%",
+    justifyContent: "center",
+    minWidth: 0
+  },
+  centerTab: {
+    justifyContent: "flex-end",
+    paddingBottom: 9
+  },
   tabPressed: { opacity: 0.78 },
-  label: { color: tokens.color.faint, fontFamily: tokens.font.semibold, fontSize: 10.5 },
-  active: { color: tokens.color.ink },
-  activeBar: { backgroundColor: "transparent", borderRadius: 2, height: 3, width: 16 },
-  activeBarOn: { backgroundColor: tokens.color.green },
+  iconWrap: {
+    alignItems: "center",
+    borderRadius: tokens.radius.pill,
+    height: 40,
+    justifyContent: "center",
+    marginTop: -4,
+    width: 40
+  },
+  iconWrapActive: {
+    backgroundColor: tokens.color.roamBlue,
+    shadowColor: tokens.color.roamBlue,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.45,
+    shadowRadius: 12,
+    elevation: 4
+  },
+  label: {
+    color: tokens.color.slateMuted,
+    fontFamily: tokens.font.bold,
+    fontSize: 10.5,
+    letterSpacing: 0.3,
+    lineHeight: 14,
+    textTransform: "uppercase"
+  },
+  active: {
+    color: tokens.color.roamBlue
+  },
   centerFab: {
     alignItems: "center",
     alignSelf: "center",
-    backgroundColor: tokens.color.ink,
-    borderRadius: 29,
-    bottom: 42,
-    height: 58,
+    backgroundColor: tokens.color.roamBlueBright,
+    borderColor: tokens.color.white,
+    borderRadius: tokens.radius.pill,
+    borderWidth: 4,
+    bottom: 34,
+    height: 56,
     justifyContent: "center",
     position: "absolute",
-    width: 58,
-    shadowColor: tokens.color.ink,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.28,
-    shadowRadius: 16,
-    elevation: 9
+    width: 56,
+    ...tokens.shadow.cta,
+    elevation: 10
   },
-  centerFabActive: { backgroundColor: tokens.color.green, transform: [{ scale: 1.06 }] }
+  centerFabGradient: fabGradientStyle,
+  centerFabActive: {
+    backgroundColor: tokens.color.roamBlue
+  },
+  centerFabPressed: {
+    transform: [{ scale: 0.96 }]
+  }
 });

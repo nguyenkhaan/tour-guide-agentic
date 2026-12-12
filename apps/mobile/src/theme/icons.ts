@@ -1,101 +1,104 @@
-import {
-  BedDouble,
-  Bell,
-  Bot,
-  BookOpenText,
-  Brain,
-  CalendarClock,
-  CalendarDays,
-  CalendarX,
-  CircleCheck,
-  CircleHelp,
-  Clock,
-  CloudLightning,
-  CloudRain,
-  Coffee,
-  Compass,
-  Footprints,
-  Gauge,
-  History,
-  Landmark,
-  Languages,
-  ListChecks,
-  LocateFixed,
-  MapPin,
-  MapPinOff,
-  MessagesSquare,
-  Route,
-  ShieldAlert,
-  ShieldCheck,
-  Siren,
-  Sparkles,
-  Ticket,
-  UtensilsCrossed,
-  Wallet,
-  type LucideIcon
-} from "lucide-react-native";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
+import { createElement, type ComponentProps, type ComponentType } from "react";
+
+export type MaterialIconName = ComponentProps<typeof MaterialIcons>["name"];
+
+export type AppIconProps = {
+  color?: string;
+  size?: number;
+  strokeWidth?: number;
+};
+
+export type AppIcon = ComponentType<AppIconProps>;
+
+/**
+ * Wraps a MaterialIcons glyph in the `{ color, size, strokeWidth }` signature used
+ * across shared components so Material icons drop into any icon slot seamlessly.
+ */
+export function materialIcon(name: MaterialIconName): AppIcon {
+  function IconComponent({ color, size = 20 }: AppIconProps) {
+    return createElement(MaterialIcons, { color, name, size });
+  }
+  IconComponent.displayName = `MaterialIcon(${name})`;
+  return IconComponent;
+}
+
+export function MaterialIcon({
+  name,
+  color,
+  size = 20
+}: {
+  name: MaterialIconName;
+  color?: string;
+  size?: number;
+}) {
+  return createElement(MaterialIcons, { color, name, size });
+}
 
 /**
  * Semantic icon vocabulary: every icon is chosen to say the same thing as its label,
- * so screens pair a meaning with one icon instead of picking icons ad hoc.
+ * matching Material Symbols / MaterialIcons in `docs/design/ui-redesign/09-kit.html`.
  */
 export const featureIcons = {
-  explore: Compass,
-  guide: BookOpenText,
-  assistant: Bot,
-  conversations: MessagesSquare,
-  itinerary: CalendarDays,
-  incident: Siren,
-  alerts: Bell,
-  memory: Brain,
-  privacy: ShieldCheck,
-  location: LocateFixed,
-  trace: History,
-  review: ListChecks,
-  language: Languages,
-  booking: Ticket,
-  ai: Sparkles,
-  budget: Wallet,
-  time: Clock,
-  place: MapPin
-} satisfies Record<string, LucideIcon>;
+  explore: materialIcon("explore"),
+  guide: materialIcon("menu-book"),
+  assistant: materialIcon("smart-toy"),
+  conversations: materialIcon("forum"),
+  itinerary: materialIcon("calendar-month"),
+  incident: materialIcon("report"),
+  alerts: materialIcon("notifications"),
+  memory: materialIcon("psychology"),
+  privacy: materialIcon("verified-user"),
+  location: materialIcon("my-location"),
+  trace: materialIcon("timeline"),
+  review: materialIcon("fact-check"),
+  language: materialIcon("translate"),
+  booking: materialIcon("hotel"),
+  ai: materialIcon("auto-awesome"),
+  budget: materialIcon("account-balance-wallet"),
+  time: materialIcon("schedule"),
+  place: materialIcon("location-on")
+} satisfies Record<string, AppIcon>;
 
-export type PoiCategoryMeta = { label: string; Icon: LucideIcon };
+export type PoiCategoryMeta = { label: string; Icon: AppIcon };
 
 const categoryMeta: Record<string, PoiCategoryMeta> = {
-  sightseeing: { label: "Tham quan", Icon: Landmark },
-  restaurant: { label: "Ăn uống", Icon: UtensilsCrossed },
-  cafe: { label: "Cà phê", Icon: Coffee },
-  accommodation: { label: "Lưu trú", Icon: BedDouble }
+  sightseeing: { label: "Tham quan", Icon: materialIcon("landscape") },
+  restaurant: { label: "Ăn uống", Icon: materialIcon("restaurant") },
+  cafe: { label: "Cà phê", Icon: materialIcon("local-cafe") },
+  accommodation: { label: "Lưu trú", Icon: materialIcon("hotel") }
 };
 
 export function poiCategoryMeta(category: string | null | undefined): PoiCategoryMeta {
-  return (category && categoryMeta[category]) || { label: "Địa điểm", Icon: MapPin };
+  return (category && categoryMeta[category]) || { label: "Địa điểm", Icon: materialIcon("location-on") };
 }
 
 /** Icons for validator/reviewer rule families (see itinerary_validator rule ids). */
-export const ruleIcons: Record<string, LucideIcon> = {
-  opening_hours_unverified: Clock,
-  outside_opening_hours: Clock,
-  weather_hazard_rain: CloudRain,
-  weather_hazard_thunderstorm: CloudLightning,
-  restricted_area_active: ShieldAlert,
-  active_restriction: ShieldAlert,
-  age_suitability: ShieldAlert,
-  child_safety: ShieldAlert,
-  elderly_safety: ShieldAlert,
-  restricted_area_unknown: ShieldAlert,
-  invalid_time_window: CalendarClock,
-  slot_overlap: CalendarX,
-  travel_time_unverified: Route,
-  insufficient_travel_time: Route,
-  walking_distance_unverified: Footprints,
-  pace_time_exceeded: Gauge,
-  pace_distance_exceeded: Footprints,
-  budget_exceeded: Wallet,
-  budget_incomplete: Wallet,
-  destination_mismatch: MapPinOff,
-  poi_namespace_invalid: MapPinOff
+export const ruleIcons: Record<string, AppIcon> = {
+  opening_hours_unverified: materialIcon("schedule"),
+  outside_opening_hours: materialIcon("schedule"),
+  weather_hazard_rain: materialIcon("water-drop"),
+  weather_hazard_thunderstorm: materialIcon("thunderstorm"),
+  restricted_area_active: materialIcon("gpp-maybe"),
+  active_restriction: materialIcon("gpp-maybe"),
+  age_suitability: materialIcon("gpp-maybe"),
+  child_safety: materialIcon("gpp-maybe"),
+  elderly_safety: materialIcon("gpp-maybe"),
+  restricted_area_unknown: materialIcon("gpp-maybe"),
+  invalid_time_window: materialIcon("event-busy"),
+  slot_overlap: materialIcon("event-busy"),
+  travel_time_unverified: materialIcon("route"),
+  insufficient_travel_time: materialIcon("route"),
+  walking_distance_unverified: materialIcon("directions-walk"),
+  pace_time_exceeded: materialIcon("speed"),
+  pace_distance_exceeded: materialIcon("directions-walk"),
+  budget_exceeded: materialIcon("account-balance-wallet"),
+  budget_incomplete: materialIcon("account-balance-wallet"),
+  destination_mismatch: materialIcon("wrong-location"),
+  poi_namespace_invalid: materialIcon("wrong-location")
 };
 
-export const statusIcons = { done: CircleCheck, unknown: CircleHelp } as const;
+export const statusIcons = {
+  done: materialIcon("check-circle"),
+  unknown: materialIcon("help")
+} as const;

@@ -5,9 +5,10 @@ import { tokens } from "../theme/tokens";
 export const styles = StyleSheet.create({
   card: {
     backgroundColor: tokens.color.card,
+    borderColor: tokens.color.skyGround,
     borderRadius: tokens.radius.xl,
-    padding: 18,
+    borderWidth: 1,
+    padding: tokens.spacing.md,
     ...tokens.shadow.card
   }
 });
-

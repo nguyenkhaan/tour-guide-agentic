@@ -1,49 +1,55 @@
-import { Inbox, type LucideIcon } from "lucide-react-native";
 import { Text, View } from "react-native";
 
+import { materialIcon, type AppIcon } from "../theme/icons";
 import { tokens } from "../theme/tokens";
 import { AppButton } from "./AppButton";
-import { type IconTone } from "./IconBadge";
 import { styles } from "./EmptyState.styles";
+import { type IconTone } from "./IconBadge";
+
+const DefaultEmptyIcon = materialIcon("luggage");
 
 type EmptyStateProps = {
   title: string;
   message: string;
   actionLabel?: string;
   onRetry?: () => void;
-  /** Icon that restates the empty subject (e.g. CalendarDays for "no trips"); defaults to an empty tray. */
-  Icon?: LucideIcon;
+  /** Icon that restates the empty subject; defaults to luggage. */
+  Icon?: AppIcon;
   tone?: IconTone;
 };
 
-const emptyCircleColors: Record<IconTone, { bg: string; fg: string }> = {
-  neutral: { bg: tokens.color.greenSoft, fg: tokens.color.green },
-  primary: { bg: tokens.color.greenSoft, fg: tokens.color.green },
-  green: { bg: tokens.color.greenSoft, fg: tokens.color.green },
-  success: { bg: tokens.color.greenSoft, fg: tokens.color.green },
-  warning: { bg: tokens.color.claySoft, fg: tokens.color.clay },
-  clay: { bg: tokens.color.claySoft, fg: tokens.color.clay },
-  danger: { bg: tokens.color.redSoft, fg: tokens.color.red },
-  red: { bg: tokens.color.redSoft, fg: tokens.color.red },
-  info: { bg: tokens.color.skySoft, fg: tokens.color.sky },
-  sky: { bg: tokens.color.skySoft, fg: tokens.color.sky },
-  accent: { bg: tokens.color.limeSoft, fg: tokens.color.limeInk },
-  lime: { bg: tokens.color.limeSoft, fg: tokens.color.limeInk },
-  ink: { bg: tokens.color.ink, fg: tokens.color.lime }
+const emptyTileColors: Record<IconTone, { bg: string; fg: string }> = {
+  neutral: { bg: tokens.color.roamBlueWash, fg: tokens.color.roamBlue },
+  primary: { bg: tokens.color.roamBlueWash, fg: tokens.color.roamBlue },
+  green: { bg: tokens.color.verifiedWash, fg: tokens.color.verifiedGreen },
+  success: { bg: tokens.color.verifiedWash, fg: tokens.color.verifiedGreen },
+  warning: { bg: tokens.color.cautionWash, fg: tokens.color.cautionAmber },
+  clay: { bg: tokens.color.cautionWash, fg: tokens.color.cautionAmber },
+  danger: { bg: tokens.color.alertWash, fg: tokens.color.alertRed },
+  red: { bg: tokens.color.alertWash, fg: tokens.color.alertRed },
+  info: { bg: tokens.color.roamBlueWash, fg: tokens.color.roamBlue },
+  sky: { bg: tokens.color.lagoonWash, fg: tokens.color.lagoonInk },
+  lagoon: { bg: tokens.color.lagoonWash, fg: tokens.color.lagoonInk },
+  accent: { bg: tokens.color.roamBlueWash, fg: tokens.color.roamBlue },
+  lime: { bg: tokens.color.roamBlueWash, fg: tokens.color.roamBlue },
+  ink: { bg: tokens.color.roamBlue, fg: tokens.color.white }
 };
 
-export function EmptyState({ title, message, actionLabel, onRetry, Icon = Inbox, tone = "neutral" }: EmptyStateProps) {
-  const palette = emptyCircleColors[tone];
+/** Guided empty state card matching ST-01 in 09-kit.html. */
+export function EmptyState({ title, message, actionLabel, onRetry, Icon = DefaultEmptyIcon, tone = "neutral" }: EmptyStateProps) {
+  const palette = emptyTileColors[tone];
   return (
     <View accessibilityRole="alert" style={styles.container}>
-      <View importantForAccessibility="no" style={[styles.heroCircle, { backgroundColor: palette.bg }]}>
-        <Icon color={palette.fg} size={44} strokeWidth={1.9} />
+      <View style={styles.card}>
+        <View importantForAccessibility="no" style={[styles.iconTile, { backgroundColor: palette.bg }]}>
+          <Icon color={palette.fg} size={28} strokeWidth={2} />
+        </View>
+        <Text style={styles.title}>{title}</Text>
+        <Text style={styles.message}>{message}</Text>
+        {actionLabel && onRetry ? (
+          <AppButton label={actionLabel} onPress={onRetry} style={styles.action} variant="primary" />
+        ) : null}
       </View>
-      <Text style={styles.title}>{title}</Text>
-      <Text style={styles.message}>{message}</Text>
-      {actionLabel && onRetry ? (
-        <AppButton label={actionLabel} onPress={onRetry} style={styles.action} variant="primary" />
-      ) : null}
     </View>
   );
 }

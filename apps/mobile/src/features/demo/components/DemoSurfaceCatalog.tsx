@@ -1,14 +1,14 @@
 import { useState } from "react";
-import { ChevronDown, ChevronRight, ChevronUp, FlaskConical, PlugZap, type LucideIcon } from "lucide-react-native";
+import { ChevronDown, ChevronRight, ChevronUp, FlaskConical, PlugZap } from "lucide-react-native";
 import { Pressable, Text, View } from "react-native";
 
 import { IconBadge } from "../../../components/IconBadge";
-import { featureIcons } from "../../../theme/icons";
+import { featureIcons, type AppIcon } from "../../../theme/icons";
 import { tokens } from "../../../theme/tokens";
 import { demoSurfaces, DEMO_UNAVAILABLE_COPY } from "../demoSurfaces";
 import { styles } from "./DemoSurfaceCatalog.styles";
 
-const surfaceIcons: Record<string, LucideIcon> = {
+const surfaceIcons: Record<string, AppIcon> = {
   TripAssistant: featureIcons.assistant,
   GuideDetail: featureIcons.guide,
   PrivacyCenter: featureIcons.privacy,
