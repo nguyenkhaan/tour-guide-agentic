@@ -3,22 +3,191 @@
 % Người phụ trách: Nguyễn Đăng Khánh. Nguồn: docs/use-cases/UC-07-memory.md
 
 \subsection{Mô tả và mảng kiến thức}
-\placeholder
+Khi du khách quay lại lập kế hoạch cho chuyến đi thứ hai hoặc chuyển sang một điểm đến mới, việc phải nhập lại các sở thích cố định như chế độ ăn uống, nhịp độ di chuyển hay vấn đề sức khỏe gây bất tiện và dễ thiếu sót. UC-07 cung cấp cơ chế \emph{long-term memory} (bộ nhớ dài hạn) cho phép hệ thống ghi nhớ có chọn lọc các sở thích và ràng buộc cá nhân đã được người dùng xác nhận, sau đó tự động nạp lại cho các chuyến đi tiếp theo trong khi vẫn bảo vệ nghiêm ngặt quyền riêng tư.
+
+UC-07 tập trung vào hai mảng kiến thức trọng tâm của môn học. Mảng K4 (memory, state và context) thể hiện qua sự phân tách rạch ròi giữa trạng thái ngắn hạn của một chuyến đi với memory dài hạn qua nhiều chuyến, cơ chế phân phạm vi (\emph{scope}) theo toàn cục hoặc theo điểm đến, và cách giải quyết mâu thuẫn khi yêu cầu chuyến hiện tại khác với sở thích cũ. Mảng K8 (an toàn, quyền riêng tư và cô lập dữ liệu) thể hiện qua cổng đồng thuận (\emph{consent}) riêng cho dữ liệu nhạy cảm, cô lập chặt theo chủ sở hữu và điểm đến, cấm tuyệt đối việc lưu tọa độ GPS chính xác, cùng cơ chế tự động hết hạn theo thời gian lưu trữ (TTL). Bảng~\ref{tab:uc07-acceptance} tổng hợp các tiêu chí chấp nhận của UC-07 và cách hệ thống đáp ứng.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Tiêu chí chấp nhận của UC-07 và cách hệ thống đáp ứng}
+  \label{tab:uc07-acceptance}
+  \small
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{4.8cm}>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    \textbf{Tiêu chí} & \textbf{Cách đáp ứng} \\
+    \midrule
+    Áp dụng đúng ít nhất 80\% sở thích liên quan còn hạn cho chuyến đi tiếp theo & Nạp memory hợp lệ trước khi lập lịch và áp dụng cục bộ trong quá trình xếp hạng, kiểm tra ứng viên; kết quả đo thực tế trên 10 kịch bản được báo cáo ở Chương~\ref{chap:evaluation} \\
+    Xem, sửa, xóa từng mục tức thì; không dùng lại mục đã xóa hoặc hết hạn & Cung cấp đầy đủ API quản lý memory kèm kiểm soát đồng thời; mọi truy vấn đều lọc điều kiện còn hạn; xóa cứng tức thì khi người dùng yêu cầu \\
+    Không có rò rỉ dữ liệu chéo giữa hai người dùng & Danh tính chủ sở hữu lấy duy nhất từ JWT; mọi truy vấn đọc, sửa, xóa mục của người khác trả về lỗi không tìm thấy (404) \\
+    Không áp dụng nhầm memory theo điểm đến sang địa điểm khác & Ràng buộc phạm vi ngay tại cơ sở dữ liệu và tầng đọc; chỉ mục toàn cục hoặc trùng mã điểm đến hiện tại mới được nạp \\
+    Xóa tự động sau 90 ngày (với memory thông thường) và 30 ngày (với memory nhạy cảm) & Dịch vụ tính thời điểm hết hạn theo chính sách và hàm dọn dẹp chạy định kỳ hằng ngày xóa các bản ghi quá hạn \\
+    Không lưu tọa độ vị trí chính xác vào memory hoặc trace & Kiểm tra biểu thức chính quy từ chối tọa độ ngay ở lược đồ đầu vào và không ghi nội dung riêng tư vào trace \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
 \subsection{Luồng xử lý (LangGraph workflow)}
-\placeholder
+\label{sec:uc07-flow}
+Theo nguyên tắc phân tách kiến trúc của hệ thống (D-19), các thao tác quản lý memory có tính xác định (xem, tạo, sửa, xóa, quản lý đề xuất lưu) được xử lý trực tiếp bởi dịch vụ FastAPI mà không ép đi qua LangGraph. Phần tích hợp vào workflow LangGraph diễn ra ở hai giai đoạn: phát sinh gợi ý lưu trong luồng thu thập nhu cầu hoặc hội thoại, và nạp memory vào luồng lập lịch trình của chuyến đi tiếp theo (Hình~\ref{fig:uc07-flow}).
+
+\begin{enumerate}
+  \item \textbf{Giai đoạn đề xuất và xác nhận lưu memory:} từ phát biểu trực tiếp của người dùng (trong bước tạo hồ sơ, hội thoại hoặc màn hình quản lý), backend trích xuất đề xuất có căn cứ và giữ tạm trong RAM tối đa 15 phút gắn với chủ sở hữu và phiên đăng nhập hiện tại. Hệ thống không bao giờ tự suy diễn từ câu trả lời của LLM để lưu ngầm. Riêng các phát biểu liên quan đến sức khỏe được tách cục bộ, không gửi sang nhà cung cấp mô hình và không lưu vào lịch sử tin nhắn hay trace trước khi người dùng đồng thuận. Người dùng có ba lựa chọn rõ ràng: \emph{Lưu lâu dài} (ghi vào cơ sở dữ liệu, kèm consent riêng nếu là dữ liệu nhạy cảm), \emph{Chỉ dùng cho chuyến này} (chỉ giữ trong RAM gắn với chuyến đi và phiên đăng nhập hiện tại), hoặc \emph{Bỏ qua}.
+  \item \textbf{Giai đoạn áp dụng memory trong LangGraph workflow lập lịch:} khi người dùng tạo lịch trình cho chuyến đi mới, trước khi đồ thị lập lịch thực thi chuỗi \emph{guard\_context} $\rightarrow$ \emph{load\_skill} $\rightarrow$ \emph{gather\_facts} $\rightarrow$ \emph{draft\_itinerary} $\rightarrow$ \emph{enrich\_slots} $\rightarrow$ \emph{validate\_draft}, thành phần đọc memory chỉ truy vấn các mục thuộc đúng người dùng, còn hạn và khớp phạm vi điểm đến. Các mục này được nạp vào chính sách cục bộ \emph{PlannerMemoryPolicy} (chỉ tồn tại trong bộ nhớ tiến trình của lượt gọi, không checkpoint, không ghi trace và không gửi nguyên văn nội dung riêng tư sang mô hình). Chính sách này xếp hạng hoặc loại trừ điểm tham quan theo các tiêu chí (dị ứng, hạn chế tiếp cận, đã ghé thăm, món yêu thích), xử lý xung đột nhịp độ và bổ sung kiểm tra ràng buộc sau bước validator. Chỉ bản tóm tắt công khai đã rút gọn mới được đưa vào trạng thái đồ thị.
+\end{enumerate}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+      box/.style={draw, rounded corners=2pt, align=center, font=\small, text width=4.6cm, minimum height=0.85cm, inner sep=3pt},
+      sub/.style={draw, rounded corners=2pt, align=center, font=\small, text width=3.4cm, minimum height=0.85cm, inner sep=3pt, fill=gray!10},
+      side/.style={draw, rounded corners=2pt, align=center, font=\small, text width=3.2cm, minimum height=0.85cm, inner sep=3pt, fill=gray!8},
+      arr/.style={->, >=stealth, thick},
+      lbl/.style={font=\footnotesize, align=center}
+    ]
+    \node[box] (stmt) at (0,1) {Phát biểu của người dùng\\(tạo hồ sơ hoặc hội thoại)};
+    \node[box] (prop) at (0,-1.3) {Tạo proposal trong RAM (tối đa 15 phút)\\Tách cục bộ nội dung sức khỏe};
+
+    \node[sub] (save) at (-4.4,-3.8) {Lưu lâu dài\\(cần consent nếu nhạy cảm)};
+    \node[sub] (trip) at (0,-3.8) {Chỉ dùng cho\\chuyến này (RAM)};
+    \node[side] (disc) at (4.4,-3.8) {Bỏ qua,\\xóa proposal};
+
+    \node[box, fill=gray!12] (db) at (-4.4,-5.8) {Bảng memory\_items\\(TTL 90 ngày / 30 ngày)};
+    \node[box] (read) at (0,-7.7) {Chuyến đi mới: MemoryReader lọc theo chủ sở hữu, còn hạn, đúng phạm vi};
+    \node[box, fill=gray!12, text width=5.6cm] (policy) at (0,-10.6) {PlannerMemoryPolicy (cục bộ): lọc điểm ứng viên, ưu tiên chuyến hiện tại, kiểm tra ràng buộc};
+
+    \draw[arr] (stmt) -- (prop);
+    \draw[arr] (prop.south) -- (0,-2.7) -| (save.north);
+    \draw[arr] (prop.south) -- (trip.north);
+    \draw[arr] (prop.south) -- (0,-2.7) -| (disc.north);
+
+    \draw[arr] (save) -- (db);
+    \draw[arr] (db.south) |- (-2.8,-7.7) -- (read.west);
+    \draw[arr] (trip.south) -- (read.north);
+    \draw[arr] (read) -- (policy);
+  \end{tikzpicture}
+  \caption{Luồng đề xuất, xác nhận lưu và áp dụng memory cục bộ trong UC-07}
+  \label{fig:uc07-flow}
+\end{figure}
+
 \subsection{Schema đầu vào và đầu ra}
-\placeholder
+Toàn bộ hợp đồng dữ liệu của UC-07 được khai báo trong tệp \emph{memory\_dto.py} bằng Pydantic chặt (từ chối trường lạ, bất biến). Đặc biệt, mọi trường văn bản đều đi qua bộ kiểm tra biểu thức chính quy nhằm từ chối chuỗi chứa tọa độ địa lý chính xác (cặp vĩ độ/kinh độ từ bốn chữ số thập phân trở lên). Bảng~\ref{tab:uc07-schema} tóm tắt các nhóm thông điệp chính.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Cấu trúc dữ liệu đầu vào và đầu ra của UC-07}
+  \label{tab:uc07-schema}
+  \small
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    \textbf{Thông điệp} & \textbf{Trường chính} & \textbf{Ý nghĩa và ràng buộc} \\
+    \midrule
+    Tạo hoặc sửa memory & Loại, phạm vi, điểm đến, độ nhạy cảm, giá trị, nguồn & Phạm vi theo điểm đến bắt buộc có mã điểm đến; dị ứng và vận động bắt buộc là nhạy cảm; thao tác sửa yêu cầu thêm thời điểm cập nhật kỳ vọng (OCC) \\
+     & Cờ đồng thuận nhạy cảm & Bắt buộc đúng khi lưu dữ liệu nhạy cảm \\
+    \midrule
+    Đề xuất lưu (Proposal) & Phát biểu, phạm vi, mã chuyến đi & Sinh danh sách đề xuất kèm số ngày lưu dự kiến (30 hoặc 90), hạn xác nhận, danh sách mục xung đột và hành động cho phép \\
+    \midrule
+    Xác nhận hoặc dùng tạm & Mã đề xuất, cờ đồng thuận, phiên bản & Xác nhận lưu có thể kèm mã mục cũ để thay thế; dùng tạm theo chuyến chỉ trả biên nhận lưu phiên trong RAM \\
+    \midrule
+    Bản ghi memory và phân trang & Mã mục, thời điểm tạo, cập nhật, đồng thuận, hết hạn & Lược đồ đầu ra tự kiểm tra thời điểm hết hạn không vượt quá giới hạn TTL; danh sách hỗ trợ phân trang con trỏ (cursor) \\
+    \midrule
+    Memory áp dụng cho chuyến đi & Danh sách ứng viên, đã áp dụng, bị ghi đè & Trả về trạng thái từng mục cho màn hình tổng quan hồ sơ, kèm số lượng mục từng dùng nhưng hiện không còn khả dụng \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
 \subsection{Thành phần harness}
-\placeholder
+UC-07 kết hợp chặt chẽ các thành phần trong lớp harness để vừa cá nhân hóa hiệu quả vừa ngăn rò rỉ dữ liệu riêng tư ra mô hình ngoài:
+
+\begin{itemize}
+  \item \textbf{MemoryReader và cơ chế ảnh chụp phiên:} truy vấn các mục hợp lệ từ cơ sở dữ liệu theo ngữ cảnh đã xác thực, kết hợp với các ràng buộc chỉ dùng cho chuyến đi đang còn hiệu lực trong RAM để tạo ảnh chụp sở thích cho lượt lập lịch.
+  \item \textbf{PlannerMemoryPolicy (cục bộ hóa dữ liệu riêng tư):} được giữ trong biến ngữ cảnh của riêng lượt thực thi. Chính sách này tự xử lý lọc điểm tham quan (loại trừ địa điểm chứa thẻ trùng dị ứng hoặc không hỗ trợ tiếp cận không bậc thang, giảm ưu tiên điểm đã ghé thăm hoặc món không thích, tăng ưu tiên món yêu thích) và kiểm tra giới hạn quãng đường đi bộ hằng ngày. Các ghi chú tự do hay chi tiết sức khỏe không bao giờ được bơm thô vào prompt gửi cho nhà cung cấp mô hình.
+  \item \textbf{Tool ghi có cổng xác nhận phía máy chủ (MemoryToolSet):} công cụ ghi memory không bao giờ được cấp tự do cho agent hay các reviewer. Việc ghi chỉ thực thi thông qua ngữ cảnh xác nhận do máy chủ ràng buộc sau khi người dùng bấm đồng ý trên một đề xuất hợp lệ.
+  \item \textbf{Mở rộng kiểm chứng (Validator):} bổ sung các cảnh báo và lỗi xác định khi lịch trình đụng ràng buộc đã xác nhận, vượt giới hạn quãng đường đi bộ, có mâu thuẫn giữa nhịp độ chuyến đi với memory cũ, hoặc tồn tại ràng buộc nhạy cảm chưa có đủ dữ kiện kiểm chứng (ví dụ thiếu thẻ dị ứng không đồng nghĩa nhà hàng an toàn tuyệt đối).
+  \item \textbf{Truy vết an toàn (TraceRecorder):} ghi lại các bước nạp kỹ năng, thu thập dữ kiện, lập lịch và kiểm chứng mà không ghi nội dung memory riêng tư, dữ liệu sức khỏe hay tọa độ người dùng.
+\end{itemize}
+
 \subsection{Mô hình dữ liệu memory}
-\placeholder
+Bộ nhớ dài hạn được lưu trong bảng \emph{memory\_items}, liên kết khóa ngoại tới bảng người dùng với chế độ xóa dây chuyền khi tài khoản bị xóa. Hệ thống hỗ trợ sáu loại memory có lược đồ giá trị JSONB riêng:
+\begin{itemize}
+  \item \emph{Nhóm nhạy cảm (TTL 30 ngày):} dị ứng thực phẩm và lưu ý vận động/sức khỏe.
+  \item \emph{Nhóm thông thường (TTL 90 ngày):} sở thích ăn uống, nhịp độ chuyến đi, địa điểm đã ghé thăm và ghi chú chung.
+\end{itemize}
+
+Ở mức cơ sở dữ liệu, tính toàn vẹn được bảo vệ bởi ba ràng buộc kiểm tra (CHECK): \emph{ck\_memory\_scope} bảo đảm phạm vi toàn cục luôn có mã điểm đến rỗng còn phạm vi điểm đến bắt buộc có mã điểm đến; \emph{ck\_memory\_sensitivity} bảo đảm mọi bản ghi nhạy cảm phải có thời điểm đồng thuận; và \emph{ck\_memory\_kind} giới hạn đúng sáu loại hợp lệ. Ba chỉ mục hỗ trợ truy vấn nhanh theo tổ hợp chủ sở hữu--phạm vi--điểm đến--hạn sử dụng, theo loại và theo thời điểm hết hạn để phục vụ tác vụ dọn dẹp.
+
 \subsection{Đồng thuận cho dữ liệu nhạy cảm}
-\placeholder
+Các thông tin liên quan đến dị ứng thực phẩm và hạn chế vận động mang tính sức khỏe cá nhân nên chịu quy trình đồng thuận nghiêm ngặt hơn hẳn sở thích thông thường:
+
+\begin{itemize}
+  \item \textbf{Tách cục bộ trước khi có đồng thuận:} khi người dùng nhập câu có nội dung sức khỏe trong quá trình tạo hồ sơ hoặc hội thoại, backend nhận diện và tách nội dung này ngay tại máy chủ, không gửi sang nhà cung cấp mô hình và không lưu vào tin nhắn, trạng thái chuyến đi hay bảng trace trước khi có quyết định của người dùng.
+  \item \textbf{Đồng thuận tường minh và giới hạn 30 ngày:} để lưu dài hạn, người dùng phải xác nhận rõ ràng đồng thuận lưu trữ nhạy cảm; máy chủ tự ghi thời điểm đồng thuận và tính hạn lưu trữ tối đa 30 ngày kể từ thời điểm đó. Lược đồ phản hồi cũng kiểm tra lại để bảo đảm thời điểm hết hạn không vượt quá 30 ngày.
+  \item \textbf{Phương án dùng tạm không lưu CSDL:} nếu người dùng từ chối lưu lâu dài nhưng vẫn muốn áp dụng cho chuyến đi hiện tại, họ chọn ``Chỉ dùng cho chuyến này''. Ràng buộc khi đó chỉ được giữ trong RAM gắn với đúng chuyến đi và phiên đăng nhập, tự hủy khi hết phiên và không bao giờ ghi xuống bảng \emph{memory\_items}. Khi mã dùng tạm hết hạn hoặc phiên đăng nhập thay đổi, giao diện yêu cầu người dùng chọn lại hoặc xác nhận bỏ phần đã hết hiệu lực trước khi lập lịch tiếp.
+\end{itemize}
+
 \subsection{Cô lập, chỉnh sửa, xóa và hết hạn}
-\placeholder
+Bốn cơ chế nền tảng bảo đảm dữ liệu memory luôn nằm trong quyền kiểm soát của chủ sở hữu:
+
+\begin{itemize}
+  \item \textbf{Cô lập theo chủ sở hữu và điểm đến:} mã người dùng luôn được lấy từ JWT đã xác thực, không bao giờ nhận từ thân yêu cầu hay tham số công cụ. Truy vấn lập lịch chỉ chấp nhận các mục thuộc phạm vi toàn cục hoặc có mã điểm đến trùng khớp hoàn toàn với chuyến đi hiện tại.
+  \item \textbf{Giải quyết mâu thuẫn minh bạch:} khi sở thích lưu từ trước (ví dụ nhịp độ nhẹ nhàng) mâu thuẫn với yêu cầu trực tiếp của chuyến đi mới (ví dụ nhịp độ dày đặc), hệ thống luôn ưu tiên yêu cầu của chuyến hiện tại, đánh dấu mục cũ ở trạng thái bị ghi đè và gợi ý người dùng quyết định có cập nhật sở thích mặc định hay không.
+  \item \textbf{Chỉnh sửa và xóa an toàn:} các API tạo và sửa memory yêu cầu khóa chống lặp (\emph{Idempotency-Key}); thao tác sửa bắt buộc kèm thời điểm cập nhật gần nhất (\emph{expected\_updated\_at}) để chống ghi đè đồng thời. Thao tác xóa loại bỏ bản ghi tức thì khỏi cơ sở dữ liệu và mục đã xóa không bao giờ xuất hiện lại ở các phiên sau.
+  \item \textbf{Hết hạn tự động:} mọi truy vấn đọc đều lọc bản ghi còn hạn sử dụng, đồng thời hàm dọn dẹp \emph{purge\_expired\_records} chạy định kỳ hằng ngày qua \emph{pg\_cron} sẽ xóa cứng các bản ghi đã quá thời điểm hết hạn (90 ngày với dữ liệu thường và 30 ngày với dữ liệu nhạy cảm).
+\end{itemize}
+
 \subsection{Xử lý lỗi}
-\placeholder
+Mọi thao tác quản lý memory và proposal đều tuân theo khuôn dạng phản hồi lỗi thống nhất của hệ thống và bảo đảm không làm rò rỉ thông tin sở hữu. Bảng~\ref{tab:uc07-errors} tóm tắt các tình huống lỗi thường gặp và cách xử lý.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Các tình huống lỗi và cách xử lý trong UC-07}
+  \label{tab:uc07-errors}
+  \small
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{5.2cm}>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    \textbf{Tình huống} & \textbf{Cách xử lý} \\
+    \midrule
+    Người dùng A truy cập, sửa hoặc xóa mục memory của người dùng B & Trả mã 404 (không tìm thấy) để không tiết lộ sự tồn tại của bản ghi thuộc người khác \\
+    Dữ liệu chứa tọa độ GPS chính xác hoặc thiếu đồng thuận nhạy cảm & Từ chối ngay ở tầng kiểm tra lược đồ với mã 422, không ghi xuống cơ sở dữ liệu \\
+    Sở thích gắn với điểm đến không nằm trong danh mục hỗ trợ & API đề xuất trả mã 422; luồng hội thoại và tạo hồ sơ trả trạng thái cần làm rõ và không áp dụng sở thích đó \\
+    Xung đột khi sửa đồng thời (thời điểm cập nhật kỳ vọng bị lệch) & Trả mã 409 (xung đột), yêu cầu ứng dụng tải lại bản ghi mới nhất trước khi lưu \\
+    Mã ràng buộc dùng tạm hết hạn hoặc phiên đăng nhập thay đổi & Báo xung đột trạng thái phiên; ứng dụng yêu cầu người dùng chọn lại hoặc xác nhận bỏ phần hết hiệu lực (các mã còn hiệu lực vẫn giữ nguyên) \\
+    Hết phiên đăng nhập hoặc cơ sở dữ liệu gián đoạn & Trả mã 401 hoặc 503; màn hình di động xóa danh sách tạm trên giao diện khi gặp 401/403 và hiển thị nút thử lại \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
 \subsection{Giao diện người dùng}
-\placeholder
+UC-07 hiện diện nhất quán trên ứng dụng di động ở ba điểm chạm chính:
+
+\begin{itemize}
+  \item \textbf{Màn hình ``Sở thích đã ghi nhớ'' (\emph{MemoryListScreen}):} nằm trong tab Hồ sơ, cho phép người dùng xem danh sách phân trang, lọc theo bốn nhóm (\emph{Tất cả}, \emph{Ăn uống}, \emph{Di chuyển}, \emph{Sức khỏe}), thêm mới, chỉnh sửa hoặc xóa từng mục kèm hộp thoại xác nhận. Khi tạo hoặc sửa mục nhạy cảm, ứng dụng mở hộp thoại đồng thuận riêng nêu rõ thời hạn lưu 30 ngày trước khi gửi yêu cầu.
+  \item \textbf{Hộp thoại gợi ý lưu trong tạo hồ sơ và hội thoại:} khi người dùng nêu sở thích, ứng dụng hiển thị hộp thoại đề xuất (\emph{MemorySuggestionDialog}) với ba nút rõ ràng: \emph{Lưu}, \emph{Chỉ dùng cho chuyến này} và \emph{Bỏ qua}. Riêng trong luồng tạo lịch trình của ``Cuộc trò chuyện mới'', sở thích thông thường được áp dụng ngay cho bản nháp và gợi ý lưu được hoãn tới lượt đưa ra đề xuất lịch trình với một dòng chọn nhanh ``Lưu / Không''; các nội dung sức khỏe nhạy cảm vẫn hiện hộp thoại xác nhận ngay lập tức.
+  \item \textbf{Kiểm soát trước và sau khi lập lịch:} tại màn hình ``Tổng quan hồ sơ'', khu vực ``Sở thích sẽ dùng cho chuyến này'' đặt ngay trên nút tạo lịch cho phép người dùng bỏ chọn từng mục riêng lẻ cho lần lập lịch đó. Khi mở lại hồ sơ từ lịch trình đã tạo, khu vực ``Sở thích đã dùng'' hiển thị đúng các mục đã áp dụng và giải thích rõ nếu nhịp độ của chuyến đi đã được ưu tiên hơn sở thích lưu từ trước.
+\end{itemize}
+
 \subsection{Trace minh họa}
-\placeholder
+Tệp trace mẫu đã che dữ liệu nhạy cảm (\emph{UC-07-memory.jsonl}) ghi lại hai lượt chạy tổng hợp (\emph{synthetic}) minh họa đồng thời hai đặc tính cốt lõi của UC-07: áp dụng sở thích sang chuyến đi thứ hai cùng điểm đến (\emph{uc07-second-trip} tại Đà Lạt) và cô lập phạm vi điểm đến khi chuyển sang địa phương khác (\emph{uc07-other-destination} tại Nha Trang). Bảng~\ref{tab:uc07-trace} tóm tắt tiến trình chuẩn hóa của mỗi lượt chạy.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Chuỗi sự kiện truy vết minh họa cho hai kịch bản cô lập và áp dụng memory (UC-07)}
+  \label{tab:uc07-trace}
+  \small
+  \begin{tabularx}{\linewidth}{@{}>{\centering\arraybackslash}p{0.8cm}>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    \textbf{Bước} & \textbf{Nút thực thi} & \textbf{Loại sự kiện} & \textbf{Vai trò đối với memory và cô lập} \\
+    \midrule
+    1 & Kiểm tra ngữ cảnh (\emph{guard\_context}) & Bước workflow & Khóa mã người dùng từ JWT và mã điểm đến của chuyến đi (Đà Lạt hoặc Nha Trang) trước khi nạp bất kỳ dữ kiện nào \\
+    \addlinespace
+    2 & Nạp kỹ năng và dữ kiện (\emph{load\_skill}, \emph{gather\_facts}) & Bước workflow & Thu thập dữ kiện công khai theo điểm đến; \emph{PlannerMemoryPolicy} lọc ứng viên cục bộ từ các mục hợp lệ mà không đẩy nội dung riêng tư vào trace \\
+    \addlinespace
+    3 & Sinh và bổ sung bản nháp (\emph{draft\_itinerary}, \emph{enrich\_slots}) & Gọi model và bước workflow & Sinh bản nháp lịch trình trên danh sách ứng viên đã được xếp hạng và loại trừ theo sở thích, dị ứng đã xác nhận \\
+    \addlinespace
+    4 & Kiểm tra ràng buộc (\emph{validate\_draft}) & Chạy validator và bước workflow & Kiểm chứng bản nháp qua validator UC-02 kết hợp kiểm tra xung đột memory và giới hạn đi bộ \\
+    \addlinespace
+    5 & Lưu lịch trình và review (\emph{persist\_itinerary}, \emph{planning\_review}) & Bước workflow & Lưu bản nháp gắn danh sách tham chiếu mã memory đã áp dụng/bị ghi đè, hoàn toàn không ghi nội dung sức khỏe hay tọa độ \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Cả hai lượt chạy trong tệp mẫu đều hoàn tất thành công với đầy đủ 11 sự kiện mỗi lượt, mỗi sự kiện chỉ lưu siêu dữ liệu kỹ thuật (mã lượt chạy, mã điểm đến, tên nút, trạng thái, thời lượng và phiên bản lược đồ) mà tuyệt đối không chứa nội dung văn bản riêng tư hay tọa độ địa lý. Kết quả đánh giá định lượng trên 10 kịch bản kiểm thử thật của UC-07 (gồm áp dụng chéo chuyến, xóa, hết hạn và cô lập chủ sở hữu) được trình bày tại Chương~\ref{chap:evaluation}.
