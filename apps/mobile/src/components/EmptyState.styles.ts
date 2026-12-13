@@ -3,37 +3,44 @@ import { StyleSheet } from "react-native";
 import { tokens } from "../theme/tokens";
 
 export const styles = StyleSheet.create({
-  action: { alignSelf: "stretch" },
+  action: { alignSelf: "stretch", marginTop: tokens.spacing.sm },
+  card: {
+    alignItems: "center",
+    backgroundColor: tokens.color.card,
+    borderColor: tokens.color.skyGround,
+    borderRadius: tokens.radius.xl,
+    borderWidth: 1,
+    gap: 10,
+    paddingHorizontal: tokens.spacing.ml,
+    paddingVertical: 28,
+    width: "100%",
+    ...tokens.shadow.card
+  },
   container: {
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 6,
-    paddingVertical: 32
+    paddingVertical: tokens.spacing.md,
+    width: "100%"
   },
-  // 34-trong / 35-loi: 150px tinted circle, h-lg title, muted copy, full-width ink button
-  heroCircle: {
+  iconTile: {
     alignItems: "center",
-    borderRadius: 75,
-    height: 150,
+    borderRadius: tokens.radius.md,
+    height: 56,
     justifyContent: "center",
-    width: 150
+    width: 56
   },
   message: {
-    color: tokens.color.muted,
-    fontFamily: tokens.font.regular,
+    color: tokens.color.slateMuted,
+    fontFamily: tokens.font.medium,
     fontSize: tokens.type.supporting,
-    lineHeight: 21.7,
-    marginBottom: 26,
-    marginTop: 8,
+    lineHeight: 20,
     textAlign: "center"
   },
   title: {
-    color: tokens.color.ink,
-    fontFamily: tokens.font.extrabold,
-    fontSize: tokens.type.heading,
-    letterSpacing: -0.4,
-    lineHeight: 28.8,
-    marginTop: 26,
+    color: tokens.color.inkSoft,
+    fontFamily: tokens.font.bold,
+    fontSize: tokens.type.title,
+    lineHeight: 26,
     textAlign: "center"
   }
 });

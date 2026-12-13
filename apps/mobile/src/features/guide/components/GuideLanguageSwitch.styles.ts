@@ -2,10 +2,11 @@ import { StyleSheet } from "react-native";
 
 import { tokens } from "../../../theme/tokens";
 
+// `.seg.sm` (VI / EN) from 06-guide.html GD-01.
 export const styles = StyleSheet.create({
-  group: { alignItems: "center", backgroundColor: tokens.color.sunk, borderRadius: tokens.radius.pill, flexDirection: "row", gap: 2, paddingLeft: tokens.spacing.sm, paddingRight: 4, paddingVertical: 4 },
-  segment: { alignItems: "center", borderRadius: tokens.radius.pill, justifyContent: "center", minHeight: 34, minWidth: 38, paddingHorizontal: tokens.spacing.sm },
-  segmentActive: { backgroundColor: tokens.color.ink },
-  label: { color: tokens.color.textSecondary, fontFamily: tokens.font.bold, fontSize: 12, fontWeight: "800" },
-  labelActive: { color: tokens.color.white }
+  group: { alignItems: "center", backgroundColor: "rgba(226, 232, 240, 0.6)", borderRadius: tokens.radius.md, flexDirection: "row", gap: 4, padding: 4 },
+  segment: { alignItems: "center", borderRadius: 12, height: 34, justifyContent: "center", minWidth: 40, paddingHorizontal: 10 },
+  segmentActive: { backgroundColor: tokens.color.roamBlue, ...tokens.shadow.hairline },
+  label: { color: tokens.color.slate, fontFamily: tokens.font.semibold, fontSize: 13 },
+  labelActive: { color: tokens.color.white, fontFamily: tokens.font.bold }
 });

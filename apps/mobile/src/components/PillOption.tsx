@@ -1,7 +1,5 @@
-import { Check } from "lucide-react-native";
 import { Pressable, Text, View, type StyleProp, type ViewStyle } from "react-native";
 
-import { tokens } from "../theme/tokens";
 import { styles } from "./PillOption.styles";
 
 type PillOptionProps = {
@@ -12,7 +10,7 @@ type PillOptionProps = {
   testID?: string;
 };
 
-/** Full-pill selectable option row with radio/check indicator matching 00-bo-nhan-dien (.opt / .opt.on). */
+/** Selectable option row matching 09-kit.html (`.opt` / `.opt.on` with lagoon selection). */
 export function PillOption({ label, selected, onPress, style, testID }: PillOptionProps) {
   return (
     <Pressable
@@ -22,11 +20,8 @@ export function PillOption({ label, selected, onPress, style, testID }: PillOpti
       style={({ pressed }) => [styles.option, selected && styles.optionSelected, pressed && styles.pressed, style]}
       testID={testID}
     >
-      <View importantForAccessibility="no" style={[styles.indicator, selected && styles.indicatorSelected]}>
-        {selected ? <Check color={tokens.color.lime} size={14} strokeWidth={2.5} /> : null}
-      </View>
-      <Text style={styles.label}>{label}</Text>
+      <Text style={[styles.label, selected && styles.labelSelected]}>{label}</Text>
+      <View importantForAccessibility="no" style={[styles.indicator, selected && styles.indicatorSelected]} />
     </Pressable>
   );
 }
-

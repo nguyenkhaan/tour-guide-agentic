@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cẩm nang · Lang Thang</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..600,0..1,0&display=block" rel="stylesheet">
+<link rel="stylesheet" href="assets/ds.css">
+<style>
+  .ask-card { margin: 0 24px; border-radius: 32px; padding: 18px; background: linear-gradient(135deg, var(--blue) 0%, var(--blue-deep) 100%); color: #fff; display: flex; gap: 14px; align-items: center; box-shadow: var(--sh-cta); }
+  .ask-card .itile { background: rgba(255,255,255,.2); color: #fff; }
+  .ask-card p { margin: 2px 0 0; font-size: 13.5px; line-height: 19px; color:#fff; }
+  .feat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 0 24px; }
+  .feat { height: 210px; border-radius: 24px; box-shadow: var(--sh-card); }
+  .feat .bm { position: absolute; top: 10px; right: 10px; width: 34px; height: 34px; border-radius: 50%; background: #fff; display: grid; place-items: center; color: var(--ink-soft); }
+  .feat .bm .ms { font-size: 18px; }
+  .feat .cap { position: absolute; left: 8px; right: 8px; bottom: 8px; background: #fff; border-radius: 16px; padding: 10px 12px; }
+  .feat .cap b { display: block; font-size: 14px; line-height: 18px; color: var(--ink-soft); }
+  .poi-hero { height: 340px; margin-top: -36px; }
+  .poi-hero .top { position: absolute; top: 40px; left: 12px; right: 12px; display: flex; justify-content: space-between; }
+  .poi-hero .play { position: absolute; right: 24px; bottom: -28px; width: 64px; height: 64px; border-radius: 50%; background: var(--blue); color: #fff; display: grid; place-items: center; box-shadow: var(--sh-cta); border: 4px solid var(--sky-ground); z-index: 3; }
+  .poi-hero .play .ms { font-size: 32px; }
+  .narr-card { display: flex; gap: 14px; align-items: center; padding: 16px; border-radius: 24px; background: var(--ink); color: #fff; }
+  .narr-card .itile { background: var(--blue); color: #fff; }
+  .narr-card p { margin: 2px 0 0; font-size: 13px; color: rgba(255,255,255,.78); }
+  .ctx { display: flex; gap: 12px; align-items: center; background: #fff; border-radius: 24px; padding: 10px 12px; box-shadow: var(--sh-card); margin: 4px 16px 0; }
+  .ctx .ph { width: 48px; height: 48px; border-radius: 16px; flex: none; }
+  .cites { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  .cites span { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px; border-radius: 999px; background: var(--blue-wash); color: var(--blue-deep); font-size: 12px; font-weight: 700; }
+  .checking { align-self: flex-start; display: inline-flex; gap: 8px; align-items: center; height: 34px; padding: 0 14px; border-radius: 999px; background: #fff; border: 1px solid var(--mist-track); font-size: 12.5px; font-weight: 600; color: var(--slate); }
+  .reader { font-size: 18px; line-height: 30px; color: var(--ink-soft); margin: 0; }
+  .reader .now { background: var(--blue-wash); border-radius: 8px; box-decoration-break: clone; -webkit-box-decoration-break: clone; padding: 0 2px; }
+  .reader .cite { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 8px; background: var(--blue-wash); color: var(--blue-deep); font-size: 11px; font-weight: 700; vertical-align: 2px; }
+  .player { position: absolute; left: 16px; right: 16px; bottom: 26px; background: var(--ink); color: #fff; border-radius: 32px; padding: 12px 16px 12px 12px; display: flex; align-items: center; gap: 12px; z-index: 30; box-shadow: var(--sh-hero); }
+  .player .pp { width: 52px; height: 52px; border-radius: 50%; background: var(--blue); display: grid; place-items: center; flex: none; }
+  .player .pp .ms { font-size: 28px; }
+  .wave { display: flex; gap: 3px; align-items: center; height: 26px; margin-top: 4px; }
+  .wave i { width: 3px; border-radius: 9999px; background: rgba(255,255,255,.35); }
+  .wave i.p { background: var(--blue-light); }
+</style>
+</head>
+<body>
+<main class="board">
+  <div class="board-head">
+    <h1>Cẩm nang & thuyết minh</h1>
+    <p>Tab Cẩm nang (D-25) và giao diện Trợ lý hỏi đáp có nguồn (D-26, UC-03). Giữ khung tốt của UI cũ (<code>docs/html/24–27</code>): card lớn "Hỏi đáp địa điểm", lưới "Nổi bật", chi tiết địa điểm có ảnh tràn và nút Play, thẻ ngữ cảnh "Bạn muốn hỏi về đâu?", chip trích dẫn, màn đọc chữ lớn và thanh phát nổi có sóng âm. Theme chuyển sang Figma.</p>
+  </div>
+
+  <section class="flow">
+    <h2>Cẩm nang</h2>
+    <p class="flow-desc">Danh sách POI đã kiểm duyệt có tìm kiếm, lọc theo điểm đến và loại. Chi tiết địa điểm đưa hai hành động lên đầu: nghe thuyết minh, hoặc đặt câu hỏi.</p>
+    <div class="frames">
+      <figure class="shot">
+        <div class="shot-cap"><span class="code">GD-01</span><span class="name">Cẩm nang</span></div>
+        <div class="phone" data-nav="guide">
+          <div class="tab-head"><div><h3 class="t-display">Cẩm nang</h3><p class="t-supp sub">Địa điểm đã kiểm duyệt ở Đà Lạt và Nha Trang</p></div><span class="seg sm" style="padding:4px;flex:none"><span class="on" style="padding:0 10px">VI</span><span style="padding:0 10px">EN</span></span></div>
+          <div class="pad mt16"><div class="search"><i class="ms o">search</i><span class="sp">Tìm địa điểm, món ăn, trải nghiệm…</span><span class="mic"><i class="ms">tune</i></span></div></div>
+          <div class="chips nowrap pad mt16"><span class="chip on">Tất cả</span><span class="chip">Đà Lạt</span><span class="chip">Nha Trang</span><span class="chip"><i class="ms">restaurant</i>Ăn uống</span></div>
+          <div class="ask-card mt20"><span class="itile"><i class="ms">auto_awesome</i></span><div class="grow"><span class="t-sub" style="color:#fff">Hỏi đáp địa điểm</span><p>Câu trả lời có trích dẫn nguồn</p></div><i class="ms">arrow_forward</i></div>
+          <div class="row between pad mt24"><p class="t-title">Nổi bật</p><span class="t-cap">54 địa điểm</span></div>
+          <div class="feat-grid mt12">
+            <div class="ph feat"><img src="https://s3-ap-southeast-1.amazonaws.com/cntatr-assets-ap-southeast-1-250226768838-55a62c9399d4d8a6/2023/01/ho-xuan-huong-da-lat-1.jpg?tr=q-70,c-at_max,w-1000,h-600" alt=""><span class="bm"><i class="ms o">bookmark</i></span><div class="cap"><b>Hồ Xuân Hương</b><span class="t-cap row g4" style="display:flex"><i class="ms" style="font-size:14px">location_on</i>Đà Lạt</span></div></div>
+            <div class="ph feat"><img src="https://ik.imagekit.io/tvlk/blog/2022/07/thap-ba-Ponagar-1.jpg?tr=dpr-2" alt=""><span class="bm"><i class="ms o">bookmark</i></span><div class="cap"><b>Tháp Bà Ponagar</b><span class="t-cap row g4" style="display:flex"><i class="ms" style="font-size:14px">location_on</i>Nha Trang</span></div></div>
+            <div class="ph feat"><img src="https://static.vinwonders.com/production/thac-pongour-1.jpg" alt=""><span class="bm"><i class="ms o">bookmark</i></span><div class="cap"><b>Thác Pongour</b><span class="t-cap row g4" style="display:flex"><i class="ms" style="font-size:14px">location_on</i>Đà Lạt</span></div></div>
+            <div class="ph feat"><img src="https://static.vinwonders.com/production/bao-tang-alexandre-yersin-6.jpg" alt=""><span class="bm"><i class="ms o">bookmark</i></span><div class="cap"><b>Bảo tàng Yersin</b><span class="t-cap row g4" style="display:flex"><i class="ms" style="font-size:14px">location_on</i>Nha Trang</span></div></div>
+          </div>
+          <div class="scroll-end"></div>
+        </div>
+        <div class="notes"><span class="tag">Giữ từ UI cũ</span><ul><li>Tiêu đề + mô tả, ô tìm kiếm, chip điểm đến + bộ lọc loại, card lớn "Hỏi đáp địa điểm", lưới 2 cột "Nổi bật" có nút đánh dấu.</li></ul><span class="tag">Giữ logic</span><ul><li><code>listGuideEntries</code>, chuyển ngôn ngữ VI/EN (<code>GuideLanguageSwitch</code>), rỗng "Thử từ khoá khác hoặc bỏ bớt bộ lọc", lỗi một phần "Phần còn lại vẫn hiển thị".</li></ul></div>
+      </figure>
+
+      <figure class="shot">
+        <div class="shot-cap"><span class="code">GD-02</span><span class="name">Chi tiết địa điểm</span></div>
+        <div class="phone dark-status" data-nav="guide">
+          <div class="ph poi-hero"><img src="https://static.vinwonders.com/production/thac-pongour-1.jpg" alt=""><div class="scrim top"></div>
+            <div class="top"><span class="icon-btn glass"><span><i class="ms">arrow_back_ios_new</i></span></span><span class="icon-btn glass"><span><i class="ms o">bookmark</i></span></span></div>
+            <span class="play"><i class="ms">play_arrow</i></span>
+          </div>
+          <div class="pad col g12 mt24">
+            <span class="t-over">Đà Lạt · Thắng cảnh</span>
+            <h3 class="t-display">Thác Pongour</h3>
+            <p class="t-body" style="color:var(--slate)">Thác nhiều tầng đá bậc thang, nổi tiếng vào mùa nước.</p>
+            <div class="chips"><span class="badge ok"><i class="ms">verified</i>Có nguồn</span><span class="badge ok"><i class="ms">schedule</i>07:00 – 16:00</span><span class="badge ok"><i class="ms">confirmation_number</i>10.000đ</span></div>
+            <div class="narr-card mt8"><span class="itile"><i class="ms">volume_up</i></span><div class="grow"><span class="t-sub" style="color:#fff">Thuyết minh</span><p>Ngắn / Chi tiết · có giọng đọc</p></div><i class="ms">chevron_right</i></div>
+            <div class="list-row" style="padding:14px 16px"><span class="itile lagoon"><i class="ms">forum</i></span><div class="grow"><span class="t-sub" style="font-size:15px">Đặt câu hỏi về địa điểm</span><p class="t-cap">Trả lời kèm nguồn</p></div><i class="ms chev">chevron_right</i></div>
+            <p class="t-title mt12">Nguồn tham khảo</p>
+            <div class="src"><span class="n">1</span><span class="t-cap grow" style="color:var(--ink-soft)">vinwonders.com · ảnh và giờ mở cửa</span><i class="ms" style="color:var(--slate-muted);font-size:18px">open_in_new</i></div>
+          </div>
+          <div class="scroll-end"></div>
+        </div>
+        <div class="notes"><span class="tag">Giữ từ UI cũ</span><ul><li>Ảnh tràn đầu màn + nút Play nổi; overline điểm đến · loại; card tối "Thuyết minh" + hàng "Đặt câu hỏi"; nguồn tham khảo.</li></ul><span class="tag">Giữ logic</span><ul><li>Thuyết minh → NarrationReader; hỏi → NarrationChat; "Đang hiển thị thông tin cơ bản" khi chi tiết lỗi; nội dung "chưa xác nhận" vẫn ghi nhãn.</li></ul></div>
+      </figure>
+    </div>
+  </section>
+
+  <section class="flow">
+    <h2>Hỏi đáp có nguồn & thuyết minh</h2>
+    <p class="flow-desc">Thẻ ngữ cảnh ghim ở đầu cho biết đang hỏi về đâu. Câu trả lời có số trích dẫn ngay trong câu và chip nguồn bên dưới. Trạng thái đang xử lý lấy đúng tên bước thật ("Đang kiểm tra nguồn…"). Chỉ xin quyền vị trí khi người dùng bấm nút, và luôn có lựa chọn chọn thủ công.</p>
+    <div class="frames">
+      <figure class="shot">
+        <div class="shot-cap"><span class="code">NAR-01</span><span class="name">Hỏi đáp địa điểm</span></div>
+        <div class="phone">
+          <div class="topbar"><span class="icon-btn"><span><i class="ms">arrow_back_ios_new</i></span></span><span class="ttl">Hỏi đáp địa điểm<small>Đà Lạt</small></span><span class="icon-btn"><span><i class="ms">more_horiz</i></span></span></div>
+          <div class="ctx"><div class="ph"><img src="https://s3-ap-southeast-1.amazonaws.com/cntatr-assets-ap-southeast-1-250226768838-55a62c9399d4d8a6/2023/01/ho-xuan-huong-da-lat-1.jpg?tr=q-70,c-at_max,w-1000,h-600" alt=""></div><div class="grow"><span class="t-over">Bạn muốn hỏi về đâu?</span><div class="t-sub" style="font-size:15px">Hồ Xuân Hương</div></div><span class="chip sm soft">Đổi</span></div>
+          <div class="chat mt12">
+            <div class="msg me">Tên hồ có ý nghĩa gì?</div>
+            <div class="ai-head"><span class="av"><i class="ms">smart_toy</i></span>Trợ lý · Tiếng Việt</div>
+            <div class="msg ai">Tên hồ được đặt theo nữ sĩ Hồ Xuân Hương vào giữa thế kỷ 20 <span class="cite">1</span>. Trước đó hồ có tên gọi khác theo cách gọi của người Pháp <span class="cite">2</span>.
+              <div class="cites"><span><i class="ms" style="font-size:14px">menu_book</i>[1] Cẩm nang</span><span><i class="ms" style="font-size:14px">description</i>[2] Tư liệu</span></div></div>
+            <div class="msg me">Quanh hồ có gì để đi bộ buổi sáng?</div>
+            <span class="checking"><span class="spinner blue" style="width:14px;height:14px;border-width:2px"></span>Đang kiểm tra nguồn…</span>
+          </div>
+          <div class="composer">
+            <div class="chips nowrap"><span class="chip sm soft">Lịch sử</span><span class="chip sm soft">Kiến trúc</span><span class="chip sm soft">Chi tiết hơn</span></div>
+            <div class="box"><span class="ph">Hỏi tiếp về nơi này…</span><span class="mic"><i class="ms">mic</i></span><span class="send"><i class="ms">arrow_upward</i></span></div>
+          </div>
+        </div>
+        <div class="notes"><span class="tag">Giữ từ UI cũ</span><ul><li>Thẻ ngữ cảnh "Bạn muốn hỏi về đâu? · Đổi", trích dẫn đánh số + chip nguồn, pill trạng thái kiểm tra nguồn, micro + gửi.</li></ul><span class="tag">Giữ logic</span><ul><li>Các stage của run, phân biệt thiếu bằng chứng / lỗi provider / timeout; STT chỉ tạo bản nháp, không tự gửi; đề xuất lưu sở thích (<code>MemorySuggestionDialog</code>); đề xuất lập kế hoạch từ chat.</li></ul></div>
+      </figure>
+
+      <figure class="shot">
+        <div class="shot-cap"><span class="code">NAR-02</span><span class="name">Hỏi trước khi dùng vị trí</span></div>
+        <div class="phone">
+          <div class="topbar"><span class="icon-btn"><span><i class="ms">arrow_back_ios_new</i></span></span><span class="ttl">Trợ lý du lịch</span><span></span></div>
+          <div class="pad col g12 mt24 center" style="align-items:center"><span class="itile lg"><i class="ms">travel_explore</i></span><h3 class="t-headline">Bạn muốn khám phá điều gì?</h3><p class="t-supp">Hỏi về điểm đến hoặc cho tôi biết bạn muốn đi đâu để cùng lên kế hoạch.</p></div>
+          <div class="overlay"></div>
+          <div class="sheet">
+            <div class="grab"></div>
+            <div class="itile lg"><i class="ms">my_location</i></div>
+            <p class="t-title mt16">Bạn đang ở đây phải không?</p>
+            <p class="t-body mt8" style="color:var(--slate)">Trợ lý dùng vị trí trong phiên này để gợi ý địa điểm gần bạn. Tọa độ không được lưu vào bộ nhớ hay nhật ký.</p>
+            <div class="col g8 mt20"><button class="btn btn-primary btn-block"><i class="ms">near_me</i>Đồng ý dùng vị trí</button><button class="btn btn-outline btn-block">Không, chọn thủ công</button></div>
+          </div>
+        </div>
+        <div class="notes"><span class="tag">Giữ logic</span><ul><li>Xin quyền chỉ khi bấm "Xác định nơi bạn đang đứng"; từ chối → "Bạn vẫn có thể tìm và chọn địa điểm thủ công."; không lưu tọa độ (D-04/D-09).</li></ul></div>
+      </figure>
+
+      <figure class="shot">
+        <div class="shot-cap"><span class="code">NAR-03</span><span class="name">Thuyết minh · đọc & nghe</span></div>
+        <div class="phone">
+          <div class="topbar"><span class="icon-btn"><span><i class="ms">arrow_back_ios_new</i></span></span><span class="ttl"><small style="font-weight:700;letter-spacing:.6px">THUYẾT MINH · ĐÀ LẠT</small>Hồ Xuân Hương</span><span class="icon-btn"><span><i class="ms">translate</i></span></span></div>
+          <div class="pad col g16 mt8">
+            <div class="seg"><span class="on">Ngắn</span><span>Chi tiết</span></div>
+            <div class="chips"><span class="badge blue"><i class="ms">verified</i>Có trích dẫn nguồn</span><span class="badge mist">Tiếng Việt</span></div>
+            <p class="reader"><span class="now">Hồ Xuân Hương nằm giữa trung tâm Đà Lạt, hình thành khi người Pháp xây đập ngăn dòng suối Cam Ly <span class="cite">1</span>.</span> Quanh hồ là những đồi thông và các công trình kiến trúc thời kỳ đầu của thành phố <span class="cite">2</span>. Buổi sáng sớm, mặt hồ thường phủ một lớp sương mỏng…</p>
+            <p class="t-title mt8">Nguồn</p>
+            <div class="src"><span class="n">1</span><span class="t-strong grow" style="font-size:14px">Cẩm nang địa điểm</span><i class="ms" style="color:var(--slate-muted);font-size:18px">open_in_new</i></div>
+            <div class="src"><span class="n">2</span><span class="t-strong grow" style="font-size:14px">Tư liệu lịch sử Đà Lạt</span><i class="ms" style="color:var(--slate-muted);font-size:18px">open_in_new</i></div>
+          </div>
+          <div class="scroll-end"></div>
+          <div class="player"><span class="pp"><i class="ms">pause</i></span><div class="grow"><div class="row between"><span style="font-weight:700;font-size:14px">Đang đọc · Ngắn</span><span style="font-family:var(--mono);font-size:12px;color:rgba(255,255,255,.75)">Đoạn 1/3</span></div><div class="wave"><i class="p" style="height:10px"></i><i class="p" style="height:18px"></i><i class="p" style="height:24px"></i><i class="p" style="height:14px"></i><i class="p" style="height:20px"></i><i class="p" style="height:9px"></i><i style="height:16px"></i><i style="height:22px"></i><i style="height:12px"></i><i style="height:19px"></i><i style="height:8px"></i><i style="height:15px"></i><i style="height:21px"></i><i style="height:11px"></i><i style="height:17px"></i><i style="height:9px"></i><i style="height:14px"></i><i style="height:20px"></i></div></div><span style="font-size:13px;font-weight:700;padding:6px 10px;border-radius:12px;background:rgba(255,255,255,.12)">1.0×</span></div>
+        </div>
+        <div class="notes"><span class="tag">Giữ từ UI cũ</span><ul><li>Segmented Ngắn/Chi tiết, chip "Có trích dẫn nguồn" + ngôn ngữ, chữ đọc lớn có số trích dẫn, danh sách nguồn, thanh phát tối nổi ở đáy có sóng âm.</li></ul><span class="tag">Giữ logic</span><ul><li><code>startNarrationRun</code>/polling, TTS expo-speech; tiến độ theo đoạn/boundary thật (không giả số giây); "Chưa có đủ thông tin đã kiểm chứng" khi thiếu bằng chứng.</li></ul><span class="tag">Cải tiến UX</span><ul><li>Câu đang đọc được tô nền xanh nhạt; nút tốc độ ngay trên thanh phát.</li></ul></div>
+      </figure>
+    </div>
+  </section>
+</main>
+<script src="assets/board.js"></script>
+</body>
+</html>

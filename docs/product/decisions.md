@@ -24,6 +24,8 @@
 | D-18 | Supabase chỉ được dùng như PostgreSQL managed; không dùng Supabase Auth. FastAPI sở hữu đăng ký, đăng nhập, phát và xác thực JWT: access token ký bằng `ACCESS_SECRET`, refresh token ký bằng `REFRESH_SECRET`, cả hai có `jti`; không lưu session phía server. Refresh token còn được kiểm tra theo trạng thái mật khẩu (D-28). | Đã chốt (2026-11-12: chuyển sang JWT stateless) | Password chỉ lưu dạng hash; JWT `sub` là `user_id`, claim `role` dùng cho phân quyền; mobile chỉ gọi FastAPI |
 | D-19 | Sáu UC là lát cắt agentic để chấm/eval, không phải toàn bộ phạm vi ứng dụng. Mọi năng lực ứng dụng đã duyệt vẫn cần API FastAPI đầy đủ; luồng agentic được điều phối bằng LangGraph bên trong backend. | Đã chốt | Không bỏ qua auth, session, persistence, API/UI/error/permission chỉ vì không thuộc sáu UC; không tách top-level `ai/` service |
 
+D-12 — Khởi động mobile: `bun run start` dùng Bun chạy Expo CLI với `--go --offline`; Expo vẫn phục vụ LAN cho điện thoại cùng Wi-Fi. Chế độ này tránh lời nhắc đăng nhập/ký manifest trực tuyến làm CLI thoát khi mở trình duyệt thất bại trên Windows; không tắt mạng của ứng dụng hoặc backend. Không ghép `--offline` với cờ chọn host khác. Đã kiểm chứng manifest Android có yêu cầu chữ ký trả về không cần đăng nhập, bundle Android HTTP 200 và backend liveness qua LAN.
+
 Preview corpus UC-03 theo D-12 chạy từ root bằng `uv run --locked --directory apps/backend python -B -m scripts.prepare_corpus`. Xem [cách chuẩn bị và tạo embedding](../design/rag.md#chuẩn-bị-và-tạo-embedding-cho-corpus).
 
 Lệnh smoke narration UC-03 của D-12 nằm trong [thiết kế thuyết minh](../design/rag.md#câu-trả-lời).
@@ -137,6 +139,8 @@ UC-07: planner có `memory_read` dạng tóm tắt đã lọc; `get_user_prefere
 | Demo lỗi                  | Mock weather bắt buộc và fault injection cho routing client                                            | Eval bơm được timeout, `429`, dữ liệu bất thường và cache stale. Dữ liệu test không được giả là dữ liệu thời gian thực.                                                                                       |
 
 Trong validator, `mưa lớn` là quy tắc lập lịch nội bộ: tổng mưa dự báo ≥10 mm trong bất kỳ cửa sổ 3 giờ của slot **hoặc** weather code sấm dông. Khi đúng quy tắc, không xếp hoạt động ngoài trời dài hơn 2 giờ; đây không phải tuyên bố cảnh báo chính thức. UI ghi nguồn/thời điểm forecast và nguồn tuyến đường khi hiển thị. Cập nhật được người dùng chấp thuận ngày 13/11/2026: khi không có `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY`, mobile dùng Leaflet 1.9.4 đã đóng gói + OpenStreetMap, không cần Google key; có key thì giữ Google Maps JS. OSM phải có attribution và link bản quyền ngay trên bản đồ; ảnh vệ tinh Esri ghi nguồn riêng, giao thông trực tiếp chỉ khả dụng với Google. Routing vẫn qua FastAPI, giữ Google Routes/openrouteservice/cache; không đổi database, polling, weather hoặc review. Xem ADR `docs/adr/20261113-planning-map-weather-progress.md`.
+
+Cập nhật theo xác nhận người dùng: khi không dùng Google Maps và có `EXPO_PUBLIC_CARTO_MAPS_API_KEY`, lớp bản đồ tiêu chuẩn dùng CARTO Voyager trên dữ liệu OpenStreetMap, hiển thị attribution của cả hai. Key này là client key công khai; khi chưa cấu hình, giữ lớp OpenStreetMap hiện tại. Không thay lớp vệ tinh hay routing.
 
 ## D-07 — pace dùng chung cho validator và eval
 

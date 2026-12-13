@@ -8,6 +8,7 @@ export type BookingRecord = components["schemas"]["BookingRecordResponse"];
 export type BookingApproval = components["schemas"]["ApprovalResponse"];
 export type BookingHistory = components["schemas"]["BookingHistoryResponse"];
 export type BookingSearch = components["schemas"]["SearchAvailabilityResponse"];
+export type BookingReleaseHold = components["schemas"]["ReleaseHoldResponse"];
 type Schemas = components["schemas"];
 
 export function createBookingApi(options: HttpClientOptions = {}) {
@@ -31,6 +32,11 @@ export function createBookingApi(options: HttpClientOptions = {}) {
     },
     async refreshHold(tripId: string, body: Schemas["RefreshHoldRequest"]): Promise<BookingHold> {
       const result = await client.POST("/api/trips/{trip_id}/booking/refresh-hold", { params: { path: { trip_id: tripId } }, body });
+      if (!result.response.ok || !result.data) await throwForApiError(result.response, result.error);
+      return result.data!;
+    },
+    async releaseHold(tripId: string, body: Schemas["ReleaseHoldRequest"]): Promise<BookingReleaseHold> {
+      const result = await client.POST("/api/trips/{trip_id}/booking/release-hold", { params: { path: { trip_id: tripId } }, body });
       if (!result.response.ok || !result.data) await throwForApiError(result.response, result.error);
       return result.data!;
     },

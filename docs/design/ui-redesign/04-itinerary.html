@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lịch trình · Lang Thang</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..600,0..1,0&display=block" rel="stylesheet">
+<link rel="stylesheet" href="assets/ds.css">
+<style>
+  .iti-hero { height: 230px; margin-top: -36px; }
+  .iti-hero .top { position: absolute; top: 40px; left: 12px; right: 12px; display: flex; justify-content: space-between; }
+  .iti-hero .ttl { position: absolute; left: 24px; right: 24px; bottom: 40px; color: #fff; }
+  .iti-body { background: var(--sky-ground); border-radius: 32px 32px 0 0; margin-top: -28px; position: relative; padding-top: 20px; flex: 1; }
+  .actions { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+  .actions .a { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; color: var(--ink-soft); text-align: center; line-height: 14px; }
+  .actions .a .itile { width: 52px; height: 52px; border-radius: 20px; background: #fff; box-shadow: var(--sh-card); }
+  .rev { display: grid; grid-template-columns: 40px 1fr auto; gap: 12px; align-items: flex-start; padding: 12px 0; }
+  .rev + .rev { border-top: 1px solid var(--mist); }
+  .rev .t-cap b { color: var(--ink-soft); }
+  .ack { display: flex; gap: 12px; align-items: flex-start; background: var(--bad-wash); border-radius: 20px; padding: 14px; font-size: 13.5px; line-height: 19px; color: var(--ink-soft); }
+  .ack .box { width: 22px; height: 22px; border-radius: 8px; border: 2px solid var(--bad); flex: none; background: #fff; }
+  .poi-hero { height: 250px; border-radius: 32px; }
+  .price-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; font-size: 14px; }
+  .price-row + .price-row { border-top: 1px solid var(--mist); }
+  .map-top { position: absolute; top: 44px; left: 16px; right: 16px; z-index: 5; display: flex; flex-direction: column; gap: 10px; }
+  .stop-card { width: 250px; flex: none; background: #fff; border-radius: 24px; padding: 10px; display: flex; gap: 10px; align-items: center; box-shadow: var(--sh-card); }
+  .stop-card .ph { width: 56px; height: 56px; border-radius: 16px; flex: none; }
+  .stop-card .num { width: 22px; height: 22px; border-radius: 50%; background: var(--blue); color: #fff; font-size: 11px; font-weight: 800; display: grid; place-items: center; }
+  .loc-pick { display: flex; gap: 12px; align-items: center; background: #fff; border: 1px solid var(--mist-track); border-radius: 20px; padding: 10px; }
+  .loc-pick .ph { width: 56px; height: 56px; border-radius: 16px; flex: none; }
+  .tm { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .iti-head { padding: 4px 16px 0; display: grid; grid-template-columns: 48px 1fr 48px; align-items: center; gap: 4px; }
+  .iti-head .meta { font-size: 12px; font-weight: 600; color: var(--slate-muted); letter-spacing: .3px; }
+  .iti-head h3 { font-size: 20px; line-height: 26px; font-weight: 800; margin: 0; color: var(--ink); letter-spacing: -0.3px; }
+  .dtabs { display: flex; gap: 8px; padding: 14px 24px 0; }
+  .dtab { flex: 1; height: 60px; border-radius: 20px; background: #fff; border: 1px solid var(--mist-track); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; }
+  .dtab small { font-size: 11px; font-weight: 700; letter-spacing: .6px; color: var(--slate-muted); text-transform: uppercase; }
+  .dtab b { font-size: 20px; line-height: 24px; font-weight: 800; color: var(--ink-soft); }
+  .dtab.on { background: var(--blue); border-color: var(--blue); box-shadow: var(--sh-cta); } .dtab.on small { color:#fff; } .dtab.on b { color: #fff; }
+  .dtab.map { background: var(--blue-wash); border-color: transparent; color: var(--blue); } .dtab.map small { color: var(--blue-deep); } .dtab.map .ms { font-size: 24px; }
+  .day-title { font-size: 24px; line-height: 30px; font-weight: 800; letter-spacing: -0.4px; margin: 4px 0 0; color: var(--ink); }
+  .tline { position: relative; padding-left: 26px; }
+  .tline::before { content: ""; position: absolute; left: 6px; top: 8px; bottom: 0; width: 0; border-left: 2px dashed var(--mist-track); }
+  .tmark { display: flex; align-items: center; gap: 10px; margin: 0 0 10px -26px; }
+  .tmark .dot { width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 3px solid var(--slate-faint); flex: none; z-index: 1; }
+  .tmark .dot.done { background: var(--ok); border-color: var(--ok-wash); } .tmark .dot.now { background: var(--blue); border-color: var(--blue-tint); box-shadow: 0 0 0 4px var(--blue-wash); }
+  .tmark .tm { font-size: 14px; font-weight: 800; color: var(--ink-soft); }
+  .tmark .ln { flex: 1; height: 1px; background: var(--mist-track); }
+  .scard { display: flex; background: #fff; border-radius: 24px; box-shadow: var(--sh-card); overflow: hidden; min-height: 116px; }
+  .scard .tx { flex: 1; padding: 14px 14px 14px 16px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .scard .tx p { margin: 0; font-size: 13px; line-height: 18px; color: var(--slate); }
+  .scard .ph { width: 104px; flex: none; }
+  .scard.now { outline: 2px solid var(--blue); }
+  .scard.done { opacity: .6; }
+  .tleg { display: flex; align-items: center; gap: 8px; margin: 10px 0 16px; font-size: 12px; font-weight: 600; color: var(--slate-muted); }
+  .tleg .ms { font-size: 16px; }
+  .edit-fab { position: absolute; right: 20px; bottom: 108px; height: 52px; padding: 0 20px; border-radius: 9999px; background: var(--ink); color: #fff; display: flex; gap: 8px; align-items: center; font-weight: 700; font-size: 15px; box-shadow: var(--sh-hero); z-index: 31; }
+  .act-row { display: flex; gap: 8px; overflow: hidden; padding: 0 24px; }
+  .rv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .rv { background: #fff; border-radius: 24px; padding: 14px; box-shadow: var(--sh-card); display: flex; flex-direction: column; gap: 10px; }
+  .rv .v { font-size: 20px; font-weight: 800; color: var(--ink); line-height: 24px; }
+  .finding { border-radius: 24px; padding: 14px 16px; }
+  .finding.bad { background: var(--bad-wash); } .finding.warn { background: var(--warn-wash); }
+  .finding .t-over { color: var(--bad); } .finding.warn .t-over { color: var(--warn); }
+  .finding p { margin: 6px 0 0; font-size: 14px; line-height: 20px; color: var(--ink-soft); }
+  .ack2 { display: flex; gap: 12px; align-items: center; background: #fff; border-radius: 24px; padding: 14px 16px; box-shadow: var(--sh-card); font-weight: 600; font-size: 14.5px; }
+  .ack2 .c { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--slate-faint); flex: none; }
+  .mapwrap { position: absolute; left: 0; right: 0; top: 0; height: 58%; }
+  .sq-pin { position: absolute; width: 32px; height: 32px; border-radius: 12px; background: #fff; border: 2px solid var(--ink-soft); display: grid; place-items: center; font-size: 13px; font-weight: 800; color: var(--ink-soft); transform: translate(-50%,-50%); box-shadow: 0 6px 12px -4px rgba(15,23,42,.35); }
+  .sq-pin.now { background: var(--blue); border-color: #fff; color: #fff; width: 38px; height: 38px; box-shadow: var(--sh-cta); }
+  .sq-pin.done { background: var(--ok-wash); border-color: var(--ok); color: var(--ok); }
+  .map-top2 { position: absolute; top: 44px; left: 16px; right: 16px; z-index: 5; display: flex; justify-content: space-between; align-items: center; }
+  .day-pill { height: 44px; border-radius: 24px; background: #fff; box-shadow: var(--sh-card); display: flex; align-items: center; gap: 10px; padding: 0 18px; font-size: 14px; font-weight: 700; }
+  .day-pill .sep { width: 1px; height: 16px; background: var(--mist-track); }
+  .map-sheet { position: absolute; left: 0; right: 0; bottom: 0; top: calc(58% - 30px); background: var(--sky-ground); border-radius: 32px 32px 0 0; padding: 12px 20px 0; z-index: 6; box-shadow: var(--sh-nav); }
+  .mrow { display: grid; grid-template-columns: 30px 1fr auto; gap: 12px; align-items: center; padding: 12px 0; }
+  .mrow + .mrow { border-top: 1px solid var(--mist-track); }
+  .mrow .n { font-size: 13px; font-weight: 800; color: var(--slate-muted); font-variant-numeric: tabular-nums; }
+  .mrow .t { font-size: 16px; font-weight: 700; color: var(--ink-soft); }
+  .mrow.now .t { color: var(--blue); } .mrow.now .n { color: var(--blue); }
+  .mrow .go { width: 44px; height: 44px; border-radius: 16px; background: var(--blue); color: #fff; display: grid; place-items: center; box-shadow: var(--sh-cta); }
+  .mrow .ok { width: 30px; height: 30px; border-radius: 50%; background: var(--ok-wash); color: var(--ok); display: grid; place-items: center; }
+  .attrib { position: absolute; right: 10px; bottom: calc(42% + 40px); background: rgba(255,255,255,.88); border-radius: 8px; padding: 3px 8px; font-size: 12px; color: var(--ink-soft); z-index: 5; }
+</style>
+</head>
+<body>
+<main class="board">
+  <div class="board-head">
+    <h1>Lịch trình</h1>
+    <p><code>ItineraryResultScreen</code> là màn quan trọng nhất và hiện dài 1.666 dòng với rất nhiều nhánh. Bản thiết kế giữ khung bố cục cũ (đã tốt) và tách theo trạng thái: <b>Bản nháp</b> → màn <b>Lưu lịch trình</b> có 3 reviewer, rồi <b>Đã lưu / đang đi</b>. Logic giữ nguyên: OCC theo version, xác nhận lưu khi có lưu ý mức cao, đánh dấu đã đi, đổi tên, xóa, cảnh báo vùng hạn chế, thời tiết và dịch vụ định tuyến.</p>
+  </div>
+
+  <section class="flow">
+    <h2>Xem lịch trình (giữ khung của UI cũ)</h2>
+    <p class="flow-desc">Giữ phần đã tốt trong <code>docs/html/12–14</code>: header gọn; tab ngày nằm cùng hàng với tab Bản đồ; mỗi ngày có tiêu đề riêng kèm chip thời tiết và quãng đường; timeline có mốc giờ trên trục trái, card chữ bên trái và ảnh bên phải; nút nổi "Chỉnh sửa". Lưu bản nháp vẫn là một màn riêng có lưới tóm tắt của 3 reviewer. Thay đổi là khoác theme Figma lên: tab ngày dạng ô bo tròn xanh, card trắng bo 24px có bóng xanh, icon Material. Viền màu một bên của card cũ được thay bằng chấm trạng thái và badge.</p>
+    <div class="frames">
+
+      <figure class="shot">
+        <div class="shot-cap"><span class="code">ITI-01</span><span class="name">Lịch trình · bản nháp</span></div>
+        <div class="phone" data-nav="plan">
+          <div class="iti-head"><span class="icon-btn"><span><i class="ms">arrow_back_ios_new</i></span></span><div><span class="meta">12 – 14/12 · 3 người</span><div class="row g6"><h3>Đà Lạt cuối tuần</h3><i class="ms" style="font-size:17px;color:var(--slate-muted)">edit</i></div></div><span class="icon-btn"><span><i class="ms o">forum</i></span></span></div>
+          <div class="pad mt12"><div class="banner info" style="padding:12px 14px"><i class="ms">edit_note</i><div><b>Kế hoạch nháp · chưa lưu</b>Xem lưu ý của 3 người kiểm tra rồi lưu lịch trình.</div></div></div>
+          <div class="dtabs"><div class="dtab on"><small>Ngày</small><b>01</b></div><div class="dtab"><small>Ngày</small><b>02</b></div><div class="dtab"><small>Ngày</small><b>03</b></div><div class="dtab map"><i class="ms">map</i><small>Bản đồ</small></div></div>
+          <div class="pad mt20">
+            <span class="t-over">Ngày 01 · Đà Lạt</span>
+            <h4 class="day-title">Thác, dinh thự và chợ đêm</h4>
+            <div class="chips mt12"><span class="chip sm"><i class="ms">partly_cloudy_day</i>18°C · Open-Meteo</span><span class="chip sm"><i class="ms">route</i>3 điểm · 11,6 km</span></div>
+          </div>
+          <div class="pad mt20">
+            <div class="tline">
+              <div class="tmark"><span class="dot"></span><span class="tm">08:00</span><span class="ln"></span></div>
+              <div class="scard"><div class="tx"><span class="t-sub" style="font-size:16px">Thác Datanla</span><p>Đi sớm trước khi đông khách, đường xuống thác dốc.</p><div class="row g6 wrap"><span class="badge ok"><i class="ms">verified</i>Có nguồn</span><span class="badge bad"><i class="ms">warning</i>Lưu ý an toàn</span></div></div><div class="ph"><img src="https://owa.bestprice.vn/images/destinations/uploads/thac-datanla-5f75817898c0b.jpg" alt=""></div></div>
+              <div class="tleg"><i class="ms">directions_car</i>12 phút đi xe · 6,4 km</div>
+              <div class="tmark"><span class="dot"></span><span class="tm">10:30</span><span class="ln"></span></div>
+              <div class="scard"><div class="tx"><span class="t-sub" style="font-size:16px">Dinh III Bảo Đại</span><p>Biệt điện kiến trúc Pháp những năm 1930.</p><div class="row g6 wrap"><span class="badge ok"><i class="ms">verified</i>25.000đ</span></div></div><div class="ph"><img src="https://img.cnt.traveloka.com/tvlk/blog/2023/07/dinh-bao-dai-9.jpg?tr=q-70,c-at_max,w-500,h-250,dpr-2" alt=""></div></div>
+              <div class="tleg"><i class="ms">directions_car</i><span class="badge warn" style="height:20px">Khoảng cách chưa xác minh</span></div>
+              <div class="tmark"><span class="dot"></span><span class="tm">12:00</span><span class="ln"></span></div>
+              <div class="scard"><div class="tx"><span class="t-sub" style="font-size:16px">Bánh ướt lòng gà LONG</span><p>Ăn trưa món địa phương.</p><div class="row g6 wrap"><span class="badge warn"><i class="ms">help</i>Giá chưa xác minh</span></div></div><div class="ph"><img src="https://static.vinwonders.com/production/banh-uot-long-ga-da-lat-1.jpg" alt=""></div></div>
+            </div>
+          </div>
+          <div class="scroll-end" style="height:200px"></div>
+          <div class="dock" style="bottom:92px;padding-bottom:14px"><button class="btn btn-primary btn-block"><i class="ms">fact_check</i>Xem lưu ý & lưu lịch trình</button></div>
+        </div>
+        <div class="notes"><span class="tag">Giữ từ UI cũ</span><ul><li>Header gọn + nút hội thoại; tab ngày cùng hàng với tab Bản đồ (<code>initialTab: "map"</code>); tiêu đề ngày + chip thời tiết/quãng đường; timeline mốc giờ; card có ảnh bên phải; badge "Có nguồn"/"Giá chưa xác minh".</li></ul><span class="tag">Theme mới</span><ul><li>Tab ngày dạng ô bo tròn xanh như Figma; card trắng bo 24px có bóng xanh; chấm trạng thái thay viền trái.</li><li>Bản nháp: banner + nút "Xem lưu ý & lưu" mở màn ITI-01b.</li></ul></div>
+      </figure>
+
+      <figure class="shot">
+        <div class="shot-cap"><span class="code">ITI-01b</span><span class="name">Lưu lịch trình · 3 người kiểm tra</span></div>
+        <div class="phone">
+          <div class="iti-head"><span class="icon-btn"><span><i class="ms">arrow_back_ios_new</i></span></span><div><span class="meta">Bản nháp</span><h3>Lưu lịch trình</h3></div><span></span></div>
+          <div class="pad col g16 mt12">
+            <div><h3 class="t-display">3 người kiểm tra<br><span style="font-weight:500;color:var(--slate)">đã đọc lịch trình</span></h3><p class="t-supp mt8">Hãy đọc các lưu ý và xác nhận trước khi lưu.</p></div>
+            <div class="rv-grid">
+              <div class="rv"><div class="row g8"><span class="itile sm bad"><i class="ms">health_and_safety</i></span><span class="t-cap" style="color:var(--ink-soft);font-weight:600">An toàn</span></div><span class="v c-bad">1 mức cao</span></div>
+              <div class="rv"><div class="row g8"><span class="itile sm warn"><i class="ms">storefront</i></span><span class="t-cap" style="color:var(--ink-soft);font-weight:600">Địa phương</span></div><span class="v" style="color:var(--warn)">1 vừa</span></div>
+              <div class="rv"><div class="row g8"><span class="itile sm ok"><i class="ms">savings</i></span><span class="t-cap" style="color:var(--ink-soft);font-weight:600">Ngân sách</span></div><span class="v c-ok">Đạt</span></div>
+              <div class="rv"><div class="row g8"><span class="itile sm"><i class="ms">calendar_month</i></span><span class="t-cap" style="color:var(--ink-soft);font-weight:600">Tổng thời gian</span></div><span class="v">3 ngày</span></div>
+            </div>
+            <div class="finding bad"><span class="t-over">An toàn · Mức cao</span><p>Thác Datanla có cảnh báo trơn trượt mùa mưa; nên đi trước 10:00. <a class="link" style="font-size:13px;color:var(--bad);text-decoration:underline" href="#">Xem điểm dừng</a></p></div>
+            <div class="finding warn"><span class="t-over">Địa phương · Trung bình</span><p>Ngày 2 có hai quán cà phê liền nhau, cân nhắc đổi một điểm.</p></div>
+            <div class="ack2"><span class="c"></span>Tôi đã đọc lưu ý mức cao</div>
+          </div>
+          <div class="scroll-end" style="height:150px"></div>
+          <div class="dock"><button class="btn btn-primary btn-block is-disabled"><i class="ms">bookmark</i>Lưu lịch trình</button><button class="btn btn-text">Tối ưu lại theo góp ý</button></div>
+        </div>
+        <div class="notes"><span class="tag">Giữ từ UI cũ</span><ul><li>Màn riêng <code>save-itinerary-screen</code>: tiêu đề "3 người kiểm tra đã đọc lịch trình", lưới 2×2, danh sách lưu ý theo mức, ô xác nhận mức cao.</li></ul><span class="tag">Giữ logic</span><ul><li>Lưu = confirm theo version; tải lại khi lệch version (<code>reload-review-before-confirm</code>); vùng hạn chế chặn lưu.</li></ul><span class="tag">Theme mới</span><ul><li>Lưu ý là card nền màu theo mức độ (không còn viền trái); nút Lưu bị tắt cho tới khi tích xác nhận.</li></ul></div>
+      </figure>
+
+      <figure class="shot">
+        <div class="shot-cap"><span class="code">ITI-02</span><span class="name">Lịch trình · đã lưu, đang đi</span></div>
+        <div class="phone" data-nav="plan">
+          <div class="iti-head"><span class="icon-btn"><span><i class="ms">arrow_back_ios_new</i></span></span><div><span class="meta">12 – 14/12 · Đang diễn ra</span><h3>Đà Lạt cuối tuần</h3></div><span class="icon-btn"><span><i class="ms o">forum</i></span></span></div>
+          <div class="act-row mt12"><span class="chip sm soft"><i class="ms">smart_toy</i>Trợ lý</span><span class="chip sm"><i class="ms">hotel</i>Đặt chỗ</span><span class="chip sm"><i class="ms">report</i>Báo sự cố</span><span class="chip sm"><i class="ms">timeline</i>Tiến trình</span></div>
+          <div class="dtabs"><div class="dtab"><small>Ngày</small><b>01</b></div><div class="dtab on"><small>Ngày</small><b>02</b></div><div class="dtab"><small>Ngày</small><b>03</b></div><div class="dtab map"><i class="ms">map</i><small>Bản đồ</small></div></div>
+          <div class="pad mt20">
+            <span class="t-over">Ngày 02 · Đà Lạt</span>
+            <h4 class="day-title">Hồ, rừng thông và sương chiều</h4>
+            <div class="chips mt12"><span class="chip sm" style="border-color:var(--warn-wash);background:var(--warn-wash);color:var(--warn)"><i class="ms">rainy</i>Mưa 14:00–17:00</span><span class="chip sm"><i class="ms">route</i>3 điểm · 16,9 km</span></div>
+          </div>
+          <div class="pad mt20">
+            <div class="tline">
+              <div class="tmark"><span class="dot done"></span><span class="tm" style="color:var(--slate-muted)">08:00</span><span class="ln"></span></div>
+              <div class="scard done"><div class="tx"><span class="t-sub" style="font-size:16px">Biệt thự Hằng Nga</span><div class="row g6"><span class="badge ok"><i class="ms">check_circle</i>Đã đi</span></div></div><div class="ph"><img src="https://static.vinwonders.com/production/biet-thu-hang-nga-1.jpg" alt=""></div></div>
+              <div class="tleg"><i class="ms">directions_car</i>15 phút đi xe · 7,8 km</div>
+              <div class="tmark"><span class="dot now"></span><span class="tm c-blue">10:00 · Bây giờ</span><span class="ln"></span></div>
+              <div class="scard now"><div class="tx"><span class="t-sub" style="font-size:16px">Hồ Than Thở</span><div class="row g6 wrap"><span class="badge ok"><i class="ms">verified</i>20.000đ</span><span class="t-cap">07:30 – 17:00</span></div><div class="row g6 wrap mt4"><span class="chip sm soft" style="height:30px"><i class="ms">headphones</i>Thuyết minh</span><span class="chip sm" style="height:30px"><i class="ms">check</i>Đã đến</span></div></div><div class="ph"><img src="https://statics.vinpearl.com/ho-than-tho-1_1689426743.jpg" alt=""></div></div>
+              <div class="tleg"><i class="ms">directions_car</i>20 phút đi xe · 9,1 km</div>
+              <div class="tmark"><span class="dot"></span><span class="tm">14:00</span><span class="ln"></span></div>
+              <div class="scard"><div class="tx"><span class="t-sub" style="font-size:16px">Hồ Tuyền Lâm</span><div class="row g6 wrap"><span class="badge ok"><i class="ms">verified</i>Miễn phí</span><span class="badge warn"><i class="ms">rainy</i>Ngoài trời, trùng mưa</span></div></div><div class="ph"><img src="https://homepage.momocdn.net/blogscontents/momo-upload-api-220815163232-637961779527631639.jpeg" alt=""></div></div>
+            </div>
+          </div>
+          <div class="scroll-end" style="height:150px"></div>
+          <span class="edit-fab"><i class="ms">edit</i>Chỉnh sửa</span>
+        </div>
+        <div class="notes"><span class="tag">Giữ từ UI cũ</span><ul><li>Cùng khung với ITI-01; nút nổi "Chỉnh sửa" (đặt cạnh tiêu đề ngày theo commit 9ff552c nếu bị che khi cuộn).</li></ul><span class="tag">Giữ logic</span><ul><li>Lối vào Trợ lý/Đặt chỗ/Sự cố/Tiến trình; đánh dấu đã đi (OCC); cảnh báo thời tiết/vùng hạn chế; đổi tên, xóa trong menu.</li></ul><span class="tag">Cải tiến UX</span><ul><li>Mốc "Bây giờ" và card viền xanh cho điểm hiện tại, có thao tác Thuyết minh và Đã đến ngay trên card; chip mưa màu cảnh báo.</li></ul></div>
+      </figure>
+
+      <figure class="shot">
+        <div class="shot-cap"><span class="code">ITI-03</span><span class="name">Chi tiết điểm dừng (sheet)</span></div>
+        <div class="phone">
+          <div class="pad mt12"><div class="sk" style="height:80px;border-radius:24px"></div><div class="sk mt12" style="height:80px;border-radius:24px"></div></div>
+          <div class="overlay"></div>
+          <div class="sheet" style="padding-top:10px;max-height:770px">
+            <div class="grab"></div>
+            <div class="ph poi-hero"><img src="https://statics.vinpearl.com/ho-than-tho-1_1689426743.jpg" alt=""><div class="scrim"></div><span class="pill white" style="position:absolute;left:14px;top:14px"><i class="ms">verified</i>Đã xác minh 14/11</span></div>
+            <div class="row between mt16"><div><h3 class="t-headline">Hồ Than Thở</h3><p class="t-supp">Tham quan · Đà Lạt</p></div><span class="pill ok">Đang mở</span></div>
+            <div class="info-tiles mt16"><div class="info-tile"><span class="t-over">Giờ mở</span><span class="v">07:30–17:00</span></div><div class="info-tile"><span class="t-over">Giá vé</span><span class="v">20.000đ</span></div><div class="info-tile"><span class="t-over">Khung giờ</span><span class="v">10:00–11:30</span></div></div>
+            <div class="mt16"><span class="t-over">Bảng giá đã xác minh</span>
+              <div class="price-row"><span>Người lớn</span><b>20.000đ</b></div>
+              <div class="price-row"><span>Trẻ em</span><span class="badge warn"><i class="ms">help</i>Chưa xác minh</span></div>
+            </div>
+            <div class="src mt8"><span class="n">1</span><span class="t-cap grow">dalattourist.com.vn · nguồn vận hành</span><i class="ms" style="color:var(--slate-muted);font-size:18px">open_in_new</i></div>
+            <div class="row g8 mt20"><button class="btn btn-primary grow"><i class="ms">headphones</i>Thuyết minh</button><button class="btn btn-tonal" style="height:56px;width:56px;padding:0"><i class="ms">forum</i></button><button class="btn btn-tonal" style="height:56px;width:56px;padding:0"><i class="ms">edit</i></button></div>
+          </div>
+        </div>
+        <div class="notes"><span class="tag">Giữ nguyên</span><ul><li><code>PoiDetailSheet</code>/<code>PoiDetailContent</code>: giờ, giá theo nhóm khách (D-24), nguồn, trạng thái verified/unverified (D-23).</li><li>Thuyết minh → NarrationReader; hỏi → NarrationChat; sửa → ItineraryEdit(slotId).</li></ul><span class="tag">Theo Figma</span><ul><li>Bố cục "Smart Map" sheet: ảnh lớn, tên + pill trạng thái "LIVE: OPEN", ba ô thông tin, nút lớn ở đáy.</li></ul></div>
+      </figure>
+
+      <figure class="shot">
+        <div class="shot-cap"><span class="code">ITI-04</span><span class="name">Bản đồ lịch trình (giữ khung cũ)</span></div>
+        <div class="phone" style="background:var(--mist)">
+          <div class="map mapwrap">
+            <svg class="base" viewBox="0 0 390 490" preserveAspectRatio="xMidYMid slice"><rect width="390" height="490" fill="#F8FAFC"/><path d="M-10 70 C 40 60, 70 120, 30 150 S -20 170 -10 160Z" fill="#D9EAD9"/><path d="M250 300 c40-20 110 10 110 50 s-60 50-100 30 s-40-60-10-80z" fill="#D9EAD9"/><path d="M140 170 c30-20 90-10 95 25 s-40 60-80 50 s-40-55-15-75z" fill="#C7DDF7"/><g stroke="#94A3B8" stroke-width="1.6" fill="none"><path d="M-10 110 C 120 100, 250 140, 400 120"/><path d="M-10 270 L 400 250"/><path d="M90 -10 C 100 150, 120 300, 130 500"/><path d="M230 -10 C 220 120, 250 300, 240 500"/><path d="M330 -10 L 350 500"/><path d="M-10 380 C 120 360, 260 400, 400 370"/></g><path d="M95 130 C 150 80, 200 110, 225 165 S 250 260, 262 330" stroke="#2563EB" stroke-width="3.5" fill="none" stroke-dasharray="7 7" stroke-linecap="round"/></svg>
+            <span class="sq-pin done" style="left:95px;top:130px">1</span>
+            <span class="sq-pin now" style="left:225px;top:165px">2</span>
+            <span class="sq-pin" style="left:262px;top:330px">3</span>
+          </div>
+          <div class="map-top2"><span class="icon-btn"><span><i class="ms">arrow_back_ios_new</i></span></span><span class="day-pill"><span class="t-over" style="color:var(--ink-soft)">Ngày 02</span><span class="sep"></span>Đà Lạt</span><span class="icon-btn"><span><i class="ms">layers</i></span></span></div>
+          <span class="attrib">© OpenStreetMap · © CARTO</span>
+          <div class="map-sheet">
+            <div class="grab"></div>
+            <div class="row between" style="align-items:flex-end"><div><p class="t-title">Điểm dừng hôm nay</p><p class="t-cap">3 điểm · 16,9 km · tuyến đường bộ</p></div><a class="link"><i class="ms">route</i>Tối ưu tuyến</a></div>
+            <div class="mt8">
+              <div class="mrow"><span class="n">01</span><div><div class="t">Biệt thự Hằng Nga</div><span class="t-cap">08:00 – 09:30</span></div><span class="ok"><i class="ms" style="font-size:18px">check</i></span></div>
+              <div class="mrow now"><span class="n">02</span><div><div class="t">Hồ Than Thở</div><span class="t-cap c-blue" style="font-weight:600">Bây giờ · 10:00 – 11:30</span></div><span class="go"><i class="ms">navigation</i></span></div>
+              <div class="mrow"><span class="n">03</span><div><div class="t">Hồ Tuyền Lâm</div><span class="t-cap">14:00 – 16:00</span><p class="t-cap c-bad" style="font-weight:600;margin-top:2px">Gần vùng hạn chế: khu vực đang thi công ven hồ</p></div><i class="ms o" style="color:var(--slate-muted);font-size:22px">schedule</i></div>
+            </div>
+          </div>
+        </div>
+        <div class="notes"><span class="tag">Giữ từ UI cũ</span><ul><li>Bản đồ chiếm 58% phía trên; pill "Ngày 02 | Đà Lạt"; nút lớp bản đồ; ghim vuông đánh số; tuyến nét đứt; sheet "Điểm dừng hôm nay" có danh sách 01/02/03 với dấu đã đi / nút điều hướng / đồng hồ; "Tối ưu tuyến"; attribution.</li><li>Cảnh báo vùng hạn chế hiện trong từng hàng; chạm hàng → focus ghim, nhấn giữ → chi tiết.</li></ul><span class="tag">Theme mới</span><ul><li>Màu xanh thay xanh lá; ghim hiện tại nổi lớn hơn; nút điều hướng bo 14px có bóng.</li></ul></div>
+      </figure>
+    </div>
+  </section>
+
+  <section class="flow">
+    <h2>Chỉnh sửa & tối ưu lại</h2>
+    <p class="flow-desc"><code>ItineraryEditScreen</code> có 2 chế độ qua segmented control: <b>Điểm dừng</b> (đổi địa điểm, giờ, ghi chú, thêm hoặc xóa) và <b>Toàn bộ lịch trình</b> (tối ưu bằng AI theo ưu tiên). Bỏ kiểu đánh số "01 · 02 · 03" của bản cũ; mỗi nhóm có nhãn và icon riêng.</p>
+    <div class="frames">
+      <figure class="shot">
+        <div class="shot-cap"><span class="code">ITI-05</span><span class="name">Sửa điểm dừng</span></div>
+        <div class="phone">
+          <div class="topbar"><span class="icon-btn"><span><i class="ms">close</i></span></span><span class="ttl">Chỉnh sửa lịch trình</span><span></span></div>
+          <div class="pad col g16 mt4">
+            <div class="seg"><span class="on">Điểm dừng</span><span>Toàn bộ lịch trình</span></div>
+            <div class="days"><div class="day"><span>Ngày</span><b>1</b></div><div class="day on"><span>Ngày</span><b>2</b></div><div class="day"><span>Ngày</span><b>3</b></div></div>
+            <div class="chips nowrap"><span class="chip">08:00 Hằng Nga · Đã xong</span><span class="chip on">10:00 Hồ Than Thở</span><span class="chip">14:00 Tuyền Lâm</span></div>
+            <div class="sec">
+              <div class="sec-h"><i class="ms">location_on</i><span class="t-over">Địa điểm</span></div>
+              <div class="loc-pick"><div class="ph"><img src="https://statics.vinpearl.com/ho-than-tho-1_1689426743.jpg" alt=""></div><div class="grow"><span class="t-sub" style="font-size:15px">Hồ Than Thở</span><p class="t-cap">Chạm để đổi địa điểm</p></div><i class="ms chev">chevron_right</i></div>
+              <div class="sec-h mt20"><i class="ms">schedule</i><span class="t-over">Khung giờ</span></div>
+              <div class="tm"><div class="field"><label>Bắt đầu</label><div class="input">10:00</div></div><div class="field"><label>Kết thúc</label><div class="input focus">11:15</div></div></div>
+              <div class="sec-h mt20"><i class="ms">sticky_note_2</i><span class="t-over">Ghi chú</span><span class="t-cap">24/300</span></div>
+              <div class="input area">Đi xe điện quanh hồ</div>
+            </div>
+            <div class="banner warn"><i class="ms">warning</i><div><b>Các lưu ý cần xử lý</b>Kết thúc 11:15 chồng lên thời gian di chuyển tới điểm kế tiếp.</div></div>
+            <button class="btn btn-text" style="color:var(--bad);align-self:center"><i class="ms">delete</i>Xóa điểm dừng này</button>
+          </div>
+          <div class="scroll-end" style="height:140px"></div>
+          <div class="dock"><button class="btn btn-primary btn-block">Lưu thay đổi</button></div>
+        </div>
+        <div class="notes"><span class="tag">Giữ nguyên</span><ul><li>Chế độ slot/note/replace_poi/reschedule/add_slot/remove_slot; điểm đã hoàn tất bị khóa; kiểm HH:MM, ghi chú ≤300 ký tự, cùng điểm đến.</li><li>Chọn địa điểm qua <code>AreaPoiCatalogModal</code>.</li></ul></div>
+      </figure>
+
+      <figure class="shot">
+        <div class="shot-cap"><span class="code">ITI-06</span><span class="name">Tối ưu lịch trình với AI</span></div>
+        <div class="phone">
+          <div class="topbar"><span class="icon-btn"><span><i class="ms">close</i></span></span><span class="ttl">Chỉnh sửa lịch trình</span><span></span></div>
+          <div class="pad col g16 mt4">
+            <div class="seg"><span>Điểm dừng</span><span class="on">Toàn bộ lịch trình</span></div>
+            <div class="sec">
+              <div class="sec-h"><i class="ms">bolt</i><span class="t-over">Tối ưu nhanh</span></div>
+              <div class="chips"><span class="chip sel"><i class="ms">near_me</i>Giảm thời gian di chuyển</span><span class="chip">Bớt di chuyển chiều</span><span class="chip">Nghỉ trưa lâu hơn</span><span class="chip">Thêm quán ăn địa phương</span><span class="chip">Ghé chỗ nghỉ trước</span></div>
+            </div>
+            <div class="sec">
+              <div class="sec-h"><i class="ms">tune</i><span class="t-over">Ưu tiên</span></div>
+              <p class="t-strong" style="margin:0 0 8px">Thời tiết</p>
+              <div class="seg sm lagoon"><span class="on">Mưa</span><span>Gió</span><span>Nắng</span></div>
+              <p class="t-cap mt8">Ưu tiên tham khảo; dự báo đã xác minh vẫn là dữ liệu quyết định.</p>
+              <p class="t-strong" style="margin:16px 0 8px">Không gian</p>
+              <div class="seg sm lagoon"><span class="on">Trong nhà</span><span>Ngoài trời</span></div>
+              <p class="t-strong" style="margin:16px 0 8px">Ngày muốn tối ưu · tùy chọn</p>
+              <div class="chips"><span class="chip">Ngày 1</span><span class="chip sel">Ngày 2</span><span class="chip">Ngày 3</span></div>
+            </div>
+            <div class="input area ph">Tùy chọn: mô tả yêu cầu riêng của bạn</div>
+            <div class="banner info"><i class="ms">lock</i><div>Điểm đã hoàn tất và đặt chỗ đã xác nhận được giữ nguyên khi tối ưu.</div></div>
+          </div>
+          <div class="scroll-end" style="height:140px"></div>
+          <div class="dock"><button class="btn btn-primary btn-block"><i class="ms">auto_awesome</i>Thực hiện tối ưu</button></div>
+        </div>
+        <div class="notes"><span class="tag">Giữ nguyên</span><ul><li><code>ReplanSection</code>: quick chips, thời tiết/không gian/nhịp độ/di chuyển, ngày, lưu trú, ghi chú; "Hãy chọn ít nhất một ưu tiên hoặc nhập ghi chú."</li><li>Gửi → PlanGenerating(mode: replan).</li></ul></div>
+      </figure>
+    </div>
+  </section>
+</main>
+<script src="assets/board.js"></script>
+</body>
+</html>

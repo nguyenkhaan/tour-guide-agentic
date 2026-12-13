@@ -1,5 +1,5 @@
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import type { ReactNode } from "react";
-import { ChevronRight } from "lucide-react-native";
 import { Pressable, Text, View, type StyleProp, type ViewStyle } from "react-native";
 
 import { tokens } from "../theme/tokens";
@@ -29,7 +29,7 @@ type ListItemProps = {
 /** List row matching 00-bo-nhan-dien `.li`: leading icon/photo, bold title, muted caption, trailing slot. */
 export function ListItem({ title, caption, eyebrow, leading, end, dark = false, danger = false, onPress, onLongPress, accessibilityLabel, accessibilityHint, style, children, testID }: ListItemProps) {
   const trailing = end === "chevron"
-    ? <ChevronRight color={dark ? tokens.color.lime : tokens.color.faint} size={22} strokeWidth={1.9} />
+    ? <MaterialIcons color={dark ? tokens.color.white : tokens.color.slateFaint} name="chevron-right" size={20} />
     : end;
   const body = (
     <>

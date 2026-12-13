@@ -31,7 +31,7 @@ function isValidEmail(value: string): boolean {
   return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value);
 }
 
-export function AuthScreen({ mode, onSwitchMode, onForgotPassword, onRegisterSuccess, passwordResetSuccess, registerSuccess }: AuthScreenProps) {
+export function AuthScreen({ mode, onSwitchMode, onBack, onForgotPassword, onRegisterSuccess, passwordResetSuccess, registerSuccess }: AuthScreenProps) {
   const { login, register } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -105,6 +105,7 @@ export function AuthScreen({ mode, onSwitchMode, onForgotPassword, onRegisterSuc
       email={email}
       emailError={emailError}
       errorMessage={errorKind ? messages[errorKind] : undefined}
+      onBack={onBack}
       onConfirmPasswordChange={setConfirmPassword}
       onDisplayNameChange={setDisplayName}
       onEmailChange={setEmail}

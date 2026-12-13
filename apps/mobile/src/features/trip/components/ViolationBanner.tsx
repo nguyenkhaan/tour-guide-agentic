@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { ChevronDown, ChevronRight, CircleAlert, RefreshCcw, TriangleAlert } from "lucide-react-native";
 
 import { toneColor } from "../../../components/IconBadge";
+import { useUiLanguage } from "../../../config/uiLanguage";
 import { tokens } from "../../../theme/tokens";
 import type { ValidationStatus, ViolationContract } from "../models/itineraryContracts";
 import { affectedCountLabel, describeRule, groupByRule, type RuleGroup } from "../models/violationCopy";
@@ -30,6 +31,8 @@ export function violationTitle(rule: string): string {
  * Blocking (error) rules are always visible even while collapsed.
  */
 export function ViolationBanner({ violations, validationStatus, onSelectSlot, slotLabels, defaultExpanded = false, maxRoundsExhausted, plannerRoundsExhausted, plannerRoundsUsed }: ViolationBannerProps) {
+  const { language } = useUiLanguage();
+  const en = language === "en";
   const [expanded, setExpanded] = useState(defaultExpanded);
   const isExhausted = Boolean(maxRoundsExhausted ?? plannerRoundsExhausted);
   if (!violations.length && !isExhausted) return null;
@@ -42,11 +45,11 @@ export function ViolationBanner({ violations, validationStatus, onSelectSlot, sl
   const headerColor = hasErrors ? tokens.color.danger : tokens.color.warningText;
 
   return (
-    <View accessibilityLabel="Lưu ý về lịch trình" style={[styles.container, hasErrors ? styles.danger : styles.warning]} testID="violation-banner">
-      {isExhausted ? <View style={styles.row}><RefreshCcw color={tokens.color.danger} size={16} /><Text style={[styles.rowTitle, { color: tokens.color.danger }]}>Đã tối ưu tối đa {plannerRoundsUsed ?? 4}/4 vòng · đây là phương án tốt nhất</Text></View> : null}
-      {groups.length ? <Pressable accessibilityLabel={expanded ? "Thu gọn lưu ý" : "Xem tất cả lưu ý"} accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded((value) => !value)} style={styles.header} testID="violation-banner-toggle">
+    <View accessibilityLabel={en ? "Itinerary notes" : "Lưu ý về lịch trình"} style={[styles.container, hasErrors ? styles.danger : styles.warning]} testID="violation-banner">
+      {isExhausted ? <View style={styles.row}><RefreshCcw color={tokens.color.danger} size={16} /><Text style={[styles.rowTitle, { color: tokens.color.danger }]}>{en ? `Optimized up to ${plannerRoundsUsed ?? 4}/4 rounds · best available plan` : `Đã tối ưu tối đa ${plannerRoundsUsed ?? 4}/4 vòng · đây là phương án tốt nhất`}</Text></View> : null}
+      {groups.length ? <Pressable accessibilityLabel={expanded ? (en ? "Collapse notes" : "Thu gọn lưu ý") : (en ? "Show all notes" : "Xem tất cả lưu ý")} accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded((value) => !value)} style={styles.header} testID="violation-banner-toggle">
         <HeaderIcon color={headerColor} size={18} />
-        <Text style={[styles.headerTitle, { color: headerColor }]}>{hasErrors ? `${blocking.length} vấn đề cần xử lý` : `${groups.length} lưu ý về lịch trình`}</Text>
+        <Text style={[styles.headerTitle, { color: headerColor }]}>{hasErrors ? (en ? `${blocking.length} ${blocking.length === 1 ? "issue" : "issues"} to fix` : `${blocking.length} vấn đề cần xử lý`) : (en ? `${groups.length} itinerary ${groups.length === 1 ? "note" : "notes"}` : `${groups.length} lưu ý về lịch trình`)}</Text>
         <ChevronDown color={tokens.color.textSecondary} size={18} style={expanded ? styles.rotated : undefined} />
       </Pressable> : null}
       {visible.length ? <View style={styles.list} testID={expanded ? "violation-banner-list" : "violation-banner-blocking"}>
@@ -54,7 +57,7 @@ export function ViolationBanner({ violations, validationStatus, onSelectSlot, sl
           ? group.slotRefs.map((slotRef) => {
             const slotLabel = slotLabels.get(slotRef);
             return <RuleRow group={group} key={`${group.rule}-${slotRef}`} onSelectSlot={onSelectSlot}
-              slotLabel={slotLabel ?? "Hoạt động liên quan không còn trong lịch trình này."}
+              slotLabel={slotLabel ?? (en ? "The related stop is no longer in this itinerary." : "Hoạt động liên quan không còn trong lịch trình này.")}
               target={slotLabel ? slotRef : undefined} />;
           })
           : <RuleRow group={group} key={group.rule} onSelectSlot={onSelectSlot} target={group.slotRefs[0]} />)}
@@ -90,7 +93,7 @@ const styles = StyleSheet.create({
   danger: { backgroundColor: tokens.color.redSoft },
   warning: { backgroundColor: tokens.color.claySoft },
   header: { alignItems: "center", flexDirection: "row", gap: tokens.spacing.sm, minHeight: 40 },
-  headerTitle: { flex: 1, fontFamily: tokens.font.bold, fontSize: 14 },
+  headerTitle: { flex: 1, fontFamily: tokens.font.bold, fontSize: 13.5 },
   rotated: { transform: [{ rotate: "180deg" }] },
   list: { gap: 2 },
   row: { alignItems: "center", flexDirection: "row", gap: tokens.spacing.sm, minHeight: 44, paddingVertical: tokens.spacing.xs },

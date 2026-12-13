@@ -3,21 +3,29 @@ import { StyleSheet } from "react-native";
 import { tokens } from "../theme/tokens";
 
 export const styles = StyleSheet.create({
+  backHit: {
+    alignItems: "center",
+    height: tokens.size.touchTarget,
+    justifyContent: "center",
+    width: tokens.size.touchTarget
+  },
   back: {
     alignItems: "center",
     backgroundColor: tokens.color.card,
+    borderColor: tokens.color.mist,
     borderRadius: tokens.radius.pill,
-    height: 44,
+    borderWidth: 1,
+    height: 40,
     justifyContent: "center",
-    width: 44,
-    ...tokens.shadow.card
+    width: 40,
+    ...tokens.shadow.hairline
   },
   chip: {
     alignItems: "center",
     backgroundColor: tokens.color.card,
-    borderColor: tokens.color.line,
+    borderColor: tokens.color.mistTrack,
     borderRadius: tokens.radius.pill,
-    borderWidth: 1.5,
+    borderWidth: 1,
     flexDirection: "row",
     gap: 6,
     justifyContent: "center",
@@ -27,18 +35,30 @@ export const styles = StyleSheet.create({
     paddingVertical: 8
   },
   chipLabel: {
-    color: tokens.color.ink,
+    color: tokens.color.inkSoft,
     flexShrink: 1,
     fontFamily: tokens.font.semibold,
-    fontSize: 13.5
+    fontSize: tokens.type.supporting,
+    lineHeight: 20
   },
   chipLabelSelected: { color: tokens.color.white },
-  chipSelected: { backgroundColor: tokens.color.ink, borderColor: tokens.color.ink },
-  error: {
-    color: tokens.color.red,
-    fontFamily: tokens.font.medium,
-    fontSize: tokens.type.small,
+  chipDisabled: { opacity: 0.5 },
+  chipSelected: {
+    backgroundColor: tokens.color.roamBlue,
+    borderColor: tokens.color.roamBlue
+  },
+  errorRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 6,
     marginTop: 2
+  },
+  error: {
+    color: tokens.color.alertRed,
+    flex: 1,
+    fontFamily: tokens.font.medium,
+    fontSize: tokens.type.caption,
+    lineHeight: 16
   },
   errorGlass: {
     color: tokens.color.glassErrorText,
@@ -48,49 +68,56 @@ export const styles = StyleSheet.create({
   field: { gap: 6 },
   glassRing: {
     borderColor: "transparent",
-    borderRadius: tokens.radius.input + 4,
+    borderRadius: tokens.radius.md + 4,
     borderWidth: 2,
     padding: 2
   },
   glassRingError: { borderColor: tokens.color.glassErrorBorder },
-  glassRingFocused: { borderColor: tokens.color.lime },
-  hint: { color: tokens.color.muted, fontFamily: tokens.font.regular, fontSize: tokens.type.small },
-  hintGlass: { color: "rgba(255,255,255,0.8)" },
+  glassRingFocused: { borderColor: tokens.color.roamBlueLight },
+  hint: {
+    color: tokens.color.slateMuted,
+    fontFamily: tokens.font.regular,
+    fontSize: tokens.type.caption,
+    lineHeight: 16
+  },
+  hintGlass: { color: "rgba(255,255,255,0.85)" },
   input: {
     color: tokens.color.ink,
     flex: 1,
     fontFamily: tokens.font.regular,
     fontSize: tokens.type.body,
-    minHeight: 54,
-    paddingHorizontal: 18,
+    lineHeight: 22,
+    minHeight: 52,
+    paddingHorizontal: tokens.spacing.md,
     paddingVertical: 12
   },
   inputContainer: {
     alignItems: "center",
     backgroundColor: tokens.color.card,
-    borderRadius: tokens.radius.input,
-    borderWidth: 1.5,
+    borderRadius: tokens.radius.md,
+    borderWidth: 1,
     flexDirection: "row",
-    minHeight: 54
+    minHeight: 52
   },
-  inputContainerDefault: { borderColor: tokens.color.line },
+  inputContainerDefault: { borderColor: tokens.color.mistTrack },
   inputContainerGlass: { borderColor: "transparent" },
-  inputError: { borderColor: tokens.color.red },
-  inputFocused: { borderColor: tokens.color.ink },
+  inputError: { borderColor: tokens.color.alertRed },
+  inputFocused: { borderColor: tokens.color.roamBlue, borderWidth: 2 },
   inputWithLeadingIcon: { paddingLeft: 0 },
   label: {
-    color: tokens.color.ink,
+    color: tokens.color.inkSoft,
     fontFamily: tokens.font.semibold,
-    fontSize: tokens.type.meta
+    fontSize: tokens.type.meta,
+    lineHeight: 18
   },
   leadingIcon: {
     alignItems: "center",
-    height: 54,
+    height: 52,
     justifyContent: "center",
-    paddingLeft: 18,
+    paddingLeft: tokens.spacing.md,
     width: 44
   },
-  multiline: { minHeight: 96, paddingTop: 16, textAlignVertical: "top" },
+  multiline: { minHeight: 96, paddingTop: 14, textAlignVertical: "top" },
   passwordInput: { paddingRight: tokens.spacing.xs },
   passwordToggle: {
     alignItems: "center",

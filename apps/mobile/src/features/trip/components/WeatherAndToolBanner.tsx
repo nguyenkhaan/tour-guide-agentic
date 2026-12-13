@@ -10,6 +10,7 @@ import {
 } from "lucide-react-native";
 import type { DayWeatherDTO } from "../../../api/client/tourGuideApi";
 import type { RoutingNoticeContract, WeatherDayInfo } from "../models/itineraryContracts";
+import { useUiLanguage } from "../../../config/uiLanguage";
 import { tokens } from "../../../theme/tokens";
 
 export interface WeatherAndToolBannerProps {
@@ -49,6 +50,8 @@ export function WeatherAndToolBanner({
   destinationName,
   routingNotice
 }: WeatherAndToolBannerProps) {
+  const { language } = useUiLanguage();
+  const en = language === "en";
   const isWeatherUnavailable = dayWeather
     ? dayWeather.status === "unavailable"
     : weather.status === "unavailable";
@@ -83,15 +86,15 @@ export function WeatherAndToolBanner({
           <View style={styles.weatherTitleCol}>
             <Text style={styles.weatherCondition}>
               {dw.status === "available"
-                ? dw.condition_vi || dw.condition_en || "Dự báo thời tiết khả dụng"
+                ? (en ? (dw.condition_en || dw.condition_vi || "Weather forecast available") : (dw.condition_vi || dw.condition_en || "Dự báo thời tiết khả dụng"))
                 : dw.status === "out_of_window"
-                  ? "Ngoài phạm vi dự báo (tối đa 15 ngày)"
-                  : "Không khả dụng"}
+                  ? (en ? "Outside forecast range (up to 15 days)" : "Ngoài phạm vi dự báo (tối đa 15 ngày)")
+                  : (en ? "Unavailable" : "Không khả dụng")}
             </Text>
             <Text style={styles.weatherSourceText}>
               {dw.status === "unavailable"
-                ? `Nguồn: Open-Meteo${sourceSuffix} · Dữ liệu thời tiết chưa xác minh`
-                : `Nguồn: Open-Meteo${sourceSuffix}`}
+                ? (en ? `Source: Open-Meteo${sourceSuffix} · Weather data unverified` : `Nguồn: Open-Meteo${sourceSuffix} · Dữ liệu thời tiết chưa xác minh`)
+                : `${en ? "Source" : "Nguồn"}: Open-Meteo${sourceSuffix}`}
             </Text>
           </View>
 
@@ -107,7 +110,7 @@ export function WeatherAndToolBanner({
             <View style={styles.detailItem}>
               <Droplets size={14} color={tokens.color.sky} />
               <Text style={styles.detailText}>
-                Lượng mưa: {dw.precipitation_mm} mm
+                {en ? `Precipitation: ${dw.precipitation_mm} mm` : `Lượng mưa: ${dw.precipitation_mm} mm`}
               </Text>
             </View>
           </View>
@@ -138,10 +141,10 @@ export function WeatherAndToolBanner({
               <Text style={styles.weatherCondition}>{weather.condition_vi}</Text>
               <Text style={styles.weatherSourceText}>
                 {isWeatherUnavailable
-                  ? "Dữ liệu thời tiết chưa xác minh"
+                  ? (en ? "Weather data unverified" : "Dữ liệu thời tiết chưa xác minh")
                   : weather.verified_at
-                    ? `Nguồn: ${weather.source} · ${weather.verified_at}`
-                    : `Nguồn: ${weather.source}`}
+                    ? `${en ? "Source" : "Nguồn"}: ${weather.source} · ${weather.verified_at}`
+                    : `${en ? "Source" : "Nguồn"}: ${weather.source}`}
               </Text>
             </View>
             {weather.temp_c !== null ? (
@@ -149,7 +152,7 @@ export function WeatherAndToolBanner({
             ) : !isWeatherUnavailable && !isOutOfWindow ? (
               <View style={styles.verifiedBadge}>
                 <CheckCircle size={12} color={tokens.color.success} />
-                <Text style={styles.verifiedBadgeText}>Đã kiểm tra</Text>
+                <Text style={styles.verifiedBadgeText}>{en ? "Verified" : "Đã kiểm tra"}</Text>
               </View>
             ) : null}
           </View>
@@ -160,13 +163,13 @@ export function WeatherAndToolBanner({
                 {weather.humidity_pct !== null && (
                   <View style={styles.detailItem}>
                     <Droplets size={14} color={tokens.color.muted} />
-                    <Text style={styles.detailText}>Độ ẩm: {weather.humidity_pct}%</Text>
+                    <Text style={styles.detailText}>{en ? `Humidity: ${weather.humidity_pct}%` : `Độ ẩm: ${weather.humidity_pct}%`}</Text>
                   </View>
                 )}
                 {weather.precipitation_mm_3h !== null && (
                   <View style={styles.detailItem}>
                     <Text style={styles.detailText}>
-                      Lượng mưa (3h): {weather.precipitation_mm_3h} mm
+                      {en ? `Precipitation (3h): ${weather.precipitation_mm_3h} mm` : `Lượng mưa (3h): ${weather.precipitation_mm_3h} mm`}
                     </Text>
                   </View>
                 )}
@@ -188,7 +191,7 @@ export function WeatherAndToolBanner({
           <View style={styles.routingAlertHeader}>
             <Navigation size={18} color={tokens.color.warningStrong} />
             <Text style={styles.routingAlertTitle}>
-              {routingNotice.message_vi || "Khoảng cách/tuyến đường chưa xác minh"}
+              {routingNotice.message_vi || (en ? "Unverified distance/route" : "Khoảng cách/tuyến đường chưa xác minh")}
             </Text>
           </View>
           {routingNotice.next_action_vi && (
@@ -198,7 +201,7 @@ export function WeatherAndToolBanner({
           )}
           {routingNotice.status === "cache_fallback" && routingNotice.verified_at && (
             <Text style={styles.cacheNoticeText}>
-              Đang dùng dữ liệu cache từ {routingNotice.verified_at}
+              {en ? `Using cached data from ${routingNotice.verified_at}` : `Đang dùng dữ liệu cache từ ${routingNotice.verified_at}`}
             </Text>
           )}
         </View>
@@ -233,7 +236,7 @@ const styles = StyleSheet.create({
   },
   weatherCondition: {
     fontFamily: tokens.font.bold,
-    fontSize: 14,
+    fontSize: 13.5,
     color: tokens.color.ink
   },
   weatherSourceText: {
@@ -243,13 +246,13 @@ const styles = StyleSheet.create({
     marginTop: 2
   },
   tempText: {
-    fontFamily: tokens.font.extrabold,
-    fontSize: 20,
+    fontFamily: tokens.font.bold,
+    fontSize: 17,
     color: tokens.color.green
   },
   tempRangeText: {
     fontFamily: tokens.font.bold,
-    fontSize: 15,
+    fontSize: 14,
     color: tokens.color.green
   },
   verifiedBadge: {
@@ -313,7 +316,7 @@ const styles = StyleSheet.create({
   },
   routingAlertTitle: {
     fontFamily: tokens.font.bold,
-    fontSize: 13.5,
+    fontSize: 13,
     color: tokens.color.clayDark,
     flex: 1
   },

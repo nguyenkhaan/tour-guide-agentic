@@ -91,7 +91,7 @@ Báo cáo
 │   ├── 4.5 Dữ liệu điểm đến và kho tri thức
 │   │   ├── 4.5.1 Manifest và DestinationRegistry
 │   │   ├── 4.5.2 Dữ liệu POI
-│   │   ├── 4.5.3 Vùng hạn chế
+│   │   ├── 4.5.3 Vùng hạn chế và cảnh báo
 │   │   ├── 4.5.4 Ma trận di chuyển
 │   │   └── 4.5.5 Kho tri thức song ngữ
 │   ├── 4.6 Xác thực và phân quyền
@@ -122,8 +122,8 @@ Báo cáo
 │   │   ├── 5.3.1 – 5.3.4 Mô tả · Luồng xử lý · Schema · Thành phần harness
 │   │   ├── 5.3.5 Pipeline ingestion, chunking và embedding
 │   │   ├── 5.3.6 Truy xuất: dense, hybrid BM25 + RRF và reranking
-│   │   ├── 5.3.7 Kiểm tra trích dẫn và từ chối khi thiếu bằng chứng
-│   │   └── 5.3.8 – 5.3.10 Xử lý lỗi · Giao diện người dùng · Trace minh họa
+│   │   ├── 5.3.7 Sinh câu trả lời và cơ chế checker
+│   │   └── 5.3.8 – 5.3.10 Xử lý lỗi · Giao diện người dùng · Trace và kiểm tra hành vi
 │   ├── 5.4 UC-04: Điều chỉnh lịch trình khi có sự cố
 │   │   ├── 5.4.1 – 5.4.4 Mô tả · Luồng xử lý · Schema · Thành phần harness
 │   │   ├── 5.4.5 Phân loại sự cố và phạm vi ảnh hưởng
@@ -152,20 +152,26 @@ Báo cáo
 │   ├── 6.1 Bảng nguồn và giấy phép dữ liệu
 │   │   ├── 6.1.1 Nguồn dữ liệu POI
 │   │   ├── 6.1.2 Nguồn kho tri thức
-│   │   └── 6.1.3 Nguồn vùng hạn chế
+│   │   ├── 6.1.3 Nguồn vùng hạn chế
+│   │   └── 6.1.4 Kiểm tra tính nhất quán của nguồn
 │   ├── 6.2 Chính sách dữ liệu cá nhân
 │   │   ├── 6.2.1 Dữ liệu vị trí
 │   │   ├── 6.2.2 Bộ nhớ sở thích
 │   │   ├── 6.2.3 Thời gian lưu giữ và tự động xóa
-│   │   └── 6.2.4 Quyền xem, sửa và xóa của người dùng
+│   │   ├── 6.2.4 Quyền xem, sửa và xóa của người dùng
+│   │   └── 6.2.5 Ranh giới dữ liệu khi gọi dịch vụ ngoài
 │   ├── 6.3 Failure mode và cơ chế giảm rủi ro
+│   │   ├── 6.3.1 Dịch vụ bên ngoài không khả dụng hoặc trả dữ liệu sai
+│   │   ├── 6.3.2 Bảo toàn trạng thái khi lỗi hoặc gửi lặp
+│   │   └── 6.3.3 Thiếu bằng chứng và câu hỏi ngoài phạm vi
 │   ├── 6.4 Phân tích an toàn
 │   │   ├── 6.4.1 Mô hình mối đe dọa
 │   │   ├── 6.4.2 Các case tấn công và kết quả
-│   │   └── 6.4.3 Biện pháp đã chặn và hướng khắc phục
+│   │   └── 6.4.3 Phòng vệ nhiều lớp và điểm duyệt hành động
 │   └── 6.5 Khả năng quan sát và trace
 │       ├── 6.5.1 Run ID và các sự kiện trace
-│       └── 6.5.2 Che dữ liệu nhạy cảm trong trace
+│       ├── 6.5.2 Che dữ liệu nhạy cảm trong trace
+│       └── 6.5.3 Trình bày tiến trình trên ứng dụng
 ├── Chương 7. Kiểm thử và đánh giá
 │   ├── 7.1 Phương pháp đánh giá
 │   │   ├── 7.1.1 Khung eval harness

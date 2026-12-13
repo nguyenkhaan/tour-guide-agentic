@@ -259,39 +259,41 @@ export function formatTicketPriceRuleLabel(
   return rule.label_vn;
 }
 
-export function formatAccessStatusVi(accessStatus: string | null | undefined): string | null {
+export function formatAccessStatusVi(accessStatus: string | null | undefined, language: "vi" | "en" = "vi"): string | null {
   const trimmed = accessStatus?.trim();
   if (!trimmed) return null;
+  const en = language === "en";
   switch (trimmed.toLowerCase()) {
     case "open":
     case "available":
-      return "Đang mở cửa";
+      return en ? "Open now" : "Đang mở cửa";
     case "closed":
     case "temporarily_closed":
     case "temporary_closed":
-      return "Tạm đóng cửa";
+      return en ? "Temporarily closed" : "Tạm đóng cửa";
     case "seasonal":
-      return "Mở theo mùa";
+      return en ? "Seasonal opening" : "Mở theo mùa";
     case "limited":
     case "restricted":
-      return "Hạn chế tiếp cận";
+      return en ? "Restricted access" : "Hạn chế tiếp cận";
     case "free_access":
-      return "Vào tự do";
+      return en ? "Free access" : "Vào tự do";
     default:
       return trimmed;
   }
 }
 
-export function formatVisitDurationVi(poi: PoiDisplayInfo): string | null {
+export function formatVisitDurationVi(poi: PoiDisplayInfo, language: "vi" | "en" = "vi"): string | null {
+  const unit = language === "en" ? "min" : "phút";
   const range =
     "visit_duration_range_minutes" in poi ? poi.visit_duration_range_minutes : null;
   if (range && typeof range.min === "number" && typeof range.max === "number") {
     return range.min === range.max
-      ? `${range.min} phút`
-      : `${range.min}–${range.max} phút`;
+      ? `${range.min} ${unit}`
+      : `${range.min}–${range.max} ${unit}`;
   }
   if (typeof poi.avg_visit_minutes === "number" && Number.isFinite(poi.avg_visit_minutes)) {
-    return `Khoảng ${poi.avg_visit_minutes} phút`;
+    return language === "en" ? `About ${poi.avg_visit_minutes} ${unit}` : `Khoảng ${poi.avg_visit_minutes} ${unit}`;
   }
   return null;
 }
@@ -425,24 +427,47 @@ export function formatTravelMinutes(minutes: number | null | undefined): string 
   return minutes === null || minutes === undefined ? null : `${minutes} phút`;
 }
 
-export function getCategoryLabelVi(category: string): string {
+const TAG_HIGHLIGHT_PREFIX = "Điểm nổi bật theo gợi ý AI: đặc trưng ";
+const UNCONFIRMED_OPEN_LICENSE_VI = "Không xác nhận giấy phép mở; chỉ dùng để đối chiếu dữ kiện công khai.";
+
+/**
+ * Catalog highlight notes built from tags ("Điểm nổi bật theo gợi ý AI: đặc trưng a, b.") are shown
+ * as "Đặc trưng: a, b." / "Features: a, b." — the card title already says they are AI highlights.
+ * Hand-written notes are returned unchanged.
+ */
+export function formatPoiHighlightNote(note: string | null | undefined, language: "vi" | "en" = "vi"): string | null {
+  if (!note) return null;
+  if (!note.startsWith(TAG_HIGHLIGHT_PREFIX)) return note;
+  return `${language === "en" ? "Features" : "Đặc trưng"}: ${note.slice(TAG_HIGHLIGHT_PREFIX.length)}`;
+}
+
+/** Translates the catalog's fixed "no open license confirmed" note; other license values are returned as-is. */
+export function formatPoiLicense(license: string | null | undefined, language: "vi" | "en" = "vi"): string | null {
+  if (!license) return null;
+  if (language === "en" && license === UNCONFIRMED_OPEN_LICENSE_VI) {
+    return "No open license confirmed; used only to cross-check public facts.";
+  }
+  return license;
+}
+
+export function getCategoryLabelVi(category: string, language: "vi" | "en" = "vi"): string {
+  const en = language === "en";
   switch (category) {
     case "sightseeing":
-      return "Tham quan";
+      return en ? "Sightseeing" : "Tham quan";
     case "restaurant":
-      return "Ẩm thực";
-    case "accommodation":
-      return "Lưu trú";
-    case "nature":
-      return "Cảnh quan";
-    case "culture":
-      return "Văn hóa";
     case "food":
-      return "Ẩm thực";
+      return en ? "Food" : "Ẩm thực";
+    case "accommodation":
+      return en ? "Stay" : "Lưu trú";
+    case "nature":
+      return en ? "Nature" : "Cảnh quan";
+    case "culture":
+      return en ? "Culture" : "Văn hóa";
     case "beach":
-      return "Bãi biển";
+      return en ? "Beach" : "Bãi biển";
     default:
-      return "Điểm đến";
+      return en ? "Place" : "Điểm đến";
   }
 }
 

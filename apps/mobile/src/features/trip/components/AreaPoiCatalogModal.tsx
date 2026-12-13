@@ -386,8 +386,8 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     color: tokens.color.text,
-    fontSize: 18,
-    fontWeight: "800"
+    fontSize: 16,
+    fontWeight: "700"
   },
   headerSubtitle: {
     color: tokens.color.muted,
@@ -427,7 +427,7 @@ const styles = StyleSheet.create({
   searchInput: {
     color: tokens.color.text,
     flex: 1,
-    fontSize: 15,
+    fontSize: 14,
     minHeight: tokens.size.touchTarget
   },
   sortBtn: {
@@ -478,7 +478,7 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     color: tokens.color.text,
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: "700",
     textAlign: "center"
   },
@@ -521,8 +521,8 @@ const styles = StyleSheet.create({
   },
   poiNameVi: {
     color: tokens.color.text,
-    fontSize: 16,
-    fontWeight: "800"
+    fontSize: 15,
+    fontWeight: "700"
   },
   poiNameEn: {
     color: tokens.color.muted,

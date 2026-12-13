@@ -3,20 +3,50 @@
 
 \section*{Lý do chọn đề tài}
 % Nguồn: docs/requirement.md §1.1, docs/product/concept.md
-Xin chào, đây chính là Introdution 
+Trong bối cảnh du lịch tự túc ngày càng phổ biến, du khách trong và ngoài nước thường phải tự tổng hợp lịch trình từ nhiều nguồn rời rạc như bài viết cá nhân, bản đồ và trang đánh giá, tốn nhiều thời gian chuẩn bị trước chuyến đi. Khi hành trình bắt đầu, kế hoạch lại dễ bị gián đoạn bởi các yếu tố thực tế như mưa lớn, điểm tham quan đóng cửa đột xuất hoặc trễ giờ di chuyển; đồng thời, tại các di tích văn hóa--lịch sử, du khách thường thiếu kênh thuyết minh đáng tin cậy bằng ngôn ngữ của mình.
+
+Các mô hình ngôn ngữ lớn (LLM) mở ra khả năng xây dựng trợ lý du lịch linh hoạt, nhưng nếu chỉ dùng mô hình trò chuyện thuần túy, hệ thống đối mặt với rủi ro nghiêm trọng nhất của miền bài toán là \textbf{thông tin sai} (hallucination): bịa giờ mở cửa, ước đoán giá vé hoặc dẫn du khách vào khu vực nguy hiểm. Vì vậy, nhóm lựa chọn đề tài \emph{``TGA Lang Thang: Trợ lý du lịch agentic đồng hành cùng du khách''} với trọng tâm là thiết kế \emph{harness} (khung kiểm soát xung quanh mô hình) gồm công cụ có nguồn, bộ kiểm tra ràng buộc tất định bằng mã, kho tri thức có trích dẫn, cổng phê duyệt trước khi đặt chỗ giả lập và cơ chế bảo vệ dữ liệu cá nhân.
 
 \section*{Mục tiêu của đề tài}
 % Nguồn: docs/requirement.md §1.2, docs/product/spec.md §1
-\placeholder
+Đề tài hướng tới xây dựng một hệ thống trợ lý du lịch agentic hoàn chỉnh gồm ứng dụng di động và máy chủ API, đồng hành cùng nhóm 1--6 du khách trong chuyến đi 1--5 ngày tại hai điểm đến khởi điểm là \textbf{Đà Lạt} (\texttt{da-lat}) và \textbf{Nha Trang} (\texttt{nha-trang}), hỗ trợ song ngữ tiếng Việt và tiếng Anh. Cụ thể, hệ thống đạt các mục tiêu chính sau:
+\begin{itemize}
+  \item Thu thập nhu cầu tự nhiên thành hồ sơ chuyến đi có cấu trúc (\texttt{TripProfile}), tự phát hiện thông tin thiếu hoặc mâu thuẫn và hỏi làm rõ có kiểm soát (UC-01).
+  \item Lập lịch trình nhiều ngày theo khung giờ từ dữ liệu có nguồn (POI, giờ mở cửa, thời tiết, thời gian di chuyển), kết hợp bộ kiểm tra ràng buộc tất định và vòng tự sửa lỗi tối đa 4 vòng (UC-02).
+  \item Thuyết minh và hỏi đáp điểm tham quan song ngữ Việt--Anh bằng kỹ thuật truy xuất tăng cường sinh (RAG) có kiểm chứng trích dẫn và từ chối suy đoán khi kho tri thức chưa có bằng chứng (UC-03).
+  \item Điều chỉnh lịch trình khi phát sinh sự cố với cơ chế lưu trạng thái (\emph{checkpoint}), chờ người dùng chọn phương án, khôi phục đúng điểm dừng sau ngắt phiên và nén ngữ cảnh khi phiên dài (UC-04).
+  \item Phối hợp nhóm tác tử gồm Planner và ba tác tử rà soát chỉ đọc (chuyên gia địa phương, kiểm tra ngân sách, đánh giá an toàn) trước khi trình lịch trình cho người dùng (UC-06).
+  \item Ghi nhớ sở thích dài hạn qua nhiều chuyến đi với cô lập theo người dùng, yêu cầu đồng thuận cho thông tin nhạy cảm, cho phép xem/sửa/xóa và tự động hết hạn dữ liệu (UC-07).
+  \item Tích hợp các năng lực ứng dụng nền tảng đã phê duyệt như xác thực JWT, quản lý phiên, đặt chỗ giả lập qua cổng phê duyệt dùng một lần, bản đồ tương tác, lưu vết quan sát (trace) và kiểm chứng tự động (eval).
+\end{itemize}
 
 \section*{Đối tượng và phạm vi nghiên cứu}
 % Nguồn: docs/requirement.md §1.3-1.4, docs/product/spec.md §2
-\placeholder
+Đối tượng nghiên cứu của đề tài là kiến trúc hệ thống Agentic AI kết hợp giữa mô hình ngôn ngữ lớn và lớp harness kiểm soát trong miền du lịch, cùng trải nghiệm tương tác đầu--cuối của du khách trong nước và du khách quốc tế sử dụng ứng dụng di động.
+
+Về phạm vi, hệ thống tập trung vào nhóm khách 1--6 người, lịch trình 1--5 ngày, song ngữ Việt--Anh tại hai điểm đến được đăng ký qua \texttt{DestinationRegistry} là Đà Lạt và Nha Trang. Bộ dữ liệu hiện có gồm 84 địa điểm (42 địa điểm mỗi thành phố, chia thành 27 điểm tham quan/ăn uống và 15 cơ sở lưu trú), 179 tài liệu tri thức song ngữ Markdown (89 tài liệu Đà Lạt và 90 tài liệu Nha Trang), 10 bản ghi ứng viên vùng hạn chế/nguy hiểm (5 bản ghi mỗi điểm đến) cùng 389 bản ghi nguồn trong sổ cái \texttt{data/sources/inventory.yaml}. Các tính năng như thanh toán thật, kết nối OTA thật, dẫn đường từng bước theo thời gian thực, tư vấn y tế/pháp lý/visa và các điểm đến ngoài danh mục đã công bố nằm ngoài phạm vi đề tài.
 
 \section*{Phương pháp thực hiện}
 % Phát triển theo 3 phase (docs/phase-plan.md), backend-first, eval-driven.
-\placeholder
+Đồ án được triển khai trong 8 tuần theo lộ trình 3 giai đoạn (\emph{phase}):
+\begin{enumerate}
+  \item \textbf{Phase 1 -- Khởi tạo (2 tuần):} chốt đặc tả use case, thiết lập kho mã nguồn, quy trình CI, khung ứng dụng di động, máy chủ FastAPI và vòng lặp tác tử cơ bản có công cụ, kỹ năng khai báo (\emph{skill}) và nhật ký từng bước; hoàn thiện luồng đầu--cuối đầu tiên kèm bộ eval khởi đầu.
+  \item \textbf{Phase 2 -- Mở rộng năng lực (3 tuần):} hoàn thiện đường ống RAG có trích dẫn cho thuyết minh song ngữ, lưu trạng thái chuyến đi, cơ chế checkpoint/resume, nén ngữ cảnh (\emph{context compaction}) và luồng có bước người dùng phê duyệt trên ít nhất 3 use case.
+  \item \textbf{Phase 3 -- Hoàn thiện và đánh giá (3 tuần):} triển khai hội đồng ba tác tử rà soát (UC-06), bộ nhớ dài hạn (UC-07), kiểm thử an toàn với các ca tấn công, chạy đánh giá hồi quy so sánh trước/sau cải tiến, hoàn thiện báo cáo và video demo.
+\end{enumerate}
+
+Trong suốt ba giai đoạn, nhóm tuân thủ hai nguyên tắc kỹ thuật chính: \textbf{backend-first} và \textbf{eval-driven}. Theo nguyên tắc backend-first, mọi năng lực phía di động chỉ được tích hợp sau khi backend hoàn thiện endpoint FastAPI, lược đồ DTO tường minh, đặc tả OpenAPI và sinh mã client tự động nhằm loại bỏ sai lệch giao diện lập trình. Theo nguyên tắc eval-driven, các tiêu chí chấp nhận của từng use case được lượng hóa thành bộ dữ liệu kiểm thử và đáp án ẩn trong \texttt{evals/}, chạy tự động bằng một lệnh thống nhất để làm bằng chứng nghiệm thu thay cho đánh giá cảm tính.
 
 \section*{Bố cục báo cáo}
 % Tóm tắt nội dung từng chương.
-\placeholder
+Ngoài phần Mở đầu và Kết luận, nội dung báo cáo được tổ chức thành 8 chương:
+\begin{itemize}
+  \item \textbf{Chương~\ref{chap:overview} -- Tổng quan đề tài:} trình bày bối cảnh bài toán, rủi ro thông tin sai, mục tiêu, chân dung người dùng, phạm vi, bảng phủ 8 mảng kiến thức K1--K8 và phân công nhóm.
+  \item \textbf{Chương~\ref{chap:background} -- Cơ sở lý thuyết và công nghệ sử dụng:} hệ thống hóa các khái niệm nền tảng của Agentic AI (K1--K8) và các công nghệ được lựa chọn cho ứng dụng di động, backend, cơ sở dữ liệu và dịch vụ ngoài.
+  \item \textbf{Chương~\ref{chap:requirements} -- Phân tích yêu cầu:} mô tả tác nhân, user story, yêu cầu chức năng, yêu cầu phi chức năng, sơ đồ use case tổng quát và các quyết định thiết kế chính.
+  \item \textbf{Chương~\ref{chap:system-design} -- Thiết kế hệ thống:} trình bày kiến trúc tổng thể, 8 lớp harness, thiết kế cơ sở dữ liệu, hợp đồng API, kho dữ liệu điểm đến, cơ chế xác thực--cô lập và thiết kế giao diện.
+  \item \textbf{Chương~\ref{chap:use-cases} -- Thiết kế và hiện thực các use case:} phân tích chi tiết luồng LangGraph, lược đồ dữ liệu, thành phần harness, xử lý lỗi, giao diện và trace minh họa của 6 use case (UC-01, UC-02, UC-03, UC-04, UC-06, UC-07) cùng các năng lực ứng dụng bổ trợ.
+  \item \textbf{Chương~\ref{chap:data-privacy-safety} -- Dữ liệu, quyền riêng tư và an toàn:} tổng hợp nguồn và giấy phép dữ liệu, chính sách bảo vệ dữ liệu cá nhân, bảng chế độ lỗi (\emph{failure mode}), phân tích an toàn trước các ca tấn công và cơ chế quan sát trace.
+  \item \textbf{Chương~\ref{chap:evaluation} -- Kiểm thử và đánh giá:} trình bày khung eval harness, kết quả đo lường theo từng use case, đánh giá hồi quy, thống kê token--chi phí--độ trễ, phân tích lỗi và kiểm thử phần mềm.
+  \item \textbf{Chương~\ref{chap:deployment-demo} -- Triển khai và demo:} hướng dẫn cài đặt môi trường, mô tả mô hình triển khai thực tế, kết quả giao diện ứng dụng, kịch bản video demo và danh mục trace mẫu.
+\end{itemize}

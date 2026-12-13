@@ -3,45 +3,89 @@ import { StyleSheet } from "react-native";
 import { tokens } from "../theme/tokens";
 
 export const variantStyles = StyleSheet.create({
-  primary: { backgroundColor: tokens.color.ink, borderColor: tokens.color.ink },
-  lime: { backgroundColor: tokens.color.lime, borderColor: tokens.color.lime },
-  green: { backgroundColor: tokens.color.green, borderColor: tokens.color.green },
-  outline: { backgroundColor: tokens.color.card, borderColor: tokens.color.line, borderWidth: 1.5 },
-  soft: { backgroundColor: tokens.color.sunk, borderColor: tokens.color.sunk },
-  ghost: { backgroundColor: tokens.color.sunk, borderColor: tokens.color.sunk },
-  danger: { backgroundColor: tokens.color.redSoft, borderColor: tokens.color.redSoft },
-  text: { backgroundColor: "transparent", borderColor: "transparent" }
+  primary: {
+    backgroundColor: tokens.color.roamBlue,
+    borderColor: tokens.color.roamBlue,
+    ...tokens.shadow.cta
+  },
+  tonal: {
+    backgroundColor: tokens.color.roamBlueWash,
+    borderColor: tokens.color.roamBlueWash,
+    minHeight: 52
+  },
+  lime: {
+    backgroundColor: tokens.color.roamBlueWash,
+    borderColor: tokens.color.roamBlueWash
+  },
+  green: {
+    backgroundColor: tokens.color.verifiedGreen,
+    borderColor: tokens.color.verifiedGreen
+  },
+  outline: {
+    backgroundColor: tokens.color.card,
+    borderColor: tokens.color.mistTrack,
+    borderWidth: 1,
+    minHeight: 52
+  },
+  // `.btn-outline` with `color: var(--bad)` (logout, destructive entry points)
+  dangerOutline: {
+    backgroundColor: tokens.color.card,
+    borderColor: tokens.color.mistTrack,
+    borderWidth: 1,
+    minHeight: 52
+  },
+  soft: {
+    backgroundColor: tokens.color.roamBlueWash,
+    borderColor: tokens.color.roamBlueWash,
+    minHeight: 52
+  },
+  ghost: {
+    backgroundColor: "transparent",
+    borderColor: "transparent"
+  },
+  danger: {
+    backgroundColor: tokens.color.alertRed,
+    borderColor: tokens.color.alertRed
+  },
+  text: {
+    backgroundColor: "transparent",
+    borderColor: "transparent",
+    minHeight: 48,
+    paddingHorizontal: 12
+  }
 });
 
 export const labelStyles = StyleSheet.create({
   primary: { color: tokens.color.white },
-  lime: { color: tokens.color.ink },
+  tonal: { color: tokens.color.roamBlue },
+  lime: { color: tokens.color.roamBlue },
   green: { color: tokens.color.white },
-  outline: { color: tokens.color.ink },
-  soft: { color: tokens.color.ink },
-  ghost: { color: tokens.color.ink },
-  danger: { color: tokens.color.red },
-  text: { color: tokens.color.muted }
+  outline: { color: tokens.color.inkSoft },
+  dangerOutline: { color: tokens.color.alertRed },
+  soft: { color: tokens.color.roamBlue },
+  ghost: { color: tokens.color.roamBlue },
+  danger: { color: tokens.color.white },
+  text: { color: tokens.color.roamBlue }
 });
 
 export const sizeStyles = StyleSheet.create({
-  md: { minHeight: 54, paddingHorizontal: tokens.spacing.lg },
-  sm: { minHeight: 42, paddingHorizontal: 18 },
-  compact: { height: 36, paddingHorizontal: 14 },
-  chip: { height: 30, paddingHorizontal: 10 }
+  md: { minHeight: 56, paddingHorizontal: tokens.spacing.lg },
+  sm: { borderRadius: tokens.radius.sm, minHeight: 40, paddingHorizontal: tokens.spacing.md },
+  compact: { borderRadius: tokens.radius.sm, height: 36, paddingHorizontal: 14 },
+  chip: { borderRadius: tokens.radius.sm, height: 32, paddingHorizontal: 12 }
 });
 
 export const sizeLabelStyles = StyleSheet.create({
-  md: { fontSize: tokens.type.body },
-  sm: { fontSize: 13.5 },
-  compact: { fontSize: 13 },
-  chip: { fontSize: 12.5 }
+  md: { fontSize: tokens.type.button, lineHeight: 22 },
+  sm: { fontSize: tokens.type.supporting, lineHeight: 20 },
+  compact: { fontSize: tokens.type.meta, lineHeight: 18 },
+  chip: { fontSize: tokens.type.small, lineHeight: 16 }
 });
 
 export const styles = StyleSheet.create({
   button: {
     alignItems: "center",
-    borderRadius: tokens.radius.pill,
+    borderRadius: tokens.radius.md,
     borderWidth: 1,
     justifyContent: "center"
   },
@@ -49,30 +93,37 @@ export const styles = StyleSheet.create({
     alignItems: "center",
     flexShrink: 1,
     justifyContent: "center",
-    minHeight: 44,
-    minWidth: 44
+    minHeight: tokens.size.touchTarget,
+    minWidth: tokens.size.touchTarget
   },
   compactOutline: { borderWidth: 1 },
   compactBorderless: { borderWidth: 0 },
-  compactPressed: { opacity: 0.75 },
+  compactPressed: { opacity: 0.78 },
   content: {
     alignItems: "center",
     flexDirection: "row",
-    gap: tokens.spacing.sm,
+    gap: 10,
     justifyContent: "center",
     maxWidth: "100%"
   },
   disabled: { opacity: 0.48 },
   solidDisabled: {
-    backgroundColor: tokens.color.disabled,
-    borderColor: tokens.color.disabled
+    backgroundColor: tokens.color.mistTrack,
+    borderColor: tokens.color.mistTrack,
+    elevation: 0,
+    shadowOpacity: 0
   },
-  solidDisabledLabel: { color: tokens.color.white },
+  solidDisabledLabel: { color: tokens.color.slate },
   fullWidth: { alignSelf: "stretch" },
   label: {
     flexShrink: 1,
-    fontFamily: tokens.font.semibold,
+    fontFamily: tokens.font.bold,
     textAlign: "center"
   },
-  pressed: { opacity: 0.85, transform: [{ scale: 0.985 }] }
+  pressed: { opacity: 0.88, transform: [{ scale: 0.98 }] },
+  primaryPressed: {
+    backgroundColor: tokens.color.roamBlueDeep,
+    borderColor: tokens.color.roamBlueDeep,
+    transform: [{ scale: 0.98 }]
+  }
 });

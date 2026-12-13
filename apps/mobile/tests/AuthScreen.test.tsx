@@ -3,8 +3,8 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react-nativ
 import { ApiClientError } from "../src/api/client/errors";
 import type { AuthApi, AuthTokens } from "../src/api/client/tourGuideApi";
 import { AuthProvider } from "../src/features/auth/AuthContext";
-import { AuthScreen } from "../src/features/auth/screens/AuthScreen";
 import { AuthNavigator } from "../src/features/auth/AuthNavigator";
+import { AuthScreen } from "../src/features/auth/screens/AuthScreen";
 
 const tokens: AuthTokens = {
   access_token: "mock_at",
@@ -27,7 +27,38 @@ function createApi(): jest.Mocked<AuthApi> {
   };
 }
 
-describe("AuthScreen", () => {
+describe("Onboarding & AuthScreen (01-auth.html)", () => {
+  it("walks OB-01..04 onboarding and routes directly to Login or Register without API calls", async () => {
+    const api = createApi();
+    render(<AuthProvider api={api}><AuthNavigator /></AuthProvider>);
+
+    expect(screen.getByTestId("onboarding-screen")).toBeTruthy();
+    expect(screen.getByText(/LANG THANG ĐÂU CŨNG CÓ/)).toBeTruthy();
+    expect(screen.getByText("LANG THANG")).toBeTruthy();
+
+    fireEvent.press(screen.getByTestId("onboarding-start-btn"));
+    expect(screen.getByText(/LỊCH TRÌNH/)).toBeTruthy();
+
+    fireEvent.press(screen.getByTestId("onboarding-skip-btn-1"));
+    expect(screen.getByText(/GẶP SỰ CỐ\?/)).toBeTruthy();
+
+    fireEvent.press(screen.getByTestId("onboarding-register-btn"));
+    expect(await screen.findByTestId("display-name-input")).toBeTruthy();
+
+    fireEvent.press(screen.getByTestId("register-back-btn"));
+    expect(await screen.findByText("Chào mừng trở lại")).toBeTruthy();
+    expect(api.login).not.toHaveBeenCalled();
+    expect(api.register).not.toHaveBeenCalled();
+  });
+
+  it("lets users jump straight from OB-01 splash to Login", async () => {
+    const api = createApi();
+    render(<AuthProvider api={api}><AuthNavigator /></AuthProvider>);
+
+    fireEvent.press(screen.getByTestId("onboarding-login-link"));
+    expect(await screen.findByText("Chào mừng trở lại")).toBeTruthy();
+  });
+
   it("recovers an account through separate OTP and password steps and returns to login", async () => {
     const resetCredential = "synthetic-reset-token";
     const api = {
@@ -36,7 +67,7 @@ describe("AuthScreen", () => {
       verifyPasswordReset: jest.fn().mockResolvedValue({ reset_token: resetCredential }),
       confirmPasswordReset: jest.fn().mockResolvedValue(undefined)
     };
-    render(<AuthProvider api={api}><AuthNavigator /></AuthProvider>);
+    render(<AuthProvider api={api}><AuthNavigator initialRouteName="Login" /></AuthProvider>);
     fireEvent.press(screen.getByText("Quên mật khẩu?"));
     fireEvent.changeText(await screen.findByLabelText("Email"), "TRAVELER@EXAMPLE.COM");
     fireEvent.press(screen.getByText("Gửi mã xác minh"));
@@ -73,7 +104,7 @@ describe("AuthScreen", () => {
       ),
       confirmPasswordReset: jest.fn()
     };
-    render(<AuthProvider api={api}><AuthNavigator /></AuthProvider>);
+    render(<AuthProvider api={api}><AuthNavigator initialRouteName="Login" /></AuthProvider>);
     fireEvent.press(screen.getByText("Quên mật khẩu?"));
     fireEvent.changeText(await screen.findByLabelText("Email"), "traveler@example.com");
     fireEvent.press(screen.getByText("Gửi mã xác minh"));
@@ -86,7 +117,7 @@ describe("AuthScreen", () => {
     expect(api.confirmPasswordReset).not.toHaveBeenCalled();
   });
 
-  it("renders the 01-dang-nhap layout and routes switch/forgot actions", () => {
+  it("renders the AUTH-01 / AUTH-01b Lang Thang layout and routes switch/forgot actions", () => {
     const api = createApi();
     const onSwitchMode = jest.fn();
     const onForgotPassword = jest.fn();
@@ -101,17 +132,10 @@ describe("AuthScreen", () => {
       </AuthProvider>
     );
 
-    expect(screen.getByText("Tour Guide")).toBeTruthy();
-    expect(screen.getByText("Langbiang · Đà Lạt")).toBeTruthy();
-    expect(screen.getByText(/Hành trình của bạn/)).toBeTruthy();
-    expect(screen.getByText("bắt đầu từ đây")).toBeTruthy();
-    expect(screen.getByText("Tiếp tục hành trình Đà Lạt, Nha Trang")).toBeTruthy();
+    expect(screen.getByText("TGA Lang Thang")).toBeTruthy();
     expect(screen.getByText("Đổi mật khẩu thành công. Hãy đăng nhập bằng mật khẩu mới.")).toBeTruthy();
-    expect(screen.getByText("Tài khoản Demo: 24520059@gm.uit.edu.vn | cloudian123!")).toBeTruthy();
+    expect(screen.getByText(/Tài khoản demo số 2: 24520059@gm.uit.edu.vn/)).toBeTruthy();
     expect(screen.queryByText("Hoặc tiếp tục với")).toBeNull();
-    expect(screen.queryByLabelText("Đăng nhập với Google")).toBeNull();
-    expect(screen.queryByLabelText("Đăng nhập với Facebook")).toBeNull();
-    expect(screen.queryByLabelText("Đăng nhập với Apple")).toBeNull();
 
     fireEvent.press(screen.getByText(/Chưa có tài khoản\?/));
     expect(onSwitchMode).toHaveBeenCalledTimes(1);
@@ -158,7 +182,7 @@ describe("AuthScreen", () => {
 
   it("shows registration success and routes back to LoginScreen without auto-logging in", async () => {
     const api = createApi();
-    render(<AuthProvider api={api}><AuthNavigator /></AuthProvider>);
+    render(<AuthProvider api={api}><AuthNavigator initialRouteName="Login" /></AuthProvider>);
 
     fireEvent.press(screen.getByText(/Chưa có tài khoản\?/));
     fireEvent.changeText(await screen.findByTestId("display-name-input"), "Nguyen Van A");
@@ -187,5 +211,25 @@ describe("AuthScreen", () => {
     expect(password.props.secureTextEntry).toBe(false);
     fireEvent.press(screen.getByLabelText("Ẩn mật khẩu"));
     expect(password.props.secureTextEntry).toBe(true);
+  });
+
+  it("opens Terms and Privacy Policy modals without toggling acceptance checkbox", () => {
+    const api = createApi();
+    render(<AuthProvider api={api}><AuthScreen mode="register" onSwitchMode={jest.fn()} /></AuthProvider>);
+
+    const checkbox = screen.getByTestId("terms-checkbox");
+    expect(checkbox.props.accessibilityState.checked).toBe(false);
+
+    fireEvent.press(screen.getByTestId("terms-link"));
+    expect(screen.getByTestId("legal-modal")).toBeTruthy();
+    expect(screen.getByText("Điều khoản sử dụng")).toBeTruthy();
+    expect(screen.getByTestId("terms-checkbox").props.accessibilityState.checked).toBe(false);
+
+    fireEvent.press(screen.getByTestId("legal-modal-close"));
+    expect(screen.queryByTestId("legal-modal")).toBeNull();
+
+    fireEvent.press(screen.getByTestId("privacy-link"));
+    expect(screen.getByText("Chính sách quyền riêng tư")).toBeTruthy();
+    expect(screen.getByTestId("terms-checkbox").props.accessibilityState.checked).toBe(false);
   });
 });

@@ -1,7 +1,7 @@
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useContext, useRef, useState } from "react";
 import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
-import { Check, ChevronLeft, Clock, Layers, Navigation } from "lucide-react-native";
 
 import { MonoLabel } from "../../../components/MonoLabel";
 import { GOOGLE_MAPS_API_KEY } from "../../../config/environment";
@@ -63,13 +63,13 @@ export function TripMapScreen({ visible, onClose, model, dayNumber, stops, summa
             variant="fullscreen"
           />
           <View style={[styles.topRow, { top: top + 12 }]}>
-            <Pressable accessibilityLabel="Quay lại lịch trình" accessibilityRole="button" onPress={onClose} style={styles.iconButton} testID="trip-map-close"><ChevronLeft color={tokens.color.ink} size={22} strokeWidth={1.9} /></Pressable>
+            <Pressable accessibilityLabel="Quay lại lịch trình" accessibilityRole="button" onPress={onClose} style={styles.iconButton} testID="trip-map-close"><MaterialIcons color={tokens.color.inkSoft} name="arrow-back-ios-new" size={18} /></Pressable>
             <View style={styles.pill}>
-              <MonoLabel color={tokens.color.ink}>{`Ngày ${String(dayNumber).padStart(2, "0")}`}</MonoLabel>
+              <MonoLabel color={tokens.color.inkSoft}>{`Ngày ${String(dayNumber).padStart(2, "0")}`}</MonoLabel>
               <View style={styles.pillDivider} />
               <Text style={styles.pillPlace}>{model.destinationNameVi}</Text>
             </View>
-            <Pressable accessibilityLabel={`Lớp bản đồ: ${LAYERS[layerIndex].label}`} accessibilityRole="button" onPress={() => { setLayerIndex((value) => (value + 1) % LAYERS.length); setShowLayer(true); }} style={styles.iconButton} testID="map-layer-picker-btn"><Layers color={tokens.color.ink} size={22} strokeWidth={1.9} /></Pressable>
+            <Pressable accessibilityLabel={`Lớp bản đồ: ${LAYERS[layerIndex].label}`} accessibilityRole="button" onPress={() => { setLayerIndex((value) => (value + 1) % LAYERS.length); setShowLayer(true); }} style={styles.iconButton} testID="map-layer-picker-btn"><MaterialIcons color={tokens.color.inkSoft} name="layers" size={22} /></Pressable>
           </View>
           {showLayer ? <Text style={[styles.layerHint, { top: top + 64 }]}>{LAYERS[layerIndex].label}</Text> : null}
           <Text style={styles.attribution}>{model.attribution.tiles || "© OpenStreetMap"}</Text>
@@ -81,7 +81,12 @@ export function TripMapScreen({ visible, onClose, model, dayNumber, stops, summa
               <Text accessibilityRole="header" style={styles.sheetTitle}>Điểm dừng hôm nay</Text>
               <Text style={styles.sheetMeta}>{summary}</Text>
             </View>
-            {onOptimize ? <Pressable accessibilityRole="button" hitSlop={10} onPress={onOptimize}><MonoLabel color={tokens.color.ink}>Tối ưu tuyến</MonoLabel></Pressable> : null}
+            {onOptimize ? (
+              <Pressable accessibilityRole="button" hitSlop={10} onPress={onOptimize} style={{ alignItems: "center", flexDirection: "row", gap: 4 }}>
+                <MaterialIcons color={tokens.color.roamBlue} name="route" size={18} />
+                <Text style={{ color: tokens.color.roamBlue, fontFamily: tokens.font.bold, fontSize: 13 }}>Tối ưu tuyến</Text>
+              </Pressable>
+            ) : null}
           </View>
           <ScrollView showsVerticalScrollIndicator={false}>
             {stops.map((stop, index) => {
@@ -89,10 +94,10 @@ export function TripMapScreen({ visible, onClose, model, dayNumber, stops, summa
               const pin = model.pins.find((item) => item.slotId === stop.slotId);
               return (
                 <Pressable accessibilityLabel={`${String(index + 1).padStart(2, "0")} ${stop.title}`} accessibilityRole="button" accessibilityState={{ selected: active }} key={stop.slotId} onLongPress={() => onOpenDetail(stop.slotId)} onPress={() => select(stop.slotId)} style={styles.row}>
-                  <MonoLabel>{String(index + 1).padStart(2, "0")}</MonoLabel>
+                  <MonoLabel color={active ? tokens.color.roamBlue : tokens.color.slateMuted}>{String(index + 1).padStart(2, "0")}</MonoLabel>
                   <View style={styles.rowCopy}>
                     <Text numberOfLines={1} style={[styles.rowTitle, active && styles.rowTitleActive]}>{stop.title}</Text>
-                    <MonoLabel style={styles.rowTime}>{`${stop.startTime} — ${stop.endTime}`}</MonoLabel>
+                    <MonoLabel color={active ? tokens.color.roamBlue : tokens.color.slateMuted} style={styles.rowTime}>{`${stop.startTime} — ${stop.endTime}`}</MonoLabel>
                     {pin?.restrictionNoticeVi ? (
                       <Text accessibilityRole="alert" style={styles.restrictionNotice} testID={`trip-map-stop-restriction-${stop.slotId}`}>
                         {pin.restrictionNoticeVi}
@@ -100,10 +105,10 @@ export function TripMapScreen({ visible, onClose, model, dayNumber, stops, summa
                     ) : null}
                   </View>
                   {stop.completed
-                    ? <View style={styles.done}><Check color={tokens.color.green} size={16} strokeWidth={1.9} /></View>
+                    ? <View style={styles.done}><MaterialIcons color={tokens.color.verifiedGreen} name="check" size={18} /></View>
                     : active
-                      ? <Pressable accessibilityLabel={`Xem chi tiết ${stop.title}`} accessibilityRole="button" onPress={() => onOpenDetail(stop.slotId)} style={styles.go}><Navigation color={tokens.color.white} size={20} strokeWidth={1.9} /></Pressable>
-                      : <Clock color={tokens.color.faint} size={22} strokeWidth={1.9} />}
+                      ? <Pressable accessibilityLabel={`Xem chi tiết ${stop.title}`} accessibilityRole="button" onPress={() => onOpenDetail(stop.slotId)} style={styles.go}><MaterialIcons color={tokens.color.white} name="navigation" size={20} /></Pressable>
+                      : <MaterialIcons color={tokens.color.slateMuted} name="schedule" size={22} />}
                 </Pressable>
               );
             })}

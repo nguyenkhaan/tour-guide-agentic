@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
+from unittest.mock import patch
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPOSITORY_ROOT / "scripts"))
@@ -14,7 +15,7 @@ from eval_harness.adapters.base import SuiteAdapter  # noqa: E402
 from eval_harness.contract import CaseExecution, CaseResult, SuiteSpec  # noqa: E402
 from eval_harness.metrics import percentile, rate, recall_at_k  # noqa: E402
 from eval_harness.registry import load_suites, select_suites  # noqa: E402
-from eval_harness.runner import compare_with_baseline, run_suite  # noqa: E402
+from eval_harness.runner import compare_with_baseline, run_registered_case, run_suite  # noqa: E402
 
 
 def _spec(tmp: Path, **overrides: Any) -> SuiteSpec:
@@ -137,6 +138,22 @@ class EvalHarnessTests(unittest.TestCase):
         result = run_suite(_spec(self.tmp), "offline")
         self.assertEqual(result.status, "failed")
         self.assertIn("cần ít nhất 2", result.threshold_failures[0])
+
+    def test_registered_case_uses_shared_runner_and_reads_gold_after_execution(self) -> None:
+        self._write(
+            [self._case("a", "x"), self._case("b", "y")],
+            {
+                "a": {"synthetic": True, "expected": "x"},
+                "b": {"synthetic": True, "expected": "y"},
+            },
+        )
+        with patch("eval_harness.runner.load_suites", return_value=[_spec(self.tmp)]):
+            result = run_registered_case("b", "offline")
+            self.assertEqual(result.status, "pass")
+            self.assertEqual(_FakeAdapter.calls, ["run:b", "gold:b"])
+            self.assertIsNone(run_registered_case("legacy-id", "offline"))
+            with self.assertRaises(ValueError):
+                run_registered_case("b", "live")
 
     def test_unsynthetic_case_is_rejected(self) -> None:
         case = self._case("a", "x") | {"synthetic": False}

@@ -21,14 +21,14 @@ export const styles = StyleSheet.create({
     paddingBottom: 12,
     color: tokens.color.ink,
     fontFamily: tokens.font.regular,
-    fontSize: 15,
+    fontSize: 14,
     lineHeight: INPUT_LINE_HEIGHT
   },
   button: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
-  send: { backgroundColor: tokens.color.ink },
-  sendDisabled: { backgroundColor: tokens.color.ink, opacity: 0.45 },
-  stop: { backgroundColor: tokens.color.clay },
-  stopping: { backgroundColor: tokens.color.clay, opacity: 0.6 },
+  send: { backgroundColor: tokens.color.roamBlue, ...tokens.shadow.cta },
+  sendDisabled: { backgroundColor: tokens.color.roamBlue, opacity: 0.45 },
+  stop: { backgroundColor: tokens.color.alertRed },
+  stopping: { backgroundColor: tokens.color.alertRed, opacity: 0.6 },
   pressed: { opacity: 0.85 },
   counter: { alignSelf: "flex-end", fontFamily: tokens.font.monoMedium, fontSize: 12, color: tokens.color.muted, paddingRight: 8 }
 });

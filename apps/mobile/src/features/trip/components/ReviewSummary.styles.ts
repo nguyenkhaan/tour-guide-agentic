@@ -5,22 +5,22 @@ import { tokens } from "../../../theme/tokens";
 export const styles = StyleSheet.create({
   card: {
     backgroundColor: tokens.color.card,
-    borderLeftColor: tokens.color.green,
-    borderLeftWidth: 4,
+    borderColor: tokens.color.skyGround,
     borderRadius: tokens.radius.xl,
+    borderWidth: 1,
     gap: 8,
     padding: 16,
     ...tokens.shadow.card
   },
   cardHeader: { alignItems: "center", flexDirection: "row", gap: 10 },
-  cardMissing: { borderLeftColor: tokens.color.faint },
+  cardMissing: { backgroundColor: tokens.color.mist, borderColor: tokens.color.mistTrack },
   cardTitle: {
-    color: tokens.color.ink,
+    color: tokens.color.inkSoft,
     flex: 1,
     fontFamily: tokens.font.bold,
-    fontSize: 15
+    fontSize: 14
   },
-  cardWarn: { borderLeftColor: tokens.color.clay },
+  cardWarn: { backgroundColor: tokens.color.cautionWash, borderColor: tokens.color.cautionWash },
   container: { gap: 12 },
   finding: {
     alignItems: "center",
@@ -51,7 +51,7 @@ export const styles = StyleSheet.create({
     color: tokens.color.redDark,
     flex: 1,
     fontFamily: tokens.font.bold,
-    fontSize: 13.5
+    fontSize: 13
   },
   status: {
     alignItems: "center",

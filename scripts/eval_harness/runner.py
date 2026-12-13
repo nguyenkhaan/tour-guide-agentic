@@ -4,15 +4,17 @@ import json
 import os
 import subprocess
 import time
+from collections.abc import Callable
 from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from eval_harness.adapters import ADAPTER_FACTORIES
+from eval_harness.adapters.base import SuiteAdapter
 from eval_harness.contract import CaseResult, Mode, SuiteResult, SuiteSpec
 from eval_harness.metrics import mean, percentile, rate, total
-from eval_harness.registry import REPOSITORY_ROOT
+from eval_harness.registry import REPOSITORY_ROOT, load_suites, read_json
 
 RESULTS_DIR = REPOSITORY_ROOT / "evals" / "results"
 REPORT_SCHEMA_VERSION = "1.0.0"
@@ -52,7 +54,19 @@ def _check_thresholds(spec: SuiteSpec, metrics: dict[str, Any]) -> list[str]:
     return failures
 
 
-def run_suite(spec: SuiteSpec, mode: Mode) -> SuiteResult:
+def run_suite(
+    spec: SuiteSpec,
+    mode: Mode,
+    *,
+    case_ids: list[str] | None = None,
+    on_case_start: Callable[[dict[str, Any]], None] | None = None,
+    on_case_result: Callable[[CaseResult], None] | None = None,
+) -> SuiteResult:
+    """Shared CLI/dashboard execution; callbacks report progress without changing scoring.
+
+    Selected-case runs still load the complete fixture into the adapter. Their suite
+    metrics remain subject to the full benchmark requirements, never release evidence.
+    """
     if spec.status != "ready" or spec.adapter is None:
         return _not_ready(spec, "not_ready", "Chưa có adapter (status=planned)")
     if mode not in spec.modes:
@@ -78,43 +92,78 @@ def run_suite(spec: SuiteSpec, mode: Mode) -> SuiteResult:
             thresholds=spec.thresholds,
             threshold_failures=["preflight_failed"],
         )
+    cases = adapter.load_cases()
+    if case_ids is not None:
+        by_id = {case["case_id"]: case for case in cases}
+        if any(case_id not in by_id for case_id in case_ids):
+            raise ValueError("Unknown case selection")
+        cases = [by_id[case_id] for case_id in case_ids]
     results: list[CaseResult] = []
-    for case in adapter.load_cases():
-        case_id = case["case_id"]
-        started = time.perf_counter()
-        try:
-            execution = adapter.run_case(case)
-            gold = adapter.load_gold(case_id)  # read only after execution finished
-            failures, scores = adapter.score_case(case, execution, gold)
-            results.append(
-                CaseResult(
-                    case_id=case_id,
-                    destination_id=case.get("destination_id"),
-                    status="fail" if failures else "pass",
-                    failures=failures,
-                    latency_ms=execution.latency_ms,
-                    run_id=execution.run_id,
-                    execution_kind=execution.execution_kind,
-                    trace_event_count=execution.trace_event_count,
-                    tokens=execution.tokens,
-                    cost_usd=execution.cost_usd,
-                    error=execution.error,
-                    scores=scores,
-                )
-            )
-        except Exception as error:  # noqa: BLE001 - one broken case must not stop the suite
-            # Only the exception type is kept: messages may contain private inputs or config.
-            results.append(
-                CaseResult(
-                    case_id=case_id,
-                    destination_id=case.get("destination_id"),
-                    status="error",
-                    failures=[f"exception:{type(error).__name__}"],
-                    latency_ms=round((time.perf_counter() - started) * 1000, 3),
-                    error=type(error).__name__,
-                )
-            )
+    for case in cases:
+        if on_case_start is not None:
+            on_case_start(case)
+        result = run_case(adapter, case)
+        results.append(result)
+        if on_case_result is not None:
+            on_case_result(result)
+    return summarize_suite(spec, adapter, results)
 
+
+def run_registered_case(case_id: str, mode: Mode) -> CaseResult | None:
+    """Run a registered diagnostic case; None lets old CLI IDs use the legacy path."""
+    matches = [
+        spec
+        for spec in load_suites()
+        if spec.fixture.exists()
+        and any(case.get("case_id") == case_id for case in read_json(spec.fixture)["cases"])
+    ]
+    if not matches:
+        return None
+    if len(matches) != 1:
+        raise ValueError("Case ID occurs in multiple suites")
+    result = run_suite(matches[0], mode, case_ids=[case_id])
+    if not result.cases:
+        raise ValueError("Registered case is unavailable in this mode or failed preflight")
+    return result.cases[0]
+
+
+def run_case(adapter: SuiteAdapter, case: dict[str, Any]) -> CaseResult:
+    """Execute first, read gold afterwards, and redact exception messages."""
+    case_id = case["case_id"]
+    started = time.perf_counter()
+    try:
+        execution = adapter.run_case(case)
+        gold = adapter.load_gold(case_id)
+        failures, scores = adapter.score_case(case, execution, gold)
+        return CaseResult(
+            case_id=case_id,
+            destination_id=case.get("destination_id"),
+            status="fail" if failures else "pass",
+            failures=failures,
+            latency_ms=execution.latency_ms,
+            run_id=execution.run_id,
+            execution_kind=execution.execution_kind,
+            trace_event_count=execution.trace_event_count,
+            tokens=execution.tokens,
+            cost_usd=execution.cost_usd,
+            error=execution.error,
+            scores=scores,
+        )
+    except Exception as error:  # noqa: BLE001 - one broken case must not stop the suite
+        return CaseResult(
+            case_id=case_id,
+            destination_id=case.get("destination_id"),
+            status="error",
+            failures=[f"exception:{type(error).__name__}"],
+            latency_ms=round((time.perf_counter() - started) * 1000, 3),
+            error=type(error).__name__,
+        )
+
+
+def summarize_suite(
+    spec: SuiteSpec, adapter: SuiteAdapter, results: list[CaseResult]
+) -> SuiteResult:
+    """One aggregation and acceptance gate for every entry point."""
     passed = sum(1 for result in results if result.status == "pass")
     metrics: dict[str, Any] = {
         "case_count": len(results),

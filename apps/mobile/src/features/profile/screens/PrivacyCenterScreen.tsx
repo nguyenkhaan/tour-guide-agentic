@@ -1,4 +1,4 @@
-import { Check, Heart, LocateFixed, Trash2 } from "lucide-react-native";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
@@ -8,11 +8,9 @@ import { listAllMemory } from "../../../api/client/memoryApi";
 import { AppButton } from "../../../components/AppButton";
 import { AppScreen } from "../../../components/AppScreen";
 import { BottomNavigator } from "../../../components/BottomNavigator";
-import { IconBadge } from "../../../components/IconBadge";
-import { MonoLabel } from "../../../components/MonoLabel";
 import { ScreenHeader } from "../../../components/ScreenHeader";
 import { StatusRow } from "../../../components/StatusRow";
-import { SurfaceCard } from "../../../components/SurfaceCard";
+import { materialIcon, type MaterialIconName } from "../../../theme/icons";
 import { tokens } from "../../../theme/tokens";
 import { navigateFooterTab } from "../../../navigation/footerNavigation";
 import type { RootStackParamList } from "../../../navigation/types";
@@ -21,6 +19,8 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { styles } from "./PrivacyCenterScreen.styles";
 
 type Props = NativeStackScreenProps<RootStackParamList, "PrivacyCenter">;
+const DeleteSweepIcon = materialIcon("delete-sweep");
+const DeleteForeverIcon = materialIcon("delete-forever");
 
 export function PrivacyCenterScreen({ navigation }: Props) {
   const { memoryApi } = useAuth();
@@ -57,42 +57,56 @@ export function PrivacyCenterScreen({ navigation }: Props) {
   };
 
   return <AppScreen footer={<BottomNavigator activeTab="profile" onSelect={(tab) => navigateFooterTab(navigation, tab, "profile")} />}>
-    <ScreenHeader onBack={() => navigation.goBack()} subtitle="Vị trí · đồng ý · dữ liệu" title="Quyền riêng tư" />
-    <View testID="privacy-center-screen">
-      {notice ? <View style={styles.notice}><StatusRow label={notice.label} variant={notice.variant} /></View> : null}
-      <MonoLabel>Vị trí</MonoLabel>
-      <SurfaceCard style={styles.card}>
+    <ScreenHeader onBack={() => navigation.goBack()} subtitle="Vị trí · đồng ý · dữ liệu" title="Quyền riêng tư" variant="centered" />
+    <View style={styles.content} testID="privacy-center-screen">
+      {notice ? <StatusRow label={notice.label} variant={notice.variant} /> : null}
+
+      <Section icon="my-location" title="Vị trí">
         <View style={styles.row}>
-          <IconBadge Icon={LocateFixed} tone="green" />
           <View style={styles.copy}>
             <Text style={styles.title}>Gợi ý theo vị trí</Text>
             <Text style={styles.caption}>Trợ lý hỏi trước khi dùng vị trí trong phiên.</Text>
           </View>
-          <View accessibilityLabel="Hỏi trước khi dùng vị trí: đang bật" accessible style={styles.toggle}><View style={styles.knob} /></View>
+          <View accessibilityLabel="Hỏi trước khi dùng vị trí: đang bật" accessible style={styles.badgeOk}><Text style={styles.badgeOkText}>Hỏi trước: đang bật</Text></View>
         </View>
-        <View style={styles.divider} />
-        <View style={styles.note}><Check color={tokens.color.green} size={16} strokeWidth={1.9} /><Text style={styles.noteText}>Tọa độ không bị lưu vào bộ nhớ hay nhật ký</Text></View>
-      </SurfaceCard>
-
-      <MonoLabel style={styles.group}>Thông tin nhạy cảm</MonoLabel>
-      <SurfaceCard style={styles.card}>
-        <View style={styles.row}>
-          <IconBadge Icon={Heart} tone="red" />
-          <View style={styles.copy}>
-            <Text style={styles.title}>Thông tin sức khỏe</Text>
-            <Text style={styles.caption}>Cần đồng ý riêng cho mỗi lần lưu hoặc sửa.</Text>
-          </View>
+        <View style={styles.banner}>
+          <MaterialIcons color={tokens.color.slate} name="location-off" size={18} />
+          <Text style={styles.bannerText}>Tọa độ không bị lưu vào bộ nhớ hay nhật ký.</Text>
         </View>
-      </SurfaceCard>
+      </Section>
 
-      <MonoLabel style={styles.group}>Dữ liệu</MonoLabel>
-      <SurfaceCard style={[styles.card, styles.kvCard]}>
-        <View style={[styles.kv, styles.kvBorder]}><Text style={styles.kvKey}>Thời hạn lưu</Text><Text style={styles.kvValue}>90 ngày · nhạy cảm 30</Text></View>
-        <View style={styles.kv}><Text style={styles.kvKey}>Sở thích đã lưu</Text><Text style={[styles.kvValue, styles.kvMono]}>{savedCount == null ? "—" : String(savedCount).padStart(2, "0")}</Text></View>
-      </SurfaceCard>
+      <Section icon="health-and-safety" title="Thông tin nhạy cảm">
+        <Text style={styles.title}>Thông tin sức khỏe</Text>
+        <Text style={styles.caption}>Cần đồng ý riêng cho mỗi lần lưu hoặc sửa.</Text>
+      </Section>
 
-      <AppButton disabled={deleting} icon={Trash2} label={deleting ? "Đang xóa sở thích…" : "Xóa toàn bộ sở thích"} onPress={() => setPending(true)} style={styles.delete} variant="danger" />
+      <Section icon="storage" title="Dữ liệu">
+        <View style={styles.tiles}>
+          <InfoTile label="Thời hạn lưu" value="90 ngày" />
+          <InfoTile label="Nhạy cảm" value="30 ngày" />
+        </View>
+        <View style={styles.kv}><Text style={styles.kvKey}>Sở thích đã lưu</Text><Text style={styles.kvValue}>{savedCount == null ? "—" : String(savedCount).padStart(2, "0")}</Text></View>
+        <AppButton disabled={deleting} icon={DeleteSweepIcon} label={deleting ? "Đang xóa sở thích…" : "Xóa toàn bộ sở thích"} onPress={() => setPending(true)} style={styles.delete} variant="dangerOutline" />
+      </Section>
     </View>
-    <ConfirmDialog Icon={Trash2} cancelLabel="Hủy" confirmLabel="Xóa sở thích" confirmVariant="danger" message="Xóa mọi sở thích đã ghi nhớ. Trợ lý sẽ không dùng chúng cho chuyến đi mới." onCancel={() => setPending(false)} onConfirm={() => void confirmDelete()} title="Xóa toàn bộ sở thích?" tone="danger" visible={pending} />
+    <ConfirmDialog Icon={DeleteForeverIcon} cancelLabel="Hủy" confirmLabel="Xóa sở thích" confirmVariant="danger" message="Xóa mọi sở thích đã ghi nhớ. Trợ lý sẽ không dùng chúng cho chuyến đi mới." onCancel={() => setPending(false)} onConfirm={() => void confirmDelete()} title="Xóa toàn bộ sở thích?" tone="danger" visible={pending} />
   </AppScreen>;
+}
+
+/** `.sec` card: overline header with a small icon. */
+function Section({ icon, title, children }: { icon: MaterialIconName; title: string; children: React.ReactNode }) {
+  return <View style={styles.section}>
+    <View style={styles.sectionHead}>
+      <MaterialIcons color={tokens.color.slateMuted} name={icon} size={15} />
+      <Text style={styles.overline}>{title}</Text>
+    </View>
+    {children}
+  </View>;
+}
+
+function InfoTile({ label, value }: { label: string; value: string }) {
+  return <View style={styles.tile}>
+    <Text style={styles.overline}>{label}</Text>
+    <Text style={styles.tileValue}>{value}</Text>
+  </View>;
 }

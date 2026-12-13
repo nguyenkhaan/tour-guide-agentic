@@ -160,7 +160,7 @@ it("shows loading and cancels the pending request when leaving the screen", asyn
   const api = makeApi();
   api.createTripSuggestions.mockImplementation(() => new Promise(() => undefined));
   const view = mount(api);
-  expect(screen.getByText("Đang tìm gợi ý phù hợp…")).toBeTruthy();
+  expect(screen.getByLabelText("Đang tìm gợi ý phù hợp…")).toBeTruthy();
   await waitFor(() => expect(api.createTripSuggestions).toHaveBeenCalledTimes(1));
   const signal = api.createTripSuggestions.mock.calls[0][2];
   view.hide();

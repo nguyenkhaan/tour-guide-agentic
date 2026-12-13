@@ -1,0 +1,22 @@
+% Sơ đồ TikZ theo định dạng đen trắng của báo cáo.
+\begin{tikzpicture}[
+ box/.style={draw,rounded corners=2pt,align=center,font=\small,text width=2.7cm,minimum height=1.5cm,inner sep=3pt},
+ data/.style={box,rounded corners=0pt,fill=gray!10},
+ arr/.style={->,>=stealth,thick},
+ lbl/.style={font=\footnotesize,align=center,fill=white,inner sep=1pt}
+]
+
+\node[data] (doc) at (0,0) {Markdown hợp lệ\\nội dung và metadata};
+\node[box] (h) at (4,0) {Tách theo đề mục\\giữ tên section};
+\node[box] (ref) at (8,0) {Loại mục nguồn\\và phần ghi công};
+\node[data] (sec) at (12,0) {Nội dung từng mục};
+\draw[arr] (doc)--(h);\draw[arr] (h)--(ref);\draw[arr] (ref)--(sec);
+\node[box] (win) at (12,-2.7) {Cửa sổ\\tối đa 1.200 ký tự};
+\node[box] (b) at (8,-2.7) {Ưu tiên ngắt đoạn,\\rồi khoảng trắng\\trong 600 ký tự cuối};
+\node[box] (cut) at (4,-2.7) {Cắt và bỏ khoảng\\trắng ở hai mép};
+\node[data] (out) at (0,-2.7) {Chunk và metadata\\span, UUID};
+\draw[arr] (sec)--(win);\draw[arr] (win)--(b);\draw[arr] (b)--(cut);\draw[arr] (cut)--(out);
+\draw[arr] (cut.south)--(4,-4.4)--(12,-4.4)--(win.south);
+\node[lbl] at (8,-4.75) {Phần tiếp theo bắt đầu tại stop; không overlap};
+
+\end{tikzpicture}

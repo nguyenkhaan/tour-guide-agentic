@@ -18,6 +18,7 @@ function fixture(): jest.Mocked<BookingApi> {
     history: jest.fn().mockResolvedValue({ trip_id: "trip-1", destination_id: "da-lat", items: [] }),
     search: jest.fn().mockResolvedValue({ trip_id: "trip-1", destination_id: "da-lat", items: [{ option_id: "option-1", name: "Mock stay", price_vnd: quote.price_vnd, cancellation_policy: quote.cancellation_policy }], total_planned_cost_vnd: 100000, budget_remaining_vnd: 4900000 }),
     hold: jest.fn().mockResolvedValue(quote), refreshHold: jest.fn().mockResolvedValue(quote),
+    releaseHold: jest.fn().mockResolvedValue({ trip_id: "trip-1", destination_id: "da-lat", hold_id: quote.hold_id, released: true }),
     approve: jest.fn().mockResolvedValue({ approval_id: "synthetic-approval", expires_at: "2099-12-01T00:00:00Z" }),
     confirm: jest.fn().mockResolvedValue(record), cancel: jest.fn().mockResolvedValue({ ...record, status: "cancelled" })
   };
@@ -112,4 +113,26 @@ it("drops an expired hold without confirming and asks to reload before choosing 
   await screen.findByText(/Phiên giữ chỗ không còn khả dụng/);
   expect(screen.queryByTestId("booking-hold")).toBeNull();
   expect(api.confirm).not.toHaveBeenCalled();
+});
+
+it("releases the hold on the server before returning to options", async () => {
+  const api = fixture();
+  show(api);
+  fireEvent.press(await screen.findByText("Giữ chỗ giả lập"));
+  await screen.findByTestId("booking-hold");
+  fireEvent.press(screen.getByText("Hủy giữ chỗ"));
+  await screen.findByText("Giữ chỗ giả lập");
+  expect(screen.queryByTestId("booking-hold")).toBeNull();
+  expect(api.releaseHold).toHaveBeenCalledWith("trip-1", { hold_id: quote.hold_id });
+});
+
+it("keeps the hold visible and shows an error when server release fails", async () => {
+  const api = fixture();
+  api.releaseHold.mockRejectedValueOnce(new ApiClientError("unavailable", "network"));
+  show(api);
+  fireEvent.press(await screen.findByText("Giữ chỗ giả lập"));
+  await screen.findByTestId("booking-hold");
+  fireEvent.press(screen.getByText("Hủy giữ chỗ"));
+  await screen.findByText(/Chưa hủy được giữ chỗ trên máy chủ/);
+  expect(screen.getByTestId("booking-hold")).toBeTruthy();
 });

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import type { DestinationPoiCatalog, DestinationPoiImageSummary } from "../../api/client/tourGuideApi";
+import { fetchPoiCatalog } from "../../api/client/poiCatalogCache";
 
 export type DestinationCover = { image: DestinationPoiImageSummary; category: string | null };
 
@@ -21,7 +22,7 @@ export function useDestinationCovers(api: PoiSource | null | undefined, destinat
     let active = true;
     for (const destinationId of key.split("|")) {
       void Promise.resolve()
-        .then(() => load.call(api, destinationId))
+        .then(() => fetchPoiCatalog(api!, destinationId))
         .then((catalog) => {
           const poi = catalog?.items?.find((item) => Boolean(item.primary_image?.image_url));
           const image = poi?.primary_image;

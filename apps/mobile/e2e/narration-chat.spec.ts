@@ -81,7 +81,7 @@ test("contextual assistant: consent, follow-up, comparison, real job stages, fai
   await page.getByTestId("narration-send").click();
   await expect(page.getByText("Đang kiểm tra nguồn…", { exact: true })).toBeVisible();
   await expect(page.getByText("Da Lat Railway Station was completed in 1938.", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Xem nguồn (1)", exact: true }).click();
+  await page.getByRole("button", { name: "Xem nguồn 1: History", exact: true }).click();
   await expect(page.getByRole("link", { name: "Mở nguồn 1: History" })).toBeVisible();
   await page.getByRole("button", { name: "Đóng nguồn", exact: true }).click();
   await expect(page.getByRole("button", { name: "Đóng nguồn", exact: true })).not.toBeVisible();

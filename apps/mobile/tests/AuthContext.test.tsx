@@ -6,6 +6,7 @@ import { ApiClientError } from "../src/api/client/errors";
 import type { AuthApi, AuthTokens } from "../src/api/client/tourGuideApi";
 import { AuthProvider, useAuth } from "../src/features/auth/AuthContext";
 import { TripDraftProvider, useTripDraft } from "../src/features/trip/TripDraftContext";
+import { useUiLanguage } from "../src/config/uiLanguage";
 
 const tokens: AuthTokens = {
   access_token: "mock_at",
@@ -61,6 +62,27 @@ function Consumer() {
 }
 
 describe("AuthContext", () => {
+  it("loads the saved UI language after login and resets it on logout", async () => {
+    const api = { ...createApi(), getProfile: jest.fn().mockResolvedValue({ locale: "en" }) };
+    function Language() { const { language } = useUiLanguage(); return <Text testID="language">{language}</Text>; }
+    render(<AuthProvider api={api}><Consumer /><Language /></AuthProvider>);
+    fireEvent.press(screen.getByText("login"));
+    await waitFor(() => expect(screen.getByTestId("language")).toHaveTextContent("en"));
+    fireEvent.press(screen.getByText("logout"));
+    await waitFor(() => expect(screen.getByTestId("language")).toHaveTextContent("vi"));
+  });
+
+  it("does not overwrite a newer language choice with a delayed profile response", async () => {
+    let resolveProfile!: (profile: { locale: string }) => void;
+    const api = { ...createApi(), getProfile: jest.fn().mockReturnValue(new Promise((resolve) => { resolveProfile = resolve; })) };
+    function Language() { const { language, setLanguage } = useUiLanguage(); return <><Text testID="language">{language}</Text><Button title="choose English" onPress={() => setLanguage("en")} /></>; }
+    render(<AuthProvider api={api}><Consumer /><Language /></AuthProvider>);
+    fireEvent.press(screen.getByText("login"));
+    await waitFor(() => expect(api.getProfile).toHaveBeenCalled());
+    fireEvent.press(screen.getByText("choose English"));
+    await act(async () => { resolveProfile({ locale: "vi" }); });
+    expect(screen.getByTestId("language")).toHaveTextContent("en");
+  });
   it("keeps the session anonymous after register so the user logs in explicitly", async () => {
     const api = createApi();
     render(<AuthProvider api={api}><Consumer /></AuthProvider>);

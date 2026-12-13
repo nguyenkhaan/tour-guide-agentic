@@ -1,11 +1,12 @@
-import { ArrowUpRight, type LucideIcon } from "lucide-react-native";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { Pressable, Text, View } from "react-native";
 
+import type { AppIcon } from "../theme/icons";
 import { tokens } from "../theme/tokens";
 import { IconBadge, type IconTone } from "./IconBadge";
 import { styles } from "./ActionTile.styles";
 
-type ActionTileProps = { Icon: LucideIcon; label: string; caption?: string; tone?: IconTone; onPress: () => void; testID?: string };
+type ActionTileProps = { Icon: AppIcon; label: string; caption?: string; tone?: IconTone; onPress: () => void; testID?: string };
 
 /** Icon + label quick action; the icon restates the label so it reads at a glance. */
 export function ActionTile({ Icon, label, caption, tone = "primary", onPress, testID }: ActionTileProps) {
@@ -19,7 +20,7 @@ export function ActionTile({ Icon, label, caption, tone = "primary", onPress, te
     >
       <View importantForAccessibility="no" style={styles.topRow}>
         <IconBadge Icon={Icon} tone={tone} />
-        <ArrowUpRight color={tokens.color.faint} size={16} strokeWidth={1.9} />
+        <MaterialIcons color={tokens.color.slateFaint} name="north-east" size={16} />
       </View>
       <View style={styles.copy}>
         <Text numberOfLines={2} style={styles.label}>{label}</Text>

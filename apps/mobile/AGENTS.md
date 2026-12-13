@@ -33,7 +33,7 @@ apps/mobile/
 - Backend first: if an endpoint or field is missing, add it in `apps/backend` (DTO, route, tests), then run `bun run api:generate`. Never call a model, LangGraph workflow, provider, Supabase or Qdrant from the app.
 
 **Secrets and identity**
-- The app holds no secrets. `.env` contains `EXPO_PUBLIC_API_BASE_URL` and optionally `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY` for Maps JS; anything prefixed `EXPO_PUBLIC_` is bundled into the app and is public. Without a Google client key, maps use bundled Leaflet + OSM with visible attribution. Server `GOOGLE_MAPS_API_KEY` and `ORS_API_KEY` never enter mobile.
+- The app holds no secrets. `.env` contains `EXPO_PUBLIC_API_BASE_URL` and optionally `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY` for Maps JS and `EXPO_PUBLIC_CARTO_MAPS_API_KEY` for Voyager; anything prefixed `EXPO_PUBLIC_` is bundled into the app and is public. Without a Google client key, maps use bundled Leaflet with CARTO Voyager when its public key is configured, otherwise OSM; attribution remains visible. Server `GOOGLE_MAPS_API_KEY` and `ORS_API_KEY` never enter mobile.
 - Keep access/refresh tokens in memory only: no AsyncStorage, files, logs or `.env`. Never send `user_id` or ownership fields; the backend derives identity from the JWT.
 
 **UI states and data**

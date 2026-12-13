@@ -3,43 +3,59 @@ import { StyleSheet } from "react-native";
 import { tokens } from "../../theme/tokens";
 
 export const styles = StyleSheet.create({
-  button: {
-    alignItems: "center",
-    borderRadius: tokens.radius.pill,
-    height: 38,
-    justifyContent: "center",
-    width: 38
-  },
-  buttonDisabled: { opacity: 0.35 },
-  buttonFilled: {
-    backgroundColor: tokens.color.ink
-  },
-  buttonOutline: {
-    backgroundColor: tokens.color.card,
-    borderColor: tokens.color.line,
-    borderWidth: 1.5
-  },
   container: {
     alignItems: "center",
+    backgroundColor: tokens.color.skyGround,
+    borderRadius: tokens.radius.lg,
     flexDirection: "row",
     justifyContent: "space-between",
-    paddingVertical: 6
+    minHeight: 62,
+    paddingHorizontal: 16,
+    paddingVertical: 12
+  },
+  labelCol: {
+    flex: 1,
+    gap: 2,
+    minWidth: 0
+  },
+  label: {
+    color: tokens.color.inkSoft,
+    fontFamily: tokens.font.bold,
+    fontSize: 14
+  },
+  subtitle: {
+    color: tokens.color.slateMuted,
+    fontFamily: tokens.font.medium,
+    fontSize: 12
   },
   controls: {
     alignItems: "center",
     flexDirection: "row",
-    gap: 14
-  },
-  label: {
-    color: tokens.color.ink,
-    fontFamily: tokens.font.semibold,
-    fontSize: 15
+    gap: 12
   },
   value: {
     color: tokens.color.ink,
-    fontFamily: tokens.font.monoSemibold,
-    fontSize: 17,
+    fontFamily: tokens.font.bold,
+    fontSize: 15,
     minWidth: 22,
     textAlign: "center"
+  },
+  button: {
+    alignItems: "center",
+    borderRadius: 18,
+    height: 36,
+    justifyContent: "center",
+    width: 36
+  },
+  buttonOutline: {
+    backgroundColor: tokens.color.card,
+    borderColor: tokens.color.mistTrack,
+    borderWidth: 1.5
+  },
+  buttonFilled: {
+    backgroundColor: tokens.color.lagoon
+  },
+  buttonDisabled: {
+    opacity: 0.4
   }
 });

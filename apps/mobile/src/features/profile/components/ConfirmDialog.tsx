@@ -1,4 +1,4 @@
-import type { LucideIcon } from "lucide-react-native";
+import type { AppIcon } from "../../../theme/icons";
 import { Modal, Text, View } from "react-native";
 
 import { AppButton } from "../../../components/AppButton";
@@ -7,7 +7,7 @@ import { styles } from "./ConfirmDialog.styles";
 
 type ConfirmDialogProps = {
   visible: boolean;
-  Icon: LucideIcon;
+  Icon: AppIcon;
   tone?: IconTone;
   title: string;
   message: string;
@@ -19,7 +19,7 @@ type ConfirmDialogProps = {
   testID?: string;
 };
 
-/** Centered confirmation card used before destructive or consent-bound actions. */
+/** Centered `.dialog` card (08-profile.html PRO-04) used before destructive or consent-bound actions. */
 export function ConfirmDialog({ visible, Icon, tone = "primary", title, message, confirmLabel, confirmVariant = "primary", cancelLabel, onConfirm, onCancel, testID }: ConfirmDialogProps) {
   return (
     <Modal animationType="fade" onRequestClose={onCancel} transparent visible={visible}>
@@ -28,9 +28,10 @@ export function ConfirmDialog({ visible, Icon, tone = "primary", title, message,
           <IconBadge Icon={Icon} size="lg" tone={tone} />
           <Text accessibilityRole="header" style={styles.title}>{title}</Text>
           <Text style={styles.message}>{message}</Text>
+          {/* `.dialog`: primary/destructive action first, cancel underneath */}
           <View style={styles.actions}>
-            {cancelLabel ? <AppButton fullWidth={false} label={cancelLabel} onPress={onCancel} style={styles.action} variant="outline" /> : null}
-            <AppButton fullWidth={false} label={confirmLabel} onPress={onConfirm} style={styles.action} variant={confirmVariant} />
+            <AppButton label={confirmLabel} onPress={onConfirm} variant={confirmVariant} />
+            {cancelLabel ? <AppButton label={cancelLabel} onPress={onCancel} variant="outline" /> : null}
           </View>
         </View>
       </View>

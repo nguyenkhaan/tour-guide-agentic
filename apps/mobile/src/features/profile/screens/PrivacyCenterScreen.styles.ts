@@ -2,25 +2,29 @@ import { StyleSheet } from "react-native";
 
 import { tokens } from "../../../theme/tokens";
 
-// Mirrors docs/html/31-quyen-rieng-tu.html.
+// PRO-04 in docs/design/ui-redesign/08-profile.html.
 export const styles = StyleSheet.create({
-  notice: { marginBottom: 14 },
-  card: { marginTop: 10 },
-  group: { marginTop: 22 },
-  row: { alignItems: "center", flexDirection: "row", gap: 14 },
+  content: { gap: 16, marginTop: 8 },
+  // `.sec`
+  section: { backgroundColor: tokens.color.card, borderRadius: tokens.radius.sheet, padding: 20, ...tokens.shadow.card },
+  sectionHead: { alignItems: "center", flexDirection: "row", gap: 8, marginBottom: 14 },
+  overline: { color: tokens.color.slateMuted, flex: 1, fontFamily: tokens.font.bold, fontSize: 11, letterSpacing: 0.8, lineHeight: 16, textTransform: "uppercase" },
+  row: { alignItems: "center", flexDirection: "row", gap: 12 },
   copy: { flex: 1, minWidth: 0 },
-  title: { color: tokens.color.ink, fontFamily: tokens.font.bold, fontSize: tokens.type.body },
-  caption: { color: tokens.color.muted, fontFamily: tokens.font.regular, fontSize: tokens.type.small, lineHeight: 17.5 },
-  toggle: { backgroundColor: tokens.color.green, borderRadius: 14, height: 28, width: 48 },
-  knob: { backgroundColor: tokens.color.white, borderRadius: 11, height: 22, position: "absolute", right: 3, top: 3, width: 22 },
-  divider: { backgroundColor: tokens.color.line, height: 1, marginVertical: 16 },
-  note: { alignItems: "center", flexDirection: "row", gap: 8 },
-  noteText: { color: tokens.color.muted, flex: 1, fontFamily: tokens.font.regular, fontSize: tokens.type.small },
-  kvCard: { paddingHorizontal: 18, paddingVertical: 4 },
-  kv: { flexDirection: "row", gap: 12, justifyContent: "space-between", paddingVertical: 13 },
-  kvBorder: { borderBottomColor: tokens.color.line, borderBottomWidth: 1 },
-  kvKey: { color: tokens.color.muted, fontFamily: tokens.font.regular, fontSize: 14 },
-  kvValue: { color: tokens.color.ink, flexShrink: 1, fontFamily: tokens.font.semibold, fontSize: 14, textAlign: "right" },
-  kvMono: { fontFamily: tokens.font.monoSemibold },
-  delete: { marginTop: 20 }
+  title: { color: tokens.color.inkSoft, fontFamily: tokens.font.semibold, fontSize: 14, lineHeight: 22 },
+  caption: { color: tokens.color.slateMuted, fontFamily: tokens.font.medium, fontSize: 12, lineHeight: 16, marginTop: 4 },
+  // `.badge.ok`
+  badgeOk: { backgroundColor: tokens.color.verifiedWash, borderRadius: tokens.radius.pill, paddingHorizontal: 9, paddingVertical: 3 },
+  badgeOkText: { color: tokens.color.verifiedGreen, fontFamily: tokens.font.bold, fontSize: 11 },
+  // `.banner.mist`
+  banner: { alignItems: "flex-start", backgroundColor: tokens.color.mist, borderRadius: tokens.radius.lg, flexDirection: "row", gap: 10, marginTop: 12, paddingHorizontal: 12, paddingVertical: 10 },
+  bannerText: { color: tokens.color.slate, flex: 1, fontFamily: tokens.font.medium, fontSize: 13, lineHeight: 20 },
+  // `.info-tiles` (2 columns)
+  tiles: { flexDirection: "row", gap: 8 },
+  tile: { backgroundColor: tokens.color.skyGround, borderRadius: tokens.radius.lg, flex: 1, gap: 4, padding: 12 },
+  tileValue: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: 14, lineHeight: 20 },
+  kv: { alignItems: "center", flexDirection: "row", justifyContent: "space-between", marginTop: 12 },
+  kvKey: { color: tokens.color.slateMuted, fontFamily: tokens.font.medium, fontSize: 13 },
+  kvValue: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: 14 },
+  delete: { marginTop: 16 }
 });

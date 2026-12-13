@@ -1,6 +1,8 @@
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { Pressable, Text, View } from "react-native";
-import { Book, Compass, Map, MessageSquare, User, type LucideIcon } from "lucide-react-native";
 
+import { useUiLanguage } from "../config/uiLanguage";
+import type { MaterialIconName } from "../theme/icons";
 import { tokens } from "../theme/tokens";
 import { styles } from "./BottomNavigator.styles";
 
@@ -8,28 +10,36 @@ export type FooterTab = "explore" | "sessions" | "guide" | "plan" | "profile";
 
 type BottomNavigatorProps = { activeTab: FooterTab; onSelect?: (tab: FooterTab) => void };
 
-const tabs: Array<{ id: FooterTab; Icon: LucideIcon; label: string; center?: boolean }> = [
-  { id: "explore", Icon: Compass, label: "Khám phá" },
-  { id: "sessions", Icon: MessageSquare, label: "Hội thoại" },
-  { id: "plan", Icon: Map, label: "Kế hoạch", center: true },
-  { id: "guide", Icon: Book, label: "Cẩm nang" },
-  { id: "profile", Icon: User, label: "Hồ sơ" }
+const tabs: Array<{ id: FooterTab; icon: MaterialIconName; label: string; center?: boolean }> = [
+  { id: "explore", icon: "explore", label: "Khám phá" },
+  { id: "sessions", icon: "forum", label: "Hội thoại" },
+  { id: "plan", icon: "add", label: "Kế hoạch", center: true },
+  { id: "guide", icon: "menu-book", label: "Cẩm nang" },
+  { id: "profile", icon: "person", label: "Hồ sơ" }
 ];
 
-/** Floating tab bar (`.navB`): white bar with a center notch and the raised ink planning button. */
+/** Floating tab bar (`.bnav` in 09-kit.html): 72px white pill (r=40), blue active circle, raised center FAB. */
 export function BottomNavigator({ activeTab, onSelect }: BottomNavigatorProps) {
+  const { language } = useUiLanguage();
+  const english: Record<FooterTab, string> = {
+    explore: "Explore",
+    sessions: "Chats",
+    plan: "Plans",
+    guide: "Guide",
+    profile: "Profile"
+  };
   const center = tabs.find((tab) => tab.center);
   const centerActive = center?.id === activeTab;
   return (
     <View style={styles.wrap}>
       <View pointerEvents="none" style={styles.bar} />
-      <View pointerEvents="none" style={styles.notch} />
       <View accessibilityRole="tablist" style={styles.items}>
         {tabs.map((tab) => {
           const active = tab.id === activeTab;
+          const label = language === "en" ? english[tab.id] : tab.label;
           return (
             <Pressable
-              accessibilityLabel={tab.label}
+              accessibilityLabel={label}
               accessibilityRole="tab"
               accessibilityState={{ selected: active }}
               key={tab.id}
@@ -37,9 +47,18 @@ export function BottomNavigator({ activeTab, onSelect }: BottomNavigatorProps) {
               style={({ pressed }) => [styles.tab, tab.center && styles.centerTab, pressed && styles.tabPressed]}
               testID={`bottom-tab-${tab.id}`}
             >
-              {tab.center ? null : <tab.Icon color={active ? tokens.color.ink : tokens.color.faint} size={22} strokeWidth={1.9} />}
-              <Text numberOfLines={1} style={[styles.label, active && styles.active]}>{tab.label}</Text>
-              <View style={[styles.activeBar, active && styles.activeBarOn]} />
+              {tab.center ? null : (
+                <View style={[styles.iconWrap, active && styles.iconWrapActive]}>
+                  <MaterialIcons
+                    color={active ? tokens.color.white : tokens.color.slateMuted}
+                    name={tab.icon}
+                    size={23}
+                  />
+                </View>
+              )}
+              <Text numberOfLines={1} style={[styles.label, active && styles.active]}>
+                {label}
+              </Text>
             </Pressable>
           );
         })}
@@ -49,9 +68,17 @@ export function BottomNavigator({ activeTab, onSelect }: BottomNavigatorProps) {
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
           onPress={() => onSelect?.(center.id)}
-          style={[styles.centerFab, centerActive && styles.centerFabActive]}
+          style={({ pressed }) => [
+            styles.centerFab,
+            centerActive ? styles.centerFabActive : styles.centerFabGradient,
+            pressed && styles.centerFabPressed
+          ]}
         >
-          <center.Icon color={centerActive ? tokens.color.white : tokens.color.lime} size={26} strokeWidth={1.9} />
+          <MaterialIcons
+            color={tokens.color.white}
+            name={centerActive ? "map" : "add"}
+            size={24}
+          />
         </Pressable>
       ) : null}
     </View>

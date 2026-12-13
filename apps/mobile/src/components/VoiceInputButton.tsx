@@ -1,17 +1,18 @@
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { Pressable, StyleSheet } from "react-native";
-import { Mic, Square } from "lucide-react-native";
+
 import { tokens } from "../theme/tokens";
 
-/** Lime round mic inside the chat composer (`.composer .round.lime`). */
+/** Round mic inside the chat composer (`.composer .mic`): slate icon, blue while listening. */
 export function VoiceInputButton({ active, disabled, onPress }: { active: boolean; disabled: boolean; onPress: () => void }) {
   return <Pressable accessibilityRole="button" accessibilityLabel={active ? "Dừng nhập giọng nói" : "Nhập bằng giọng nói"}
-    accessibilityState={{ disabled, selected: active }} disabled={disabled} onPress={onPress}
+    accessibilityState={{ disabled, selected: active }} disabled={disabled} hitSlop={4} onPress={onPress}
     style={[styles.button, active && styles.active, disabled && styles.disabled]} testID="voice-input-button">
-    {active ? <Square size={18} color={tokens.color.white} /> : <Mic size={22} strokeWidth={1.9} color={tokens.color.ink} />}
+    <MaterialIcons color={active ? tokens.color.white : tokens.color.slate} name={active ? "stop" : "mic"} size={20} />
   </Pressable>;
 }
 
 const styles = StyleSheet.create({
-  button: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: tokens.color.lime },
-  active: { backgroundColor: tokens.color.green }, disabled: { opacity: 0.45 }
+  button: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
+  active: { backgroundColor: tokens.color.roamBlue }, disabled: { opacity: 0.45 }
 });

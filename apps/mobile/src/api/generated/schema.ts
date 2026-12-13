@@ -1163,6 +1163,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/trips/{trip_id}/booking/release-hold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Release Hold */
+        post: operations["release_hold_api_trips__trip_id__booking_release_hold_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/trips/{trip_id}/booking/search": {
         parameters: {
             query?: never;
@@ -4251,6 +4268,28 @@ export interface components {
             locale?: ("vi" | "en") | null;
             /** Password */
             password: string;
+        };
+        /** ReleaseHoldRequest */
+        ReleaseHoldRequest: {
+            /** Hold Id */
+            hold_id: string;
+        };
+        /** ReleaseHoldResponse */
+        ReleaseHoldResponse: {
+            /** Destination Id */
+            destination_id: string;
+            /** Hold Id */
+            hold_id: string;
+            /**
+             * Released
+             * @default true
+             */
+            released: boolean;
+            /**
+             * Trip Id
+             * Format: uuid
+             */
+            trip_id: string;
         };
         /** RemoveSlotItineraryRequest */
         RemoveSlotItineraryRequest: {
@@ -10826,6 +10865,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HoldBookingResponse"];
+                };
+            };
+            /** @description Bearer token is missing or invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Trip or booking record not found for this user */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Hold expired, price changed, approval invalid/expired/used or version conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Request validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Database or booking service is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    release_hold_api_trips__trip_id__booking_release_hold_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReleaseHoldRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseHoldResponse"];
                 };
             };
             /** @description Bearer token is missing or invalid */

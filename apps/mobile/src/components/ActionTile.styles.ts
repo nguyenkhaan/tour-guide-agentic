@@ -4,32 +4,35 @@ import { tokens } from "../theme/tokens";
 
 export const styles = StyleSheet.create({
   caption: {
-    color: tokens.color.muted,
-    fontFamily: tokens.font.regular,
-    fontSize: tokens.type.small,
-    lineHeight: 17,
+    color: tokens.color.slateMuted,
+    fontFamily: tokens.font.medium,
+    fontSize: tokens.type.caption,
+    lineHeight: 16,
     marginTop: 2
   },
   copy: {
     marginTop: 14
   },
   label: {
-    color: tokens.color.ink,
+    color: tokens.color.inkSoft,
     fontFamily: tokens.font.bold,
-    fontSize: tokens.type.body
+    fontSize: tokens.type.body,
+    lineHeight: 22
   },
   pressed: {
-    backgroundColor: tokens.color.sunk
+    backgroundColor: tokens.color.mist
   },
   tile: {
     backgroundColor: tokens.color.card,
+    borderColor: tokens.color.skyGround,
     borderRadius: tokens.radius.xl,
+    borderWidth: 1,
     flexBasis: "47%",
     flexGrow: 1,
     justifyContent: "space-between",
     minHeight: 124,
     minWidth: 140,
-    padding: 16,
+    padding: tokens.spacing.md,
     ...tokens.shadow.card
   },
   topRow: {

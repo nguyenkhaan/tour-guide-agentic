@@ -705,7 +705,10 @@ class MemoryProposalService:
             if prepared.needs_clarification:
                 return MemoryProposalResultResponse(
                     status="needs_clarification",
-                    message="Hãy nêu rõ lưu ý để bạn chọn lưu hoặc chỉ dùng trong chuyến; thông tin riêng tư chưa được lưu.",
+                    message=(
+                        "Phần thông tin sức khỏe hoặc cá nhân trong tin nhắn chưa được dùng để lập kế hoạch và không được lưu. "
+                        "Nếu cần trợ lý lưu ý, hãy nêu ngắn gọn, ví dụ “dị ứng đậu phộng” hoặc “không leo được cầu thang”."
+                    ),
                 )
             return None
         statement = "; ".join(prepared.candidates)

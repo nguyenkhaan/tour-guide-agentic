@@ -399,6 +399,20 @@ describe("TourGuideApi trip requests", () => {
     await expect(itinerary).rejects.toMatchObject({ kind: "unavailable" });
   });
 
+  it("allows route geometry requests to finish after the normal HTTP timeout", async () => {
+    jest.useFakeTimers();
+    jest.spyOn(global, "fetch").mockImplementation((input) => new Promise((resolve, reject) => {
+      const request = input as Request;
+      request.signal.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
+      setTimeout(() => resolve(new Response(JSON.stringify({ destination_id: "da-lat", items: [] }), { status: 200, headers: { "content-type": "application/json" } })), 11_000);
+    }));
+    const api = createTourGuideApi({ baseUrl: "http://127.0.0.1:4000" });
+    const result = api.getDestinationRoutePaths("da-lat", [{ from_poi_id: "da-lat:poi:001", to_poi_id: "da-lat:poi:002", mode: "walking" }]);
+    const completed = expect(result).resolves.toMatchObject({ items: [] });
+    await jest.advanceTimersByTimeAsync(11_000);
+    await completed;
+  });
+
   it("maps 409 from createItinerary to conflict", async () => {
     jest.spyOn(global, "fetch").mockResolvedValue(
       new Response(JSON.stringify({ detail: "Trip version conflict" }), {

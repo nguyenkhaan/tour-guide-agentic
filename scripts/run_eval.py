@@ -17,6 +17,7 @@ sys.path.insert(0, str(BACKEND_ROOT))
 
 from fastapi.testclient import TestClient  # noqa: E402
 from langchain_core.runnables import RunnableLambda  # noqa: E402
+
 from src.agentic.runtime.context import AuthenticatedRunContext  # noqa: E402
 from src.agentic.runtime.dependencies import AgentRuntime  # noqa: E402
 from src.agentic.tools.check_restricted_area.tool import CheckRestrictedAreaTool  # noqa: E402
@@ -333,6 +334,7 @@ async def _execute_companion(
 
     from langchain_core.tools import StructuredTool
     from pydantic import ValidationError
+
     from src.agentic.model.token_counter import TokenCount
     from src.agentic.runtime.context_budget import ContextBudget
     from src.agentic.tools.get_trip_context.contract import TripContextOutput
@@ -690,7 +692,12 @@ def main() -> int:
     if args.case_id is None:
         return _run_suites(args)
     try:
-        result = run(args.case_id)
+        from dataclasses import asdict
+
+        from eval_harness.runner import run_registered_case
+
+        registered = run_registered_case(args.case_id, args.mode)
+        result = asdict(registered) if registered is not None else run(args.case_id)
         print(json.dumps(result, ensure_ascii=False))
     except (KeyError, ValueError):
         print(json.dumps({"case_id": args.case_id, "status": "fail", "error": "invalid_eval_case"}))

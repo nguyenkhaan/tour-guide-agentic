@@ -126,3 +126,17 @@ it("skips expired proposals without exposing their content or sending a request"
   expect(onDone).toHaveBeenCalledTimes(1);
   expect(fetchSpy).not.toHaveBeenCalled();
 });
+
+it("turns a notice-only result into an inline conversation note instead of a blocking modal", () => {
+  const onDecision = jest.fn();
+  function ChatHarness() {
+    const { offer, dialog } = useMemorySuggestion();
+    const message = "Phần thông tin sức khỏe hoặc cá nhân trong tin nhắn chưa được dùng để lập kế hoạch và không được lưu.";
+    return <><AppButton label="Mở đề xuất" onPress={() => offer({ status: "needs_clarification", proposals: [], message }, onDone, onDecision)} />{dialog}</>;
+  }
+  render(<AuthProvider><ChatHarness /></AuthProvider>);
+  fireEvent.press(screen.getByRole("button", { name: "Mở đề xuất" }));
+  expect(screen.queryByTestId("memory-suggestion-dialog")).toBeNull();
+  expect(onDecision).toHaveBeenCalledWith(expect.stringMatching(/^memory-notice-/), expect.stringContaining("không được lưu"));
+  expect(onDone).toHaveBeenCalledTimes(1);
+});

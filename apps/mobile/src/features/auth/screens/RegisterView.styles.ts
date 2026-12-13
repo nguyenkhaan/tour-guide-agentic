@@ -1,175 +1,188 @@
-import { StyleSheet } from "react-native";
+import { StyleSheet, type ViewStyle } from "react-native";
 
 import { tokens } from "../../../theme/tokens";
 
+const heroScrimGradient = {
+  experimental_backgroundImage:
+    "linear-gradient(to bottom, rgba(15,23,42,0.55) 0%, rgba(15,23,42,0) 40%, rgba(15,23,42,0.72) 100%)"
+} as unknown as ViewStyle;
+
 export const styles = StyleSheet.create({
-  backgroundImage: {
-    bottom: 0,
+  root: {
+    backgroundColor: tokens.color.card,
+    flex: 1
+  },
+  keyboard: { flex: 1 },
+  scrollContent: {
+    flexGrow: 1
+  },
+  hero: {
+    backgroundColor: tokens.color.ink,
+    height: 196,
+    overflow: "hidden",
+    position: "relative"
+  },
+  heroImage: {
+    ...StyleSheet.absoluteFill,
     height: "100%",
-    left: 0,
-    position: "absolute",
-    right: 0,
-    top: 0,
     width: "100%"
   },
-  brandBadge: {
+  heroScrim: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: "rgba(15,23,42,0.32)",
+    ...heroScrimGradient
+  },
+  heroSafe: {
+    paddingHorizontal: tokens.spacing.ms,
+    paddingTop: 8
+  },
+  backHit: {
     alignItems: "center",
-    backgroundColor: tokens.color.lime,
-    borderRadius: tokens.radius.pill,
-    height: 36,
+    height: tokens.size.touchTarget,
     justifyContent: "center",
-    width: 36
+    width: tokens.size.touchTarget
   },
-  brandLabel: {
-    color: tokens.color.white,
+  backCircle: {
+    alignItems: "center",
+    backgroundColor: "rgba(255,255,255,0.18)",
+    borderColor: "rgba(255,255,255,0.28)",
+    borderRadius: tokens.radius.pill,
+    borderWidth: 1,
+    height: 40,
+    justifyContent: "center",
+    width: 40
+  },
+  sheet: {
+    backgroundColor: tokens.color.card,
+    borderTopLeftRadius: tokens.radius.sheet,
+    borderTopRightRadius: tokens.radius.sheet,
+    flex: 1,
+    gap: tokens.spacing.md,
+    marginTop: -28,
+    paddingBottom: 32,
+    paddingHorizontal: tokens.spacing.lg,
+    paddingTop: 28
+  },
+  sheetHeader: {
+    gap: 4
+  },
+  sheetTitle: {
+    color: tokens.color.ink,
     fontFamily: tokens.font.bold,
-    fontSize: 15
+    fontSize: tokens.type.headline,
+    letterSpacing: -0.4,
+    lineHeight: 27
   },
-  brandLockup: {
+  sheetSubtitle: {
+    color: tokens.color.slateMuted,
+    fontFamily: tokens.font.medium,
+    fontSize: tokens.type.supporting,
+    lineHeight: 20
+  },
+  errorBanner: {
+    alignItems: "flex-start",
+    backgroundColor: tokens.color.alertWash,
+    borderRadius: tokens.radius.lg,
+    flexDirection: "row",
+    gap: 12,
+    padding: 14
+  },
+  errorBannerText: {
+    color: tokens.color.inkSoft,
+    flex: 1,
+    fontFamily: tokens.font.medium,
+    fontSize: 13,
+    lineHeight: 20
+  },
+  inputs: {
+    gap: 14
+  },
+  termsRow: {
     alignItems: "center",
     flexDirection: "row",
-    gap: 8
-  },
-  cardTitle: {
-    color: tokens.color.white,
-    fontFamily: tokens.font.bold,
-    fontSize: 20,
-    marginBottom: 8
+    gap: 12,
+    minHeight: tokens.size.touchTarget,
+    paddingVertical: 4
   },
   checkbox: {
     alignItems: "center",
-    backgroundColor: "rgba(255,255,255,0.22)",
-    borderColor: "rgba(255,255,255,0.55)",
-    borderRadius: 7,
-    borderWidth: 1.5,
+    borderColor: tokens.color.slateFaint,
+    borderRadius: tokens.radius.xs,
+    borderWidth: 2,
     height: 22,
     justifyContent: "center",
     width: 22
   },
   checkboxChecked: {
-    backgroundColor: tokens.color.lime,
-    borderColor: tokens.color.lime
+    backgroundColor: tokens.color.roamBlue,
+    borderColor: tokens.color.roamBlue
   },
-  column: {
-    alignSelf: "center",
-    flexGrow: 1,
-    maxWidth: 440,
-    paddingBottom: 14,
-    paddingHorizontal: 14,
-    paddingTop: 10,
-    width: "100%"
-  },
-  errorBanner: {
-    backgroundColor: "rgba(168,48,48,0.88)",
-    borderColor: tokens.color.glassErrorBorder,
-    borderRadius: 14,
-    borderWidth: 1,
-    marginBottom: 10,
-    padding: 10
-  },
-  errorBannerText: {
-    color: tokens.color.white,
-    fontFamily: tokens.font.semibold,
-    fontSize: 13,
-    lineHeight: 18
-  },
-  glassCard: {
-    borderRadius: tokens.radius.sheet,
-    marginTop: "auto",
-    paddingBottom: 18,
-    paddingHorizontal: 18,
-    paddingTop: 22
-  },
-  heroTitle: {
-    color: tokens.color.white,
+  termsText: {
+    color: tokens.color.inkSoft,
+    flex: 1,
     fontFamily: tokens.font.medium,
-    fontSize: tokens.type.display,
-    letterSpacing: -0.6,
-    lineHeight: 36
-  },
-  heroTitleBold: {
-    fontFamily: tokens.font.extrabold
-  },
-  heroWrap: {
-    marginBottom: 18,
-    marginHorizontal: 6,
-    marginTop: 22
-  },
-  inputs: {
-    gap: 4
-  },
-  keyboard: { flex: 1 },
-  locationPill: {
-    alignItems: "center",
-    borderRadius: tokens.radius.pill,
-    flexDirection: "row",
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 6
-  },
-  locationText: {
-    color: tokens.color.white,
-    fontFamily: tokens.font.semibold,
-    fontSize: 12
-  },
-  root: {
-    backgroundColor: tokens.color.photoFallback,
-    flex: 1
-  },
-  safeArea: { flex: 1 },
-  scrim: {
-    backgroundColor: tokens.color.photoScrim,
-    bottom: 0,
-    left: 0,
-    position: "absolute",
-    right: 0,
-    top: 0
-  },
-  scrollContent: { flexGrow: 1 },
-  switchAction: {
-    color: tokens.color.lime,
-    fontFamily: tokens.font.bold
-  },
-  switchPrompt: {
-    color: "rgba(255,255,255,0.92)",
-    fontFamily: tokens.font.regular,
     fontSize: 13,
-    textAlign: "center"
+    lineHeight: 20
   },
-  switchWrap: {
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 10,
-    minHeight: 36
-  },
-  termsBold: {
+  termsLink: {
+    color: tokens.color.roamBlue,
     fontFamily: tokens.font.bold
   },
   termsHint: {
-    color: tokens.color.glassErrorText,
-    fontFamily: tokens.font.semibold,
-    fontSize: 12.5,
-    marginBottom: 8
+    color: tokens.color.slateMuted,
+    fontFamily: tokens.font.medium,
+    fontSize: tokens.type.caption,
+    lineHeight: 16,
+    marginTop: -8
   },
-  termsRow: {
-    alignItems: "flex-start",
-    flexDirection: "row",
-    gap: 10,
-    marginBottom: 12,
-    marginHorizontal: 2,
-    marginTop: 12
-  },
-  termsText: {
-    color: "rgba(255,255,255,0.92)",
-    flex: 1,
-    fontFamily: tokens.font.regular,
-    fontSize: 12.5,
-    lineHeight: 18
-  },
-  topBar: {
+  switchHit: {
     alignItems: "center",
+    justifyContent: "center",
+    minHeight: tokens.size.touchTarget
+  },
+  switchPrompt: {
+    color: tokens.color.slateMuted,
+    fontFamily: tokens.font.medium,
+    fontSize: tokens.type.supporting,
+    lineHeight: 20,
+    textAlign: "center"
+  },
+  switchAction: {
+    color: tokens.color.roamBlue,
+    fontFamily: tokens.font.bold
+  },
+  legalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(18, 25, 22, 0.55)",
+    justifyContent: "center",
+    padding: 20
+  },
+  legalCard: {
+    backgroundColor: tokens.color.white,
+    borderRadius: 20,
+    padding: 20,
+    maxHeight: "80%",
+    gap: 14
+  },
+  legalHeader: {
     flexDirection: "row",
+    alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 6
+    gap: 12
+  },
+  legalTitle: {
+    flex: 1,
+    fontSize: 18,
+    fontFamily: tokens.font.bold,
+    color: tokens.color.ink
+  },
+  legalScroll: {
+    maxHeight: 320
+  },
+  legalBody: {
+    fontSize: 14,
+    lineHeight: 21,
+    color: tokens.color.inkSoft,
+    marginBottom: 10
   }
 });

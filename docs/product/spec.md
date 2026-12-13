@@ -88,7 +88,7 @@ Scaffold FastAPI và Expo đã có manifest/lockfile cùng các lệnh đã đư
 | Test component mobile | `cd apps/mobile && bun run test` |
 | Test tích hợp mobile–FastAPI local | `cd apps/mobile && bun run test:integration` |
 | Narration E2E qua HTTP/PostgreSQL test | `cd apps/mobile && bun run test:e2e:narration` |
-| Khởi động mobile app | `cd apps/mobile && bun run start` |
+| Khởi động mobile app | `cd apps/mobile && bun run start` (Bun chạy Expo Go qua LAN với `--offline`, không gọi đăng nhập CLI trực tuyến; backend vẫn dùng mạng) |
 | Quét secret | `./scripts/check-secrets.sh` |
 | Pipeline CI kiểm tra toàn bộ | `./scripts/run-ci.sh` (hoặc `./scripts/run-ci.sh --all` kèm integration và Playwright controlled; bắt buộc Bun 1.3.14, generated artifacts khớp HEAD, không bỏ qua integration/E2E; database suite cần `RUN_LIVE_LLM_TESTS=1`, cấu hình `AGENT_*`, MinIO và schema test sẵn sàng) |
 | Khởi động đồng thời dev | `./scripts/run-dev.sh` |
@@ -100,7 +100,7 @@ Các nhóm lệnh còn lại cần chốt theo contract sau:
 | Eval | Một lệnh chạy toàn bộ eval, tự khởi động mock và xuất kết quả có cấu trúc |
 | Build | Một lệnh tạo bản build chạy được |
 
-Bản đồ (D-06, cập nhật 13/11/2026): mobile dùng Leaflet 1.9.4 đóng gói sẵn và tile OpenStreetMap khi không có `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY`; có key thì giữ Google Maps JS. Attribution có link luôn hiển thị trên bản đồ OSM; ảnh vệ tinh Esri ghi nguồn riêng. Giao thông trực tiếp chỉ bật khi dùng Google. Routing tiếp tục qua FastAPI (Google Routes nếu có key, openrouteservice hoặc matrix còn hạn); không có dữ liệu hợp lệ phải giữ `unverified`. Polling, weather, review và database không đổi.
+Bản đồ (D-06, cập nhật CARTO Voyager): mobile dùng Leaflet 1.9.4 đóng gói sẵn và tile OpenStreetMap khi không có `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY`; có key thì giữ Google Maps JS. Khi có `EXPO_PUBLIC_CARTO_MAPS_API_KEY`, lớp tiêu chuẩn dùng CARTO Voyager; nếu không, giữ tile OpenStreetMap. Attribution OpenStreetMap và CARTO có link được hiển thị khi dùng Voyager; ảnh vệ tinh Esri ghi nguồn riêng. Giao thông trực tiếp chỉ bật khi dùng Google. Routing tiếp tục qua FastAPI (Google Routes nếu có key, openrouteservice hoặc matrix còn hạn); không có dữ liệu hợp lệ phải giữ `unverified`. Polling, weather, review và database không đổi.
 
 ## 5. Cấu trúc dự kiến
 
@@ -115,6 +115,8 @@ Bản đồ (D-06, cập nhật 13/11/2026): mobile dùng Leaflet 1.9.4 đóng g
 | `apps/backend/` | FastAPI, DTO, database model, service/workflow, tool, migration và test backend |
 | `apps/backend/src/agentic/` | Graph LangGraph (`workflows/`), state schema (`state/`), tool, skill, trace và lớp model LangChain cho các luồng agentic |
 | `apps/mobile/` | Ứng dụng React Native, generated API client và test mobile |
+
+Eval terminal và dashboard dùng chung runner cho preflight, khởi tạo adapter, execution, chấm và kiểm ngưỡng; dashboard chỉ bổ sung tiến độ/lịch sử. Case riêng là chẩn đoán, không công nhận benchmark toàn suite. Xem [quy tắc đối chiếu](../quality/eval-harness-guide.md#terminal-và-dashboard-dùng-chung-runner).
 
 ## 6. Quy ước mã và kiểm thử
 

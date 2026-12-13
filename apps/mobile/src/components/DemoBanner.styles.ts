@@ -4,27 +4,25 @@ import { tokens } from "../theme/tokens";
 
 export const styles = StyleSheet.create({
   action: {
-    color: tokens.color.green,
+    color: tokens.color.cautionAmber,
     fontFamily: tokens.font.bold,
     fontSize: tokens.type.meta
   },
   banner: {
     alignItems: "center",
-    backgroundColor: tokens.color.claySoft,
-    borderColor: tokens.color.warningBorder,
-    borderRadius: tokens.radius.alert,
-    borderWidth: 1,
+    backgroundColor: tokens.color.cautionWash,
+    borderRadius: tokens.radius.lg,
     flexDirection: "row",
     gap: tokens.spacing.sm,
     paddingHorizontal: 14,
     paddingVertical: 12
   },
   message: {
-    color: tokens.color.clayDark,
+    color: tokens.color.inkSoft,
     flex: 1,
     fontFamily: tokens.font.medium,
-    fontSize: tokens.type.small,
-    lineHeight: 17
+    fontSize: tokens.type.meta,
+    lineHeight: 18
   },
   pill: {
     alignItems: "center",
@@ -32,12 +30,12 @@ export const styles = StyleSheet.create({
     borderRadius: tokens.radius.pill,
     flexDirection: "row",
     gap: 4,
-    paddingHorizontal: 9,
+    paddingHorizontal: 10,
     paddingVertical: 4
   },
   pillText: {
-    color: tokens.color.clay,
+    color: tokens.color.cautionAmber,
     fontFamily: tokens.font.bold,
-    fontSize: 11.5
+    fontSize: tokens.type.overline
   }
 });

@@ -2,30 +2,104 @@ import { StyleSheet } from "react-native";
 
 import { tokens } from "../../../theme/tokens";
 
-// Mirrors docs/html/32-minh-bach-he-thong.html.
+// Matches TRC-01 in docs/design/ui-redesign/05-on-trip.html.
 export const styles = StyleSheet.create({
   container: { gap: tokens.spacing.md, paddingBottom: tokens.spacing.xl },
   picker: { gap: 12 },
-  tripRow: { paddingBottom: 8, paddingLeft: 8, paddingRight: 12, paddingTop: 8 },
-  // `.alert.s`
-  alert: { backgroundColor: tokens.color.skySoft, borderRadius: tokens.radius.alert, flexDirection: "row", gap: 12, marginTop: 12, paddingHorizontal: 16, paddingVertical: 14 },
-  alertText: { color: tokens.color.skyDark, flex: 1, fontFamily: tokens.font.regular, fontSize: 13, lineHeight: 18.9 },
-  cost: { color: tokens.color.muted, fontFamily: tokens.font.regular, fontSize: tokens.type.small, marginTop: 10 },
-  stats: { flexDirection: "row", gap: 10, marginBottom: 20, marginTop: 16 },
-  stat: { alignItems: "center", backgroundColor: tokens.color.card, borderRadius: tokens.radius.listItem, flex: 1, padding: 12, ...tokens.shadow.card },
-  statValue: { fontFamily: tokens.font.monoSemibold, fontSize: 22, letterSpacing: -0.3 },
-  statLabel: { color: tokens.color.muted, fontFamily: tokens.font.regular, fontSize: 11.5 },
-  chipScroll: { marginBottom: 16, marginHorizontal: -20 },
+  // `.list-row` trip card: luggage `.itile`, overline + title, "Đổi" link
+  tripRow: {
+    alignItems: "center",
+    backgroundColor: tokens.color.card,
+    borderRadius: tokens.radius.xl,
+    flexDirection: "row",
+    gap: 14,
+    marginBottom: 12,
+    padding: 12,
+    ...tokens.shadow.card
+  },
+  tripIcon: {
+    alignItems: "center",
+    backgroundColor: tokens.color.roamBlueWash,
+    borderRadius: tokens.radius.sm,
+    height: 44,
+    justifyContent: "center",
+    width: 44
+  },
+  tripCopy: { flex: 1, gap: 2, minWidth: 0 },
+  tripTitle: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: 14 },
+  tripChange: { justifyContent: "center", minHeight: 44, paddingHorizontal: 6 },
+  link: { color: tokens.color.roamBlue, fontFamily: tokens.font.bold, fontSize: 13.5 },
+  overline: {
+    color: tokens.color.slateMuted,
+    fontFamily: tokens.font.bold,
+    fontSize: 11,
+    letterSpacing: 0.8
+  },
+  chipScroll: { marginBottom: 12, marginHorizontal: -20 },
   chips: { gap: 8, paddingHorizontal: 20 },
-  // `.tl` timeline with dashed rail
-  timeline: { paddingLeft: 26, position: "relative" },
-  dash: { borderColor: tokens.color.timelineDash, borderLeftWidth: 1.5, borderStyle: "dashed", bottom: 10, left: 6, position: "absolute", top: 10 },
-  tlh: { alignItems: "center", flexDirection: "row", gap: 10, marginBottom: 10, marginLeft: -26 },
-  dot: { backgroundColor: tokens.color.bg, borderColor: tokens.color.ink, borderRadius: 7, borderWidth: 2, height: 14, width: 14 },
-  dotInk: { backgroundColor: tokens.color.ink },
-  tlhLine: { backgroundColor: tokens.color.line, flex: 1, height: 1 },
-  step: { backgroundColor: tokens.color.card, borderLeftWidth: 4, borderRadius: tokens.radius.xl, marginBottom: 14, paddingHorizontal: 16, paddingVertical: 14, ...tokens.shadow.card },
+  cost: {
+    color: tokens.color.slateMuted,
+    fontFamily: tokens.font.monoMedium,
+    fontSize: 12.5,
+    marginBottom: 10
+  },
+  // One `.card` per run: header, 3 `.info-tile`s, `.tl` timeline
+  runCard: {
+    backgroundColor: tokens.color.card,
+    borderRadius: tokens.radius.xl,
+    marginBottom: 14,
+    padding: 18,
+    ...tokens.shadow.card
+  },
+  runHead: { alignItems: "flex-start", flexDirection: "row", gap: 10, justifyContent: "space-between" },
+  runCopy: { flex: 1, gap: 2, minWidth: 0 },
+  runTitle: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: 15 },
+  runMeta: { color: tokens.color.slateMuted, fontFamily: tokens.font.monoMedium, fontSize: 12, lineHeight: 16 },
+  infoTiles: { flexDirection: "row", gap: 8, marginTop: 12 },
+  infoTile: {
+    backgroundColor: tokens.color.bg,
+    borderRadius: tokens.radius.lg,
+    flex: 1,
+    gap: 4,
+    minWidth: 0,
+    padding: 12
+  },
+  infoValue: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: 14, lineHeight: 20 },
+  timeline: { marginTop: 16 },
+  tlItem: { flexDirection: "row", gap: 12 },
+  tlRail: { alignItems: "center", width: 28 },
+  tlLine: { backgroundColor: tokens.color.mistTrack, flex: 1, marginVertical: 2, width: 2 },
+  dot: {
+    alignItems: "center",
+    borderRadius: 14,
+    height: 28,
+    justifyContent: "center",
+    width: 28
+  },
+  dotDone: { backgroundColor: tokens.color.verifiedWash },
+  dotWarn: { backgroundColor: tokens.color.cautionWash },
+  dotError: { backgroundColor: tokens.color.alertWash },
+  step: { flex: 1, minWidth: 0, paddingTop: 3 },
+  stepSpaced: { paddingBottom: 18 },
   stepCopy: { gap: 2, minWidth: 0 },
-  stepTitle: { color: tokens.color.ink, fontFamily: tokens.font.bold, fontSize: 14.5 },
-  stepDetail: { color: tokens.color.muted, fontFamily: tokens.font.regular, fontSize: tokens.type.small, marginTop: 2 }
+  stepTitle: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: 14 },
+  stepDetail: { color: tokens.color.slateMuted, fontFamily: tokens.font.regular, fontSize: tokens.type.small, marginTop: 2 },
+  // `.banner.mist`
+  alert: {
+    alignItems: "center",
+    backgroundColor: tokens.color.mist,
+    borderRadius: tokens.radius.lg,
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 4,
+    paddingHorizontal: 14,
+    paddingVertical: 12
+  },
+  alertText: {
+    color: tokens.color.slate,
+    flex: 1,
+    fontFamily: tokens.font.medium,
+    fontSize: 13,
+    lineHeight: 19
+  }
 });

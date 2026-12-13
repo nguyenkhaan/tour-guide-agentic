@@ -1,19 +1,22 @@
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useMemo, useState } from "react";
 import { Text, View } from "react-native";
-import { ArrowRight, Search } from "lucide-react-native";
 
+import type { components } from "../../../api/generated/schema";
 import { AppButton } from "../../../components/AppButton";
 import { AppScreen } from "../../../components/AppScreen";
 import { EmptyState, RetryState, ScreenLoader } from "../../../components/AsyncState";
 import { BottomNavigator, type FooterTab } from "../../../components/BottomNavigator";
-import { BackButton, TextField } from "../../../components/FormControls";
-import { MonoLabel } from "../../../components/MonoLabel";
+import { TextField } from "../../../components/FormControls";
+import { ScreenHeader } from "../../../components/ScreenHeader";
 import { StepProgressBar } from "../../../components/StepProgressBar";
 import { DestinationCard } from "../../../components/trip/DestinationCard";
 import type { DestinationCover } from "../../../components/trip/useDestinationCovers";
-import type { components } from "../../../api/generated/schema";
+import { materialIcon } from "../../../theme/icons";
 import { tokens } from "../../../theme/tokens";
 import { styles } from "./CreateTripScreen.styles";
+
+const ArrowForwardIcon = materialIcon("arrow-forward");
 
 type CatalogState = "ready" | "loading" | "empty" | "unavailable";
 type DestinationSummary = components["schemas"]["DestinationSummary"];
@@ -29,6 +32,7 @@ type CreateTripScreenProps = {
   covers?: Record<string, DestinationCover>;
 };
 
+/** Destination selection matching EXP-04 in docs/design/ui-redesign/02-explore.html. */
 export function CreateTripScreen({
   catalog = [],
   catalogState = "ready",
@@ -70,14 +74,15 @@ export function CreateTripScreen({
     return (
       <>
         <TextField
+          containerStyle={styles.searchField}
           hideLabel
           label="Điểm đến"
-          leadingIcon={<Search color={tokens.color.faint} size={18} strokeWidth={2} />}
+          leadingIcon={<MaterialIcons color={tokens.color.slateMuted} name="search" size={20} />}
           onChangeText={setSearchQuery}
           placeholder="Tìm kiếm điểm đến…"
           value={searchQuery}
         />
-        <View style={styles.destinationGrid}>
+        <View style={styles.destinationList}>
           {visibleDestinations.length ? (
             visibleDestinations.map((destination) => (
               <DestinationCard
@@ -98,30 +103,29 @@ export function CreateTripScreen({
 
   return (
     <AppScreen footer={<BottomNavigator activeTab={activeTab} onSelect={onSelectTab} />}>
-      <View style={styles.stepsHeader}>
-        {onBack ? <BackButton onPress={onBack} /> : null}
-        <View style={styles.progressWrap}>
-          <StepProgressBar currentStep={1} totalSteps={4} />
-        </View>
-        <MonoLabel color={tokens.color.ink}>1 / 4</MonoLabel>
-      </View>
+      <ScreenHeader
+        onBack={onBack}
+        title="Tạo chuyến đi"
+        variant="centered"
+      />
 
-      <Text style={styles.eyebrow}>Bạn muốn đi đâu?</Text>
-      <Text accessibilityRole="header" style={styles.title}>
-        Chọn <Text style={styles.titleBold}>điểm đến</Text>
+      <StepProgressBar currentStep={1} totalSteps={5} />
+
+      <Text accessibilityRole="header" style={styles.displayTitle}>
+        Bạn muốn đi đâu?
       </Text>
 
       <View style={styles.content}>{body()}</View>
 
       {catalogState === "ready" ? (
         <View style={styles.actionArea}>
-          <Text style={styles.autosave}>Thông tin đang nhập được giữ trong phiên ứng dụng.</Text>
-          <Text style={styles.autosaveDetail}>Hồ sơ được lưu sau khi gửi yêu cầu thành công.</Text>
+         
           <AppButton
+            accessibilityLabel="Tiếp tục"
             disabled={!selectedDestination}
-            label="Tiếp tục"
+            label={selectedDestination ? `Tiếp tục với ${selectedDestination.name_vi}` : "Tiếp tục"}
             onPress={() => selectedDestination && onContinue?.(selectedDestination)}
-            trailingIcon={ArrowRight}
+            trailingIcon={ArrowForwardIcon}
             variant="primary"
           />
         </View>
