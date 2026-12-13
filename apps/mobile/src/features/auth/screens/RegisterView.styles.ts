@@ -150,5 +150,39 @@ export const styles = StyleSheet.create({
   switchAction: {
     color: tokens.color.roamBlue,
     fontFamily: tokens.font.bold
+  },
+  legalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(18, 25, 22, 0.55)",
+    justifyContent: "center",
+    padding: 20
+  },
+  legalCard: {
+    backgroundColor: tokens.color.white,
+    borderRadius: 20,
+    padding: 20,
+    maxHeight: "80%",
+    gap: 14
+  },
+  legalHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12
+  },
+  legalTitle: {
+    flex: 1,
+    fontSize: 18,
+    fontFamily: tokens.font.bold,
+    color: tokens.color.ink
+  },
+  legalScroll: {
+    maxHeight: 320
+  },
+  legalBody: {
+    fontSize: 14,
+    lineHeight: 21,
+    color: tokens.color.inkSoft,
+    marginBottom: 10
   }
 });

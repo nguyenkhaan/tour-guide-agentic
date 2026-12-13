@@ -135,6 +135,37 @@ function BookingFlow({ api, tripId, onBack, header }: { api: BookingApi; tripId:
     }
   };
 
+  const releaseHold = async () => {
+    if (!hold || locked.current) return;
+    locked.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      await api.releaseHold(tripId, { hold_id: hold.hold_id });
+      if (active.current) {
+        pending.current = null;
+        setRetry(false);
+        setHold(null);
+      }
+    } catch (failure) {
+      if (!active.current) return;
+      if (asApiClientError(failure).status === 404) {
+        pending.current = null;
+        setRetry(false);
+        setHold(null);
+      } else {
+        setError(
+          en
+            ? "Could not release the hold on the server. Please try again."
+            : "Chưa hủy được giữ chỗ trên máy chủ. Hãy thử lại."
+        );
+      }
+    } finally {
+      locked.current = false;
+      if (active.current) setBusy(false);
+    }
+  };
+
   const execute = async (chosen?: Action) => {
     if (locked.current) return;
     if (chosen) pending.current = { selection: chosen, key: operationKey() };
@@ -206,7 +237,7 @@ function BookingFlow({ api, tripId, onBack, header }: { api: BookingApi; tripId:
         label={en ? "Approve price & book" : "Đồng ý giá và đặt chỗ"}
         onPress={() => setSelection({ action: "confirm", quote: hold })}
       />
-      <Pressable accessibilityRole="button" disabled={busy} onPress={() => setHold(null)} style={styles.dangerTextBtn}>
+      <Pressable accessibilityRole="button" disabled={busy} onPress={() => void releaseHold()} style={styles.dangerTextBtn}>
         <Text style={styles.dangerTextBtnLabel}>{en ? "Release hold" : "Hủy giữ chỗ"}</Text>
       </Pressable>
     </ActionDock>

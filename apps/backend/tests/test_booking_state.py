@@ -2,9 +2,12 @@
 
 import unittest
 import uuid
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 from fastapi import HTTPException
 
+from src.modules.booking.booking_dto import ReleaseHoldRequest
 from src.modules.booking.booking_service import BookingService, _budget, _planned_cost
 from src.shared.trip_state_dto import TripState
 
@@ -63,3 +66,53 @@ class BookingStateTests(unittest.TestCase):
         with self.assertRaises(HTTPException) as error:
             BookingService._operation(restored, "confirm", "retry", "hold:other", approval)
         self.assertEqual(error.exception.status_code, 409)
+
+
+class ReleaseHoldTests(unittest.IsolatedAsyncioTestCase):
+    async def test_release_hold_removes_only_target_hold_and_commits(self) -> None:
+        trip_id = uuid.uuid4()
+        session = SimpleNamespace(commit=AsyncMock(), rollback=AsyncMock())
+        trip = SimpleNamespace(
+            trip_id=trip_id,
+            destination_id="da-lat",
+            state_json={
+                "booking_holds": [
+                    {"hold_id": "hold:one", "option_id": "opt:1", "price_vnd": 900_000},
+                    {"hold_id": "hold:two", "option_id": "opt:1", "price_vnd": 900_000},
+                ]
+            },
+        )
+        service = BookingService(db=session)  # type: ignore[arg-type]
+        service._locked_trip = AsyncMock(return_value=trip)  # type: ignore[method-assign]
+        saved: list[TripState] = []
+
+        async def fake_save(_user_id: str, _trip: object, state: TripState) -> None:
+            saved.append(state)
+
+        service._save = fake_save  # type: ignore[method-assign]
+
+        result = await service.release_hold(
+            "user-1", trip_id, ReleaseHoldRequest(hold_id="hold:one")
+        )
+        self.assertTrue(result.released)
+        self.assertEqual(result.hold_id, "hold:one")
+        self.assertEqual([h["hold_id"] for h in saved[0].booking_holds], ["hold:two"])
+        session.commit.assert_awaited_once()
+        session.rollback.assert_not_awaited()
+
+    async def test_release_hold_returns_404_when_hold_missing(self) -> None:
+        trip_id = uuid.uuid4()
+        session = SimpleNamespace(commit=AsyncMock(), rollback=AsyncMock())
+        trip = SimpleNamespace(
+            trip_id=trip_id, destination_id="da-lat", state_json={"booking_holds": []}
+        )
+        service = BookingService(db=session)  # type: ignore[arg-type]
+        service._locked_trip = AsyncMock(return_value=trip)  # type: ignore[method-assign]
+
+        with self.assertRaises(HTTPException) as error:
+            await service.release_hold(
+                "user-1", trip_id, ReleaseHoldRequest(hold_id="hold:missing")
+            )
+        self.assertEqual(error.exception.status_code, 404)
+        session.rollback.assert_awaited_once()
+        session.commit.assert_not_awaited()

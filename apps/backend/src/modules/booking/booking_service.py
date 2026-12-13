@@ -28,6 +28,8 @@ from src.modules.booking.booking_dto import (
     IssueApprovalRequest,
     PriceChanged,
     RefreshHoldRequest,
+    ReleaseHoldRequest,
+    ReleaseHoldResponse,
     SearchAvailabilityRequest,
     SearchAvailabilityResponse,
 )
@@ -298,6 +300,30 @@ class BookingService:
             )
             await self._session().commit()
             return response
+        except Exception:
+            await self._session().rollback()
+            raise
+
+    async def release_hold(
+        self, user_id: str, trip_id: uuid.UUID, body: ReleaseHoldRequest
+    ) -> ReleaseHoldResponse:
+        try:
+            trip = await self._locked_trip(user_id, trip_id)
+            state = self._state(trip)
+            destination_id = self._destination(trip)
+            hold = next((h for h in state.booking_holds if h["hold_id"] == body.hold_id), None)
+            if hold is None:
+                raise HTTPException(404, "Booking hold not found for this trip")
+            remaining_holds = [h for h in state.booking_holds if h["hold_id"] != body.hold_id]
+            state = state.model_copy(update={"booking_holds": remaining_holds})
+            await self._save(user_id, trip, state)
+            await self._session().commit()
+            return ReleaseHoldResponse(
+                trip_id=trip_id,
+                destination_id=destination_id,
+                hold_id=body.hold_id,
+                released=True,
+            )
         except Exception:
             await self._session().rollback()
             raise
