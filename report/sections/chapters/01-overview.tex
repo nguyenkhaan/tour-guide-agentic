@@ -1,4 +1,4 @@
-\chapter{Tổng quan đề tài - Minh}
+\chapter{Tổng quan đề tài}
 \label{chap:overview}
 
 \section{Bối cảnh và bài toán}
@@ -27,8 +27,8 @@ Nhóm xây dựng hệ thống trợ lý du lịch agentic mang tên \textbf{TGA
 \begin{itemize}
   \item \textbf{Đồng hành trọn vẹn hai giai đoạn:} Hỗ trợ từ lúc chọn điểm đến, thu thập nhu cầu thành hồ sơ chuyến đi có cấu trúc, lập lịch trình nhiều ngày có kiểm chứng, rà soát đa tác tử, cho tới thuyết minh song ngữ có trích dẫn, điều chỉnh lịch khi gặp sự cố và ghi nhớ sở thích cho chuyến đi kế tiếp.
   \item \textbf{Trung thực dữ liệu tuyệt đối:} Mọi giờ mở cửa, giá vé, thời gian di chuyển, dự báo thời tiết và cảnh báo an toàn đều bắt nguồn từ dữ liệu đã kiểm duyệt hoặc API công khai; thông tin chưa có nguồn phải mang giá trị rỗng kèm trạng thái \texttt{unverified} hoặc \texttt{unavailable}, tuyệt đối không điền giá trị ước đoán.
-  \item \textbf{Mở rộng điểm đến theo dữ liệu:} Quản lý điểm đến tập trung qua \texttt{DestinationRegistry} đọc tệp \texttt{manifest.yaml} thống nhất, cho phép bổ sung thành phố mới bằng dữ liệu và cấu hình mà không phải sửa đổi luồng nghiệp vụ.
-  \item \textbf{Kiểm chứng được bằng bằng chứng thực nghiệm:} Mọi use case nộp đều có giao diện chạy được trên ứng dụng di động, hợp đồng API tường minh, trace theo \texttt{run\_id} đã che dữ liệu nhạy cảm và bộ đánh giá tự động có đối chiếu hồi quy.
+  \item \textbf{Mở rộng điểm đến theo dữ liệu:} Quản lý điểm đến tập trung qua một tệp cấu hình thống nhất cho mỗi thành phố, cho phép bổ sung thành phố mới bằng dữ liệu và cấu hình mà không phải sửa đổi luồng nghiệp vụ.
+  \item \textbf{Kiểm chứng được bằng bằng chứng thực nghiệm:} Mọi use case nộp đều có giao diện chạy được trên ứng dụng di động, hợp đồng API tường minh, trace theo từng lượt chạy đã che dữ liệu nhạy cảm và bộ đánh giá tự động có đối chiếu hồi quy.
 \end{itemize}
 
 \subsection{Chân dung người dùng}
@@ -45,7 +45,7 @@ Trong mọi kịch bản, người dùng giữ vai trò ra quyết định cuố
 Để đảm bảo chất lượng kỹ thuật và khả năng kiểm chứng trong thời hạn 8 tuần của học phần, nhóm xác định rõ ranh giới giữa các hạng mục thuộc phạm vi triển khai và các hạng mục nằm ngoài phạm vi.
 
 \subsection{Trong phạm vi}
-Theo quyết định D-19 trong đặc tả dự án, sáu use case (UC-01, UC-02, UC-03, UC-04, UC-06, UC-07) là các lát cắt agentic bắt buộc dùng để chấm điểm, ghi trace và chạy eval, nhưng không phải toàn bộ phạm vi phần mềm. Hệ thống đồng thời triển khai đầy đủ các năng lực ứng dụng nền tảng đã được phê duyệt để đảm bảo hành trình đầu--cuối liền mạch: quản lý tài khoản và phiên đăng nhập bằng JWT tự quản (kèm khôi phục mật khẩu OTP), API FastAPI chuẩn hóa và sinh mã client tự động cho ứng dụng di động, giao diện bản đồ tương tác (Leaflet/OpenStreetMap, hỗ trợ CARTO Voyager hoặc Google Maps khi cấu hình khóa), đặt chỗ giả lập có cổng phê duyệt dùng một lần, theo dõi tiến trình tác tử và quản lý quyền riêng tư dữ liệu.
+Sáu use case (UC-01, UC-02, UC-03, UC-04, UC-06, UC-07) là các lát cắt agentic bắt buộc dùng để chấm điểm, ghi trace và chạy eval, nhưng không phải toàn bộ phạm vi phần mềm. Hệ thống đồng thời triển khai đầy đủ các năng lực ứng dụng nền tảng đã được phê duyệt để đảm bảo hành trình đầu--cuối liền mạch: quản lý tài khoản và phiên đăng nhập bằng JWT tự quản (kèm khôi phục mật khẩu OTP), API FastAPI chuẩn hóa và sinh mã client tự động cho ứng dụng di động, giao diện bản đồ tương tác (Leaflet/OpenStreetMap, hỗ trợ CARTO Voyager hoặc Google Maps khi cấu hình khóa), đặt chỗ giả lập có cổng phê duyệt dùng một lần, theo dõi tiến trình tác tử và quản lý quyền riêng tư dữ liệu.
 
 \subsection{Ngoài phạm vi}
 Bảng~\ref{tab:scope-boundary} đối chiếu ranh giới giữa các hạng mục nằm trong phạm vi và ngoài phạm vi của đồ án.
@@ -59,7 +59,7 @@ Bảng~\ref{tab:scope-boundary} đối chiếu ranh giới giữa các hạng m�
     \toprule
     \textbf{Trong phạm vi} & \textbf{Ngoài phạm vi} \\
     \midrule
-    Hai điểm đến đăng ký qua \texttt{DestinationRegistry}: Đà Lạt và Nha Trang, mỗi nơi đạt tối thiểu 30 POI, 60 tài liệu tri thức và 5 bản ghi ứng viên vùng nguy hiểm & Toàn bộ các tỉnh thành Việt Nam, du lịch quốc tế hoặc điểm đến chưa qua cổng kiểm dữ liệu \\
+    Hai điểm đến Đà Lạt và Nha Trang, mỗi nơi đạt tối thiểu 30 POI, 60 tài liệu tri thức và 5 bản ghi ứng viên vùng nguy hiểm & Toàn bộ các tỉnh thành Việt Nam, du lịch quốc tế hoặc điểm đến chưa qua cổng kiểm dữ liệu \\
     Lịch trình 1--5 ngày cho nhóm 1--6 người, song ngữ Việt--Anh & Tour đoàn lớn, điều phối nhiều phương tiện hoặc nhiều hướng dẫn viên \\
     Sáu UC chấm điểm (UC-01, 02, 03, 04, 06, 07) và năng lực đặt chỗ giả lập có cổng phê duyệt dùng một lần & Nộp UC-05 như một UC độc lập; UC-09 và các UC mở rộng khác; thanh toán thật hoặc kết nối OTA thật (Booking, Agoda, Klook) \\
     Thời tiết từ Open-Meteo, tính lộ trình từ Google Routes / openrouteservice (có ma trận dự phòng), bản đồ OpenStreetMap/Leaflet & Dẫn đường từng bước theo thời gian thực kiểu ứng dụng định vị giao thông \\
@@ -69,9 +69,9 @@ Bảng~\ref{tab:scope-boundary} đối chiếu ranh giới giữa các hạng m�
 \end{table}
 
 \subsection{Điểm đến hỗ trợ: Đà Lạt và Nha Trang}
-Theo quyết định D-14, hệ thống không nhúng cứng danh sách thành phố vào mã nghiệp vụ. Mọi điểm đến được nạp thống nhất qua \texttt{DestinationRegistry} từ tệp \texttt{data/destinations/<destination\_id>/manifest.yaml}, trong đó định danh mọi thực thể đều mang tiền tố không gian tên (ví dụ \texttt{da-lat:poi:001}, \texttt{nha-trang:poi:001}) để đảm bảo cô lập dữ liệu tuyệt đối giữa các điểm đến.
+Hệ thống không nhúng cứng danh sách thành phố vào mã nghiệp vụ. Mọi điểm đến được nạp thống nhất từ một tệp cấu hình riêng, trong đó định danh mọi thực thể đều mang tiền tố không gian tên (ví dụ \texttt{da-lat:poi:001}, \texttt{nha-trang:poi:001}) để đảm bảo cô lập dữ liệu tuyệt đối giữa các điểm đến.
 
-Trong phiên bản hiện tại, hai điểm đến được kích hoạt là \textbf{Đà Lạt} (\texttt{da-lat}) -- đại diện cho du lịch nghỉ dưỡng cao nguyên với đặc thù thời tiết mưa chiều và địa hình đồi dốc -- và \textbf{Nha Trang} (\texttt{nha-trang}) -- đại diện cho du lịch biển đảo với đặc thù cảnh báo ven biển và trải nghiệm ẩm thực hải sản. Bảng~\ref{tab:destination-data-summary} tổng hợp quy mô bộ dữ liệu thực tế hiện có trong kho mã nguồn (phiên bản dữ liệu \texttt{2026.11.20}).
+Trong phiên bản hiện tại, hai điểm đến được kích hoạt là \textbf{Đà Lạt} (\texttt{da-lat}) -- đại diện cho du lịch nghỉ dưỡng cao nguyên với đặc thù thời tiết mưa chiều và địa hình đồi dốc -- và \textbf{Nha Trang} (\texttt{nha-trang}) -- đại diện cho du lịch biển đảo với đặc thù cảnh báo ven biển và trải nghiệm ẩm thực hải sản. Bảng~\ref{tab:destination-data-summary} tổng hợp quy mô bộ dữ liệu thực tế hiện có trong kho mã nguồn (phiên bản dữ liệu ngày 20/11/2026).
 
 \begin{table}[htbp]
   \centering
@@ -80,14 +80,14 @@ Trong phiên bản hiện tại, hai điểm đến được kích hoạt là \t
   \small
   \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{4.4cm}>{\centering\arraybackslash}p{2.2cm}>{\centering\arraybackslash}p{2.4cm}>{\raggedright\arraybackslash}X@{}}
     \toprule
-    \textbf{Hạng mục dữ liệu} & \textbf{Đà Lạt (\texttt{da-lat})} & \textbf{Nha Trang (\texttt{nha-trang})} & \textbf{Ghi chú và nguồn lưu trữ} \\
+    \textbf{Hạng mục dữ liệu} & \textbf{Đà Lạt (\texttt{da-lat})} & \textbf{Nha Trang (\texttt{nha-trang})} & \textbf{Ghi chú} \\
     \midrule
-    POI tham quan \& ăn uống & 27 & 27 & Tệp \texttt{pois.yaml}, mang siêu dữ liệu giờ mở cửa, giá vé, thời lượng gợi ý \\
-    POI cơ sở lưu trú & 15 & 15 & Tệp \texttt{hotel-pois.yaml}, phục vụ vòng đời nhận/trả phòng khi lập lịch \\
+    POI tham quan \& ăn uống & 27 & 27 & Kèm giờ mở cửa, giá vé, thời lượng tham quan gợi ý \\
+    POI cơ sở lưu trú & 15 & 15 & Phục vụ nhận/trả phòng khi lập lịch \\
     \textbf{Tổng số POI} & \textbf{42} & \textbf{42} & Tổng cộng 84 POI (vượt ngưỡng $\ge 30$ POI/điểm đến) \\
-    Tài liệu tri thức (RAG) & 89 & 90 & Tổng cộng 179 tệp Markdown song ngữ Việt--Anh trong \texttt{corpus/} (vượt ngưỡng $\ge 60$/điểm đến) \\
-    Bản ghi vùng nguy hiểm & 5 & 5 & 5 bản ghi ứng viên có nguồn/điểm đến trong \texttt{restrictions.yaml} (D-11) \\
-    Sổ cái nguồn dữ liệu & \multicolumn{2}{c}{389 bản ghi dùng chung} & Tệp \texttt{data/sources/inventory.yaml} quản lý URL, giấy phép và trạng thái duyệt \\
+    Tài liệu tri thức (RAG) & 89 & 90 & Tổng cộng 179 tài liệu song ngữ Việt--Anh (vượt ngưỡng $\ge 60$/điểm đến) \\
+    Bản ghi vùng nguy hiểm & 5 & 5 & Mỗi điểm đến có 5 bản ghi ứng viên có nguồn \\
+    Sổ cái nguồn dữ liệu & \multicolumn{2}{c}{389 bản ghi dùng chung} & Quản lý URL, giấy phép và trạng thái duyệt \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -109,12 +109,12 @@ Nhóm lựa chọn triển khai \textbf{6 use case agentic chính}: UC-01, UC-02
     \toprule
     \textbf{Mã UC} & \textbf{Tên use case} & \textbf{Mảng K chính} & \textbf{Đầu ra quyết định} \\
     \midrule
-    UC-01 & Thu thập nhu cầu thành hồ sơ chuyến đi & K1, K5 & \texttt{TripProfile} hợp lược đồ và quyết định nhánh (\texttt{plan} / \texttt{ask\_user} / \texttt{unsupported}) \\
-    UC-02 & Lập lịch trình nhiều ngày có kiểm tra ràng buộc & K1, K2, K7 & \texttt{Itinerary} theo khung giờ kèm kết quả \texttt{ValidationResult} từ bộ kiểm tra tất định \\
-    UC-03 & Thuyết minh điểm tham quan có trích dẫn, song ngữ & K3 & Câu trả lời đúng ngôn ngữ có trích dẫn \texttt{[doc\_id \S section]} đã kiểm chứng hoặc báo thiếu bằng chứng \\
+    UC-01 & Thu thập nhu cầu thành hồ sơ chuyến đi & K1, K5 & Hồ sơ chuyến đi hợp lược đồ và quyết định nhánh xử lý (lập lịch, hỏi lại hoặc ngoài phạm vi) \\
+    UC-02 & Lập lịch trình nhiều ngày có kiểm tra ràng buộc & K1, K2, K7 & Lịch trình theo khung giờ kèm kết quả từ bộ kiểm tra ràng buộc tất định \\
+    UC-03 & Thuyết minh điểm tham quan có trích dẫn, song ngữ & K3 & Câu trả lời đúng ngôn ngữ, có trích dẫn nguồn đã kiểm chứng hoặc báo thiếu bằng chứng \\
     UC-04 & Điều chỉnh lịch trình khi có sự cố, dừng và tiếp tục được & K4, K5 & 1--3 phương án thay thế hợp lệ, quyết định đang chờ, checkpoint và bản tóm tắt compaction \\
-    UC-06 & Nhóm agent planner -- local expert -- budget -- safety & K6, K7 & \texttt{ReviewReport} độc lập từ ba tác tử chỉ đọc và vết phối hợp đa tác tử \\
-    UC-07 & Ghi nhớ sở thích qua nhiều chuyến đi & K4, K8 & Bản ghi bộ nhớ tách theo \texttt{user\_id}, có đồng thuận nhạy cảm và thời hạn lưu giữ \\
+    UC-06 & Nhóm agent planner -- local expert -- budget -- safety & K6, K7 & Báo cáo rà soát độc lập từ ba tác tử chỉ đọc và vết phối hợp đa tác tử \\
+    UC-07 & Ghi nhớ sở thích qua nhiều chuyến đi & K4, K8 & Bản ghi bộ nhớ tách theo từng người dùng, có đồng thuận cho dữ liệu nhạy cảm và thời hạn lưu giữ \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -132,13 +132,13 @@ Sáu use case đã chọn kết hợp với các thành phần harness dùng chu
     \textbf{Mảng kiến thức} & \textbf{UC phủ chính} & \textbf{Hiện thực tiêu biểu trong hệ thống} \\
     \midrule
     K1 -- Model, structured output, agent loop & UC-01, UC-02 & Lớp gọi mô hình đa nhà cung cấp qua LangChain, ép lược đồ JSON chặt với Pydantic và vòng lặp sinh--kiểm--sửa có giới hạn \\
-    K2 -- Tool use và skills & UC-02 & Danh mục công cụ có lược đồ, timeout, retry, fallback (thời tiết, lộ trình, POI, giờ mở cửa) và kỹ năng khai báo \texttt{itinerary-planning} \\
+    K2 -- Tool use và skills & UC-02 & Danh mục công cụ có lược đồ, timeout, retry, fallback (thời tiết, lộ trình, POI, giờ mở cửa) và kỹ năng khai báo cho lập lịch trình \\
     K3 -- Retrieval-Augmented Generation (RAG) & UC-03 & Pipeline chia đoạn, nhúng đa ngôn ngữ Gemini Embedding 2 (768 chiều), Qdrant Cloud, truy xuất chéo ngôn ngữ Việt--Anh và kiểm chứng trích dẫn \\
-    K4 -- Memory, state, context & UC-04, UC-07 & Trạng thái chuyến đi có phiên bản (\texttt{trip\_states}), checkpoint/resume, nén ngữ cảnh 5 mục (D-13) và bộ nhớ dài hạn có thời hạn (\texttt{memory\_items}) \\
+    K4 -- Memory, state, context & UC-04, UC-07 & Trạng thái chuyến đi có phiên bản, checkpoint/resume, nén ngữ cảnh 5 mục và bộ nhớ dài hạn có thời hạn \\
     K5 -- Workflow, human-in-the-loop & UC-01, UC-04 & Đồ thị LangGraph định tuyến động, hỏi làm rõ tối đa 3 câu/lượt, dừng chờ người dùng chọn phương án sự cố và cổng phê duyệt đặt chỗ \\
     K6 -- Multi-agent / MCP & UC-06 & Phối hợp giữa Planner và ba tác tử reviewer chỉ đọc (Local Expert, Budget Checker, Safety Reviewer) giới hạn tối đa 2 vòng rà soát \\
     K7 -- Verification, evaluation & UC-02, UC-06 & Bộ kiểm tra ràng buộc tất định bằng mã, đối chiếu số liệu không bịa đặt, khung eval harness chạy một lệnh và đánh giá hồi quy \\
-    K8 -- Security, observability & UC-07 (và toàn hệ thống) & Cô lập dữ liệu theo JWT \texttt{sub} và \texttt{destination\_id}, đồng thuận dữ liệu nhạy cảm, phòng chống tiêm chỉ dẫn, che tọa độ và trace theo \texttt{run\_id} \\
+    K8 -- Security, observability & UC-07 (và toàn hệ thống) & Cô lập dữ liệu theo người dùng và điểm đến, đồng thuận dữ liệu nhạy cảm, phòng chống tiêm chỉ dẫn, che tọa độ và trace theo từng lượt chạy \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -149,7 +149,7 @@ Sáu use case đã chọn kết hợp với các thành phần harness dùng chu
 Mục này trình bày cơ cấu phân công trách nhiệm cho 5 thành viên trong nhóm đối với các use case, phần harness dùng chung, phần mềm và quy trình rà soát chéo nhằm đảm bảo tính đồng bộ toàn hệ thống.
 
 \subsection{Bảng phân công use case}
-Theo quyết định D-10 và bảng phân công nhóm đã thống nhất, mỗi thành viên chịu trách nhiệm chính về thiết kế, hiện thực, kiểm thử, eval và tài liệu của ít nhất một use case. Bảng~\ref{tab:uc-ownership} liệt kê chi tiết phân công theo từng thành viên.
+Theo bảng phân công nhóm đã thống nhất, mỗi thành viên chịu trách nhiệm chính về thiết kế, hiện thực, kiểm thử, eval và tài liệu của ít nhất một use case. Bảng~\ref{tab:uc-ownership} liệt kê chi tiết phân công theo từng thành viên.
 
 \begin{table}[htbp]
   \centering
@@ -181,9 +181,9 @@ Bên cạnh quyền sở hữu từng use case, các thành phần hạ tầng a
     \toprule
     \textbf{Thành viên} & \textbf{Thành phần harness và phần mềm phụ trách} \\
     \midrule
-    Thân Nhật Minh & \texttt{DestinationRegistry}, định tuyến workflow, danh mục công cụ (\emph{tool registry}), DTO và mô hình cơ sở dữ liệu dùng chung, cổng phê duyệt đặt chỗ (\emph{approval gate}), hệ thống ghi vết (\emph{trace}) \\
-    Phạm Hoàng Thái & Tích hợp nguồn thời tiết (Open-Meteo) và tính lộ trình (Google Routes / openrouteservice), kỹ năng khai báo \texttt{itinerary-planning}, bộ \texttt{ItineraryValidator} tất định \\
-    Trần Hoài Nhân & Tệp \texttt{manifest.yaml}, tập dữ liệu POI, kho tri thức song ngữ theo từng điểm đến, quản lý sổ cái nguồn và giấy phép sử dụng \\
+    Thân Nhật Minh & Bộ đăng ký điểm đến, định tuyến workflow, danh mục công cụ (\emph{tool registry}), DTO và mô hình cơ sở dữ liệu dùng chung, cổng phê duyệt đặt chỗ (\emph{approval gate}), hệ thống ghi vết (\emph{trace}) \\
+    Phạm Hoàng Thái & Tích hợp nguồn thời tiết (Open-Meteo) và tính lộ trình (Google Routes / openrouteservice), kỹ năng khai báo lập lịch trình, bộ kiểm tra ràng buộc (validator) tất định \\
+    Trần Hoài Nhân & Tệp cấu hình điểm đến, tập dữ liệu POI, kho tri thức song ngữ theo từng điểm đến, quản lý sổ cái nguồn và giấy phép sử dụng \\
     Nguyễn Khả An & Cơ chế \emph{checkpoint} và nén ngữ cảnh, cô lập dữ liệu người dùng/điểm đến, chính sách lưu giữ (\emph{retention}), kiểm soát dữ liệu vị trí và bộ kiểm thử an toàn (\emph{safety eval}) \\
     Nguyễn Đăng Khánh & Giao diện ứng dụng di động React Native (bản đồ, tiến trình tác tử, xem trace), điều phối hội đồng reviewer, quản lý bộ nhớ--đồng thuận--hết hạn và bộ chạy đánh giá tự động (\emph{eval runner}) \\
     \bottomrule
@@ -194,8 +194,8 @@ Bên cạnh quyền sở hữu từng use case, các thành phần hạ tầng a
 Do các thành phần liên quan đến an toàn, chi phí giả lập, dữ liệu cá nhân và hợp đồng giao tiếp có ảnh hưởng trực tiếp tới nhiều use case, nhóm áp dụng cơ chế rà soát chéo bắt buộc trước khi hợp nhất mã nguồn (\emph{merge}):
 \begin{itemize}
   \item \textbf{Hợp đồng dùng chung:} Mọi thay đổi đối với request/response DTO, mô hình cơ sở dữ liệu và định dạng lỗi công cụ đều phải được Minh (người giữ danh sách contract giao nhau) và chủ sở hữu use case liên quan rà soát trước khi tích hợp lên di động qua OpenAPI.
-  \item \textbf{Đặt chỗ giả lập và cổng phê duyệt:} Minh và Thái thực hiện review chéo hợp đồng booking và cơ chế cấp/hủy \texttt{approval\_id} dùng một lần.
+  \item \textbf{Đặt chỗ giả lập và cổng phê duyệt:} Minh và Thái thực hiện review chéo hợp đồng booking và cơ chế cấp/hủy mã phê duyệt dùng một lần.
   \item \textbf{Quyền riêng tư và trạng thái:} An review tính cô lập dữ liệu và quyền riêng tư bộ nhớ của UC-07 (do Khánh sở hữu); ngược lại, Khánh review cơ chế checkpoint/resume của UC-04 (do An sở hữu).
   \item \textbf{Trích dẫn và dữ liệu điểm đến:} Nhân điều phối sổ cái nguồn của cả Đà Lạt và Nha Trang, kết hợp rà soát nguồn độc lập theo từng địa điểm; đồng thời Nhân và Khánh review chéo độ chính xác trích dẫn và kết quả eval của UC-03.
-  \item \textbf{Đánh giá độc lập:} Khánh chịu trách nhiệm đảm bảo bộ eval chạy được bằng một lệnh thống nhất và đáp án chấm trong \texttt{evals/gold/} không bao giờ bị rò rỉ vào ngữ cảnh của tác tử khi thực thi.
+  \item \textbf{Đánh giá độc lập:} Khánh chịu trách nhiệm đảm bảo bộ eval chạy được bằng một lệnh thống nhất và đáp án chấm không bao giờ bị rò rỉ vào ngữ cảnh của tác tử khi thực thi.
 \end{itemize}

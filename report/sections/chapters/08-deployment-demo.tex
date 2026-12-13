@@ -1,12 +1,12 @@
-\chapter{Triển khai và demo - Minh}
+\chapter{Triển khai và demo}
 \label{chap:deployment-demo}
 
 \section{Môi trường và cài đặt}
 % Nguồn: README.md, docs/deployment-guide.md, D-12
-Mục này mô tả các công cụ nền tảng, biến môi trường và quy trình lệnh đã được kiểm chứng (quyết định D-12) để cài đặt, kiểm tra chất lượng và khởi chạy hệ thống TGA Lang Thang trên máy phát triển.
+Mục này mô tả các công cụ nền tảng, biến môi trường và quy trình lệnh đã được kiểm chứng để cài đặt, kiểm tra chất lượng và khởi chạy hệ thống TGA Lang Thang trên máy phát triển.
 
 \subsection{Yêu cầu công cụ và phiên bản}
-Để đảm bảo tính tái lập giữa các thành viên và môi trường CI, dự án khóa chặt phiên bản công cụ và tệp khóa phụ thuộc (\texttt{uv.lock} cho backend và \texttt{bun.lock} cho ứng dụng di động), không sử dụng Node.js hay npm (D-16). Bảng~\ref{tab:env-requirements} liệt kê các yêu cầu môi trường cần chuẩn bị trước khi cài đặt.
+Để đảm bảo tính tái lập giữa các thành viên và môi trường CI, dự án khóa chặt phiên bản công cụ và tệp khóa phụ thuộc (\texttt{uv.lock} cho backend và \texttt{bun.lock} cho ứng dụng di động), không sử dụng Node.js hay npm. Bảng~\ref{tab:env-requirements} liệt kê các yêu cầu môi trường cần chuẩn bị trước khi cài đặt.
 
 \begin{table}[htbp]
   \centering
@@ -39,7 +39,7 @@ Mọi khóa API, chuỗi kết nối cơ sở dữ liệu và khóa ký JWT ch�
     \textbf{Thành phần} & \textbf{Nhóm biến môi trường} & \textbf{Mục đích sử dụng} \\
     \midrule
     Backend (bắt buộc) & \texttt{DATABASE\_URL}, \texttt{ACCESS\_SECRET}, \texttt{REFRESH\_SECRET}, \texttt{JWT\_ALGORITHM}, \texttt{CORS\_ALLOWED\_ORIGINS} & Kết nối Supabase PostgreSQL, ký và xác thực JWT độc lập, cấu hình origin cho phép gọi API \\
-    Backend (LLM) & \texttt{SUPPORTED\_PROVIDERS}, \texttt{AGENT\_MODEL\_PROVIDER}, \texttt{AGENT\_MODEL}, \texttt{AGENT\_API\_KEY}, \texttt{AGENT\_CONTEXT\_WINDOW\_TOKENS} & Chọn nhà cung cấp/mô hình LangChain và khai báo cửa sổ ngữ cảnh cho cơ chế compaction (D-13) \\
+    Backend (LLM) & \texttt{SUPPORTED\_PROVIDERS}, \texttt{AGENT\_MODEL\_PROVIDER}, \texttt{AGENT\_MODEL}, \texttt{AGENT\_API\_KEY}, \texttt{AGENT\_CONTEXT\_WINDOW\_TOKENS} & Chọn nhà cung cấp/mô hình LangChain và khai báo cửa sổ ngữ cảnh cho cơ chế compaction \\
     Backend (RAG \& bản đồ) & \texttt{GEMINI\_API\_KEY}, \texttt{QDRANT\_URL}, \texttt{QDRANT\_API\_KEY}, \texttt{ORS\_API\_KEY}, \texttt{GOOGLE\_MAPS\_API\_KEY} & Nhúng vector Gemini Embedding 2 (768 chiều), truy xuất Qdrant Cloud và tính thời gian di chuyển trực tiếp \\
     Backend (tùy chọn) & Nhóm \texttt{SMTP\_*}, nhóm \texttt{STORAGE\_*} & Gửi email OTP khôi phục mật khẩu (Mailpit/SMTP TLS) và lưu tệp media tương thích S3 (MinIO/R2) \\
     Mobile (\texttt{apps/mobile/.env}) & \texttt{EXPO\_PUBLIC\_API\_BASE\_URL}, \texttt{EXPO\_PUBLIC\_GOOGLE\_MAPS\_API\_KEY}, \texttt{EXPO\_PUBLIC\_CARTO\_MAPS\_API\_KEY} & Trỏ địa chỉ máy chủ FastAPI (LAN/Emulator) và khóa bản đồ phía client (để trống dùng Leaflet + OpenStreetMap) \\
@@ -48,11 +48,11 @@ Mọi khóa API, chuỗi kết nối cơ sở dữ liệu và khóa ký JWT ch�
 \end{table}
 
 \subsection{Các lệnh cài đặt, kiểm tra và khởi chạy}
-Từ thư mục gốc kho mã nguồn, quá trình cài đặt phụ thuộc, chạy kiểm tra CI và khởi động hệ thống được chuẩn hóa bằng các lệnh đã kiểm chứng trong D-12 (Bảng~\ref{tab:setup-commands}).
+Từ thư mục gốc kho mã nguồn, quá trình cài đặt phụ thuộc, chạy kiểm tra CI và khởi động hệ thống được chuẩn hóa bằng các lệnh trong Bảng~\ref{tab:setup-commands}.
 
 \begin{table}[htbp]
   \centering
-  \caption{Các lệnh cài đặt, kiểm chứng và khởi động hệ thống (theo D-12)}
+  \caption{Các lệnh cài đặt, kiểm chứng và khởi động hệ thống}
   \label{tab:setup-commands}
   \small
   \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.8cm}>{\raggedright\arraybackslash}X@{}}
@@ -81,8 +81,8 @@ Trong phạm vi vận hành và trình diễn đồ án, hệ thống áp dụng
       lbl/.style={font=\footnotesize\linespread{1.05}\selectfont, align=center}
     ]
     \node[box, fill=gray!8] (mob) at (0,0) {\textbf{Ứng dụng di động}\\React Native (Expo Go / Emulator)\\Phân phối qua Expo server};
-    \node[box, fill=gray!14, text width=4.6cm] (api) at (5.8,0) {\textbf{FastAPI Backend (Local :4000)}\\Auth JWT $\cdot$ REST API (\texttt{/api})\\LangGraph Workflows $\cdot$ Harness\\Dữ liệu \texttt{data/} \& \texttt{skills/}};
-    \node[box, text width=4.1cm] (db) at (11.5,2.2) {\textbf{Supabase PostgreSQL}\\(Managed Cloud)\\\texttt{trip\_states}, \texttt{memory\_items}, \texttt{trace\_events}};
+    \node[box, fill=gray!14, text width=4.6cm] (api) at (5.8,0) {\textbf{FastAPI Backend (Local :4000)}\\Auth JWT $\cdot$ REST API (\texttt{/api})\\LangGraph Workflows $\cdot$ Harness\\Dữ liệu điểm đến \& kỹ năng};
+    \node[box, text width=4.1cm] (db) at (11.5,2.2) {\textbf{Supabase PostgreSQL}\\(Managed Cloud)\\Trạng thái, bộ nhớ, trace};
     \node[box, text width=4.1cm] (qdr) at (11.5,0) {\textbf{Qdrant Cloud}\\Vector store RAG\\(Gemini Embedding 2, 768 chiều)};
     \node[box, text width=4.1cm] (ext) at (11.5,-2.2) {\textbf{Dịch vụ AI \& API ngoài}\\LLM Provider (LangChain)\\Open-Meteo $\cdot$ Google Routes / ORS};
 
@@ -98,9 +98,9 @@ Trong phạm vi vận hành và trình diễn đồ án, hệ thống áp dụng
 Các đặc điểm chính của mô hình triển khai bao gồm:
 \begin{itemize}
   \item \textbf{Máy chủ API và tác tử cục bộ:} FastAPI chạy ở cổng \texttt{4000}, cung cấp endpoint kiểm tra sức khỏe \texttt{GET /api/health/liveness} và \texttt{GET /api/health/readiness} (xác minh kết nối cơ sở dữ liệu, Qdrant và cấu hình xác thực). Đây là thành phần duy nhất nắm giữ khóa API và kết nối cơ sở dữ liệu; ứng dụng di động tuyệt đối không gọi trực tiếp mô hình ngôn ngữ hay kho dữ liệu.
-  \item \textbf{Dữ liệu đám mây được quản lý:} Trạng thái chuyến đi, bộ nhớ sở thích, lịch sử hội thoại và vết thực thi lưu trên \textbf{Supabase PostgreSQL} (sử dụng thuần PostgreSQL, không dùng Supabase Auth theo D-18). Kho tri thức song ngữ của Đà Lạt và Nha Trang được nhúng bằng \textbf{Gemini Embedding 2} và lập chỉ mục trên \textbf{Qdrant Cloud}.
+  \item \textbf{Dữ liệu đám mây được quản lý:} Trạng thái chuyến đi, bộ nhớ sở thích, lịch sử hội thoại và vết thực thi lưu trên \textbf{Supabase PostgreSQL} (chỉ dùng PostgreSQL, không dùng Supabase Auth). Kho tri thức song ngữ của Đà Lạt và Nha Trang được nhúng bằng \textbf{Gemini Embedding 2} và lập chỉ mục trên \textbf{Qdrant Cloud}.
   \item \textbf{Phân phối ứng dụng di động qua Expo server:} Ứng dụng React Native được phục vụ bằng Expo server (\texttt{bun run start}) để thiết bị thật cài đặt Expo Go (cùng mạng LAN) hoặc máy ảo kết nối trực tiếp tới backend qua biến \texttt{EXPO\_PUBLIC\_API\_BASE\_URL}.
-  \item \textbf{Sẵn sàng đóng gói sản phẩm:} Bên cạnh cấu hình chạy demo, kho mã nguồn đã chuẩn bị sẵn hồ sơ biên dịch gói cài đặt Android APK trên Expo EAS (\texttt{apps/mobile/eas.json} với hai profile \texttt{preview} và \texttt{production-apk}, định danh gói \texttt{com.cloudian.tourguideagent} trong \texttt{app.json}) cùng quy trình triển khai backend lên hạ tầng PaaS, trong đó lưu ý hai ràng buộc kiến trúc quan trọng: thư mục gốc triển khai phải là thư mục gốc kho mã nguồn (\texttt{.}) để đọc \texttt{data/} và \texttt{skills/}, và tiến trình Uvicorn chạy \texttt{--workers 1} do bộ đệm trạng thái polling của các tác vụ nền nằm trong bộ nhớ tiến trình.
+  \item \textbf{Sẵn sàng đóng gói sản phẩm:} Ngoài cấu hình chạy demo, dự án đã chuẩn bị cấu hình đóng gói ứng dụng Android (APK) qua Expo EAS và quy trình triển khai backend lên hạ tầng PaaS. Khi triển khai, backend cần đọc được thư mục dữ liệu điểm đến và kỹ năng, đồng thời chỉ chạy một tiến trình vì trạng thái của các tác vụ nền đang được giữ trong bộ nhớ của tiến trình đó.
 \end{itemize}
 
 \section{Kết quả giao diện}
@@ -108,9 +108,9 @@ Giao diện ứng dụng di động được thiết kế xuyên suốt theo hà
 
 Các nhóm màn hình chính đã chạy thử trên môi trường thực tế gồm:
 \begin{enumerate}
-  \item \textbf{Chọn điểm đến và thu thập hồ sơ chuyến đi (UC-01):} Người dùng chọn điểm đến được hỗ trợ (Đà Lạt hoặc Nha Trang từ \texttt{DestinationRegistry}), nhập thời gian, số thành viên (kèm tuổi trẻ em) và rà soát toàn bộ hồ sơ \texttt{TripProfile} trước khi tạo lịch trình (Hình~\ref{fig:demo-ui-uc01}).
-  \item \textbf{Lập lịch trình, chỉnh sửa và tối ưu lại (UC-02):} Màn hình tiến trình 5 bước (\texttt{PlanGeneratingScreen}), kết quả lịch trình nhiều ngày gắn nhãn minh bạch dữ liệu chưa xác minh (\texttt{ItineraryResultScreen}) và giao diện chỉnh sửa/tối ưu lại (\texttt{ItineraryEditScreen}) đã được minh họa chi tiết ở Mục~\ref{sec:uc02} (Hình~\ref{fig:uc02-ui-plan} và Hình~\ref{fig:uc02-ui-edit}).
-  \item \textbf{Thuyết minh song ngữ (UC-03), báo sự cố (UC-04) và bộ nhớ sở thích (UC-07):} Hình~\ref{fig:demo-ui-companion} minh họa màn hình thuyết minh điểm tham quan có trích dẫn nguồn \texttt{[1]--[4]} kèm thanh phát âm thanh (UC-03), màn hình báo sự cố chọn ngày và hoạt động bị ảnh hưởng (UC-04), cùng danh sách sở thích đã ghi nhớ phân loại rõ mục nhạy cảm và ngày hết hạn (UC-07).
+  \item \textbf{Chọn điểm đến và thu thập hồ sơ chuyến đi (UC-01):} Người dùng chọn điểm đến được hỗ trợ (Đà Lạt hoặc Nha Trang), nhập thời gian, số thành viên (kèm tuổi trẻ em) và rà soát toàn bộ hồ sơ chuyến đi trước khi tạo lịch trình (Hình~\ref{fig:demo-ui-uc01}).
+  \item \textbf{Lập lịch trình, chỉnh sửa và tối ưu lại (UC-02):} Màn hình tiến trình 5 bước, kết quả lịch trình nhiều ngày gắn nhãn minh bạch dữ liệu chưa xác minh và giao diện chỉnh sửa/tối ưu lại đã được minh họa chi tiết ở Mục~\ref{sec:uc02} (Hình~\ref{fig:uc02-ui-plan} và Hình~\ref{fig:uc02-ui-edit}).
+  \item \textbf{Thuyết minh song ngữ (UC-03), báo sự cố (UC-04) và bộ nhớ sở thích (UC-07):} Hình~\ref{fig:demo-ui-companion} minh họa màn hình thuyết minh điểm tham quan có trích dẫn nguồn đánh số 1--4 kèm thanh phát âm thanh (UC-03), màn hình báo sự cố cho phép chọn loại sự cố gặp phải (UC-04), cùng danh sách sở thích đã ghi nhớ phân loại rõ mục nhạy cảm và ngày hết hạn (UC-07).
   \item \textbf{Quyền riêng tư và đặt chỗ giả lập có cổng phê duyệt:} Hình~\ref{fig:demo-ui-privacy-booking} minh họa màn hình kiểm soát quyền vị trí/thời hạn lưu giữ dữ liệu (90 ngày thường, 30 ngày nhạy cảm) và quy trình đặt chỗ giả lập gồm hộp thoại xác nhận giá dùng một lần và trạng thái đã xác nhận cập nhật ngân sách còn lại.
 \end{enumerate}
 
@@ -123,12 +123,12 @@ Các nhóm màn hình chính đã chạy thử trên môi trường thực tế 
   \end{minipage}\hfill
   \begin{minipage}[t]{0.31\linewidth}
     \centering
-    {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=\dimexpr\linewidth-0.8pt\relax]{08-deployment-demo/uc01-profile/trip-setup-step1.jpg}}}\\[2pt]
+    {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=\dimexpr\linewidth-0.8pt\relax]{08-deployment-demo/uc01-profile/trip-setup-step1.png}}}\\[2pt]
     {\small (b) Thiết lập thời gian \& nhóm}
   \end{minipage}\hfill
   \begin{minipage}[t]{0.31\linewidth}
     \centering
-    {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=\dimexpr\linewidth-0.8pt\relax]{08-deployment-demo/uc01-profile/trip-profile-summary.jpg}}}\\[2pt]
+    {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=\dimexpr\linewidth-0.8pt\relax]{08-deployment-demo/uc01-profile/trip-profile-summary.png}}}\\[2pt]
     {\small (c) Tổng quan hồ sơ chuyến đi}
   \end{minipage}
   \caption{Giao diện chọn điểm đến và hoàn thiện hồ sơ chuyến đi (UC-01)}
@@ -144,7 +144,7 @@ Các nhóm màn hình chính đã chạy thử trên môi trường thực tế 
   \end{minipage}\hfill
   \begin{minipage}[t]{0.31\linewidth}
     \centering
-    {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=\dimexpr\linewidth-0.8pt\relax]{08-deployment-demo/uc04-incident/report-incident.jpg}}}\\[2pt]
+    {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=\dimexpr\linewidth-0.8pt\relax]{08-deployment-demo/uc04-incident/report-incident.png}}}\\[2pt]
     {\small (b) Báo sự cố trong chuyến đi (UC-04)}
   \end{minipage}\hfill
   \begin{minipage}[t]{0.31\linewidth}
@@ -185,8 +185,8 @@ Mục này trình bày kịch bản trình diễn video demo (thời lượng t�
 \subsection{Kịch bản và liên kết video demo}
 Video demo trình diễn trực tiếp ứng dụng di động kết nối máy chủ FastAPI, đi qua trọn vẹn 6 use case chấm điểm và cơ chế an toàn cốt lõi trên dữ liệu Đà Lạt và Nha Trang:
 \begin{enumerate}
-  \item Đăng nhập tài khoản, chọn điểm đến và mô tả nhu cầu tự nhiên có thiếu thông tin để kiểm chứng luồng hỏi làm rõ và tạo \texttt{TripProfile} (UC-01).
-  \item Kích hoạt lập lịch nhiều ngày, theo dõi tiến trình 5 bước, xem lịch trình trên bản đồ, kiểm tra nhãn \texttt{unverified} và xem báo cáo của ba tác tử rà soát Local Expert -- Budget -- Safety trước khi xác nhận (UC-02 và UC-06).
+  \item Đăng nhập tài khoản, chọn điểm đến và mô tả nhu cầu tự nhiên có thiếu thông tin để kiểm chứng luồng hỏi làm rõ và tạo hồ sơ chuyến đi (UC-01).
+  \item Kích hoạt lập lịch nhiều ngày, theo dõi tiến trình 5 bước, xem lịch trình trên bản đồ, kiểm tra nhãn ``Chưa xác minh'' và xem báo cáo của ba tác tử rà soát Local Expert -- Budget -- Safety trước khi xác nhận (UC-02 và UC-06).
   \item Mở giao diện Trợ lý tại một điểm tham quan, đặt câu hỏi song ngữ Việt--Anh kiểm tra trích dẫn nguồn và thử một câu hỏi ngoài kho tri thức để xác nhận cơ chế từ chối suy đoán (UC-03).
   \item Báo sự cố mưa lớn/đóng cửa trong chuyến đi, đóng ứng dụng giữa chừng rồi mở lại để chứng minh khôi phục đúng điểm chờ chọn phương án mà không mất trạng thái (UC-04).
   \item Thực hiện quy trình giữ chỗ và xác nhận đặt chỗ giả lập qua cổng phê duyệt dùng một lần, hiển thị rõ ngân sách còn lại.
@@ -195,25 +195,73 @@ Video demo trình diễn trực tiếp ứng dụng di động kết nối máy 
 
 % TODO: bổ sung đường dẫn video demo cuối cùng (YouTube / Google Drive) sau khi người dùng gửi link.
 
-\subsection{Danh mục trace mẫu đã che dữ liệu}
-Toàn bộ các use case đã nộp đều có tệp trace mẫu ở định dạng JSON Lines lưu trong thư mục \texttt{docs/traces/}. Mọi tệp trace đều đã qua bước che dữ liệu nhạy cảm: không chứa khóa bí mật, mã thông báo xác thực, nội dung nhắc lệnh chứa dữ liệu cá nhân hay tọa độ chính xác của người dùng. Bảng~\ref{tab:sample-traces} liệt kê các nhóm tệp trace mẫu hiện có trong kho mã nguồn.
+\subsection{Trace mẫu đã che dữ liệu}
+\label{sec:sample-traces}
+Mỗi use case đã nộp đều có trace mẫu ở định dạng JSON Lines đi kèm mã nguồn. Mọi trace đều đã che dữ liệu nhạy cảm: không chứa khóa bí mật, token xác thực, prompt chứa dữ liệu cá nhân hay tọa độ chính xác của người dùng; mỗi sự kiện chỉ giữ siêu dữ liệu như mã lượt chạy, điểm đến, tên bước, trạng thái, thời lượng và số token. Bảng~\ref{tab:sample-traces} tóm tắt nội dung mà trace của từng phạm vi minh họa. Phần lớn trace mẫu là trace tổng hợp (\emph{synthetic}) dùng để minh họa trình tự sự kiện; số đo từ các lần chạy thật được trình bày ở Chương~\ref{chap:evaluation}.
 
 \begin{table}[htbp]
   \centering
-  \caption{Danh mục các tệp trace mẫu đã che dữ liệu trong \texttt{docs/traces/}}
+  \caption{Nội dung minh họa của các trace mẫu đã che dữ liệu}
   \label{tab:sample-traces}
   \small
-  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.3cm}>{\raggedright\arraybackslash}p{5.5cm}>{\raggedright\arraybackslash}X@{}}
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}X@{}}
     \toprule
-    \textbf{Phạm vi} & \textbf{Tệp trace trong \texttt{docs/traces/}} & \textbf{Nội dung minh họa} \\
+    \textbf{Phạm vi} & \textbf{Nội dung minh họa} \\
     \midrule
-    UC-01 & \texttt{UC-01-trip-profile.jsonl}, \texttt{PS3.1.6-UC01-\{da-lat,nha-trang\}.jsonl} & Luồng thu thập nhu cầu, phát hiện thiếu/mâu thuẫn và định tuyến nhánh \\
-    UC-02 & \texttt{UC-02-itinerary.jsonl}, \texttt{PS3.1.6-UC02-\{da-lat,nha-trang\}.jsonl}, \texttt{PS3.1.6-UC02-repair-*.jsonl} & Nạp kỹ năng, gọi công cụ dữ kiện, vòng lặp validator và sửa lỗi thời tiết/khung giờ \\
-    UC-03 & \texttt{UC-03-narration.jsonl}, \texttt{PS3.1.6-UC03-\{da-lat,nha-trang\}.jsonl} & Truy xuất RAG theo \texttt{destination\_id}, kiểm chứng trích dẫn và kiểm tra thiếu bằng chứng \\
-    UC-04 & \texttt{UC-04-incident.jsonl}, \texttt{PS3.1.6-UC04-\{da-lat,nha-trang\}.jsonl} & Phân loại sự cố, ghi checkpoint, đề xuất phương án và khôi phục sau ngắt phiên \\
-    UC-06 & \texttt{UC-06-review.jsonl}, \texttt{PS3.1.3-uc06-controlled.jsonl}, \texttt{PS3.1.6-UC06-*.jsonl} & Phối hợp Planner và 3 tác tử rà soát chỉ đọc, hội tụ sau vòng sửa \\
-    UC-07 & \texttt{UC-07-memory.jsonl}, \texttt{PS3.1.6-UC07-*.jsonl} & Đọc/ghi bộ nhớ sở thích theo \texttt{user\_id} và tái sử dụng ở chuyến đi kế tiếp \\
-    Booking (dùng chung) & \texttt{PS3.1.6-BOOKING-\{confirmed,cancelled\}-*.jsonl} & Quy trình giữ chỗ, cấp \texttt{approval\_id} dùng một lần, xác nhận và hủy đặt chỗ giả lập \\
+    UC-01 & Ba lượt tại Đà Lạt và một điểm đến ngoài phạm vi: thiếu dữ kiện nên hỏi lại, bổ sung rồi chốt hồ sơ, và từ chối điểm đến chưa hỗ trợ \\
+    UC-02 & Nạp kỹ năng, gọi công cụ lấy dữ kiện, vòng lặp validator và sửa lỗi do mưa lớn (Bảng~\ref{tab:uc02-trace}) \\
+    UC-03 & Truy xuất RAG theo điểm đến, kiểm chứng trích dẫn và trường hợp thiếu bằng chứng \\
+    UC-04 & Checkpoint trước khi lập lại kế hoạch, compaction, đề xuất hai phương án rồi dừng chờ; lượt chạy sau áp dụng lựa chọn mà không trùng slot \\
+    UC-06 & Planner và ba tác tử rà soát chỉ đọc phối hợp hai vòng rồi hội tụ (Bảng~\ref{tab:uc06-trace}) \\
+    UC-07 & Áp dụng sở thích sang chuyến thứ hai cùng điểm đến và cô lập khi chuyển sang điểm đến khác \\
+    Đặt chỗ giả lập & Giữ chỗ, cấp mã phê duyệt dùng một lần, xác nhận và hủy đặt chỗ \\
     \bottomrule
   \end{tabularx}
 \end{table}
+
+\paragraph{Ví dụ 1 -- vòng kiểm tra và sửa lỗi của UC-02.} Bảng~\ref{tab:uc02-trace} trích 6 sự kiện của một lượt lập lịch tại Đà Lạt. Dự báo mưa lớn buổi chiều (12,5 mm trong khung 14:00--17:00) khiến validator phát hiện một hoạt động ngoài trời gặp mưa ở vòng 1; ở vòng 2, planner thay hoạt động này bằng một địa điểm trong nhà và lịch trình vượt qua validator.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Chuỗi sự kiện trace minh họa vòng lặp kiểm tra--sửa lỗi của UC-02 (Đà Lạt)}
+  \label{tab:uc02-trace}
+  \small
+  \begin{tabularx}{\linewidth}{@{}>{\centering\arraybackslash}p{0.8cm}>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}X>{\raggedleft\arraybackslash}p{1.6cm}@{}}
+    \toprule
+    \textbf{STT} & \textbf{Loại sự kiện} & \textbf{Hành động và kết quả đã che dữ liệu} & \textbf{Độ trễ (ms)} \\
+    \midrule
+    1 & Nạp kỹ năng & Nạp kỹ năng lập lịch, xác nhận danh sách công cụ được phép & 8,4 \\
+    2 & Gọi công cụ & Tìm địa điểm tại Đà Lạt theo nhóm thiên nhiên, lịch sử, ẩm thực: 6 kết quả, không lẫn điểm đến khác & 19,6 \\
+    3 & Gọi công cụ & Lấy dự báo thời tiết (Open-Meteo): lượng mưa cao nhất trong 3 giờ là 12,5 mm (14:00--17:00) & 318,2 \\
+    4 & Chạy validator & Vòng 1: không hợp lệ do hoạt động ngoài trời gặp mưa lớn ở ngày 1; yêu cầu lập lại & 5,3 \\
+    5 & Gọi mô hình & Vòng 2: thay hoạt động đó bằng một địa điểm trong nhà (4,5 giờ hoạt động; 2,1 km đi bộ; 980/360 token vào/ra) & 495,0 \\
+    6 & Chạy validator & Vòng 2: hợp lệ, 0 vi phạm, không lẫn dữ liệu điểm đến khác & 4,9 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Ví dụ 2 -- phối hợp đa agent của UC-06.} Bảng~\ref{tab:uc06-trace} minh họa một lượt phối hợp hai vòng giữa Planner và ba reviewer cho chuyến đi Đà Lạt có ngân sách 8.000.000 đồng, có trẻ 6 tuổi và ghi chú hạn chế leo dốc. Mọi reviewer đều chạy không có công cụ ghi; các phát hiện ở vòng 1 gắn với hoạt động cụ thể để Planner sửa đúng chỗ, và vòng lặp hội tụ ở vòng 2.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Chuỗi sự kiện truy vết phối hợp multi-agent minh họa cho UC-06 (Đà Lạt)}
+  \label{tab:uc06-trace}
+  \small
+  \begin{tabularx}{\linewidth}{@{}>{\centering\arraybackslash}p{0.8cm}>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}p{2.5cm}>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    \textbf{Bước} & \textbf{Agent} & \textbf{Quyết định} & \textbf{Tóm tắt dữ kiện đã che} \\
+    \midrule
+    1 & Local Expert & Yêu cầu chỉnh sửa & Vòng 1, không có công cụ ghi; phát hiện ngược tuyến mức trung bình tại hoạt động 2 ngày 2 (từ Thác Pongour về trung tâm mất 75 phút). \\
+    \addlinespace
+    2 & Budget Checker & Chấp thuận & Vòng 1, không có công cụ ghi, không quy đổi giá trống thành 0 đồng; tổng chi phí nằm trong hạn mức 8.000.000 đồng. \\
+    \addlinespace
+    3 & Safety Reviewer & Yêu cầu chỉnh sửa & Vòng 1, không có công cụ ghi; phát hiện rủi ro mức cao tại hoạt động 3 ngày 2 do đoạn leo dốc dài không phù hợp với trẻ 6 tuổi. \\
+    \addlinespace
+    4 & Planner & Chuyển sang vòng 2 & Thay hai điểm tham quan bị ảnh hưởng bằng hai điểm phù hợp cùng điểm đến Đà Lạt; chạy lại validator đạt hợp lệ, nâng phiên bản trạng thái lên 3. \\
+    \addlinespace
+    5 & Hội đồng vòng 2 & Chấp thuận & Cả ba reviewer cùng chấp thuận, số phát hiện mức cao còn tồn bằng 0, chốt phiên bản trạng thái lên 4. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Với UC-04, trace cho thấy hai lượt chạy tách biệt nhưng nối tiếp nhau qua quyết định đã lưu: lượt báo sự cố ghi checkpoint, nén ngữ cảnh và dừng chờ người dùng; lượt chọn phương án áp dụng lựa chọn, mỗi checkpoint làm phiên bản trạng thái tăng thêm một. Với UC-07, hai lượt chạy cho thấy sở thích được áp dụng ở chuyến thứ hai cùng điểm đến nhưng không bị mang sang điểm đến khác, và trace chỉ lưu mã tham chiếu của mục memory chứ không lưu nội dung sức khỏe hay tọa độ.

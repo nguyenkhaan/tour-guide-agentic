@@ -1,4 +1,4 @@
-\section{UC-04: Điều chỉnh lịch trình khi có sự cố - An}
+\section{UC-04: Điều chỉnh lịch trình khi có sự cố}
 \label{sec:uc04}
 % Người phụ trách: Nguyễn Khả An. Nguồn: docs/use-cases/UC-04-incident.md
 
@@ -17,7 +17,7 @@ UC-04 tập trung vào hai mảng kiến thức. Mảng K4 (memory, state, conte
     \textbf{Tiêu chí} & \textbf{Cách đáp ứng} \\
     \midrule
     Tiếp tục đúng điểm dừng, không tạo slot trùng & Phương án đang chờ được lưu trong trạng thái chuyến đi; mở lại chỉ đọc lại, không sinh mới \\
-    Không đụng slot đã đặt chỗ (trừ khi người dùng đồng ý), không xếp lại slot đã xong, các slot này bị khóa; loại đi những phương án làm thay đổi các slot bị khóa. Nhánh ``đổi đặt chỗ khi người dùng đồng ý'' chưa được hiện thực \\
+    Không đụng slot đã đặt chỗ (trừ khi người dùng đồng ý), không xếp lại slot đã xong & Các slot này bị khóa; phương án làm thay đổi slot bị khóa bị loại. Nhánh ``đổi đặt chỗ khi người dùng đồng ý'' chưa được hiện thực \\
     Phương án qua validator UC-02 ở ít nhất 85\% kịch bản & Phương án không qua validator bị loại trước khi hiển thị, nên chỉ số được đo là tỉ lệ kịch bản có ít nhất một phương án hợp lệ; tỉ lệ riêng của phương án do planner tạo cũng được báo cáo ở Chương~\ref{chap:evaluation} \\
     Bản tóm tắt compaction đủ 5 mục, có hàm tự động kiểm tra & Tóm tắt được dựng bằng mã theo lược đồ năm mục; bộ eval có hàm tự động kiểm tra đủ năm mục \\
     Tool lỗi thì giữ lịch cũ và báo người dùng, không để state dở dang & Lịch trình chỉ được ghi ở bước người dùng xác nhận. Khi tool hoặc model lỗi, phương án của planner bị bỏ nhưng phương án giảm hoạt động vẫn được thử; nếu không còn phương án nào, lịch trình giữ nguyên và không có quyết định dở dang nào được lưu \\
@@ -30,11 +30,11 @@ UC-04 tập trung vào hai mảng kiến thức. Mảng K4 (memory, state, conte
 \label{sec:uc04-flow}
 Từ lúc người dùng báo sự cố đến lúc lịch trình mới được lưu, hệ thống đi qua một trình tự bước cố định. Luồng được chia thành hai lượt yêu cầu tách biệt: lượt \emph{báo sự cố} tạo ra các phương án và dừng lại, lượt \emph{chọn phương án} áp dụng lựa chọn của người dùng. Toàn bộ ngữ cảnh giữa hai lượt nằm trong trạng thái chuyến đi đã lưu. Hình~\ref{fig:uc04-flow} minh họa luồng này.
 
-Ở lượt báo sự cố, backend kiểm tra trước các điều kiện không cần model: phiên bản và quyết định đang chờ, hồ sơ và điểm đến của chuyến đi, các hoạt động bị ảnh hưởng (phải tồn tại và không thuộc nhóm được bảo vệ), lỗi sẵn có của lịch gốc ở những ngày sẽ giữ nguyên, và cấu hình model. Chỉ khi mọi điều kiện đều đạt, workflow mới bắt đầu.
+Ở lượt báo sự cố, backend kiểm tra trước bằng mã các điều kiện không cần model, chẳng hạn phiên bản trạng thái và các hoạt động bị ảnh hưởng phải tồn tại, không thuộc nhóm được bảo vệ. Chỉ khi mọi điều kiện đều đạt, workflow mới bắt đầu.
 
-Workflow LangGraph gồm hai node. Node đầu ghi checkpoint trước khi lập lại kế hoạch. Node sau sinh tối đa hai phương án: một do planner của UC-02 tạo (có gọi model, dùng tool đọc dữ liệu, tối đa bốn vòng kiểm tra--sửa) và một phương án giảm hoạt động dựng bằng quy tắc. Mỗi phương án phải qua bộ lọc phạm vi và validator; phương án trùng nhau được gộp lại. Các phương án còn lại được lưu thành một \emph{quyết định đang chờ} (pending decision) kèm checkpoint mới. Nếu không còn phương án nào, workflow dừng với lỗi; lịch trình giữ nguyên nhưng phiên bản đã tăng do checkpoint đầu, nên ứng dụng phải tải lại trước khi thử lại.
+Workflow LangGraph gồm hai node. Node đầu ghi checkpoint trước khi lập lại kế hoạch. Node sau sinh tối đa hai phương án: một do planner của UC-02 tạo (có gọi model, dùng tool đọc dữ liệu, tối đa bốn vòng kiểm tra--sửa) và một phương án giảm hoạt động dựng bằng quy tắc. Mỗi phương án phải qua bộ lọc phạm vi và validator; phương án trùng nhau được gộp lại. Các phương án còn lại được lưu thành một \emph{quyết định đang chờ} (pending decision) kèm checkpoint mới. Nếu không còn phương án nào, workflow dừng với lỗi và lịch trình giữ nguyên.
 
-Ở lượt chọn phương án, backend đọc lại quyết định đang chờ, kiểm tra phiên bản, rồi kiểm tra lại rằng phương án được chọn vẫn giữ đúng phạm vi và các slot được bảo vệ; validator không chạy lại mà dùng kết quả đã lưu lúc đề xuất. Nếu hợp lệ, lịch trình mới được ghi cùng checkpoint cuối và quyết định đang chờ được xóa.
+Ở lượt chọn phương án, backend đọc lại quyết định đang chờ, kiểm tra phiên bản, rồi kiểm tra lại rằng phương án được chọn vẫn giữ đúng phạm vi và các slot được bảo vệ. Nếu hợp lệ, lịch trình mới được ghi cùng checkpoint cuối và quyết định đang chờ được xóa.
 
 \begin{figure}[htbp]
   \centering
@@ -96,7 +96,6 @@ Workflow LangGraph gồm hai node. Node đầu ghi checkpoint trước khi lập
     \midrule
     Mỗi phương án & Lịch trình và kết quả validator & Lịch trình đầy đủ sau điều chỉnh, kèm kết quả kiểm tra của UC-02 \\
      & Chênh lệch chi phí & Số tiền chênh so với lịch cũ; để rỗng nếu có giá chưa xác minh \\
-     & Cần đổi đặt chỗ & Hiện luôn là sai: phương án đụng tới đặt chỗ đã xác nhận bị loại thay vì được đưa ra để người dùng đồng ý \\
      & Trạng thái thời tiết & Theo từng ngày: có dự báo hoặc chưa xác minh \\
     \midrule
     Chọn phương án & Mã quyết định, mã phương án, phiên bản kỳ vọng & Phải khớp với quyết định đang chờ và phiên bản hiện tại \\
@@ -104,7 +103,6 @@ Workflow LangGraph gồm hai node. Node đầu ghi checkpoint trước khi lập
   \end{tabularx}
 \end{table}
 
-Lược đồ cho phép tối đa ba phương án. 
 
 \subsection{Thành phần harness}
 Nhiều thành phần harness cùng tham gia UC-04. Bảng~\ref{tab:uc04-harness} tóm tắt vai trò của từng thành phần.
@@ -118,7 +116,7 @@ Nhiều thành phần harness cùng tham gia UC-04. Bảng~\ref{tab:uc04-harness
     \toprule
     \textbf{Thành phần} & \textbf{Vai trò trong UC-04} \\
     \midrule
-    Kho trạng thái có phiên bản & Lưu lịch trình, slot đã xong, đặt chỗ và quyết định đang chờ; mỗi lần ghi phải khớp phiên bản đã đọc. Lược đồ đã có trường slot đang làm và chi tiêu thực tế nhưng hiện chưa có chức năng nào cập nhật hai trường này \\
+    Kho trạng thái có phiên bản & Lưu lịch trình, slot đã xong, đặt chỗ và quyết định đang chờ; mỗi lần ghi phải khớp phiên bản đã đọc. \\
     Workflow LangGraph & Ghi checkpoint trước khi lập lại kế hoạch, sinh phương án và ghi checkpoint chờ người dùng \\
     Planner của UC-02 & Đề xuất lịch thay thế cho các ngày bị ảnh hưởng, chỉ dùng tool đọc trong cùng điểm đến \\
     Phương án giảm hoạt động & Bỏ các hoạt động bị ảnh hưởng mà không gọi model, nên vẫn được thử khi model lỗi \\
@@ -135,7 +133,7 @@ UC-04 không dùng tool ghi nào. Planner chỉ được cấp các tool đọc 
 \subsection{Phân loại sự cố và phạm vi ảnh hưởng}
 Trước khi lập lại kế hoạch, hệ thống cần biết sự cố thuộc loại nào, phạm vi cần điều chỉnh đến đâu và khi nào một phương án được coi là đã xử lý được sự cố. Loại sự cố và các hoạt động bị ảnh hưởng do người dùng chọn trên giao diện, không do model tự suy đoán. Từ các hoạt động này, hệ thống xác định phạm vi lập lại là \emph{những ngày có chứa hoạt động bị ảnh hưởng}. Các ngày khác phải giữ nguyên hoàn toàn. Đây là điểm lệch so với đề bài, vốn yêu cầu agent tự phân loại sự cố và xác định phạm vi (chỉ buổi chiều, cả ngày hay các ngày sau): hiện agent chưa phân loại từ mô tả tự do, phạm vi nhỏ nhất là cả ngày, và các ngày sau chỉ được điều chỉnh khi người dùng chọn hoạt động trong những ngày đó.
 
-Một số slot luôn được bảo vệ: slot đã hoàn thành và slot gắn với đặt chỗ đã xác nhận (kể cả slot lưu trú của đặt phòng). Ứng dụng khóa sẵn các slot đã hoàn thành; nếu yêu cầu vẫn chứa slot được bảo vệ (ví dụ slot có đặt chỗ), backend từ chối trước checkpoint. Hiện ứng dụng chỉ hiển thị thông báo xung đột chung cho trường hợp này, chưa nêu rõ lý do. Trong mọi phương án, chúng phải giữ nguyên địa điểm, thời gian và dữ liệu. Nếu điểm đứng ngay trước một slot được bảo vệ bị thay đổi, chặng di chuyển tới slot đó được đánh dấu \emph{chưa xác minh} thay vì giữ con số cũ đo từ điểm khác. Mỗi loại sự cố có một điều kiện riêng để xác định phương án đã giải quyết được vấn đề (Bảng~\ref{tab:uc04-incident-types}). Phương án trùng hệt lịch cũ luôn bị loại.
+Một số slot luôn được bảo vệ: slot đã hoàn thành và slot gắn với đặt chỗ đã xác nhận (kể cả slot lưu trú của đặt phòng). Ứng dụng khóa sẵn các slot đã hoàn thành; nếu yêu cầu vẫn chứa slot được bảo vệ (ví dụ slot có đặt chỗ), backend từ chối trước checkpoint. Trong mọi phương án, chúng phải giữ nguyên địa điểm, thời gian và dữ liệu. Mỗi loại sự cố có một điều kiện riêng để xác định phương án đã giải quyết được vấn đề (Bảng~\ref{tab:uc04-incident-types}). Phương án trùng hệt lịch cũ luôn bị loại.
 
 \begin{table}[htbp]
   \centering
@@ -160,12 +158,12 @@ Một số slot luôn được bảo vệ: slot đã hoàn thành và slot gắn
 
 Một lần xử lý sự cố tạo ra ba checkpoint. Checkpoint thứ nhất được ghi trước khi lập lại kế hoạch. Checkpoint thứ hai được ghi khi các phương án đã sẵn sàng; lúc này quyết định đang chờ gồm mã quyết định, loại sự cố, phạm vi, các hoạt động bị ảnh hưởng, danh sách phương án và phiên bản tương ứng. Checkpoint thứ ba được ghi khi người dùng chọn phương án, cùng lúc với lịch trình mới. Trong khoảng thời gian chờ, backend không giữ kết nối cơ sở dữ liệu hay tiến trình nào chạy nền.
 
-Khi người dùng mở lại màn hình sự cố, ứng dụng hỏi backend về quyết định đang chờ. Backend chỉ đọc trạng thái đã lưu và trả lại nguyên vẹn các phương án, nên dù ứng dụng bị đóng một hay nhiều lần, người dùng vẫn thấy đúng các phương án cũ và không có slot nào bị nhân đôi. Khi có hai yêu cầu chọn phương án gửi cùng lúc với cùng phiên bản, chỉ yêu cầu đến trước thành công; yêu cầu sau nhận lỗi xung đột vì phiên bản đã thay đổi. Trong lúc còn quyết định đang chờ, hệ thống cũng không nhận thêm báo cáo sự cố mới cho chuyến đi đó. Hiện chưa có thao tác hủy quyết định đang chờ: trong thời gian này người dùng cũng không thể sửa lịch, đánh dấu hoạt động đã xong hay tối ưu lại lịch trình, nên muốn thoát khỏi trạng thái chờ thì phải chọn một phương án.
+Khi người dùng mở lại màn hình sự cố, ứng dụng hỏi backend về quyết định đang chờ. Backend chỉ đọc trạng thái đã lưu và trả lại nguyên vẹn các phương án, nên dù ứng dụng bị đóng một hay nhiều lần, người dùng vẫn thấy đúng các phương án cũ và không có slot nào bị nhân đôi. Trong lúc còn quyết định đang chờ, hệ thống cũng không nhận thêm báo cáo sự cố mới cho chuyến đi đó. Hiện chưa có thao tác hủy quyết định đang chờ, nên muốn thoát khỏi trạng thái chờ thì người dùng phải chọn một phương án.
 
 \subsection{Context compaction}
 Khi phần lịch sử (bản nháp và lịch trình trước đó) quá dài, UC-04 cần giữ prompt của planner trong giới hạn. Trước mỗi lần planner gọi model, hệ thống đếm số token của prompt và so với ngân sách đã nêu ở Mục~\ref{sec:harness}. Nếu chưa vượt ngưỡng, prompt được gửi nguyên vẹn. Nếu vượt ngưỡng, chỉ phần lịch sử được thay bằng một bản tóm tắt; phần yêu cầu mới giữ nguyên.
 
-Bản tóm tắt không do model viết mà được dựng trực tiếp từ checkpoint trước khi lập lại kế hoạch. Nhờ vậy, bản tóm tắt chỉ chứa dữ liệu sao chép từ trạng thái đã lưu và luôn gắn đúng chuyến đi, điểm đến và phiên bản. Bản tóm tắt có đúng năm mục bắt buộc (Bảng~\ref{tab:uc04-compaction}) kèm danh sách tham chiếu cần giữ, chẳng hạn mã slot của đặt chỗ đã xác nhận. Lược đồ của bản tóm tắt cố định và trường lạ bị từ chối; bộ eval có hàm tự động kiểm tra bản tóm tắt có đủ năm mục. Vì bản tóm tắt được gửi tới nhà cung cấp model, hệ thống chỉ ghi số trẻ em chứ không ghi tuổi, và chỉ ghi ``có ghi chú di chuyển'' thay vì nội dung ghi chú.
+Bản tóm tắt không do model viết mà được dựng trực tiếp từ checkpoint trước khi lập lại kế hoạch. Nhờ vậy, bản tóm tắt chỉ chứa dữ liệu sao chép từ trạng thái đã lưu và luôn gắn đúng chuyến đi, điểm đến và phiên bản. Bản tóm tắt có đúng năm mục bắt buộc (Bảng~\ref{tab:uc04-compaction}) kèm danh sách tham chiếu cần giữ, chẳng hạn mã slot của đặt chỗ đã xác nhận. Bộ eval có hàm tự động kiểm tra bản tóm tắt có đủ năm mục. Vì bản tóm tắt được gửi tới nhà cung cấp model, hệ thống chỉ ghi số trẻ em chứ không ghi tuổi, và chỉ ghi ``có ghi chú di chuyển'' thay vì nội dung ghi chú.
 
 \begin{table}[htbp]
   \centering
@@ -185,10 +183,10 @@ Bản tóm tắt không do model viết mà được dựng trực tiếp từ c
   \end{tabularx}
 \end{table}
 
-Mỗi lần compaction ghi một sự kiện trace gồm số token trước và sau khi nén cùng mã tham chiếu của bản tóm tắt. Bản tóm tắt được lưu vào trạng thái chuyến đi cùng checkpoint chờ người dùng. Nếu đã nén mà prompt vẫn vượt ngân sách, phương án của planner bị bỏ và hệ thống chỉ còn thử phương án giảm hoạt động. Khi backend chưa được cấu hình kích thước cửa sổ ngữ cảnh của model, yêu cầu bị từ chối từ đầu, trước khi ghi checkpoint nào, thay vì tự đoán một giá trị.
+Mỗi lần compaction ghi một sự kiện trace gồm số token trước và sau khi nén. Nếu đã nén mà prompt vẫn vượt ngân sách, phương án của planner bị bỏ và hệ thống chỉ còn thử phương án giảm hoạt động.
 
 \subsection{Xử lý lỗi}
-Nguyên tắc chung là lỗi xảy ra trước bước người dùng xác nhận không làm thay đổi lịch trình đang dùng và không để lại quyết định dở dang. Riêng lỗi xảy ra sau checkpoint đầu khiến ứng dụng phải tải lại tiến trình trước khi thử lại (Mục~\ref{sec:uc04-flow}). Ứng dụng nhận thông báo lỗi theo cấu trúc chung của API và hiển thị hướng xử lý phù hợp. Bảng~\ref{tab:uc04-errors} liệt kê các tình huống chính.
+Nguyên tắc chung là lỗi xảy ra trước bước người dùng xác nhận không làm thay đổi lịch trình đang dùng và không để lại quyết định dở dang. Ứng dụng nhận thông báo lỗi theo cấu trúc chung của API và hiển thị hướng xử lý phù hợp. Bảng~\ref{tab:uc04-errors} liệt kê các tình huống chính.
 
 \begin{table}[htbp]
   \centering
@@ -200,8 +198,7 @@ Nguyên tắc chung là lỗi xảy ra trước bước người dùng xác nh�
     \textbf{Tình huống} & \textbf{Cách xử lý} \\
     \midrule
     Phiên bản lệch hoặc đã có quyết định đang chờ & Từ chối với lỗi xung đột; ứng dụng đề nghị tải lại tiến trình \\
-    Hoạt động bị ảnh hưởng không tồn tại hoặc là slot được bảo vệ & Từ chối trước checkpoint; ứng dụng hiện chỉ hiện thông báo lỗi chung, chưa nêu rõ slot nào bị bảo vệ \\
-    Lịch gốc có lỗi ở ngày được giữ nguyên (ví dụ lịch tạo theo quy tắc cũ) & Từ chối trước checkpoint; ứng dụng gợi ý tối ưu lại toàn bộ lịch trình \\
+    Hoạt động bị ảnh hưởng không tồn tại hoặc là slot được bảo vệ & Từ chối trước khi lập lại kế hoạch \\
     Model quá thời gian hoặc planner không tạo được lịch hợp lệ & Bỏ phương án của planner, vẫn thử phương án giảm hoạt động; nếu phương án này cũng không hợp lệ thì báo lỗi \\
     Dịch vụ tra cứu địa điểm bị gián đoạn khi planner chạy & Bỏ phương án của planner vì dữ liệu phía sau không còn đáng tin \\
     Không có dự báo thời tiết & Phương án vẫn được đưa ra, ngày tương ứng ghi rõ thời tiết chưa xác minh \\
@@ -214,11 +211,11 @@ Nguyên tắc chung là lỗi xảy ra trước bước người dùng xác nh�
 Trace của lượt xử lý được lưu cả khi lượt đó thất bại, giúp nhóm xác định phương án bị loại ở bước nào và vì quy tắc nào.
 
 \subsection{Giao diện người dùng}
-Người dùng mở màn hình ``Báo sự cố'' từ lịch trình của chuyến đi. Luồng gồm ba bước, có thanh tiến trình ở đầu màn hình: chọn sự cố và phần lịch bị ảnh hưởng, chọn phương án, rồi xác nhận (Hình~\ref{fig:uc04-ui-report} và Hình~\ref{fig:uc04-ui-options}). Ảnh (a), (b) của Hình~\ref{fig:uc04-ui-report} và các ảnh còn lại được chụp từ hai chuyến đi mẫu khác nhau tại Nha Trang.
+Người dùng mở màn hình ``Báo sự cố'' từ lịch trình của chuyến đi. Luồng gồm bốn bước, có thanh tiến trình ở đầu màn hình: chọn loại sự cố, chọn phần lịch bị ảnh hưởng, chọn phương án, rồi xác nhận (Hình~\ref{fig:uc04-ui-report} và Hình~\ref{fig:uc04-ui-options}). Ảnh (a), (b) của Hình~\ref{fig:uc04-ui-report} và các ảnh còn lại được chụp từ hai chuyến đi mẫu khác nhau tại Đà Lạt và Nha Trang.
 
-Ở bước đầu (Hình~\ref{fig:uc04-ui-report}(a), (b)), người dùng chọn một trong năm loại sự cố, chọn ngày cần điều chỉnh và đánh dấu các hoạt động bị ảnh hưởng. Màn hình nhắc rằng hoạt động đã hoàn thành và đặt chỗ đã xác nhận được bảo vệ. Nút ``Tìm phương án điều chỉnh'' chỉ bật khi mỗi ngày đã chọn có ít nhất một hoạt động. Trong lúc backend sinh phương án, màn hình hiển thị số giây đã chờ và nút ``Hủy''; khi người dùng hủy, backend cũng dừng xử lý và ứng dụng tự tải lại trạng thái.
+Ở hai bước đầu (Hình~\ref{fig:uc04-ui-report}(a), (b)), người dùng chọn một trong năm loại sự cố, rồi chọn ngày cần điều chỉnh và đánh dấu các hoạt động bị ảnh hưởng. Màn hình nhắc rằng hoạt động đã hoàn thành và đặt chỗ đã xác nhận được bảo vệ. Nút ``Tìm phương án điều chỉnh'' chỉ bật khi mỗi ngày đã chọn có ít nhất một hoạt động. Trong lúc backend sinh phương án, người dùng có thể bấm ``Hủy'' để dừng xử lý.
 
-Ở bước chọn phương án (Hình~\ref{fig:uc04-ui-report}(c) và Hình~\ref{fig:uc04-ui-options}(a)), mỗi phương án hiển thị lịch trình sau điều chỉnh theo từng ngày. Hoạt động mới được thêm có dấu ``+'' và màu xanh, hoạt động bị bỏ bị gạch ngang. Những dữ liệu chưa kiểm chứng được ghi rõ thay vì điền số ước đoán: ngày chưa có dự báo thời tiết, chặng di chuyển chưa xác minh và chênh lệch chi phí chưa xác minh. Hoạt động chỉ đổi giờ hiện cả bản cũ bị gạch và bản mới có dấu ``+''. Phương án 2 trong Hình~\ref{fig:uc04-ui-options}(a) là phương án giảm hoạt động: hoạt động bị ảnh hưởng bị bỏ và chặng đi tới điểm kế tiếp ghi ``Chưa xác minh''. Màn hình cho biết số phương án tìm được; người dùng chạm vào một phương án rồi bấm ``Tiếp tục'', nút này bị khóa khi chưa chọn. Ở bước xác nhận (Hình~\ref{fig:uc04-ui-options}(b), (c)), ứng dụng nhắc ``Lịch trình chỉ thay đổi khi bạn xác nhận''. Sau khi xác nhận thành công, màn hình báo lịch trình đã được cập nhật và lưu trên máy chủ. Nếu người dùng chọn ``Tiếp tục sau'' hoặc đóng ứng dụng, lần mở lại màn hình sẽ tải lại đúng các phương án đang chờ.
+Ở bước chọn phương án (Hình~\ref{fig:uc04-ui-report}(c) và Hình~\ref{fig:uc04-ui-options}(a)), mỗi phương án tóm tắt trực tiếp các thay đổi so với lịch gốc: hoạt động bị bỏ có biểu tượng dấu ``-'' màu đỏ, hoạt động mới thêm có biểu tượng dấu ``+'' màu xanh kèm thời gian di chuyển, còn hoạt động chỉ đổi giờ hiển thị giờ bắt đầu cũ và mới với mũi tên dời giờ. Những dữ liệu chưa kiểm chứng được ghi rõ thay vì điền số ước đoán: ngày chưa có dự báo thời tiết, chặng di chuyển chưa xác minh và chênh lệch chi phí chưa xác minh. Phương án 2 trong Hình~\ref{fig:uc04-ui-options}(a) là phương án giảm hoạt động, chỉ bỏ hoạt động bị ảnh hưởng và giữ nguyên phần còn lại. Người dùng chạm vào một phương án rồi bấm ``Tiếp tục''. Ở bước xác nhận (Hình~\ref{fig:uc04-ui-options}(b), (c)), ứng dụng nhắc ``Lịch trình chỉ thay đổi khi bạn xác nhận''. Sau khi xác nhận thành công, màn hình báo lịch trình đã được cập nhật kèm tiến trình đã hoàn tất. Nếu người dùng chọn ``Tiếp tục sau'' hoặc đóng ứng dụng, lần mở lại màn hình sẽ tải lại đúng các phương án đang chờ.
 
 \begin{figure}[htbp]
   \centering
@@ -261,9 +258,4 @@ Người dùng mở màn hình ``Báo sự cố'' từ lịch trình của chuy�
   \caption{So sánh, xác nhận phương án và kết quả cập nhật}
   \label{fig:uc04-ui-options}
 \end{figure}
-
-\subsection{Trace minh họa}
-Chuỗi sự kiện trace dưới đây minh họa một lượt xử lý sự cố mưa lớn tại Đà Lạt, được lấy từ bản trace mẫu đã che dữ liệu trong kho mã nguồn. Đây là trace tổng hợp (được đánh dấu \emph{synthetic}), chỉ dùng để minh họa thứ tự sự kiện, không phải số đo của một lần chạy thật; bản mẫu chỉ giữ bốn sự kiện chính và đặt tên khác với cài đặt hiện tại. Một lượt chạy thật còn có các sự kiện gọi model, gọi tool và kiểm tra từng phương án; trong lần chạy eval thật ngày 08/12/2026, ca mưa lớn tại Đà Lạt sinh 93 sự kiện trace. Trace gồm bốn sự kiện theo thứ tự. Đầu tiên là checkpoint trước khi lập lại kế hoạch, ghi loại sự cố, slot bị ảnh hưởng và các slot đã xong bị khóa. Tiếp theo là sự kiện compaction, ghi số token trước và sau khi nén cùng xác nhận bản tóm tắt có đủ năm mục. Sự kiện thứ ba ghi việc đề xuất hai phương án hợp lệ và dừng chờ người dùng. Sự kiện cuối thuộc một lượt chạy mới, ghi lựa chọn của người dùng được áp dụng mà slot đã xong không đổi và không có slot trùng.
-% TODO: có thể thay bằng một trace live đã che dữ liệu khi được bổ sung vào kho trace mẫu.
-
-Trace mẫu cho thấy cách các sự kiện nối với nhau: mỗi checkpoint làm phiên bản tăng một đơn vị, và hai sự kiện cuối thuộc hai lượt chạy khác nhau nhưng nối tiếp qua quyết định đã lưu. Bản thân thao tác resume chỉ đọc trạng thái nên không sinh sự kiện riêng; sự kiện cuối do lượt chọn phương án tạo ra. Trace chỉ chứa mã định danh, loại sự cố, số lượng và cờ kiểm tra, không chứa nội dung lịch trình hay dữ liệu cá nhân. Bằng chứng đo được từ các lần chạy thật của UC-04 được trình bày ở Chương~\ref{chap:evaluation}.
+\FloatBarrier
