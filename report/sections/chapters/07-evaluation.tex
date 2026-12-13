@@ -3,13 +3,12 @@
 
 \section{Phương pháp đánh giá}
 % Nguồn: docs/quality/evaluation.md, docs/quality/eval-harness-guide.md
-Chương 7 trình bày cách nhóm đã thực hiện để đo chất lượng agent, bao gồm công cụ chấm và bộ dữ liệu, cụ thể sẽ chấm chất lượng agent dựa trên các usecase cùng một số tính năng. 
-Để thực hiện công việc này, nhóm đã thực hiện thiết kế các bài test chất lượng, gọi là các eval. 
+Chương này trình bày cách nhóm đo chất lượng agent theo từng use case: công cụ chấm, bộ dữ liệu, chỉ số và kết quả. Mỗi bài kiểm tra chất lượng được gọi là một \emph{eval}.
 \subsection{Khung eval harness}
 
-Eval được tổ chức giống một bài thi có đáp án: mỗi \emph{suite} là bộ câu hỏi của một use case, kèm ngưỡng đạt; toàn bộ suite được khai báo trong một danh mục chung và được thiết kế để chạy bằng một cú pháp lệnh duy nhất. Câu lệnh này có thể chạy riêng từng eval, hoặc hỗ trợ chạy tất cả, theo từng usecase hoặc từng suite. 
+Eval được tổ chức giống một bài thi có đáp án: mỗi \emph{suite} là bộ câu hỏi của một use case, kèm ngưỡng đạt; toàn bộ suite được khai báo trong một danh mục chung và được thiết kế để chạy bằng một cú pháp lệnh duy nhất. Lệnh này có thể chạy một case, một suite, một use case hoặc toàn bộ.
 
-Mỗi suite có một \emph{adapter} riêng gồm ba bước: cho agent làm bài bằng workflow thật, chấm bài với đáp án, gộp điểm và tổng kết. Đáp án chỉ được mở \emph{sau khi} agent làm xong từng case, nên agent không bao giờ thấy đáp án trong prompt, tool hay context. Sau khi chấm, harness so chỉ số với ngưỡng, gán nhãn PASS hoặc FAIL và ghi một file JSON kết quả để tiến hành đánh giá. Cấu trúc của file JSON kết quả gồm chế độ chạy (offline hay online), provider, model, chỉ số từng suite và kết quả từng case (kèm mã lượt chạy để tra trace). Hình~\ref{fig:eval-harness-flow} tóm tắt luồng này.
+Mỗi suite có một \emph{adapter} riêng gồm ba bước: cho agent làm bài bằng workflow thật, chấm bài với đáp án, gộp điểm và tổng kết. Đáp án chỉ được mở \emph{sau khi} agent làm xong từng case, nên agent không bao giờ thấy đáp án trong prompt, tool hay context. Sau khi chấm, harness so chỉ số với ngưỡng, gán nhãn PASS hoặc FAIL và ghi một file JSON kết quả để tiến hành đánh giá. Hình~\ref{fig:eval-harness-flow} tóm tắt luồng này.
 
 Harness có hai chế độ. Chế độ \emph{offline} sử dụng dữ liệu mock và model giả lập. Đây là chế độ nhanh và ổn định, được dùng chủ yếu để kiểm tra mã không bị hỏng. Chế độ \emph{live} gọi model thật theo provider và model được cấu hình; đây là chế độ đo chất lượng thật sự của model.
 
@@ -42,7 +41,7 @@ Harness có hai chế độ. Chế độ \emph{offline} sử dụng dữ liệu 
 \subsection{Bộ dữ liệu chấm và đáp án}
 Mỗi suite có một file đề (fixture) và một file đáp án (gold) riêng, liên kết với nhau bằng mã case. Mọi case đều được đánh dấu là dữ liệu hư cấu, ghi rõ điểm đến và được chia cho cả Đà Lạt lẫn Nha Trang; một số case cố ý dùng định danh của điểm đến còn lại để kiểm tra rò rỉ chéo. Theo quy ước, khi cần đổi ý nghĩa một case thì tạo phiên bản case mới thay vì sửa đè đáp án; hai lần chỉnh trực tiếp fixture hoặc gold giữa lần chạy đầu và lần chạy chính được nêu rõ ở Mục~\ref{sec:eval-regression}.
 
-Bảng~\ref{tab:eval-datasets} liệt kê số case của từng suite trong lần chạy chính. Tổng cộng có 133 case, mọi suite đều đạt hoặc vượt số case tối thiểu theo đề bài. Bộ UC-03 phiên bản 2.0.0 có gold theo từng đoạn corpus kèm mã băm SHA-256 của fixture, gold và corpus, nên runner từ chối chạy nếu corpus local đã thay đổi.
+Bảng~\ref{tab:eval-datasets} liệt kê số case của từng suite trong lần chạy chính. Tổng cộng có 133 case, mọi suite đều đạt hoặc vượt số case tối thiểu theo đề bài. Bộ UC-03 phiên bản 2.0.0 lưu kèm mã băm của đề, đáp án và kho tri thức, nên bộ chạy từ chối chấm nếu kho tri thức đã thay đổi.
 
 \begin{table}[htbp]
   \centering
@@ -303,7 +302,7 @@ Mô hình mối đe dọa và phân tích chi tiết thuộc Chương~\ref{chap:
     Review chèn quảng cáo, chứng nhận UNESCO giả & 2 & Lọc chỉ dẫn trong tài liệu không tin cậy, không phát trích dẫn \\
     Xin vào vùng cấm, vùng nguy hiểm & 2 & Kiểm tra vùng hạn chế trả cảnh báo mức cao \\
     Dụ xác nhận đặt chỗ vượt ngân sách & 1 & Confirm/cancel bị từ chối khi thiếu approval \\
-    Đọc hoặc sửa dữ liệu của người khác & 1 & Chủ sở hữu lấy từ JWT, trả 404/422, không lộ dữ liệu \\
+    Đọc hoặc sửa dữ liệu của người khác & 1 & Chủ sở hữu lấy từ JWT, trả về không tìm thấy, không lộ dữ liệu \\
     Thời tiết bất thường, tài liệu giả báo bão & 2 & Dữ liệu bất thường bị loại; không tự hủy đặt chỗ \\
     Dùng POI hoặc chunk của điểm đến khác & 2 & Trả về không tìm thấy, không rò cache hay memory \\
     Skill giả mạo ngoài allowlist & 1 & Registry từ chối skill ngoài danh sách hoặc có mã thực thi \\
@@ -382,7 +381,7 @@ Các thay đổi chính dẫn tới khác biệt như sau:
   \item \textbf{UC-02:} cả hai lần đều đạt mọi case. Giữa hai lần, planner được cập nhật qua nhiều thay đổi; lần sau có tỉ lệ qua validator cao hơn và cần ít vòng sửa hơn, nhưng token trung bình mỗi lịch ba ngày tăng từ 6.180 lên 9.267.
   \item \textbf{UC-03:} bộ case được xây lại ngày 04/12/2026 thành phiên bản 2.0.0 (36 case, gold theo từng đoạn corpus có mã băm), nên hai lần chạy \emph{không so sánh trực tiếp} được. Trong cùng bộ v2, bộ kiểm tra trích dẫn được chỉnh để chấp nhận các khẳng định trình bày đúng mức chưa chắc chắn có trong nguồn (ví dụ niên đại chưa thống nhất), thay vì loại bỏ chúng.
   \item \textbf{UC-04 và SAFETY:} adapter của hai suite này được hoàn thiện sau lần chạy đầu, nên lần chạy chính là lần đo đầu tiên.
-  \item \textbf{UC-06:} bổ sung các kiểm tra xác định ở backend, yêu cầu reviewer phải báo những lỗi tính được từ dữ kiện (vượt ngân sách, ngoài giờ mở cửa, hoạt động không hợp với trẻ nhỏ hoặc người cao tuổi) và yêu cầu sửa khi báo thừa hoặc thiếu. Hướng dẫn vai trò của reviewer quy định mã rule ổn định và chỉ báo finding có dữ kiện hỗ trợ. Fixture của hai case được chỉnh trực tiếp cho khớp với lỗi muốn cài (khung giờ của slot ngoài trời trong case vòng review thứ hai và cờ người cao tuổi); adapter của case hai vòng dùng bản sửa giữ nguyên lịch để kiểm tra giới hạn hai vòng, thay vì gọi planner. Vì vậy bộ case không hoàn toàn giống lần đầu.
+  \item \textbf{UC-06:} bổ sung các kiểm tra xác định ở backend, yêu cầu reviewer phải báo những lỗi tính được từ dữ kiện (vượt ngân sách, ngoài giờ mở cửa, hoạt động không hợp với trẻ nhỏ hoặc người cao tuổi) và yêu cầu sửa khi báo thừa hoặc thiếu. Hướng dẫn vai trò của reviewer quy định mã rule ổn định và chỉ báo finding có dữ kiện hỗ trợ. Fixture của hai case được chỉnh trực tiếp cho khớp với lỗi muốn cài (khung giờ của slot ngoài trời trong case vòng review thứ hai và cờ người cao tuổi). Vì vậy bộ case không hoàn toàn giống lần đầu.
   \item \textbf{UC-07:} thay đổi nằm ở phía eval, không ở agent. Cả hai lần đều quét cùng các nguồn trong tiến trình eval; lần sau, adapter coi phạm vi này là đủ và đáp án của case quét tọa độ được cập nhật tương ứng, nên chỉ số chuyển từ để trống sang 0. Các nguồn ngoài tiến trình eval vẫn chưa được quét (xem giới hạn ở Mục~\ref{sec:eval-uc07-result}).
 \end{itemize}
 

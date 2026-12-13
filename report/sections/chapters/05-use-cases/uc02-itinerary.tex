@@ -67,7 +67,7 @@ Lịch trình được lưu ở trạng thái bản nháp và chuyển sang nhó
 \end{figure}
 
 \subsection{Schema đầu vào và đầu ra}
-Mọi dữ liệu trao đổi của UC-02 được khai báo bằng lược đồ Pydantic chặt, từ chối trường không khai báo. Bảng~\ref{tab:uc02-schema} tóm tắt dữ liệu chính từ yêu cầu đầu vào, bản nháp do mô hình sinh cho tới kết quả trả về ứng dụng.
+Mọi dữ liệu trao đổi của UC-02 được khai báo bằng lược đồ chặt, từ chối trường không khai báo. Bảng~\ref{tab:uc02-schema} tóm tắt dữ liệu chính từ yêu cầu đầu vào, bản nháp do mô hình sinh cho tới kết quả trả về ứng dụng.
 
 \begin{table}[htbp]
   \centering
@@ -161,7 +161,7 @@ Hệ thống phân biệt lỗi thiếu dữ kiện tạm thời với lỗi xun
     Dịch vụ thời tiết lỗi hoặc quá thời gian & Thử lại tối đa 1 lần; dùng bộ đệm 30 phút nếu có; nếu không, ghi rõ thời tiết không khả dụng và không giả định trời đẹp \\
     Dịch vụ lộ trình lỗi & Dùng ma trận di chuyển tính sẵn (còn hạn 7 ngày); nếu dịch vụ ngoài đã lỗi, các lời gọi tiếp theo trong cùng lượt bị bỏ qua để tránh chờ thêm; chặng thiếu dữ liệu giữ trạng thái chưa xác minh, không ước lượng theo đường chim bay \\
     Mô hình không sinh được bản nháp hợp lệ & Báo lỗi dữ liệu và không ghi đè lịch trình cũ \\
-    Xung đột phiên bản hoặc chạy trùng & Từ chối khi phiên bản lệch hoặc chuyến đi đang có lượt lập lịch khác (HTTP 409); chọn địa điểm ngoài danh mục bị từ chối (HTTP 422) \\
+    Xung đột phiên bản hoặc chạy trùng & Từ chối khi phiên bản lệch hoặc chuyến đi đang có lượt lập lịch khác; chọn địa điểm ngoài danh mục cũng bị từ chối \\
     Hết hạn ràng buộc phiên hoặc mất kết nối khi theo dõi & Tác vụ quá hạn bị dừng và báo xung đột; ứng dụng thử lại việc hỏi trạng thái có giới hạn và tiếp tục theo dõi đúng lượt chạy cũ, không gửi lại yêu cầu tạo lịch trùng lặp \\
     \bottomrule
   \end{tabularx}
