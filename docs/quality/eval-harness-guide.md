@@ -14,7 +14,15 @@ Eval là bài kiểm tra chất lượng cho agent, giống một đề thi có 
 
 Suite `uc01-intake` đã có fixture, gold và adapter, đang ở trạng thái `ready`; `uc02-itinerary` cũng `ready` với 15 case và đã đạt ngưỡng trong lần chạy live ngày 02/12/2026. UC-03 hiện cũng `ready` với bộ 36 case phiên bản 2.0.0. `uc04-incident` `ready` (offline và live) với 20 case, mô tả ở [`evals/fixtures/README.md`](../../evals/fixtures/README.md); trạng thái các suite khác tra trực tiếp `evals/suites.json`.
 
-> **Đề và đáp án cũ đã được chuyển vào `evals/legacy/` và sẽ được làm lại.** Chúng chỉ để tham khảo, không thuộc khung này và không được đăng ký trong `suites.json`. Lệnh cũ `scripts/run_eval.py --case-id <id>` vẫn chạy trên các file đó vì một số test backend còn dùng. Chi tiết xem [`evals/legacy/README.md`](../../evals/legacy/README.md).
+> **Đề và đáp án cũ đã được chuyển vào `evals/legacy/` và sẽ được làm lại.** Chúng chỉ để tham khảo, không thuộc khung này và không được đăng ký trong `suites.json`. `scripts/run_eval.py --case-id <id> --mode <offline|live>` ưu tiên case trong suite hiện tại; chỉ ID không thuộc suite đăng ký mới dùng đường legacy để giữ tương thích các test cũ. Chi tiết xem [`evals/legacy/README.md`](../../evals/legacy/README.md).
+
+### Terminal và dashboard dùng chung runner
+
+CLI và API dashboard gọi cùng `eval_harness.runner.run_suite`: kiểm tra suite/mode/fixture/gold, preflight, nạp fixture trên chính adapter thực thi, chạy case, đọc gold sau execution, chấm, tổng hợp metric và kiểm tra ngưỡng. Dashboard chỉ bổ sung callback tiến độ và lưu lịch sử job; không có bản sao logic chấm/tổng hợp riêng. Điều kiện UC-03 có bất kỳ case trượt hoặc chưa chấm thì suite FAIL áp dụng cho cả hai lối chạy.
+
+Khi so sánh, phải chọn cùng suite/case, mode và cấu hình backend. CLI mặc định `offline`, dashboard mặc định `live`; chọn mode rõ ràng để tránh so nhầm. Model live có thể cho output khác giữa các lượt, dù cùng runner. Nút chạy tất cả của dashboard chỉ chọn suite Ready hỗ trợ mode đã chọn; CLI `--all` còn liệt kê suite chưa sẵn sàng/không hỗ trợ dưới trạng thái not_ready/skipped.
+
+Chạy một case là kiểm tra chẩn đoán, không phải nghiệm thu toàn suite. Dashboard không ghi đè report suite bằng lượt chạy case riêng. `--case-id` trả kết quả case và mã thoát theo case; không biến kết quả đó thành benchmark đầy đủ. Job `completed` chỉ nghĩa quá trình đã kết thúc; suite PASS/FAIL vẫn căn cứ report và ngưỡng. Report cũ thiếu metric không tự đổi khi sửa runner, cũng không được coi `null` là đạt hoặc bằng 0.
 
 ## 2. Thư mục `evals/`
 

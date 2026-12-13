@@ -116,6 +116,8 @@ Bản đồ (D-06, cập nhật CARTO Voyager): mobile dùng Leaflet 1.9.4 đón
 | `apps/backend/src/agentic/` | Graph LangGraph (`workflows/`), state schema (`state/`), tool, skill, trace và lớp model LangChain cho các luồng agentic |
 | `apps/mobile/` | Ứng dụng React Native, generated API client và test mobile |
 
+Eval terminal và dashboard dùng chung runner cho preflight, khởi tạo adapter, execution, chấm và kiểm ngưỡng; dashboard chỉ bổ sung tiến độ/lịch sử. Case riêng là chẩn đoán, không công nhận benchmark toàn suite. Xem [quy tắc đối chiếu](../quality/eval-harness-guide.md#terminal-và-dashboard-dùng-chung-runner).
+
 ## 6. Quy ước mã và kiểm thử
 
 Stack đã chốt là TypeScript ở React Native và Python 3.12 ở FastAPI; trước khi mã hóa phải khóa version dependency trong manifest. Pydantic DTO đặt tên theo vai trò API như `CreateTripRequest`, `TripProfileResponse`; SQLAlchemy database model dùng hậu tố `Model` như `TripStateModel`. Không trả database model trực tiếp từ endpoint. Các quy ước khác: tên phản ánh miền nghiệp vụ, kiểu và đơn vị rõ (`cost_vnd`, `travel_minutes`), dữ liệu không chắc chắn là `null` cộng trạng thái nguồn, tool có input/output có schema, lỗi phân biệt được timeout/không có dữ liệu/dữ liệu nghi ngờ.
