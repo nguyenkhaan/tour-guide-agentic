@@ -130,26 +130,42 @@ Trên ứng dụng di động\cite{expo,reactnative}, luồng UC-01 được hi�
 
 \textbf{Bước 4/4 -- Tổng quan:} trình bày lại toàn bộ hồ sơ, đánh dấu ``Chưa xác minh'' cho các trường còn thiếu, cho phép bỏ áp dụng từng sở thích đã ghi nhớ cho chuyến này và chỉ bật nút ``Tạo lịch trình với AI'' khi hồ sơ đã sẵn sàng và không còn thay đổi chưa lưu.
 
-Song song với biểu mẫu bốn bước, giao diện ``Trợ lý du lịch'' cho phép du khách mô tả chuyến đi bằng ngôn ngữ tự nhiên để hệ thống trích xuất thành thẻ hồ sơ đề xuất trước khi lập lịch (Hình~\ref{fig:uc01-ui-chat}). Với câu mô tả chi tiết kèm ràng buộc địa điểm hoặc lưu trú (Hình~\ref{fig:uc01-ui-chat}(b)), hệ thống trích xuất điểm đến, ngày đi--về, số người lớn, ngân sách, nhu cầu lưu trú và điểm muốn ghé rồi yêu cầu xác nhận; với yêu cầu ngắn còn thiếu nhịp độ, phương tiện hay sở thích (Hình~\ref{fig:uc01-ui-chat}(c)), hệ thống bổ sung giá trị mặc định từ hồ sơ cá nhân để người dùng rà soát trước khi duyệt.
+Song song với biểu mẫu bốn bước, giao diện ``Trợ lý du lịch'' cho phép du khách lập kế hoạch chuyến đi trực tiếp thông qua hội thoại bằng ngôn ngữ tự nhiên (Hình~\ref{fig:uc01-ui-chat} và Hình~\ref{fig:uc01-ui-chat-plan}). Với câu mô tả đã đủ dữ kiện kèm ràng buộc địa điểm hoặc lưu trú (Hình~\ref{fig:uc01-ui-chat}(b)), hệ thống trích xuất ngay điểm đến, ngày đi--về, số người lớn, ngân sách, nhu cầu lưu trú và điểm muốn ghé thành thẻ hồ sơ để người dùng xác nhận. Với yêu cầu ngắn còn thiếu thông tin (Hình~\ref{fig:uc01-ui-chat-plan}), trợ lý chủ động hỏi lại các dữ kiện còn thiếu (như ngày đi, nhu cầu lưu trú) ngay trong đoạn hội thoại; các tin nhắn chứa thông tin cá nhân hoặc sức khỏe nhạy cảm được tự động ẩn khỏi lịch sử trò chuyện và không lưu khi chưa có đồng ý (Hình~\ref{fig:uc01-ui-chat-plan}(a)). Sau khi thu thập đủ thông tin kết hợp với giá trị mặc định từ hồ sơ cá nhân, hệ thống đề xuất thẻ kế hoạch nháp để người dùng rà soát (Hình~\ref{fig:uc01-ui-chat-plan}(b)) và chỉ bắt đầu tạo kế hoạch trong nền sau khi người dùng xác nhận (Hình~\ref{fig:uc01-ui-chat-plan}(c)).
+
+\begin{figure}[htbp]
+  \centering
+  \begin{minipage}[t]{0.42\linewidth}
+    \centering
+    {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=\dimexpr\linewidth-0.8pt\relax]{05-use-cases/uc01-welcome.png}}}\\[2pt]
+    {\small (a) Tiếp nhận yêu cầu du lịch bằng ngôn ngữ tự nhiên}
+  \end{minipage}\hspace{0.06\linewidth}
+  \begin{minipage}[t]{0.42\linewidth}
+    \centering
+    {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=\dimexpr\linewidth-0.8pt\relax]{05-use-cases/uc01-chat-constraints.png}}}\\[2pt]
+    {\small (b) Trích xuất hồ sơ kèm ràng buộc điểm ghé và lưu trú}
+  \end{minipage}
+  \caption{Giao diện tiếp nhận yêu cầu và trích xuất hồ sơ chuyến đi qua Trợ lý du lịch}
+  \label{fig:uc01-ui-chat}
+\end{figure}
 
 \begin{figure}[htbp]
   \centering
   \begin{minipage}[t]{0.31\linewidth}
     \centering
-    {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=\dimexpr\linewidth-0.8pt\relax]{05-use-cases/uc01-chat-welcome.png}}}\\[2pt]
-    {\small (a) Tiếp nhận yêu cầu du lịch bằng ngôn ngữ tự nhiên}
+    {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=\dimexpr\linewidth-0.8pt\relax]{05-use-cases/uc01-chat-plan.png}}}\\[2pt]
+    {\small (a) Hỏi làm rõ thông tin thiếu và ẩn dữ liệu nhạy cảm}
   \end{minipage}\hfill
   \begin{minipage}[t]{0.31\linewidth}
     \centering
-    {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=\dimexpr\linewidth-0.8pt\relax]{05-use-cases/uc01-chat-constraints.png}}}\\[2pt]
-    {\small (b) Trích xuất hồ sơ kèm ràng buộc điểm ghé và lưu trú}
+    {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=\dimexpr\linewidth-0.8pt\relax]{05-use-cases/uc01-chat-plan-complete.png}}}\\[2pt]
+    {\small (b) Đề xuất thẻ hồ sơ chuyến đi để xác nhận}
   \end{minipage}\hfill
   \begin{minipage}[t]{0.31\linewidth}
     \centering
-    {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=\dimexpr\linewidth-0.8pt\relax]{05-use-cases/uc01-chat-defaults.png}}}\\[2pt]
-    {\small (c) Bổ sung mặc định từ hồ sơ cá nhân khi yêu cầu ngắn}
+    {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=\dimexpr\linewidth-0.8pt\relax]{05-use-cases/uc01-chat-plan-complete-1.png}}}\\[2pt]
+    {\small (c) Xác nhận và khởi chạy tạo kế hoạch nháp trong nền}
   \end{minipage}
-  \caption{Giao diện thu thập nhu cầu và xác nhận hồ sơ chuyến đi qua Trợ lý du lịch (bản giao diện hoàn thiện ngày 02--04/12/2026)}
-  \label{fig:uc01-ui-chat}
+  \caption{Luồng lập kế hoạch chuyến đi qua hội thoại nhiều lượt khi yêu cầu còn thiếu thông tin}
+  \label{fig:uc01-ui-chat-plan}
 \end{figure}
 \FloatBarrier

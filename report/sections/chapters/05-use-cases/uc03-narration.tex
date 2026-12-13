@@ -279,7 +279,7 @@ Checker trả về một kết luận có căn cứ hoặc không cho từng cla
   \end{tabularx}
 \end{table}
 
-Bảng~\ref{tab:uc03-claim-example} minh họa cách áp dụng tiêu chí đối chiếu. Trên ảnh ứng dụng ở Hình~\ref{fig:uc03-ui-source-detail}, câu trả lời thực tế sử dụng mốc 1938 và người dùng có thể mở đúng đoạn tiếng Anh chứa mốc này.
+Bảng~\ref{tab:uc03-claim-example} minh họa cách áp dụng tiêu chí đối chiếu; trên giao diện ứng dụng, người dùng có thể mở trực tiếp đoạn nguồn gốc để kiểm tra căn cứ của câu trả lời như ở Hình~\ref{fig:uc03-ui-source-detail}.
 
 \subsubsection{Dựng citation và thông báo thiếu bằng chứng}
 
@@ -324,14 +324,14 @@ Các nhánh lỗi trên đều có kiểm thử tự động, gồm tham chiếu
 
 \subsubsection{Tạo thuyết minh và nghe nội dung}
 
-Người dùng mở màn hình thuyết minh của một POI, chọn Ngắn hoặc Chi tiết, chọn ngôn ngữ rồi nhấn Tạo thuyết minh. Hình~\ref{fig:uc03-ui-reader} ghi lại trường hợp Ga Đà Lạt ở chế độ Ngắn, tiếng Việt. Sau khi có kết quả, các số nguồn xuất hiện ngay sau phần nội dung liên quan; thanh điều khiển phía dưới cho phép phát, nghe lại và điều chỉnh giọng đọc hoặc tốc độ.
+Người dùng mở màn hình thuyết minh của một POI, chọn Ngắn hoặc Chi tiết, chọn ngôn ngữ rồi nhấn Tạo thuyết minh. Hình~\ref{fig:uc03-ui-reader} ghi lại trường hợp Dinh III Bảo Đại ở chế độ Ngắn, tiếng Việt. Sau khi có kết quả, các số nguồn xuất hiện ngay sau phần nội dung liên quan; thanh điều khiển phía dưới cho phép phát, nghe lại và điều chỉnh giọng đọc hoặc tốc độ.
 
 \begin{figure}[htbp]
   \centering
-  \subfloat[Chọn chế độ trước khi tạo thuyết minh]{\includegraphics[height=0.55\textheight]{05-use-cases/uc03-narration-options.jpg}}
+  \subfloat[Chọn chế độ trước khi tạo thuyết minh]{\includegraphics[height=0.55\textheight]{05-use-cases/uc03-narration-options.png}}
   \hspace{0.04\linewidth}
-  \subfloat[Thuyết minh tiếng Việt kèm trích dẫn và thanh nghe]{\includegraphics[height=0.55\textheight]{05-use-cases/uc03-narration-result.jpg}}
-  \caption{Giao diện tạo và nghe thuyết minh tại Ga Đà Lạt}
+  \subfloat[Thuyết minh tiếng Việt kèm trích dẫn và thanh nghe]{\includegraphics[height=0.55\textheight]{05-use-cases/uc03-narration-result.png}}
+  \caption{Giao diện tạo và nghe thuyết minh tại Dinh III Bảo Đại}
   \label{fig:uc03-ui-reader}
 \end{figure}
 
@@ -339,37 +339,37 @@ Phần đọc giọng nói sử dụng khả năng TTS của thiết bị hoặc
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[height=0.55\textheight]{05-use-cases/uc03-reader-sources.jpg}
+  \includegraphics[height=0.55\textheight]{05-use-cases/uc03-reader-sources.png}
   \caption{Danh sách đoạn nguồn trong màn hình thuyết minh}
   \label{fig:uc03-ui-reader-sources}
 \end{figure}
 
-Ở cuối bài, danh sách nguồn hiển thị số thứ tự, tên phần, liên kết và đoạn văn đã được sử dụng như Hình~\ref{fig:uc03-ui-reader-sources}. Việc đặt nguồn cạnh nội dung giúp người dùng đọc thêm mà không phải suy đoán [1] hay [2] đang chỉ đến tài liệu nào.
+Ở cuối mỗi bài thuyết minh, danh sách nguồn hiển thị số thứ tự, tên phần, liên kết và đoạn văn đã được sử dụng (minh họa tại Dinh I ở Hình~\ref{fig:uc03-ui-reader-sources}). Việc đặt nguồn cạnh nội dung giúp người dùng đọc thêm mà không phải suy đoán [1] hay [2] đang chỉ đến tài liệu nào.
 
 \subsubsection{Hỏi đáp và mở bằng chứng của câu trả lời}
 
-Màn hình hỏi đáp giữ địa điểm đang chọn ở đầu trang và cung cấp các gợi ý như Giới thiệu nhanh, Lịch sử, Kiến trúc. Với câu hỏi ``Tòa nhà Ga Đà Lạt hiện nay hoàn thành năm nào?'', ứng dụng trả lời năm 1938 và gắn thẻ [1] Building the station. Khi chạm vào thẻ, cửa sổ Nguồn cho câu trả lời hiển thị nguyên đoạn văn tiếng Anh cùng liên kết gốc.
+Màn hình hỏi đáp giữ địa điểm đang chọn ở đầu trang và cung cấp các gợi ý như Giới thiệu nhanh, Lịch sử, Kiến trúc. Với câu hỏi về lịch sử Biệt thự Hằng Nga -- Crazy House (Hình~\ref{fig:uc03-ui-source-detail}(a)), ứng dụng trả lời kèm số trích dẫn trong từng đoạn và gắn các thẻ nguồn tương ứng như [1] Tổng quan và [2] Kiến trúc sư Đặng Việt Nga. Khi chạm vào một thẻ nguồn (minh họa với Nhà thờ Cam Ly ở Hình~\ref{fig:uc03-ui-source-detail}(b)), cửa sổ Nguồn cho câu trả lời hiển thị nguyên đoạn văn gốc cùng liên kết tham chiếu.
 
 \begin{figure}[htbp]
   \centering
-  \subfloat[Câu trả lời tiếng Việt và thẻ nguồn]{\includegraphics[height=0.55\textheight]{05-use-cases/uc03-place-answer.jpg}}
+  \subfloat[Câu trả lời tiếng Việt và thẻ nguồn]{\includegraphics[height=0.55\textheight]{05-use-cases/uc03-place-answer.png}}
   \hspace{0.04\linewidth}
-  \subfloat[Đoạn tiếng Anh được mở từ thẻ nguồn]{\includegraphics[height=0.55\textheight]{05-use-cases/uc03-source-detail.jpg}}
-  \caption{Đối chiếu câu trả lời với đoạn nguồn Building the station}
+  \subfloat[Đoạn nguồn được mở từ thẻ nguồn]{\includegraphics[height=0.55\textheight]{05-use-cases/uc03-source-detail.png}}
+  \caption{Câu trả lời kèm thẻ nguồn và cửa sổ đối chiếu đoạn nguồn gốc}
   \label{fig:uc03-ui-source-detail}
 \end{figure}
 
-Đoạn nguồn phân biệt các mốc thiết kế, xây dựng và hoàn thành. Cặp ảnh ở Hình~\ref{fig:uc03-ui-source-detail} thể hiện trường hợp trả lời bằng tiếng Việt từ bằng chứng tiếng Anh. Việc giữ nguyên văn bản nguồn trong cửa sổ đối chiếu cho phép người đọc nhìn thấy căn cứ của mốc 1938, đồng thời giữ được cách diễn đạt ban đầu của tài liệu.
+Việc giữ nguyên văn bản nguồn trong cửa sổ đối chiếu cho phép người đọc trực tiếp kiểm tra căn cứ của câu trả lời, đồng thời giữ được cách diễn đạt ban đầu của tài liệu.
 
 \subsubsection{Ngôn ngữ và độ dài câu trả lời}
 
-Trong Tùy chọn trả lời, người dùng có thể chọn Theo câu hỏi, Tiếng Việt hoặc English; độ dài gồm Ngắn và Chi tiết. Hình~\ref{fig:uc03-ui-bilingual} sử dụng hai câu hỏi đầy đủ có cùng nội dung bằng tiếng Việt và tiếng Anh trong một hội thoại. Câu trả lời đổi ngôn ngữ theo câu hỏi và cùng tham chiếu đến phần Building the station. Trường hợp này minh họa khả năng hỏi đáp song ngữ của cùng một dữ kiện.
+Trong Tùy chọn trả lời, người dùng có thể chọn Theo câu hỏi, Tiếng Việt hoặc English; độ dài gồm Ngắn và Chi tiết. Hình~\ref{fig:uc03-ui-bilingual} sử dụng hai câu hỏi đầy đủ có cùng nội dung bằng tiếng Việt và tiếng Anh trong một hội thoại. Câu trả lời đổi ngôn ngữ theo câu hỏi và cùng tham chiếu đến phần Lịch sử các biệt thự của Ana Mandara Villas. Trường hợp này minh họa khả năng hỏi đáp song ngữ và truy xuất chéo ngôn ngữ của cùng một dữ kiện.
 
 \begin{figure}[htbp]
   \centering
-  \subfloat[Tùy chọn ngôn ngữ và độ dài]{\includegraphics[height=0.55\textheight]{05-use-cases/uc03-answer-settings.jpg}}
+  \subfloat[Tùy chọn ngôn ngữ và độ dài]{\includegraphics[height=0.55\textheight]{05-use-cases/uc03-answer-settings.png}}
   \hspace{0.04\linewidth}
-  \subfloat[Hỏi cùng một nội dung bằng tiếng Việt và tiếng Anh]{\includegraphics[height=0.55\textheight]{05-use-cases/uc03-bilingual-answer.jpg}}
+  \subfloat[Hỏi cùng một nội dung bằng tiếng Việt và tiếng Anh]{\includegraphics[height=0.55\textheight]{05-use-cases/uc03-bilingual-answer.png}}
   \caption{Cấu hình câu trả lời và kết quả hỏi đáp song ngữ}
   \label{fig:uc03-ui-bilingual}
 \end{figure}
@@ -380,13 +380,11 @@ Hình~\ref{fig:uc03-ui-comparison-noanswer} đặt cạnh nhau hai tình huống
 
 \begin{figure}[htbp]
   \centering
-  \subfloat[Câu hỏi so sánh kiến trúc và các nguồn đi kèm]{\includegraphics[height=0.55\textheight]{05-use-cases/uc03-poi-comparison.jpg}}
+  \subfloat[Câu hỏi so sánh kiến trúc và các nguồn đi kèm]{\includegraphics[height=0.55\textheight]{05-use-cases/uc03-poi-comparison.png}}
   \hspace{0.04\linewidth}
-  \subfloat[Thông báo khi chưa đủ bằng chứng trả lời]{\includegraphics[height=0.55\textheight]{05-use-cases/uc03-insufficient-evidence.jpg}}
+  \subfloat[Thông báo khi chưa đủ bằng chứng trả lời]{\includegraphics[height=0.55\textheight]{05-use-cases/uc03-insufficient-evidence.png}}
   \caption{Kết quả so sánh địa điểm và xử lý câu hỏi thiếu thông tin}
   \label{fig:uc03-ui-comparison-noanswer}
 \end{figure}
-
-\FloatBarrier
 
 \FloatBarrier
