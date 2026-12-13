@@ -33,7 +33,7 @@ function tripApi(createItinerary: TripApi["createItinerary"]): TripApi {
 }
 
 function renderScreen(Screen: React.ComponentType<any>, api: TripApi, draft: Partial<TripDraft>) {
-  const navigation = { navigate: jest.fn(), goBack: jest.fn(), replace: jest.fn() };
+  const navigation = { navigate: jest.fn(), goBack: jest.fn(), replace: jest.fn(), addListener: jest.fn() };
   return { navigation, ...renderWith(Screen, api, draft, navigation) };
 }
 

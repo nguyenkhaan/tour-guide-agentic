@@ -134,7 +134,7 @@ describe("Onboarding & AuthScreen (01-auth.html)", () => {
 
     expect(screen.getByText("TGA Lang Thang")).toBeTruthy();
     expect(screen.getByText("Đổi mật khẩu thành công. Hãy đăng nhập bằng mật khẩu mới.")).toBeTruthy();
-    expect(screen.queryByText(/Tài khoản Demo/i)).toBeNull();
+    expect(screen.getByText(/Tài khoản demo số 2: 24520059@gm.uit.edu.vn/)).toBeTruthy();
     expect(screen.queryByText("Hoặc tiếp tục với")).toBeNull();
 
     fireEvent.press(screen.getByText(/Chưa có tài khoản\?/));

@@ -182,5 +182,12 @@ export const styles = StyleSheet.create({
   switchAction: {
     color: tokens.color.roamBlue,
     fontFamily: tokens.font.bold
+  },
+  demoAccount: {
+    color: tokens.color.slateMuted,
+    fontFamily: tokens.font.medium,
+    fontSize: tokens.type.caption,
+    lineHeight: 16,
+    textAlign: "center"
   }
 });
