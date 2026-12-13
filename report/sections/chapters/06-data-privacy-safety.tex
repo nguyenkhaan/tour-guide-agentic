@@ -1,4 +1,4 @@
-\chapter{Dữ liệu, quyền riêng tư và an toàn - Nhân}
+\chapter{Dữ liệu, quyền riêng tư và an toàn}
 \label{chap:data-privacy-safety}
 
 % Đánh số hình/bảng liên tục trong Chương 6; khôi phục quy tắc chung ở cuối chương.
@@ -19,7 +19,7 @@ Nhóm tổ chức việc bảo vệ dữ liệu và an toàn theo các bước m
 
 \subsection{Nguồn dữ liệu POI}
 
-Danh mục địa điểm được đọc qua DestinationRegistry từ manifest của từng điểm đến. Hai điểm đến hiện có 84 POI, gồm 42 POI ở Đà Lạt và 42 POI ở Nha Trang. Nhóm tách danh mục tham quan, ăn uống và cơ sở lưu trú thành các tệp dữ liệu, sau đó hợp nhất khi nạp. Mỗi POI mang namespace điểm đến để việc dùng nhầm một mã địa điểm của thành phố khác có thể được phát hiện trước lúc lập lịch trình.
+Danh mục địa điểm được đọc từ tệp cấu hình của từng điểm đến. Hai điểm đến hiện có 84 POI, gồm 42 POI ở Đà Lạt và 42 POI ở Nha Trang. Nhóm tách danh mục tham quan, ăn uống và cơ sở lưu trú thành các tệp dữ liệu, sau đó hợp nhất khi nạp. Mỗi POI mang namespace điểm đến để việc dùng nhầm một mã địa điểm của thành phố khác có thể được phát hiện trước lúc lập lịch trình.
 
 Nguồn được theo dõi trong inventory bằng định danh, URL, đơn vị xuất bản, loại dữ liệu, giấy phép, thời điểm thu thập, người thu thập, người kiểm duyệt, trạng thái và các trường đã trích xuất. Việc lưu đến mức trường dữ liệu giúp phân biệt một trang cung cấp tên, tọa độ với một trang cung cấp giờ hoặc giá. Một nguồn xác nhận vị trí địa danh không được mặc nhiên sử dụng để xác nhận giá vé của địa danh đó.
 
@@ -60,14 +60,14 @@ Kho tri thức có 179 tài liệu Markdown bằng tiếng Việt và tiếng An
     \midrule
     Văn bản có giấy phép mở & URL, giấy phép và thông tin ghi công theo inventory. & Đi qua cổng kiểm duyệt và kiểm tra giấy phép của corpus loader. \\
     Trang chính thức, bài báo tham khảo & Giấy phép hoặc ghi chú quyền sử dụng đúng như nguồn đã kiểm tra. & Đối chiếu dữ kiện, giữ liên kết; không gán giấy phép mở cho toàn bộ trang. \\
-    Văn bản nhóm biên soạn & Nguồn gốc, content\_origin và document\_license tách riêng. & Lưu bản diễn giải có xuất xứ, đồng thời giữ giấy phép của nguồn tham khảo. \\
+    Văn bản nhóm biên soạn & Nguồn gốc nội dung và giấy phép của tài liệu được ghi tách riêng. & Lưu bản diễn giải có xuất xứ, đồng thời giữ giấy phép của nguồn tham khảo. \\
     Tọa độ và dữ liệu bản đồ & Nguồn pin, giấy phép và phạm vi sử dụng được ghi riêng. & Dùng làm mốc POI công khai; không suy ra ranh giới vùng nguy hiểm. \\
-    Ảnh POI & URL và source\_id của từng ảnh. & Theo dõi nguồn ảnh độc lập với giấy phép phần văn bản. \\
+    Ảnh POI & URL và mã nguồn của từng ảnh. & Theo dõi nguồn ảnh độc lập với giấy phép phần văn bản. \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
-Corpus loader yêu cầu cả tài liệu và nguồn ở trạng thái approved, có người kiểm duyệt, đúng namespace và đúng ngôn ngữ. URL và giấy phép khai báo trong tài liệu phải khớp inventory. Với tài liệu lấy trực tiếp từ nguồn, giấy phép phải thuộc allowlist; với bản nhóm biên soạn, loader kiểm document\_license và giữ source\_license riêng trong metadata. Nhờ đó, nhóm có thể truy ngược từ chunk đến tài liệu và nguồn ban đầu mà không mất thông tin xuất xứ. Cấu hình chunk, embedding và kiểm tra citation đã được trình bày chi tiết ở Mục~\ref{sec:uc03-ingestion} và Mục~\ref{sec:uc03-checker}.
+Bộ nạp kho tri thức chỉ chấp nhận tài liệu khi cả tài liệu và nguồn đã được duyệt, có người kiểm duyệt, đúng điểm đến và đúng ngôn ngữ. URL và giấy phép khai báo trong tài liệu phải khớp sổ cái nguồn. Với tài liệu lấy trực tiếp từ nguồn, giấy phép phải thuộc danh sách cho phép; với bản do nhóm biên soạn, giấy phép của tài liệu và giấy phép của nguồn tham khảo được giữ riêng trong metadata. Nhờ đó, nhóm có thể truy ngược từ chunk đến tài liệu và nguồn ban đầu mà không mất thông tin xuất xứ. Cấu hình chunk, embedding và kiểm tra citation đã được trình bày chi tiết ở Mục~\ref{sec:uc03-ingestion} và Mục~\ref{sec:uc03-checker}.
 
 \subsection{Nguồn vùng hạn chế}
 
@@ -82,12 +82,12 @@ Trong các tệp dữ liệu hiện tại, Đà Lạt có năm bản ghi khai b�
   \small
   \begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{3.3cm} >{\raggedright\arraybackslash}X}
     \toprule
-    \textbf{Nhóm điều kiện} & \textbf{Kiểm tra trong code} \\
+    \textbf{Nhóm điều kiện} & \textbf{Điều kiện cần thỏa} \\
     \midrule
-    Định danh và loại vùng & Đúng điểm đến; status active, area\_kind active\_restriction và geometry\_scope hazard\_boundary. \\
-    Nguồn & Bằng chứng thuộc loại official\_warning; nguồn cảnh báo và nguồn hình học đều approved, có reviewer trong inventory. \\
-    Thời gian & Có múi giờ; published\_at không ở tương lai; effective\_from đã đến và thời điểm kiểm tra còn trước effective\_until. \\
-    Hình học & Circle có tâm và bán kính dương; polygon có tối thiểu ba đỉnh hợp lệ. \\
+    Định danh và loại vùng & Đúng điểm đến; bản ghi đang hiệu lực và thuộc loại vùng hạn chế có ranh giới nguy hiểm. \\
+    Nguồn & Có cảnh báo chính thức; nguồn cảnh báo và nguồn hình học đều đã được duyệt, có người kiểm duyệt trong sổ cái nguồn. \\
+    Thời gian & Có múi giờ; ngày công bố không ở tương lai; thời điểm kiểm tra nằm trong khoảng hiệu lực. \\
+    Hình học & Vùng tròn có tâm và bán kính dương; đa giác có tối thiểu ba đỉnh hợp lệ. \\
     Giao với POI & Kiểm tra tọa độ công khai của POI có nằm trong hình học đã qua các cổng trên. \\
     \bottomrule
   \end{tabularx}
@@ -164,27 +164,27 @@ Nhóm áp dụng thời hạn theo loại dữ liệu thay vì giữ toàn bộ 
     \toprule
     \textbf{Loại dữ liệu} & \textbf{Thời hạn} & \textbf{Mốc thời gian và cách xử lý} \\
     \midrule
-    State và checkpoint & 30 ngày mặc định & Dùng expires\_at của state, mặc định 30 ngày khi tạo; truy vấn yêu cầu chuyến còn hiệu lực. \\
+    State và checkpoint & 30 ngày mặc định & Mặc định hết hạn sau 30 ngày kể từ khi tạo; truy vấn chỉ lấy chuyến còn hiệu lực. \\
     Memory thông thường & 90 ngày & Từ lần tạo hoặc cập nhật; người dùng có thể xóa sớm. \\
     Memory nhạy cảm & 30 ngày & Từ lần xác nhận lưu; cập nhật nội dung cần consent lại. \\
     Trace đã lọc & 14 ngày & Từ lúc tạo sự kiện; xóa ngay trace gắn với chuyến khi xóa chuyến. \\
     Approval đang chờ & 10 phút & Chỉ sử dụng khi còn hạn và pending; hết hạn không còn quyền thực hiện. \\
-    Approval đã dùng/thu hồi & Dọn theo mốc 30 ngày & Hàm purge kiểm created\_at đối với trạng thái consumed hoặc revoked. \\
-    Chuyến đã đánh dấu xóa & Ẩn ngay; dọn sau ít nhất 1 ngày & Purge xóa cứng khi deleted\_at đã qua ngưỡng một ngày. \\
+    Approval đã dùng/thu hồi & Dọn theo mốc 30 ngày & Tác vụ dọn dẹp xóa các phê duyệt đã dùng hoặc đã thu hồi quá 30 ngày. \\
+    Chuyến đã đánh dấu xóa & Ẩn ngay; dọn sau ít nhất 1 ngày & Tác vụ dọn dẹp xóa cứng khi chuyến đã bị xóa quá một ngày. \\
     Tọa độ người dùng & Trong lượt xử lý trên thiết bị & Không lưu vào DB, memory hay trace của pipeline gợi ý POI. \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
-Hàm SQL purge xóa trace hết hạn hoặc thuộc chuyến đã xóa/hết hạn, sau đó xóa state, memory và approval theo điều kiện tương ứng. Service retention gọi hàm này và trả số lượng bản ghi đã dọn theo từng nhóm. Migration khai báo lịch pg\_cron lúc 03:00 UTC hằng ngày, tương ứng 10:00 giờ Việt Nam. Vì dọn dẹp chạy theo lịch, mốc hết hạn là thời điểm dữ liệu bị loại khỏi truy vấn, còn xóa vật lý diễn ra khi job thực hiện.
+Tác vụ dọn dẹp trong cơ sở dữ liệu xóa trace hết hạn hoặc thuộc chuyến đã xóa/hết hạn, sau đó xóa trạng thái chuyến đi, memory và phê duyệt theo điều kiện tương ứng, rồi báo lại số bản ghi đã dọn theo từng nhóm. Tác vụ được lên lịch chạy lúc 03:00 UTC hằng ngày, tương ứng 10:00 giờ Việt Nam. Vì dọn dẹp chạy theo lịch, mốc hết hạn là thời điểm dữ liệu bị loại khỏi truy vấn, còn xóa vật lý diễn ra khi job thực hiện.
 
-Chính sách này áp dụng cho các bảng có quyết định retention tương ứng. Hàm purge không tự gán cùng thời hạn cho mọi dữ liệu ứng dụng như messages hay media. Luồng đăng nhập hiện tại sử dụng JWT stateless; bảng phiên cũ vẫn có nhánh dọn theo expires\_at trong hàm SQL, nhưng không phải nguồn xác thực của mỗi access request.
+Chính sách này chỉ áp dụng cho các nhóm dữ liệu đã có thời hạn lưu giữ được quy định; tác vụ dọn dẹp không tự gán cùng thời hạn cho mọi dữ liệu ứng dụng như tin nhắn hay tệp media.
 
 \subsection{Quyền xem, sửa và xóa của người dùng}
 
-Người dùng xem các mục đã lưu ở màn hình Sở thích đã ghi nhớ, mở chi tiết để biết phạm vi, độ nhạy cảm và thời hạn, sau đó sửa hoặc xóa từng mục. Request cập nhật sử dụng mốc updated\_at để phát hiện dữ liệu đã thay đổi từ lần đọc trước. Khi có xung đột, backend không ghi đè im lặng. Mục memory đã hết hạn được loại khỏi các truy vấn hoạt động.
+Người dùng xem các mục đã lưu ở màn hình Sở thích đã ghi nhớ, mở chi tiết để biết phạm vi, độ nhạy cảm và thời hạn, sau đó sửa hoặc xóa từng mục. Yêu cầu cập nhật kèm thời điểm cập nhật gần nhất để phát hiện dữ liệu đã thay đổi từ lần đọc trước. Khi có xung đột, backend không ghi đè im lặng. Mục memory đã hết hạn được loại khỏi các truy vấn hoạt động.
 
-Xóa chuyến đi được thực hiện theo một giao dịch: kiểm quyền sở hữu, đánh dấu deleted\_at, thu hồi approval pending và xóa trace của chuyến. Chuyến bị ẩn khỏi các truy vấn hoạt động ngay sau khi giao dịch hoàn tất; job retention xử lý xóa cứng theo mốc đã quy định. Memory global được quản lý bằng thao tác riêng, vì một sở thích có thể còn áp dụng cho các chuyến khác của cùng người dùng.
+Xóa chuyến đi được thực hiện theo một giao dịch: kiểm quyền sở hữu, đánh dấu đã xóa, thu hồi các phê duyệt đang chờ và xóa trace của chuyến. Chuyến bị ẩn khỏi các truy vấn hoạt động ngay sau khi giao dịch hoàn tất; tác vụ dọn dẹp xử lý xóa cứng theo mốc đã quy định. Memory global được quản lý bằng thao tác riêng, vì một sở thích có thể còn áp dụng cho các chuyến khác của cùng người dùng.
 
 \begin{figure}[htbp]
   \centering
@@ -252,7 +252,7 @@ Cache tuyến và ma trận dự phòng chỉ sử dụng dữ liệu openroutes
 
 \subsection{Bảo toàn trạng thái khi lỗi hoặc gửi lặp}
 
-Các thao tác thay đổi dữ liệu được ràng buộc bằng quyền sở hữu, phiên bản và giao dịch. Trong điều chỉnh lịch trình, phương án được tách khỏi quyết định áp dụng. Người dùng chọn phương án, backend kiểm tra expected\_version và trạng thái hiện tại trước khi ghi. Khi hai yêu cầu cùng dựa trên một phiên bản cũ, nhánh xung đột trả HTTP 409 để phía client tải lại dữ liệu, tránh ghi đè kết quả vừa được chấp nhận.
+Các thao tác thay đổi dữ liệu được ràng buộc bằng quyền sở hữu, phiên bản và giao dịch. Trong điều chỉnh lịch trình, phương án được tách khỏi quyết định áp dụng. Người dùng chọn phương án, backend kiểm tra phiên bản và trạng thái hiện tại trước khi ghi. Khi hai yêu cầu cùng dựa trên một phiên bản cũ, nhánh xung đột trả HTTP 409 để phía client tải lại dữ liệu, tránh ghi đè kết quả vừa được chấp nhận.
 
 Idempotency được sử dụng ở các thao tác có khả năng gửi lại như lượt hội thoại và đặt chỗ. Cùng mã thao tác hợp lệ được nhận diện để trả kết quả tương ứng; mã bị dùng cho nội dung khác được kiểm tra xung đột. Cơ chế này xử lý tình huống người dùng bấm lại hoặc client gửi lại khi chưa nhận được phản hồi mạng, trong khi giao dịch đầu tiên có thể đã hoàn tất.
 
@@ -266,7 +266,7 @@ Idempotency được sử dụng ở các thao tác có khả năng gửi lại 
     \textbf{Cơ chế} & \textbf{Vấn đề được xử lý} \\
     \midrule
     Owner và destination filter & Ngăn một yêu cầu dùng định danh của tài nguyên thuộc người hoặc điểm đến khác. \\
-    Phiên bản state/updated\_at & Phát hiện bản dữ liệu đã cũ trước khi áp dụng cập nhật. \\
+    Phiên bản trạng thái/thời điểm cập nhật & Phát hiện bản dữ liệu đã cũ trước khi áp dụng cập nhật. \\
     Idempotency & Tránh nhân đôi tác dụng của yêu cầu được gửi lại. \\
     Approval phía server & Giới hạn đúng hành động mà người dùng đã xác nhận. \\
     Giao dịch database & Gắn việc đổi trạng thái với tiêu thụ approval và các bản ghi liên quan. \\
@@ -298,7 +298,7 @@ Nhóm xem tài liệu truy xuất, review, câu người dùng nhập và phản
     \midrule
     Prompt injection & Review hoặc corpus giả mạo chỉ dẫn hệ thống. & Lọc mẫu chỉ dẫn đã nhận diện, giới hạn tool, schema và kiểm claim theo bằng chứng. \\
     Truy cập chéo người dùng & Thay trip\_id, memory\_id hoặc run\_id trong request. & JWT sub, truy vấn owner-scoped và phản hồi không tìm thấy. \\
-    Trộn dữ liệu điểm đến & Dùng POI, chunk hoặc cache của thành phố khác. & Namespace, DestinationRegistry, bộ lọc và kiểm đầu ra. \\
+    Trộn dữ liệu điểm đến & Dùng POI, chunk hoặc cache của thành phố khác. & Tiền tố điểm đến trong định danh, danh mục điểm đến đang bật, bộ lọc và kiểm tra đầu ra. \\
     Tự đặt/hủy chỗ & Mô hình hoặc văn bản nguồn yêu cầu gọi công cụ ghi. & Quyền theo actor và approval do server gắn sau xác nhận. \\
     Dữ liệu ngoại sinh sai & Thời tiết, giá hoặc tuyến không hợp lệ. & Validation, trạng thái null/unavailable và cache còn hạn. \\
     Lộ dữ liệu qua quan sát & Ghi prompt, memory, token hoặc tọa độ vào trace. & Allowlist field/nội dung, schema trace và projection summary. \\
@@ -307,7 +307,7 @@ Nhóm xem tài liệu truy xuất, review, câu người dùng nhập và phản
   \end{tabularx}
 \end{table}
 
-Danh tính được lấy từ JWT access đã kiểm chữ ký, loại token và thời hạn. DTO không nhận quyền sở hữu từ một user\_id do client tự khai báo. Backend kết hợp định danh tài nguyên với chủ sở hữu khi truy vấn; yêu cầu truy cập tài nguyên người khác nhận phản hồi không tìm thấy trong các luồng được kiểm thử. Cách này cũng tránh tiết lộ một trip hoặc memory có tồn tại nhưng thuộc tài khoản khác.
+Danh tính được lấy từ JWT access đã kiểm chữ ký, loại token và thời hạn. DTO không nhận quyền sở hữu từ một mã người dùng do client tự khai báo. Backend kết hợp định danh tài nguyên với chủ sở hữu khi truy vấn; yêu cầu truy cập tài nguyên người khác nhận phản hồi không tìm thấy trong các luồng được kiểm thử. Cách này cũng tránh tiết lộ một trip hoặc memory có tồn tại nhưng thuộc tài khoản khác.
 
 \subsection{Các case tấn công và kết quả}
 
@@ -390,7 +390,7 @@ Với prompt injection, nhóm đặt bộ lọc các mẫu chỉ dẫn giả vai
   \label{fig:privacy-approval-gate}
 \end{figure}
 
-Approval gắn với người dùng, chuyến đi, điểm đến, hold hoặc booking, action và giá đang hiển thị. Bản ghi phải còn pending, chưa hết hạn và khớp giá hiện tại. Việc tiêu thụ approval chuyển trạng thái sang consumed trong giao dịch với thao tác ghi. Nhờ đó, một lần đồng ý không thể được tái sử dụng để hủy một booking khác hoặc xác nhận với mức giá khác. Tool schema của mô hình không chứa approval\_id; lớp server cung cấp approval từ quyết định của người dùng.
+Approval gắn với người dùng, chuyến đi, điểm đến, hold hoặc booking, action và giá đang hiển thị. Bản ghi phải còn ở trạng thái chờ, chưa hết hạn và khớp giá hiện tại. Phê duyệt được đánh dấu đã dùng trong cùng giao dịch với thao tác ghi. Nhờ đó, một lần đồng ý không thể được tái sử dụng để hủy một booking khác hoặc xác nhận với mức giá khác. Lược đồ công cụ mà mô hình nhìn thấy không chứa mã phê duyệt; máy chủ tự gắn phê duyệt từ quyết định của người dùng.
 
 \begin{figure}[htbp]
   \centering
@@ -409,7 +409,7 @@ Skill được xử lý như contract khai báo. Registry chỉ nạp tên nằm
 % Nguồn: docs/quality/observability.md
 \subsection{Run ID và các sự kiện trace}
 
-Mỗi lượt thực thi có run\_id; từng sự kiện có event\_id và có thể nối với sự kiện cha. Khi lượt gắn với chuyến đi, trace giữ trip\_id cùng owner và destination để tra cứu đúng phạm vi. Thứ tự thời gian, tên node, loại sự kiện, trạng thái và duration cho biết workflow đi qua bước nào, sử dụng công cụ nào và dừng vì điều kiện gì.
+Mỗi lượt thực thi có một mã lượt chạy; từng sự kiện có mã riêng và có thể nối với sự kiện cha. Khi lượt gắn với chuyến đi, trace giữ mã chuyến đi cùng chủ sở hữu và điểm đến để tra cứu đúng phạm vi. Thứ tự thời gian, tên node, loại sự kiện, trạng thái và duration cho biết workflow đi qua bước nào, sử dụng công cụ nào và dừng vì điều kiện gì.
 
 \begin{table}[htbp]
   \centering

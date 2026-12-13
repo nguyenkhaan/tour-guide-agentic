@@ -1,4 +1,4 @@
-\section{UC-04: Điều chỉnh lịch trình khi có sự cố - An}
+\section{UC-04: Điều chỉnh lịch trình khi có sự cố}
 \label{sec:uc04}
 % Người phụ trách: Nguyễn Khả An. Nguồn: docs/use-cases/UC-04-incident.md
 
@@ -261,9 +261,3 @@ Người dùng mở màn hình ``Báo sự cố'' từ lịch trình của chuy�
   \caption{So sánh, xác nhận phương án và kết quả cập nhật}
   \label{fig:uc04-ui-options}
 \end{figure}
-
-\subsection{Trace minh họa}
-Chuỗi sự kiện trace dưới đây minh họa một lượt xử lý sự cố mưa lớn tại Đà Lạt, được lấy từ bản trace mẫu đã che dữ liệu trong kho mã nguồn. Đây là trace tổng hợp (được đánh dấu \emph{synthetic}), chỉ dùng để minh họa thứ tự sự kiện, không phải số đo của một lần chạy thật; bản mẫu chỉ giữ bốn sự kiện chính và đặt tên khác với cài đặt hiện tại. Một lượt chạy thật còn có các sự kiện gọi model, gọi tool và kiểm tra từng phương án; trong lần chạy eval thật ngày 08/12/2026, ca mưa lớn tại Đà Lạt sinh 93 sự kiện trace. Trace gồm bốn sự kiện theo thứ tự. Đầu tiên là checkpoint trước khi lập lại kế hoạch, ghi loại sự cố, slot bị ảnh hưởng và các slot đã xong bị khóa. Tiếp theo là sự kiện compaction, ghi số token trước và sau khi nén cùng xác nhận bản tóm tắt có đủ năm mục. Sự kiện thứ ba ghi việc đề xuất hai phương án hợp lệ và dừng chờ người dùng. Sự kiện cuối thuộc một lượt chạy mới, ghi lựa chọn của người dùng được áp dụng mà slot đã xong không đổi và không có slot trùng.
-% TODO: có thể thay bằng một trace live đã che dữ liệu khi được bổ sung vào kho trace mẫu.
-
-Trace mẫu cho thấy cách các sự kiện nối với nhau: mỗi checkpoint làm phiên bản tăng một đơn vị, và hai sự kiện cuối thuộc hai lượt chạy khác nhau nhưng nối tiếp qua quyết định đã lưu. Bản thân thao tác resume chỉ đọc trạng thái nên không sinh sự kiện riêng; sự kiện cuối do lượt chọn phương án tạo ra. Trace chỉ chứa mã định danh, loại sự cố, số lượng và cờ kiểm tra, không chứa nội dung lịch trình hay dữ liệu cá nhân. Bằng chứng đo được từ các lần chạy thật của UC-04 được trình bày ở Chương~\ref{chap:evaluation}.

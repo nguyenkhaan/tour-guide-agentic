@@ -14,7 +14,7 @@
 \node[box] (win) at (12,-2.7) {Cửa sổ\\tối đa 1.200 ký tự};
 \node[box] (b) at (8,-2.7) {Ưu tiên ngắt đoạn,\\rồi khoảng trắng\\trong 600 ký tự cuối};
 \node[box] (cut) at (4,-2.7) {Cắt và bỏ khoảng\\trắng ở hai mép};
-\node[data] (out) at (0,-2.7) {Chunk và metadata\\span, UUID};
+\node[data] (out) at (0,-2.7) {Chunk và metadata\\vị trí, định danh};
 \draw[arr] (sec)--(win);\draw[arr] (win)--(b);\draw[arr] (b)--(cut);\draw[arr] (cut)--(out);
 \draw[arr] (cut.south)--(4,-4.4)--(12,-4.4)--(win.south);
 \node[lbl] at (8,-4.75) {Phần tiếp theo bắt đầu tại stop; không overlap};
