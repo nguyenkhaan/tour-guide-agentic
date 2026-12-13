@@ -7733,6 +7733,54 @@
         "title": "RegisterRequest",
         "type": "object"
       },
+      "ReleaseHoldRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "hold_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Hold Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hold_id"
+        ],
+        "title": "ReleaseHoldRequest",
+        "type": "object"
+      },
+      "ReleaseHoldResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "destination_id": {
+            "title": "Destination Id",
+            "type": "string"
+          },
+          "hold_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Hold Id",
+            "type": "string"
+          },
+          "released": {
+            "default": true,
+            "title": "Released",
+            "type": "boolean"
+          },
+          "trip_id": {
+            "format": "uuid",
+            "title": "Trip Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "trip_id",
+          "destination_id",
+          "hold_id"
+        ],
+        "title": "ReleaseHoldResponse",
+        "type": "object"
+      },
       "RemoveSlotItineraryRequest": {
         "additionalProperties": false,
         "properties": {
@@ -19023,6 +19071,104 @@
           }
         ],
         "summary": "Refresh Hold",
+        "tags": [
+          "booking"
+        ]
+      }
+    },
+    "/api/trips/{trip_id}/booking/release-hold": {
+      "post": {
+        "operationId": "release_hold_api_trips__trip_id__booking_release_hold_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReleaseHoldRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseHoldResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bearer token is missing or invalid"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Trip or booking record not found for this user"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Hold expired, price changed, approval invalid/expired/used or version conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Database or booking service is unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Release Hold",
         "tags": [
           "booking"
         ]

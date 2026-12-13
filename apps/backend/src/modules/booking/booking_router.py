@@ -18,6 +18,8 @@ from src.modules.booking.booking_dto import (
     HoldBookingResponse,
     IssueApprovalRequest,
     RefreshHoldRequest,
+    ReleaseHoldRequest,
+    ReleaseHoldResponse,
     SearchAvailabilityRequest,
     SearchAvailabilityResponse,
 )
@@ -83,6 +85,20 @@ async def refresh_hold(
     service: BookingServiceDep,
 ) -> HoldBookingResponse:
     return await service.refresh_hold(current_user.user_id, trip_id, payload)
+
+
+@router.post(
+    "/release-hold",
+    response_model=ReleaseHoldResponse,
+    responses=_errors(401, 404, 409, 422, 503),
+)
+async def release_hold(
+    trip_id: UUID,
+    payload: ReleaseHoldRequest,
+    current_user: CurrentUser,
+    service: BookingServiceDep,
+) -> ReleaseHoldResponse:
+    return await service.release_hold(current_user.user_id, trip_id, payload)
 
 
 @router.post(

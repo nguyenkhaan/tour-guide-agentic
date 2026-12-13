@@ -92,6 +92,21 @@ class RefreshHoldRequest(BaseModel):
     hold_id: str = Field(min_length=1, max_length=128)
 
 
+class ReleaseHoldRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    hold_id: str = Field(min_length=1, max_length=128)
+
+
+class ReleaseHoldResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    trip_id: UUID
+    destination_id: str
+    hold_id: str = Field(min_length=1, max_length=128)
+    released: bool = True
+
+
 class ConfirmBookingRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 

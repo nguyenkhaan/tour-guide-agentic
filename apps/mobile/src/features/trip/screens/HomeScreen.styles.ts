@@ -510,5 +510,35 @@ export const styles = StyleSheet.create({
     fontFamily: tokens.font.medium,
     fontSize: tokens.type.caption,
     lineHeight: 16
+  },
+  refreshBanner: {
+    alignItems: "center",
+    backgroundColor: tokens.color.cautionWash,
+    borderColor: tokens.color.cautionAmber,
+    borderRadius: tokens.radius.lg,
+    borderWidth: 1,
+    flexDirection: "row",
+    gap: 10,
+    marginBottom: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 10
+  },
+  refreshBannerText: {
+    color: tokens.color.inkSoft,
+    flex: 1,
+    fontFamily: tokens.font.medium,
+    fontSize: tokens.type.caption,
+    lineHeight: 18
+  },
+  refreshRetryBtn: {
+    backgroundColor: tokens.color.white,
+    borderRadius: tokens.radius.pill,
+    paddingHorizontal: 12,
+    paddingVertical: 6
+  },
+  refreshRetryText: {
+    color: tokens.color.roamBlue,
+    fontFamily: tokens.font.bold,
+    fontSize: tokens.type.caption
   }
 });
