@@ -182,6 +182,7 @@ Báo cáo
 │   │   ├── 7.3.1 – 7.3.6 Kết quả UC-01 · UC-02 · UC-03 · UC-04 · UC-06 · UC-07
 │   │   └── 7.3.7 Kết quả các case tấn công
 │   ├── 7.4 Regression evaluation
+│   │   └── 7.4.1 Đánh giá hồi quy UC-03 và so sánh cấu hình truy xuất
 │   ├── 7.5 Token, chi phí và độ trễ
 │   ├── 7.6 Phân tích lỗi
 │   │   ├── 7.6.1 Các case truy xuất thất bại của UC-03
