@@ -211,84 +211,6 @@ Trong đó $\mathrm{rank}_{L}(d)$ là thứ hạng của chunk $d$ trong danh s�
 
 Với câu hỏi so sánh, service xác định tối đa ba POI, truy xuất tối đa năm chunk cho mỗi POI rồi loại trùng theo mã chunk. Truy xuất theo từng POI giúp một địa điểm có nhiều tài liệu không chiếm toàn bộ danh sách. Khi chỉ tìm được bằng chứng cho một phần phạm vi so sánh, kết quả mang thông báo phù hợp với phần dữ liệu có sẵn, thay vì mặc nhiên xem hai phía đều đã có nguồn.
 
-\subsection{Sinh câu trả lời và cơ chế checker}
-\label{sec:uc03-checker}
-
-\subsubsection{Sinh bản nháp theo từng claim}
-
-Prompt sinh nội dung gồm câu hỏi, ngôn ngữ, chế độ độ dài và các đoạn bằng chứng. Mỗi đoạn có mã chunk, tài liệu, đề mục, tiêu đề và nội dung; URL không được đưa cho mô hình để tự viết vào câu trả lời. Mô hình được yêu cầu tạo từng phát biểu có thể đối chiếu, gắn các mã chunk hỗ trợ phát biểu đó và báo không đủ bằng chứng khi không trả lời được từ tài liệu.
-
-Chế độ ngắn đặt mục tiêu 180 từ tách bằng khoảng trắng; chế độ chi tiết đặt mục tiêu 500 từ trong prompt. Đây là chỉ dẫn độ dài cho mô hình, không phải bộ cắt cứng nội dung tại backend. Với chế độ chi tiết, thời gian chờ lượt sinh được đặt tối thiểu 30 giây trong phạm vi deadline tác vụ 180 giây để phù hợp với đầu ra dài hơn.
-
-Ví dụ, với câu hỏi về năm hoàn thành Ga Đà Lạt, mô hình tạo claim ``Tòa nhà Ga Đà Lạt hiện nay được hoàn thành năm 1938'' và gắn claim này với mã của đoạn \emph{Building the station}.
-
-\subsubsection{Lớp thứ nhất: kiểm tra bằng code}
-
-Trước khi gọi checker, backend kiểm tra cấu trúc của từng claim. Nội dung phải khác rỗng, không chứa URL, liên kết Markdown hoặc số trích dẫn do mô hình tự viết. Danh sách mã chunk phải khác rỗng, được loại trùng và mọi mã đều phải nằm trong tập hit hợp lệ của lượt truy xuất. Nếu claim chứa một mã không tồn tại, toàn bộ claim bị loại; backend không tự gán một nguồn khác để làm claim có vẻ hợp lệ.
-
-\begin{table}[htbp]
-  \centering
-  \caption{Các điều kiện kiểm tra claim trước và sau lượt checker}
-  \label{tab:uc03-claim-rules}
-  \small
-  \begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{3.7cm} >{\raggedright\arraybackslash}X}
-    \toprule
-    \textbf{Điều kiện} & \textbf{Xử lý} \\
-    \midrule
-    Nội dung claim rỗng & Loại claim. \\
-    Có URL, liên kết hoặc ký hiệu trích dẫn tự sinh & Loại claim để backend tự quản lý citation. \\
-    Thiếu mã chunk hoặc có mã ngoài tập hit & Loại claim; không chọn nguồn thay thế. \\
-    Ngôn ngữ bản nháp khác yêu cầu & Bản nháp không được chấp nhận. \\
-    Bản nháp báo thiếu bằng chứng & Đi theo nhánh không đủ bằng chứng, không gọi checker nội dung. \\
-    Checker trả đủ kết luận & Chỉ giữ các claim được kết luận là có căn cứ. \\
-    Checker lỗi hoặc trả sai số kết luận & Trả lỗi sinh nội dung; không công bố bản nháp. \\
-    \bottomrule
-  \end{tabularx}
-\end{table}
-
-Lớp code kiểm tra được việc nguồn có tồn tại, đúng phạm vi và đúng cấu trúc. Để xác định một đoạn thực sự hỗ trợ điều được viết, hệ thống thực hiện thêm lượt checker nội dung. Ví dụ, đoạn về Ga Đà Lạt chứa cả các năm 1932, 1935 và 1938; tham chiếu đúng mã chunk vẫn cần được đối chiếu xem claim dùng đúng năm cho sự kiện được hỏi hay không.
-
-\subsubsection{Lớp thứ hai: đối chiếu nội dung với bằng chứng}
-
-Checker sử dụng một lượt gọi mô hình riêng với đầu ra có cấu trúc. Đầu vào gồm câu hỏi, ngôn ngữ, các claim vượt qua lớp code và tập chunk được các claim viện dẫn. Chỉ dẫn yêu cầu đánh giá từng claim theo chính danh sách mã chunk gắn với claim đó, không lấy một đoạn khác trong tập chung để bù cho tham chiếu sai.
-
-Tiêu chí kiểm tra bao gồm sự liên quan với câu hỏi, ngôn ngữ trả lời, tên riêng, số liệu, mốc thời gian và các từ giới hạn ý nghĩa. Nếu một phát biểu ghép nhiều dữ kiện, mọi dữ kiện trong phát biểu phải được hỗ trợ. Kiến thức bên ngoài của mô hình không được dùng để bổ sung cho bằng chứng. Vì vậy, nhóm yêu cầu bước sinh giữ mỗi claim tập trung vào một ý để việc loại bỏ một ý sai không kéo theo quá nhiều phần còn lại.
-
-\begin{figure}[htbp]
-  \centering
-  \input{figures/05-use-cases/uc03-checker}
-  \caption{Hai lớp kiểm tra claim trước khi công bố câu trả lời}
-  \label{fig:uc03-checker}
-\end{figure}
-
-Checker trả về một kết luận có căn cứ hoặc không cho từng claim, đúng theo thứ tự đầu vào. Backend chỉ giữ các claim có căn cứ. Nếu số kết luận không khớp số claim hoặc lượt gọi thất bại, hệ thống báo lỗi sinh nội dung; nếu checker chạy thành công nhưng không còn claim nào được giữ, hệ thống báo thiếu bằng chứng. Việc phân biệt hai nhánh giúp giao diện tách lỗi thực thi khỏi trường hợp tài liệu chưa đủ thông tin.
-
-\begin{table}[htbp]
-  \centering
-  \caption{Ví dụ đối chiếu claim với đoạn lịch sử Ga Đà Lạt}
-  \label{tab:uc03-claim-example}
-  \small
-  \begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
-    \toprule
-    \textbf{Phát biểu cần đối chiếu} & \textbf{Căn cứ áp dụng quy tắc checker} \\
-    \midrule
-    Tòa nhà hiện nay hoàn thành năm 1938. & Đoạn \emph{Building the station} nêu trực tiếp năm hoàn thành là 1938. \\
-    Tòa nhà hiện nay hoàn thành năm 1932. & Đoạn nguồn gắn 1932 với thiết kế và một mốc của tuyến đường sắt, không phải năm hoàn thành tòa nhà hiện nay. \\
-    Tòa nhà hoàn thành đúng một ngày cụ thể trong năm 1938. & Đoạn nguồn chỉ nêu năm, nên ngày và tháng không có căn cứ trong bằng chứng này. \\
-    \bottomrule
-  \end{tabularx}
-\end{table}
-
-Bảng~\ref{tab:uc03-claim-example} minh họa cách áp dụng tiêu chí đối chiếu; trên giao diện ứng dụng, người dùng có thể mở trực tiếp đoạn nguồn gốc để kiểm tra căn cứ của câu trả lời như ở Hình~\ref{fig:uc03-ui-source-detail}.
-
-\subsubsection{Dựng citation và thông báo thiếu bằng chứng}
-
-Sau khi các claim được chấp nhận, backend gom những chunk đã được sử dụng và loại trùng theo mã chunk. Phần nội dung tham chiếu theo tài liệu và đề mục; giao diện ánh xạ những tham chiếu này thành số nguồn để trình bày. Từng citation lấy tiêu đề, đề mục, đoạn trích và URL từ metadata của hit. Giao diện hiển thị các số như [1], [2] trong nội dung và thẻ nguồn tương ứng để người dùng mở xem. URL chỉ được chấp nhận theo HTTP hoặc HTTPS và không chứa thông tin đăng nhập.
-
-Khi không có hit hợp lệ, workflow kết thúc theo nhánh thiếu bằng chứng mà không gọi mô hình sinh. Khi đã có hit nhưng nội dung không trả lời được câu hỏi, cờ của bản nháp hoặc kết quả kiểm tra dẫn về cùng trạng thái thiếu bằng chứng. Câu trả lời trên giao diện là thông báo rằng hệ thống chưa tìm được đủ thông tin, như trường hợp hỏi chính xác ngày và tháng khởi công Dinh III ở Hình~\ref{fig:uc03-ui-comparison-noanswer}.
-
-Với câu hỏi có tính khẩn cấp, bằng chứng về số liên hệ được giới hạn theo nguồn chính quyền đã duyệt và URL được cho phép. Các số xuất hiện trong nội dung được đối chiếu với tập số có trong bằng chứng hợp lệ. Nếu không có nguồn chính thức phù hợp, hệ thống không gọi mô hình để tự tạo một số liên hệ thay thế.
-
 \subsection{Xử lý lỗi}
 \label{sec:uc03-errors}
 
@@ -376,7 +298,7 @@ Trong Tùy chọn trả lời, người dùng có thể chọn Theo câu hỏi, 
 
 \subsubsection{Câu hỏi so sánh và trường hợp thiếu thông tin}
 
-Hình~\ref{fig:uc03-ui-comparison-noanswer} đặt cạnh nhau hai tình huống sử dụng. Ở bên trái, người dùng hỏi sự khác nhau giữa Nhà thờ Cam Ly và Nhà thờ Chính tòa Đà Lạt về kiến trúc; kết quả có các phát biểu so sánh và ba thẻ nguồn. Ở bên phải, câu hỏi yêu cầu chính xác ngày, tháng khởi công Dinh III nhưng hệ thống trả thông báo chưa tìm thấy đủ thông tin đã kiểm chứng. Ảnh thứ hai thể hiện hành vi kết thúc khi thiếu bằng chứng trên giao diện; các bước kiểm tra chi tiết của backend được mô tả ở Mục~\ref{sec:uc03-checker}.
+Hình~\ref{fig:uc03-ui-comparison-noanswer} đặt cạnh nhau hai tình huống sử dụng. Ở bên trái, người dùng hỏi sự khác nhau giữa Nhà thờ Cam Ly và Nhà thờ Chính tòa Đà Lạt về kiến trúc; kết quả có các phát biểu so sánh và ba thẻ nguồn. Ở bên phải, câu hỏi yêu cầu chính xác ngày, tháng khởi công Dinh III nhưng hệ thống trả thông báo chưa tìm thấy đủ thông tin đã kiểm chứng. Ảnh thứ hai thể hiện hành vi kết thúc khi thiếu bằng chứng trên giao diện.
 
 \begin{figure}[htbp]
   \centering

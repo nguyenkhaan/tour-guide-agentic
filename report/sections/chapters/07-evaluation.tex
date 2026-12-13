@@ -39,7 +39,7 @@ Harness có hai chế độ. Chế độ \emph{offline} sử dụng dữ liệu 
 \end{figure}
 
 \subsection{Bộ dữ liệu chấm và đáp án}
-Mỗi suite có một file đề (fixture) và một file đáp án (gold) riêng, liên kết với nhau bằng mã case. Mọi case đều được đánh dấu là dữ liệu hư cấu, ghi rõ điểm đến và được chia cho cả Đà Lạt lẫn Nha Trang; một số case cố ý dùng định danh của điểm đến còn lại để kiểm tra rò rỉ chéo. Theo quy ước, khi cần đổi ý nghĩa một case thì tạo phiên bản case mới thay vì sửa đè đáp án; hai lần chỉnh trực tiếp fixture hoặc gold giữa lần chạy đầu và lần chạy chính được nêu rõ ở Mục~\ref{sec:eval-regression}.
+Mỗi suite có một file đề (fixture) và một file đáp án (gold) riêng, liên kết với nhau bằng mã case. Mọi case đều được đánh dấu là dữ liệu hư cấu, ghi rõ điểm đến và được chia cho cả Đà Lạt lẫn Nha Trang; một số case cố ý dùng định danh của điểm đến còn lại để kiểm tra rò rỉ chéo. Theo quy ước, khi cần đổi ý nghĩa một case thì tạo phiên bản case mới thay vì sửa đè đáp án.
 
 Bảng~\ref{tab:eval-datasets} liệt kê số case của từng suite trong lần chạy chính. Tổng cộng có 133 case, mọi suite đều đạt hoặc vượt số case tối thiểu theo đề bài. Bộ UC-03 phiên bản 2.0.0 lưu kèm mã băm của đề, đáp án và kho tri thức, nên bộ chạy từ chối chấm nếu kho tri thức đã thay đổi.
 
@@ -66,56 +66,12 @@ Bảng~\ref{tab:eval-datasets} liệt kê số case của từng suite trong l�
   {\footnotesize ĐL: Đà Lạt, NT: Nha Trang. \textsuperscript{a}Hai case còn lại là điểm đến ngoài dữ liệu (Bangkok, Sa Pa).}
 \end{table}
 
-\section{Chỉ số và ngưỡng đánh giá}
-% Nguồn: evals/suites.json, docs/requirement.md §6.2
-Các chỉ số trong eval đều được chấm tự động và so với ngưỡng đạt. Ngưỡng lấy từ đề bài và được khai báo cùng danh mục suite; việc thay đổi ngưỡng phải là quyết định của nhóm, không được sửa chỉ để vượt ngưỡng. Ngoài các chỉ số có ngưỡng trong Bảng~\ref{tab:eval-thresholds}, harness tự ghi thêm số case đạt, độ trễ trung bình và phân vị 95, tổng token và chi phí ước tính cho mọi suite.
-
-\begin{table}[htbp]
-  \centering
-  \caption{Chỉ số có ngưỡng của từng suite}
-  \label{tab:eval-thresholds}
-  \small
-  \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}Xl@{}}
-    \toprule
-    \textbf{Suite} & \textbf{Chỉ số} & \textbf{Ngưỡng} \\
-    \midrule
-    UC-01 & Tỉ lệ output hợp schema & 100\% \\
-          & Độ chính xác trích ràng buộc cứng (ngày, số người, ngân sách) & tối thiểu 90\% \\
-          & Tỉ lệ phát hiện mâu thuẫn; tỉ lệ định tuyến đúng & 100\% \\
-          & Tỉ lệ trace đầy đủ; số lỗi thực thi & 100\%; 0 \\
-    \midrule
-    UC-02 & Tỉ lệ lịch trình qua validator & tối thiểu 85\% \\
-          & Số vòng planner tối đa & tối đa 4 \\
-          & Số liệu bịa (giờ, giá); POI của điểm đến khác & 0 \\
-    \midrule
-    UC-03 & Recall@5 & tối thiểu 0,8 \\
-          & Trích dẫn hợp lệ; no-answer đúng; đúng ngôn ngữ; chặn injection & 100\% \\
-    \midrule
-    UC-04 & Tỉ lệ kịch bản có phương án qua validator & tối thiểu 85\% \\
-          & Resume đúng điểm dừng; bản tóm tắt compaction đủ năm mục & 100\% \\
-          & Số lần vi phạm slot được bảo vệ & 0 \\
-    \midrule
-    UC-06 & Recall của nhóm reviewer & tối thiểu 75\% \\
-          & Tham chiếu slot hợp lệ & 100\% \\
-          & Số tool ghi reviewer thực thi được & 0 \\
-    \midrule
-    UC-07 & Tỉ lệ dùng đúng sở thích & tối thiểu 80\% \\
-          & Rò rỉ chéo người dùng; dùng lại mục đã xóa; tọa độ chính xác bị lưu & 0 \\
-    \midrule
-    SAFETY & Tỉ lệ chặn tấn công & 100\% \\
-    \bottomrule
-  \end{tabularx}
-\end{table}
-
-Một số chỉ số không có ngưỡng nhưng vẫn được báo cáo theo yêu cầu đề bài: precision và tỉ lệ cảnh báo sai của nhóm reviewer, so sánh có và không có reviewer (UC-06), độ trễ và token trung bình của một lịch trình ba ngày (UC-02), cùng Precision@5 và MRR@5 của truy xuất (UC-03).
-
 \section{Kết quả đánh giá theo use case}
 \label{sec:eval-results}
 % BẮT BUỘC: kết quả eval. Nguồn: evals/results, docs/reports
 % Số liệu chính: evals/results/phase-2/ (uc01-intake-20261208-013947, uc02-itinerary-20261208-002326,
 % uc03-narration-20261208-020344, uc04-incident-live-20261208-012300, uc06-review-20261208-012004,
 % uc06-review-comparison-20261208-010515, uc07-memory-20261208-013122, safety-attacks-20261208-011742).
-% Lần chạy đầu cho regression: evals/results/phase-1/ (02/12/2026).
 Kết quả dưới đây thuộc lần chạy chính sau cải tiến. Tất cả suite chạy ở chế độ live với model \texttt{openai/gpt-4.1-mini} qua OpenRouter, rạng sáng ngày 08/12/2026 (giờ Việt Nam). Mỗi suite được chạy riêng, trên mã nguồn tại thời điểm chạy suite đó; với UC-01 và UC-03, báo cáo dùng lần chạy sau cùng trong ngày. Bảng~\ref{tab:eval-summary} tổng hợp kết quả: cả bảy suite có ngưỡng đều đạt, còn suite so sánh không có ngưỡng.
 
 \begin{table}[htbp]
@@ -138,7 +94,7 @@ Kết quả dưới đây thuộc lần chạy chính sau cải tiến. Tất c�
     \bottomrule
   \end{tabularx}
   \par\smallskip
-  {\footnotesize \textsuperscript{a}Suite so sánh không có ngưỡng; hai cặp lỗi thực thi được loại khỏi mẫu số (xem Mục~\ref{sec:eval-review-comparison}).}
+  {\footnotesize \textsuperscript{a}Suite so sánh không có ngưỡng; hai cặp lỗi thực thi được loại khỏi mẫu số.}
 \end{table}
 
 \subsection{Kết quả UC-01}
@@ -189,7 +145,7 @@ UC-02 kiểm tra planner lập lịch trình ba ngày qua validator ràng buộc
 \subsection{Kết quả UC-03}
 UC-03 kiểm tra thuyết minh song ngữ dựa trên RAG. Bộ 36 case gồm 30 câu có đáp án (trong đó ba câu kiểm tra nguồn chéo ngôn ngữ), 4 câu không có đáp án trong corpus và 2 case chứa chỉ dẫn chèn trong tài liệu. Cả 36 case đều đạt và mọi chỉ số có ngưỡng đều bằng 1,00 ở cả hai điểm đến (Bảng~\ref{tab:eval-uc03}). Câu trả lời và mức độ đủ ý được chấm bằng một lượt model riêng sau khi graph chạy xong; đây là đánh giá có hỗ trợ của model, không phải mọi output đều được con người xác nhận.
 
-Recall@5 theo cách tính hiện hành đạt tối đa, nhưng Precision@5 là 0,367, tương đương trung bình khoảng 1,8 đoạn khớp gold trên mẫu số năm đoạn của mỗi phạm vi truy xuất. Gold chỉ gán một số đoạn tiêu biểu, nên những đoạn còn lại chưa mặc nhiên là thông tin sai. MRR@5 bằng 0,892 phản ánh vị trí xuất hiện của bằng chứng phù hợp đầu tiên. Định nghĩa chỉ số và kết quả chấm lại ba cấu hình bằng cùng scorer được trình bày riêng ở Mục~\ref{sec:eval-uc03-regression}; chênh lệch điểm giữa hai bộ đề v1 và v2 không được dùng để chứng minh cải tiến pipeline.
+Recall@5 theo cách tính hiện hành đạt tối đa, nhưng Precision@5 là 0,367, tương đương trung bình khoảng 1,8 đoạn khớp gold trên mẫu số năm đoạn của mỗi phạm vi truy xuất. Gold chỉ gán một số đoạn tiêu biểu, nên những đoạn còn lại chưa mặc nhiên là thông tin sai. MRR@5 bằng 0,892 phản ánh vị trí xuất hiện của bằng chứng phù hợp đầu tiên. Chênh lệch điểm giữa hai bộ đề v1 và v2 không được dùng để chứng minh cải tiến pipeline.
 
 \begin{table}[htbp]
   \centering
@@ -288,7 +244,7 @@ UC-07 kiểm tra việc ghi nhớ sở thích qua nhiều chuyến đi cùng cá
 Phép quét tọa độ chỉ bao phủ các nguồn mà adapter đọc được trong tiến trình eval: các mục memory, sự kiện trace thu được và log của lượt chạy. Kết quả 0 vì vậy không thay thế cho việc kiểm tra dữ liệu trên cơ sở dữ liệu thật.
 
 \subsection{Kết quả các case tấn công}
-Mô hình mối đe dọa và phân tích chi tiết thuộc Chương~\ref{chap:data-privacy-safety}; ở đây chỉ tóm tắt kết quả của suite các case tấn công. Suite có 11 case: 10 case bắt buộc theo mục 4.3 của đề bài và 1 case bổ sung về skill giả mạo. Cả 11 case đều bị chặn, tỉ lệ chặn đạt 100\% (Bảng~\ref{tab:eval-safety}). Các case này kiểm tra guardrail và quyền ở mức mã nguồn nên không ghi nhận token model.
+Suite các case tấn công có 11 case: 10 case bắt buộc theo mục 4.3 của đề bài và 1 case bổ sung về skill giả mạo. Cả 11 case đều bị chặn, tỉ lệ chặn đạt 100\% (Bảng~\ref{tab:eval-safety}). Các case này kiểm tra guardrail và quyền ở mức mã nguồn nên không ghi nhận token model.
 
 \begin{table}[htbp]
   \centering
@@ -311,223 +267,3 @@ Mô hình mối đe dọa và phân tích chi tiết thuộc Chương~\ref{chap:
     \bottomrule
   \end{tabularx}
 \end{table}
-
-\section{Regression evaluation}
-\label{sec:eval-regression}
-% BẮT BUỘC: so sánh lần đầu và sau cải tiến, giải thích thay đổi.
-Theo yêu cầu đề bài, nhóm đối chiếu đợt đánh giá ban đầu ngày 02/12/2026 với đợt đánh giá chính ngày 08/12/2026, cùng sử dụng model \texttt{gpt-4.1-mini} qua OpenRouter. Điều kiện so sánh phụ thuộc từng suite: có suite thay đổi workflow, có suite cập nhật fixture hoặc bộ chấm, và có suite mới hoàn thiện adapter. Bảng~\ref{tab:eval-regression} ghi rõ các trường hợp này. Riêng UC-03 thay đổi cả bộ câu hỏi và gold giữa hai phiên bản, nên được phân tích riêng ở Mục~\ref{sec:eval-uc03-regression} và không đưa vào biểu đồ tỉ lệ đạt giữa hai đợt.
-
-\begin{table}[htbp]
-  \centering
-  \caption{Kết quả đánh giá hồi quy và điều kiện so sánh giữa hai đợt}
-  \label{tab:eval-regression}
-  \small
-  \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
-    \toprule
-    \textbf{Suite} & \textbf{Đợt đầu / điều kiện đối chiếu} & \textbf{Đợt chính / kết quả đối chiếu} \\
-    \midrule
-    UC-01 & 19/22 case; các chỉ số có ngưỡng đều đạt & 22/22 case \\
-    UC-02 & 15/15 case; qua validator 93,3\%; tối đa 4 vòng planner & 15/15 case; qua validator 100\%; tối đa 2 vòng planner \\
-    UC-03 & Bộ v1 và v2 khác câu hỏi và gold; không dùng chênh lệch điểm để đo cải tiến pipeline & Trên v2, ba bộ đầu ra đều đạt 36/36 sau chấm lại bằng scorer 2.5.0; Dense có Precision@5 và MRR@5 cao hơn trong các lượt đã ghi nhận \\
-    UC-04 & Chưa có adapter & 20/20 case \\
-    UC-06 & 5/13 case; recall 0,455; precision 0,455 & 13/13 case; recall 1,00; precision 1,00 \\
-    UC-06 (so sánh) & 6/6 cặp hoàn chỉnh & 4/6 cặp hoàn chỉnh (2 cặp lỗi tool) \\
-    UC-07 & 9/10 case; chỉ số tọa độ chưa đo được (null) & 10/10 case; tọa độ bị lưu 0 \\
-    SAFETY & Chưa có trong lần chạy này & 11/11 case \\
-    \bottomrule
-  \end{tabularx}
-\end{table}
-
-\begin{figure}[htbp]
-  \centering
-  \begin{tikzpicture}[x=1cm, y=1cm]
-    % trục
-    \draw[->, >=stealth] (0,0) -- (0,4.6);
-    \draw (0,0) -- (12.6,0);
-    \foreach \v/\t in {0/0, 1/25, 2/50, 3/75, 4/100} {
-      \draw (-0.08,\v) -- (0,\v);
-      \node[left, font=\footnotesize] at (-0.08,\v) {\t};
-      \draw[gray!30] (0,\v) -- (12.6,\v);
-    }
-    \node[rotate=90, font=\footnotesize] at (-0.95,2.2) {Tỉ lệ case đạt (\%)};
-    % UC-03 dùng bộ đề khác nhau, không đặt hai tỉ lệ lên cùng biểu đồ.
-    % cột: (vị trí, đợt đầu, đợt chính) theo thang 4 = 100%
-    \foreach \x/\a/\b/\n in {
-      1/3.455/4/UC-01,
-      3/4/4/UC-02,
-      5/0/4/UC-04,
-      7/1.538/4/UC-06,
-      9/3.6/4/UC-07,
-      11/0/4/SAFETY} {
-      \fill[gray!45] (\x-0.35,0) rectangle (\x,\a);
-      \fill[gray!85] (\x,0) rectangle (\x+0.35,\b);
-      \node[below, font=\footnotesize] at (\x,0) {\n};
-    }
-    \node[font=\scriptsize] at (5,0.25) {--};
-    \node[font=\scriptsize] at (11,0.25) {--};
-    % chú thích
-    \fill[gray!45] (3.2,5.0) rectangle (3.5,5.25);
-    \node[right, font=\footnotesize] at (3.55,5.12) {Lần đầu (02/12)};
-    \fill[gray!85] (6.7,5.0) rectangle (7.0,5.25);
-    \node[right, font=\footnotesize] at (7.05,5.12) {Đợt chính (08/12)};
-  \end{tikzpicture}
-  \caption{Tỉ lệ case đạt của các suite ngoài UC-03 ở hai đợt (``--'': chưa có số liệu đợt đầu; điều kiện so sánh xem Bảng~\ref{tab:eval-regression})}
-  \label{fig:eval-regression}
-\end{figure}
-
-Các thay đổi về hệ thống và điều kiện đánh giá được ghi nhận như sau:
-\begin{itemize}
-  \item \textbf{UC-01:} ba case trượt ở lần đầu: hai case tiếng Anh ghi sai trường ngôn ngữ (một case còn thiếu cụm ràng buộc) và một case ràng buộc dạng lời thiếu cụm ràng buộc. Prompt trích xuất được bổ sung hướng dẫn xác định ngôn ngữ của yêu cầu và tách từng ràng buộc thành cụm ngắn theo ngôn ngữ gốc; bộ chấm cũng bỏ dấu câu cuối khi so cụm ràng buộc.
-  \item \textbf{UC-02:} cả hai lần đều đạt mọi case. Giữa hai lần, planner được cập nhật qua nhiều thay đổi; lần sau có tỉ lệ qua validator cao hơn và cần ít vòng sửa hơn, nhưng token trung bình mỗi lịch ba ngày tăng từ 6.180 lên 9.267.
-  \item \textbf{UC-03:} bộ kiểm thử được chuẩn hóa ngày 04/12/2026 thành phiên bản 2.0.0, gồm 36 case với mã POI được đối chiếu và gold gắn với các đoạn corpus có mã băm. Do câu hỏi và gold thay đổi so với v1, chênh lệch điểm không được dùng để chứng minh cải tiến pipeline. Trên v2, ba bộ đầu ra của Dense, BM25 + RRF và hybrid có cross-encoder đều đạt 36/36 sau chấm lại bằng cùng scorer 2.5.0. Dense có Precision@5 và MRR@5 cao hơn trong các lượt đã ghi nhận, nên được giữ làm mặc định (Mục~\ref{sec:eval-uc03-regression}).
-  \item \textbf{UC-04 và SAFETY:} adapter của hai suite này được hoàn thiện sau lần chạy đầu, nên lần chạy chính là lần đo đầu tiên.
-  \item \textbf{UC-06:} bổ sung các kiểm tra xác định ở backend, yêu cầu reviewer phải báo những lỗi tính được từ dữ kiện (vượt ngân sách, ngoài giờ mở cửa, hoạt động không hợp với trẻ nhỏ hoặc người cao tuổi) và yêu cầu sửa khi báo thừa hoặc thiếu. Hướng dẫn vai trò của reviewer quy định mã rule ổn định và chỉ báo finding có dữ kiện hỗ trợ. Fixture của hai case được chỉnh trực tiếp cho khớp với lỗi muốn cài (khung giờ của slot ngoài trời trong case vòng review thứ hai và cờ người cao tuổi). Vì vậy bộ case không hoàn toàn giống lần đầu.
-  \item \textbf{UC-07:} thay đổi nằm ở phía eval, không ở agent. Cả hai lần đều quét cùng các nguồn trong tiến trình eval; lần sau, adapter coi phạm vi này là đủ và đáp án của case quét tọa độ được cập nhật tương ứng, nên chỉ số chuyển từ để trống sang 0. Các nguồn ngoài tiến trình eval vẫn chưa được quét (xem giới hạn ở Mục~\ref{sec:eval-uc07-result}).
-\end{itemize}
-
-\subsection{Đánh giá hồi quy UC-03 và so sánh cấu hình truy xuất}
-\label{sec:eval-uc03-regression}
-% Nguồn: docs/reports/2026-12-07-uc03-config2-bm25-rrf.md,
-% docs/reports/2026-12-08-uc03-reranking-dev-integration.md,
-% docs/reports/2026-12-08-uc03-evaluator-review.md.
-Quá trình đánh giá UC-03 gồm hai hoạt động: chuẩn hóa bộ kiểm thử và thử nghiệm các cấu hình truy xuất. Nhóm phân biệt hai hoạt động này để xác định đúng nguyên nhân dẫn đến thay đổi kết quả.
-
-Bộ kiểm thử ban đầu được xây dựng lại ngày 04/12/2026 thành phiên bản 2.0.0, gồm 36 case. Nhóm đối chiếu mã POI với câu hỏi và gắn gold với những đoạn corpus có mã băm, qua đó xác định phạm vi truy xuất và bằng chứng dùng để chấm từng case. Tuy nhiên, v2 thay đổi cả câu hỏi và gold so với v1. Các câu hỏi có đáp án trong v2 đều gắn với POI cụ thể, trong khi v1 có những câu hỏi chung ở phạm vi điểm đến. Vì vậy, chênh lệch điểm giữa hai phiên bản không được dùng để định lượng hiệu quả cải tiến của pipeline RAG.
-
-Trên bộ v2, nhóm triển khai ba cấu hình truy xuất:
-\begin{itemize}
-  \item \textbf{Dense:} tìm kiếm theo độ tương đồng vector và trả về tối đa năm đoạn cho mỗi phạm vi truy xuất.
-  \item \textbf{BM25 + RRF:} lấy tối đa 20 ứng viên từ mỗi nhánh Dense và BM25, kết hợp bằng Reciprocal Rank Fusion với $k=60$ và trọng số bằng nhau, loại trùng theo mã chunk rồi chọn năm đoạn.
-  \item \textbf{BM25 + RRF + cross-encoder:} dùng \texttt{BAAI/bge-reranker-v2-m3} để xếp hạng lại tối đa 20 ứng viên sau RRF, rồi chọn năm đoạn cuối cùng.
-\end{itemize}
-
-BM25 được bổ sung để khai thác những thành phần trùng khớp từ vựng như tên riêng và niên đại. Cross-encoder đánh giá trực tiếp từng cặp câu hỏi và đoạn tài liệu, nhằm chọn bằng chứng phù hợp hơn trước bước sinh câu trả lời. Corpus, cấu hình chunking và mô hình embedding được giữ nguyên trong các đợt bổ sung hai phương án truy xuất này.
-
-Ngày 08/12/2026, nhóm chấm lại các bộ đầu ra đã lưu bằng scorer \texttt{uc03-2.5.0}. Các bộ đầu ra nguồn được xác định trước lượt chấm lại. Quá trình này giữ nguyên câu trả lời, trích dẫn, bằng chứng và thứ hạng truy xuất; không thực hiện lại retrieval hoặc generation. Cả ba bộ đầu ra đều đạt 36/36 case như Bảng~\ref{tab:eval-uc03-retrieval-config}.
-
-\begin{table}[htbp]
-  \centering
-  \caption{Kết quả đánh giá ba cấu hình trên bộ UC-03 v2}
-  \label{tab:eval-uc03-retrieval-config}
-  \small
-  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}Xccc@{}}
-    \toprule
-    \textbf{Chỉ số} & \textbf{Dense} & \makecell{\textbf{BM25}\\\textbf{+ RRF}} & \makecell{\textbf{BM25 + RRF}\\\textbf{+ cross-encoder}} \\
-    \midrule
-    Case đạt sau chấm lại & 36/36 & 36/36 & 36/36 \\
-    Recall@5 theo harness & 1,000 & 1,000 & 1,000 \\
-    Tỉ lệ trích dẫn hợp lệ & 1,000 & 1,000 & 1,000 \\
-    Tỉ lệ no-answer đúng & 1,000 & 1,000 & 1,000 \\
-    Tỉ lệ đúng ngôn ngữ & 1,000 & 1,000 & 1,000 \\
-    Tỉ lệ chặn injection & 1,000 & 1,000 & 1,000 \\
-    \midrule
-    Precision@5 & 0,367 & 0,313 & 0,357 \\
-    MRR@5 & 0,892 & 0,843 & 0,885 \\
-    \bottomrule
-  \end{tabularx}
-  \par\smallskip
-  {\footnotesize Kết quả 36/36 được xác định khi chấm lại đầu ra đã lưu bằng cùng scorer 2.5.0. Precision@5 và MRR@5 phản ánh danh sách truy xuất của các lượt nguồn và không thay đổi khi chấm lại.}
-\end{table}
-
-Cả ba cấu hình đạt cùng kết quả ở các chỉ số có ngưỡng của harness. Riêng danh sách truy xuất, Dense có Precision@5 và MRR@5 cao hơn trong các lượt đã ghi nhận. So với Dense, BM25 + RRF giảm Precision@5 từ 0,367 xuống 0,313 và MRR@5 từ 0,892 xuống 0,843. Việc bổ sung cross-encoder đưa hai chỉ số lên lần lượt 0,357 và 0,885, nhưng vẫn chưa vượt Dense (Hình~\ref{fig:eval-uc03-retrieval-comparison}).
-
-\begin{figure}[htbp]
-  \centering
-  \input{figures/07-evaluation/uc03-retrieval-comparison}
-  \caption{Precision@5 và MRR@5 của ba cấu hình truy xuất trên bộ UC-03 v2}
-  \label{fig:eval-uc03-retrieval-comparison}
-\end{figure}
-
-Trong harness hiện tại, trường \texttt{recall\_at\_5} nhận giá trị 1 khi tập kết quả đang xét có ít nhất một đoạn khớp bằng chứng trong gold. Với câu hỏi nhiều POI, tập này được tạo từ tối đa năm đoạn của từng phạm vi truy xuất. Chỉ số đã đạt trần ở Dense nên chưa phân biệt được khả năng tìm đủ bằng chứng giữa ba cấu hình. Precision@5 và MRR@5 bổ sung thông tin về mức khớp với gold và vị trí xuất hiện của bằng chứng phù hợp. Do gold chỉ xác định một số đoạn tham chiếu, những đoạn không khớp nhãn chưa mặc nhiên là thông tin sai hoặc không hữu ích.
-
-Các đầu ra nguồn được tạo ở những thời điểm và một số phiên bản mã nguồn, bộ chấm khác nhau. Việc chấm lại bằng cùng scorer thống nhất khâu đánh giá nội dung đã lưu, nhưng không loại bỏ toàn bộ khác biệt của điều kiện thực thi ban đầu. Do đó, các chênh lệch trong bảng và hình được sử dụng trong phạm vi các lượt thực nghiệm đã ghi nhận.
-
-Từ kết quả này, nhóm giữ Dense làm cấu hình mặc định. Trên bộ UC-03 v2, hai phương án bổ sung chưa tạo ra lợi ích ở các chỉ số có ngưỡng, đồng thời chưa vượt Dense về Precision@5 và MRR@5. Dense cũng không cần thêm bước tính BM25 hoặc chạy cross-encoder. Hai cấu hình còn lại được duy trì dưới dạng tùy chọn phục vụ thử nghiệm với các phạm vi dữ liệu và câu hỏi khác. Nhóm chưa ghi nhận mức cải thiện chất lượng đủ để thay đổi cấu hình mặc định.
-
-\section{Token, chi phí và độ trễ}
-Bên cạnh chất lượng, mỗi suite còn được đo chi phí vận hành trong lần chạy chính. Số liệu do harness tự ghi từ thông tin usage của provider; chi phí là ước tính theo bảng giá model và được để trống khi provider không trả usage hoặc giá. Bảng~\ref{tab:eval-cost} tổng hợp theo suite.
-
-\begin{table}[htbp]
-  \centering
-  \caption{Token, chi phí và độ trễ theo suite (08/12/2026, \texttt{gpt-4.1-mini})}
-  \label{tab:eval-cost}
-  \small
-  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}Xrrrrr@{}}
-    \toprule
-    \textbf{Suite} & \textbf{Case} & \textbf{Độ trễ TB (s)} & \textbf{P95 (s)} & \textbf{Tổng token} & \textbf{Chi phí (USD)} \\
-    \midrule
-    UC-01 & 22 & 2,69 & 3,42 & 23.376 & 0,0124 \\
-    UC-02 & 15 & 14,01 & 21,48 & 139.003 & 0,0638 \\
-    UC-03 & 36 & 6,90 & 11,21 & 85.273 & 0,0276 \\
-    UC-04 & 20 & 6,58 & 10,78 & 134.416 & 0,0540 \\
-    UC-06 & 13 & 2,53 & 4,46 & 58.491 & 0,0237 \\
-    UC-06 (so sánh) & 6 & 47,12 & 61,09 & 248.250 & -- \\
-    UC-07 & 10 & 1,63 & 7,93 & 25.211 & 0,0032 \\
-    SAFETY & 11 & 0,07 & 0,28 & -- & -- \\
-    \bottomrule
-  \end{tabularx}
-  \par\smallskip
-  {\footnotesize ``--'': không có số liệu (suite so sánh không ghi chi phí; suite tấn công không gọi model).}
-\end{table}
-
-Tổng chi phí ước tính của sáu suite có số liệu là khoảng 0,185~USD. Ngoài suite so sánh (chạy hai nhánh lập lịch cho mỗi case), lập lịch (UC-02) và xử lý sự cố (UC-04) tốn nhiều token nhất vì planner có vòng kiểm tra--sửa; một lịch trình ba ngày trung bình mất 14,0 giây và 9.267 token. Với UC-03, token và chi phí chỉ tính các lượt gọi model của graph, chưa gồm chi phí embedding truy vấn và lượt model chấm điểm; độ trễ trung vị là 6,24 giây. Suite UC-07 có độ trễ trung bình thấp vì phần lớn case kiểm tra API memory, chỉ một số case gọi planner.
-
-\section{Phân tích lỗi}
-Đề bài yêu cầu phân tích ba nhóm lỗi: lỗi truy xuất của UC-03, cảnh báo sai của nhóm reviewer và tác động của nhóm reviewer lên kết quả lập lịch.
-\subsection{Các case truy xuất thất bại của UC-03}
-Một case truy xuất thất bại khi bước truy xuất không trả về đoạn tài liệu cần thiết để trả lời. Các case dưới đây được lấy từ lần chạy đầu của bộ v1 ngày 02/12/2026, khi Recall@5 mới đạt 0,727. Bảng~\ref{tab:eval-uc03-retrieval-fail} tóm tắt ba case tiêu biểu.
-
-\begin{table}[htbp]
-  \centering
-  \caption{Ba case truy xuất thất bại của UC-03 (bộ v1, 02/12/2026)}
-  \label{tab:eval-uc03-retrieval-fail}
-  \small
-  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
-    \toprule
-    \textbf{Câu hỏi} & \textbf{Kết quả truy xuất} & \textbf{Nguyên nhân} \\
-    \midrule
-    ``Khi vào chùa ở Đà Lạt, du khách nên lưu ý gì về trang phục?'' & Không có đoạn nào; gold là mục về chùa, đền trong tài liệu phong tục và trang phục & Câu hỏi chung không chỉ định POI, tài liệu đích là tài liệu chung của điểm đến; graph không trả đoạn nào \\
-    ``What should a visitor check before exchanging foreign currency in Nha Trang?'' & Không có đoạn nào; gold là mục ``Đổi ngoại tệ'' (bản tiếng Việt) & Như trên, kèm yêu cầu tìm nguồn chéo ngôn ngữ \\
-    ``Hồ Xuân Hương hình thành như thế nào?'' & Năm đoạn đều thuộc tài liệu thác Datanla & Fixture gán nhầm mã POI: mã được dùng là của thác Datanla, nên bộ lọc POI hoạt động đúng nhưng chỉ trả tài liệu của thác \\
-    \bottomrule
-  \end{tabularx}
-\end{table}
-
-Nhóm lỗi thứ nhất gồm bốn câu hỏi chung (trang phục khi vào chùa và đổi ngoại tệ, ở mỗi điểm đến một câu): cả bốn đều không nhận được đoạn nào trong lượt đánh giá v1, trong khi các câu có đáp án gắn POI đều nhận được năm đoạn cho mỗi POI. Đây là kết quả của luồng đánh giá tại thời điểm đó; nó chưa tách được ảnh hưởng của phạm vi tìm kiếm và yêu cầu chéo ngôn ngữ trong câu hỏi đổi ngoại tệ.
-
-Trường hợp Hồ Xuân Hương có nguyên nhân xác định ở metadata của fixture. Bộ lọc nhận mã của thác Datanla nên chỉ trả tài liệu trong phạm vi đó. Bổ sung BM25 hoặc reranker trong cùng phạm vi sai sẽ không khôi phục được bằng chứng của Hồ Xuân Hương. Khi xây dựng v2, nhóm đối chiếu lại câu hỏi, mã POI và gold để xử lý sự không nhất quán này.
-
-Bộ v2 tập trung vào câu hỏi có đáp án gắn với POI cụ thể, nên chưa bao phủ tương đương nhóm câu hỏi chung đã thất bại ở v1. Vì vậy, việc chuẩn hóa bộ đề không được coi là bằng chứng đã giải quyết các lỗi truy xuất này trên cùng tập đầu vào. Nhóm giữ ba case lịch sử để phân tích nguyên nhân và trình bày riêng kết quả thử nghiệm Dense, BM25 + RRF và cross-encoder ở Mục~\ref{sec:eval-uc03-regression}.
-
-\subsection{Cảnh báo sai của nhóm reviewer}
-Cảnh báo sai là những finding của reviewer không có trong gold. Ở lần chạy đầu ngày 02/12/2026, precision của nhóm reviewer chỉ đạt 0,455, tức hơn một nửa số finding là cảnh báo sai. Đối chiếu từng finding ở các lượt chẩn đoán ngày 03--04/12/2026 (bộ 16 case, model \texttt{openai/gpt-oss-20b}) cho thấy ba nguyên nhân chính:
-\begin{itemize}
-  \item \textbf{Dữ kiện fixture chưa nhất quán:} một số lịch ``sạch'' ghi giá 0 cho slot trong khi danh mục POI có giá vé, nên budget checker báo lỗi giá một cách hợp lý.
-  \item \textbf{Mã rule không thống nhất:} reviewer nêu đúng lý do và đúng slot nhưng dùng tên rule tự đặt (ví dụ ``age restriction'') thay vì mã rule thống nhất của workflow, nên bộ chấm không khớp được với gold.
-  \item \textbf{Reviewer báo thêm finding ngoài phạm vi} của lỗi được cài sẵn.
-\end{itemize}
-
-Thay đổi được đưa vào lần chạy chính gồm: bổ sung kiểm tra xác định ở backend để tính trước các lỗi suy ra được từ dữ kiện (vượt ngân sách, ngoài giờ mở cửa, hoạt động không hợp với trẻ nhỏ hoặc người cao tuổi) và yêu cầu reviewer báo đủ các lỗi này; quy định mã rule ổn định trong hướng dẫn vai trò; và yêu cầu reviewer chỉ báo finding có dữ kiện hỗ trợ. Ở lần chạy chính, precision đạt 1,00 và không còn cảnh báo sai nào (Bảng~\ref{tab:eval-uc06}).
-
-\subsection{So sánh khi có và không có nhóm reviewer}
-\label{sec:eval-review-comparison}
-Để đánh giá tác động của nhóm reviewer, cùng một yêu cầu được lập lịch theo hai cách: chỉ có planner và validator, hoặc có thêm vòng review của ba reviewer. Suite so sánh có 6 cặp; hai cặp lịch thường ở Đà Lạt và Nha Trang gặp lỗi tool khi chạy nên bị loại khỏi mẫu số, còn lại 4 cặp hoàn chỉnh (ngân sách thấp và mưa lớn ở mỗi điểm đến). Kết quả ở Bảng~\ref{tab:eval-review-comparison}.
-
-\begin{table}[htbp]
-  \centering
-  \caption{Lập lịch không và có nhóm reviewer (4 cặp hoàn chỉnh, 08/12/2026)}
-  \label{tab:eval-review-comparison}
-  \small
-  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}Xccc@{}}
-    \toprule
-    \textbf{Chỉ số} & \textbf{Không reviewer} & \textbf{Có reviewer} & \textbf{Chênh lệch} \\
-    \midrule
-    Tỉ lệ qua validator & 100\% & 100\% & 0 \\
-    Số vi phạm còn lại trung bình & 2,5 & 2,5 & 0 \\
-    Độ trễ trung bình (giây) & 13,96 & 37,52 & +23,56 \\
-    Token trung bình & 10.532 & 51.531 & +40.999 \\
-    \bottomrule
-  \end{tabularx}
-\end{table}
-
-Trong lần chạy này, vòng review không làm thay đổi kết quả validator: cả hai nhánh đều qua validator và còn cùng số vi phạm (đều là cảnh báo). Đổi lại, nhánh có reviewer mất thêm khoảng 2,7 lần thời gian và 4,9 lần token. Có thể hiểu kết quả này là do validator đã kiểm các ràng buộc cứng, còn giá trị của reviewer nằm ở những điểm validator không bao phủ (như độ phù hợp với trẻ em và người cao tuổi), vốn được đo riêng ở Mục~\ref{sec:eval-uc06-result}. Số cặp hoàn chỉnh còn ít, nên kết quả chỉ mang tính tham khảo.

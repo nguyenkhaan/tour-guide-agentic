@@ -182,23 +182,6 @@ Bên cạnh bốn bảng lõi của agent, 16 bảng ứng dụng hoàn thiện 
   \item \textbf{Giao dịch ngắn và khóa chống vét cạn:} mỗi yêu cầu HTTP dùng một phiên cơ sở dữ liệu riêng đóng ngay sau khi hoàn tất; luồng đăng nhập giới hạn tối đa 5 lần đăng nhập thất bại trong 15 phút cho mỗi email.
 \end{itemize}
 
-\section{Thiết kế API và contract}
-% Nguồn: docs/design/contracts.md, docs/design/application-api-matrix.md, D-17
-
-\subsection{Quy ước API và định dạng lỗi}
-Toàn bộ các điểm cuối ứng dụng đều dùng chung tiền tố \emph{/api}, tuân thủ phân tách giữa nhóm tuyến đường xác định (gọi trực tiếp từ Router xuống Service như xác thực, hồ sơ, quản lý memory, đặt chỗ giả lập, cẩm nang) và nhóm tuyến đường agentic (gọi qua lớp điều phối LangGraph rồi chuyển đổi kết quả sang DTO phản hồi).
-
-Mọi lỗi HTTP phát sinh từ xác thực, kiểm tra dữ liệu, xung đột trạng thái hay gián đoạn cơ sở dữ liệu đều được xử lý tập trung tại tầng ứng dụng FastAPI để trả về cùng một khuôn dạng lỗi gồm đúng ba trường: \emph{path}, \emph{timestamp} và \emph{detail}. Khi cơ sở dữ liệu không khả dụng, hệ thống báo lỗi dịch vụ tạm gián đoạn mà không tự chuyển sang một cơ sở dữ liệu cục bộ thay thế.
-
-\subsection{DTO và OpenAPI}
-Hệ thống tách bạch hoàn toàn lớp truyền tải API với lớp lưu trữ:
-\begin{itemize}
-  \item \textbf{Lược đồ Pydantic:} mọi yêu cầu và phản hồi đều khai báo bằng lớp DTO tường minh, đặt tên theo vai trò (yêu cầu tạo hồ sơ, phản hồi lịch trình, phản hồi mục memory\ldots) với cấu hình từ chối trường không khai báo. Các trường nội bộ như mã người dùng, mật khẩu băm hay trạng thái thô của đồ thị không bao giờ xuất hiện trong DTO phản hồi.
-  \item \textbf{Biểu diễn dữ liệu thiếu:} mọi trường giá tiền, giờ mở cửa hay thời lượng di chuyển thiếu nguồn đều để trống kèm trạng thái \emph{chưa xác minh} hoặc \emph{không khả dụng}; giá trị 0 chỉ biểu thị miễn phí đã được xác minh.
-  \item \textbf{Xuất đặc tả OpenAPI tự động:} FastAPI tự sinh đặc tả OpenAPI đầy đủ từ các tuyến đường và lớp DTO, đóng vai trò hợp đồng nguồn duy nhất giữa backend và ứng dụng di động; ứng dụng di động dùng client sinh tự động từ đặc tả này và một bước kiểm tra tự động trong CI phát hiện khi client sinh ra không còn khớp với API.
-\end{itemize}
-
-
 \section{Dữ liệu điểm đến và kho tri thức}
 \label{sec:destination-data}
 % Nguồn: docs/design/data-and-sources.md; data/destinations/*; nội dung người dùng cung cấp.
@@ -302,23 +285,6 @@ Metadata ghi điểm đến, POI liên quan, ngôn ngữ, nguồn, giấy phép,
 Kho song ngữ hỗ trợ truy xuất chéo ngôn ngữ: câu hỏi tiếng Anh có thể tìm bằng chứng tiếng Việt và ngược lại. Model sinh câu trả lời theo ngôn ngữ người dùng chọn từ các đoạn đã truy xuất. Số tài liệu chỉ phản ánh quy mô corpus; chất lượng còn phụ thuộc mức độ bao phủ, độ chính xác và khả năng tìm được bằng chứng. Khi corpus thay đổi, nhóm cần cập nhật chỉ mục và chạy lại eval trên phiên bản tương ứng; phương pháp đánh giá được trình bày ở Chương~\ref{chap:evaluation}.
 
 \FloatBarrier
-
-\section{Xác thực và phân quyền}
-% Nguồn: D-09, D-18, docs/design/safety-and-privacy.md
-
-\subsection{Xác thực bằng JWT}
-Backend FastAPI tự quản lý toàn bộ vòng đời tài khoản và phiên đăng nhập theo cơ chế stateless JWT, không phụ thuộc dịch vụ xác thực bên thứ ba:
-\begin{itemize}
-  \item \textbf{Bảo vệ mật khẩu và cấp phát cặp token:} mật khẩu người dùng được băm bằng thuật toán \emph{scrypt} trước khi lưu. Khi đăng ký hoặc đăng nhập thành công, máy chủ phát hành cặp token ký bằng hai khóa bí mật độc lập: \emph{access token} hiệu lực 15 phút (mang định danh và vai trò người dùng) và \emph{refresh token} hiệu lực 7 ngày.
-  \item \textbf{Kiểm tra phi trạng thái và làm mới an toàn:} các tuyến đường yêu cầu đăng nhập đi qua tầng trung gian xác thực chỉ kiểm tra chữ ký và thời hạn của access token mà không cần truy vấn cơ sở dữ liệu mỗi lượt gọi. Khi làm mới token, máy chủ xác thực refresh token và truy vấn lại bảng người dùng để bảo đảm tài khoản vẫn đang hoạt động, đồng thời cập nhật vai trò mới nhất vào access token cấp ra.
-  \item \textbf{Phân quyền theo vai trò và khôi phục mật khẩu:} các tuyến đường vận hành, kiểm duyệt hoặc xem trace kỹ thuật được bảo vệ bằng tầng kiểm tra vai trò (quản trị viên, điều hành viên) và bị từ chối nếu không đủ quyền. Luồng quên mật khẩu gửi mã OTP 6 chữ số hiệu lực 10 phút qua email và xóa dấu vết mã ngay sau khi đặt lại mật khẩu thành công. Trên ứng dụng di động, cặp token chỉ lưu trong bộ nhớ RAM và bị hủy ngay khi đăng xuất.
-\end{itemize}
-
-\subsection{Cô lập theo người dùng và theo điểm đến}
-\begin{itemize}
-  \item \textbf{Cô lập theo chủ sở hữu:} mọi truy vấn đọc, sửa, xóa chuyến đi, bộ nhớ, hội thoại, đặt chỗ giả lập và truy vết đều buộc lọc theo mã người dùng lấy từ JWT. Khi người dùng A cố truy cập tài nguyên thuộc quyền sở hữu của người dùng B, máy chủ trả về lỗi không tìm thấy thay vì lỗi cấm truy cập, để không làm lộ việc tài nguyên đó có tồn tại.
-  \item \textbf{Cô lập theo điểm đến:} mã điểm đến hợp lệ chỉ được lấy từ danh mục điểm đến đang bật (hiện gồm Đà Lạt và Nha Trang). Mã điểm đến là tham số lọc bắt buộc trong mọi truy vấn cơ sở dữ liệu, bộ lọc vector Qdrant của RAG, khóa bộ nhớ đệm thời tiết/tuyến đường, bản ghi truy vết và kịch bản đánh giá. Các bảng con không chứa trực tiếp cột điểm đến được xác minh phạm vi thông qua khóa ngoại ghép nối tới bản ghi cha, bảo đảm không bao giờ xảy ra rò rỉ dữ liệu giữa hai thành phố.
-\end{itemize}
 
 \section{Thiết kế giao diện ứng dụng di động}
 % Nguồn: docs/design/interface.md, docs/design/screens, apps/mobile/src/features

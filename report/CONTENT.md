@@ -84,23 +84,16 @@ Báo cáo
 │   │   ├── 4.3.2 Các bảng lõi của agent
 │   │   ├── 4.3.3 Các bảng ứng dụng
 │   │   └── 4.3.4 Kiểm soát đồng thời và chống lặp
-│   ├── 4.4 Thiết kế API và contract
-│   │   ├── 4.4.1 Quy ước API và định dạng lỗi
-│   │   ├── 4.4.2 DTO và OpenAPI
-│   │   └── 4.4.3 Sinh client cho ứng dụng di động
-│   ├── 4.5 Dữ liệu điểm đến và kho tri thức
-│   │   ├── 4.5.1 Manifest và DestinationRegistry
-│   │   ├── 4.5.2 Dữ liệu POI
-│   │   ├── 4.5.3 Vùng hạn chế và cảnh báo
-│   │   ├── 4.5.4 Ma trận di chuyển
-│   │   └── 4.5.5 Kho tri thức song ngữ
-│   ├── 4.6 Xác thực và phân quyền
-│   │   ├── 4.6.1 Xác thực bằng JWT
-│   │   └── 4.6.2 Cô lập theo người dùng và theo điểm đến
-│   └── 4.7 Thiết kế giao diện ứng dụng di động
-│       ├── 4.7.1 Cấu trúc điều hướng
-│       ├── 4.7.2 Các màn hình chính
-│       └── 4.7.3 Bản đồ và trạng thái giao diện
+│   ├── 4.4 Dữ liệu điểm đến và kho tri thức
+│   │   ├── 4.4.1 Manifest và DestinationRegistry
+│   │   ├── 4.4.2 Dữ liệu POI
+│   │   ├── 4.4.3 Vùng hạn chế và cảnh báo
+│   │   ├── 4.4.4 Ma trận di chuyển
+│   │   └── 4.4.5 Kho tri thức song ngữ
+│   └── 4.5 Thiết kế giao diện ứng dụng di động
+│       ├── 4.5.1 Cấu trúc điều hướng
+│       ├── 4.5.2 Các màn hình chính
+│       └── 4.5.3 Bản đồ và trạng thái giao diện
 ├── Chương 5. Thiết kế và hiện thực các use case
 │   ├── 5.1 UC-01: Thu thập nhu cầu thành hồ sơ chuyến đi
 │   │   ├── 5.1.1 Mô tả và mảng kiến thức
@@ -122,8 +115,7 @@ Báo cáo
 │   │   ├── 5.3.1 – 5.3.4 Mô tả · Luồng xử lý · Schema · Thành phần harness
 │   │   ├── 5.3.5 Pipeline ingestion, chunking và embedding
 │   │   ├── 5.3.6 Truy xuất: dense, hybrid BM25 + RRF và reranking
-│   │   ├── 5.3.7 Sinh câu trả lời và cơ chế checker
-│   │   └── 5.3.8 – 5.3.10 Xử lý lỗi · Giao diện người dùng · Trace và kiểm tra hành vi
+│   │   └── 5.3.7 – 5.3.9 Xử lý lỗi · Giao diện người dùng · Trace và kiểm tra hành vi
 │   ├── 5.4 UC-04: Điều chỉnh lịch trình khi có sự cố
 │   │   ├── 5.4.1 – 5.4.4 Mô tả · Luồng xử lý · Schema · Thành phần harness
 │   │   ├── 5.4.5 Phân loại sự cố và phạm vi ảnh hưởng
@@ -155,48 +147,25 @@ Báo cáo
 │   │   ├── 6.1.3 Nguồn vùng hạn chế
 │   │   └── 6.1.4 Kiểm tra tính nhất quán của nguồn
 │   ├── 6.2 Chính sách dữ liệu cá nhân
-│   │   ├── 6.2.1 Dữ liệu vị trí
-│   │   ├── 6.2.2 Bộ nhớ sở thích
-│   │   ├── 6.2.3 Thời gian lưu giữ và tự động xóa
-│   │   ├── 6.2.4 Quyền xem, sửa và xóa của người dùng
-│   │   └── 6.2.5 Ranh giới dữ liệu khi gọi dịch vụ ngoài
-│   ├── 6.3 Failure mode và cơ chế giảm rủi ro
-│   │   ├── 6.3.1 Dịch vụ bên ngoài không khả dụng hoặc trả dữ liệu sai
-│   │   ├── 6.3.2 Bảo toàn trạng thái khi lỗi hoặc gửi lặp
-│   │   └── 6.3.3 Thiếu bằng chứng và câu hỏi ngoài phạm vi
-│   ├── 6.4 Phân tích an toàn
-│   │   ├── 6.4.1 Mô hình mối đe dọa
-│   │   ├── 6.4.2 Các case tấn công và kết quả
-│   │   └── 6.4.3 Phòng vệ nhiều lớp và điểm duyệt hành động
-│   └── 6.5 Khả năng quan sát và trace
-│       ├── 6.5.1 Run ID và các sự kiện trace
-│       ├── 6.5.2 Che dữ liệu nhạy cảm trong trace
-│       └── 6.5.3 Trình bày tiến trình trên ứng dụng
+│   │   ├── 6.2.1 Dữ liệu vị trí và bộ nhớ sở thích
+│   │   ├── 6.2.2 Thời gian lưu giữ và tự động xóa
+│   │   └── 6.2.3 Quyền xem, sửa và xóa của người dùng
+│   └── 6.3 Khả năng quan sát và trace
+│       ├── 6.3.1 Run ID và các sự kiện trace
+│       ├── 6.3.2 Che dữ liệu nhạy cảm trong trace
+│       └── 6.3.3 Trình bày tiến trình trên ứng dụng
 ├── Chương 7. Kiểm thử và đánh giá
 │   ├── 7.1 Phương pháp đánh giá
 │   │   ├── 7.1.1 Khung eval harness
 │   │   ├── 7.1.2 Bộ dữ liệu chấm và đáp án
 │   │   └── 7.1.3 Dịch vụ giả lập và bơm lỗi
-│   ├── 7.2 Chỉ số và ngưỡng đánh giá
-│   ├── 7.3 Kết quả đánh giá theo use case
-│   │   ├── 7.3.1 – 7.3.6 Kết quả UC-01 · UC-02 · UC-03 · UC-04 · UC-06 · UC-07
-│   │   └── 7.3.7 Kết quả các case tấn công
-│   ├── 7.4 Regression evaluation
-│   │   └── 7.4.1 Đánh giá hồi quy UC-03 và so sánh cấu hình truy xuất
-│   ├── 7.5 Token, chi phí và độ trễ
-│   ├── 7.6 Phân tích lỗi
-│   │   ├── 7.6.1 Các case truy xuất thất bại của UC-03
-│   │   ├── 7.6.2 Cảnh báo sai của nhóm reviewer
-│   │   └── 7.6.3 So sánh khi có và không có nhóm reviewer
-│   └── 7.7 Kiểm thử phần mềm
-│       ├── 7.7.1 Kiểm thử backend
-│       ├── 7.7.2 Kiểm thử ứng dụng di động
-│       └── 7.7.3 Pipeline CI
-├── Chương 8. Triển khai và demo
-│   ├── 8.1 Môi trường và cài đặt
-│   ├── 8.2 Triển khai hệ thống
-│   ├── 8.3 Kết quả giao diện
-│   └── 8.4 Video demo và trace mẫu
+│   ├── 7.2 Kết quả đánh giá theo use case
+│   │   ├── 7.2.1 – 7.2.6 Kết quả UC-01 · UC-02 · UC-03 · UC-04 · UC-06 · UC-07
+│   │   └── 7.2.7 Kết quả các case tấn công
+│   └── 7.3 Kiểm thử phần mềm
+│       ├── 7.3.1 Kiểm thử backend
+│       ├── 7.3.2 Kiểm thử ứng dụng di động
+│       └── 7.3.3 Pipeline CI
 ├── Kết luận
 │   ├── Kết quả đạt được
 │   ├── Giới hạn của giải pháp
@@ -225,5 +194,4 @@ Báo cáo
 | 15 | 5.7 Các năng lực ứng dụng bổ trợ: `sections/chapters/05-use-cases/supporting-features.tex` | Chưa phân công |
 | 16 | Chương 6. Dữ liệu, quyền riêng tư và an toàn: `sections/chapters/06-data-privacy-safety.tex` | Khánh |
 | 17 | Chương 7. Kiểm thử và đánh giá: `sections/chapters/07-evaluation.tex` | An |
-| 18 | Chương 8. Triển khai và demo: `sections/chapters/08-deployment-demo.tex` | Minh |
-| 19 | Kết luận: `sections/chapters/09-conclusion.tex` | Thái |
+| 18 | Kết luận: `sections/chapters/09-conclusion.tex` | Thái |
