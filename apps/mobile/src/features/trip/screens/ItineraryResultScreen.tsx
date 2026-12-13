@@ -72,7 +72,6 @@ import { findReviewDetails, HighReviewDetails, ReviewSummary } from "../componen
 import { TripAlertRow } from "../components/TripAlertRow";
 import { StatusRow } from "../../../components/StatusRow";
 import { ScreenHeader } from "../../../components/ScreenHeader";
-import { openGuideFromAnyTab } from "../../../navigation/tripRouting";
 import { styles } from "./ItineraryResultScreen.styles";
 import { SkeletonBlock, SkeletonGroup, SkeletonRowCard } from "../../../components/Skeleton";
 
@@ -128,6 +127,13 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     poi: PoiDisplayInfo;
     slotId: string | null;
   } | null>(null);
+  // The place sheet stays open under screens and the map opened from it, so Back returns to it; only this screen handles Back for it.
+  const [screenFocused, setScreenFocused] = useState(true);
+  useEffect(() => {
+    const offFocus = navigation.addListener("focus", () => setScreenFocused(true));
+    const offBlur = navigation.addListener("blur", () => setScreenFocused(false));
+    return () => { offFocus?.(); offBlur?.(); };
+  }, [navigation]);
   const [testState, setTestState] = useState<TestState>("ready");
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [reviewReloadFailed, setReviewReloadFailed] = useState(false);
@@ -628,6 +634,21 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     [poiCatalogById, destinationId]
   );
 
+  // The place sheet stays open while its stop is edited. If the edit replaced or removed that
+  // stop, show the new place or close the sheet instead of the stale one.
+  useEffect(() => {
+    const slotId = selectedDetailContext?.slotId;
+    if (!slotId || days.length === 0) return;
+    const slot = days.flatMap((day) => day.slots).find((candidate) => candidate.slot_id === slotId);
+    if (!slot) {
+      setSelectedDetailContext(null);
+      return;
+    }
+    if (slot.poi_id === selectedDetailContext.poi.poi_id) return;
+    const replacement = resolvePoi(slot.poi_id);
+    setSelectedDetailContext(replacement ? { poi: replacement, slotId } : null);
+  }, [days, resolvePoi, selectedDetailContext]);
+
   const availableDays = useMemo(
     () =>
       days.map((d) => {
@@ -843,7 +864,6 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
       if (targetSlotId) {
         handleSelectSlot(targetSlotId);
       }
-      setSelectedDetailContext(null);
     },
     [selectedDetailContext, activeDayPlan, handleSelectSlot]
   );
@@ -1220,6 +1240,7 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
     : null;
 
   return (
+    <>
     <SafeAreaView edges={["top", "bottom"]} style={styles.root} testID="itinerary-result-screen">
       <View style={styles.body}>
         <ScrollView
@@ -1593,40 +1614,6 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
         </SafeAreaView>
       </Modal>
 
-      <PoiDetailSheet
-        onCheckNearbyRestrictions={
-          tripApi.getDestinationRestrictions
-            ? async (poi, radiusM) => {
-                const res = await tripApi.getDestinationRestrictions!(destinationId, {
-                  poiId: poi.poi_id,
-                  radiusM
-                });
-                return res.items ?? [];
-              }
-            : undefined
-        }
-        onClose={() => setSelectedDetailContext(null)}
-        onLocateOnMap={(poi) => { handleLocateOnMapFromSheet(poi); if (mapViewModel) setMapOpen(true); }}
-        onNarrate={selectedScenario ? undefined : (poi) => {
-          setSelectedDetailContext(null);
-          navigation.navigate("NarrationReader", { destinationId, poiId: poi.poi_id, title: poi.name_vi, ...(tripId ? { tripId } : {}) });
-        }}
-        onAsk={selectedScenario ? undefined : (poi) => {
-          setSelectedDetailContext(null);
-          navigation.navigate("NarrationChat", { destinationId, poiId: poi.poi_id, ...(tripId ? { tripId } : {}) });
-        }}
-        onEdit={canEdit && selectedDetailContext?.slotId ? () => {
-          const targetSlotId = selectedDetailContext.slotId;
-          setSelectedDetailContext(null);
-          if (targetSlotId) handleEditSlot(targetSlotId);
-        } : undefined}
-        onOpenGuide={selectedScenario ? undefined : (poi) => {
-          setSelectedDetailContext(null);
-          openGuideFromAnyTab(navigation, destinationId, poi.poi_id);
-        }}
-        poi={selectedDetailContext ? (poiCatalogById[selectedDetailContext.poi.poi_id] ?? selectedDetailContext.poi) : null}
-        visible={selectedDetailContext !== null}
-      />
       {isDeleteModalOpen ? (
         <Modal animationType="none" transparent visible onRequestClose={() => { if (!isDeletingPlan) setIsDeleteModalOpen(false); }}>
           <View style={styles.confirmModalOverlay} testID="delete-plan-confirm-modal">
@@ -1649,6 +1636,44 @@ export function ItineraryResultScreen({ route, navigation }: Props) {
       ) : null}
       <BottomNavigator activeTab={activeFooterTab} onSelect={(tab) => navigateFooterTab(navigation, tab, activeFooterTab)} />
     </SafeAreaView>
+      <PoiDetailSheet
+        onCheckNearbyRestrictions={
+          tripApi.getDestinationRestrictions
+            ? async (poi, radiusM) => {
+                const res = await tripApi.getDestinationRestrictions!(destinationId, {
+                  poiId: poi.poi_id,
+                  radiusM
+                });
+                return res.items ?? [];
+              }
+            : undefined
+        }
+        onClose={() => setSelectedDetailContext(null)}
+        onLocateOnMap={(poi) => {
+          handleLocateOnMapFromSheet(poi);
+          // The map opens above the sheet, so closing it returns to this place. Without a map,
+          // the place is located on the timeline, which the sheet would hide.
+          if (mapViewModel) setMapOpen(true);
+          else setSelectedDetailContext(null);
+        }}
+        onNarrate={selectedScenario ? undefined : (poi) => {
+          navigation.navigate("NarrationReader", { destinationId, poiId: poi.poi_id, title: poi.name_vi, ...(tripId ? { tripId } : {}) });
+        }}
+        onAsk={selectedScenario ? undefined : (poi) => {
+          navigation.navigate("NarrationChat", { destinationId, poiId: poi.poi_id, ...(tripId ? { tripId } : {}) });
+        }}
+        onEdit={canEdit && selectedDetailContext?.slotId ? () => {
+          const targetSlotId = selectedDetailContext.slotId;
+          if (targetSlotId) handleEditSlot(targetSlotId);
+        } : undefined}
+        onOpenGuide={selectedScenario ? undefined : (poi) => {
+          navigation.navigate("GuideDetail", { destinationId, docId: poi.poi_id });
+        }}
+        captureHardwareBack={screenFocused}
+        poi={selectedDetailContext ? (poiCatalogById[selectedDetailContext.poi.poi_id] ?? selectedDetailContext.poi) : null}
+        visible={selectedDetailContext !== null}
+      />
+    </>
   );
 }
 

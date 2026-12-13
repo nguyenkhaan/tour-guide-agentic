@@ -200,6 +200,13 @@ export function LoginView({
                 Chưa có tài khoản? <Text style={styles.switchAction}>Đăng ký</Text>
               </Text>
             </Pressable>
+
+            <Text selectable style={styles.demoAccount}>
+              Tài khoản demo số 1: nguyenkhaan@gmail.com | password: cloudian123
+            </Text>
+            <Text selectable style={styles.demoAccount}>
+              Tài khoản demo số 2: 24520059@gm.uit.edu.vn | password: cloudian123!
+            </Text>
           </SafeAreaView>
         </ScrollView>
       </KeyboardAvoidingView>
