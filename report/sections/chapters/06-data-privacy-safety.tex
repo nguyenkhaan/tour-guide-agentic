@@ -13,7 +13,7 @@
 \section{Bảng nguồn và giấy phép dữ liệu}
 % BẮT BUỘC. Nguồn: docs/design/data-and-sources.md, data/sources/inventory.yaml
 % Ảnh chụp từ bản web thật của ứng dụng ở viewport điện thoại.
-\newcommand{\privacyimage}[1]{\includegraphics[width=0.43\linewidth]{06-data-privacy-safety/#1.jpg}}
+\newcommand{\privacyimage}[1]{\includegraphics[width=0.43\linewidth]{06-data-privacy-safety/#1.png}}
 
 Nhóm tổ chức việc bảo vệ dữ liệu và an toàn theo các bước mà một yêu cầu thực sự đi qua: kiểm nguồn đầu vào, xác định người dùng và điểm đến, giới hạn công cụ, kiểm kết quả rồi mới ghi trạng thái hoặc trả lời. Cách tổ chức này đáp ứng đặc điểm của ứng dụng du lịch: dữ kiện về giờ mở cửa, giá và cảnh báo có thể thay đổi; hội thoại lại có thể chứa thông tin riêng tư. Các kiểm tra được đặt tại backend để mọi màn hình và workflow sử dụng cùng một cơ chế.
 
@@ -118,10 +118,10 @@ Nếu quyền bị từ chối hoặc không lấy được vị trí, màn hìn
 
 \begin{figure}[htbp]
   \centering
-  \subfloat[Giải thích trước khi dùng vị trí]{\privacyimage{privacy-location-consent}}
+  \subfloat[Tùy chọn gợi ý gần tôi và tìm thủ công]{\privacyimage{privacy-location-consent}}
   \hspace{0.04\linewidth}
-  \subfloat[Tiếp tục chọn POI thủ công]{\privacyimage{privacy-location-manual}}
-  \caption{Các trạng thái giao diện khi người dùng lựa chọn sử dụng vị trí}
+  \subfloat[Danh sách POI chọn thủ công]{\privacyimage{privacy-location-manual}}
+  \caption{Giao diện chọn địa điểm thủ công và tùy chọn gợi ý gần người dùng}
   \label{fig:privacy-location-ui}
 \end{figure}
 
@@ -456,15 +456,15 @@ API summary tiếp tục lọc dữ liệu cũ trước khi trả về. Người
 
 Màn hình Minh bạch hệ thống cho phép chọn chuyến và đọc timeline các bước trợ lý đã thực hiện. Trạng thái, thời gian và nhãn sự kiện giúp người dùng nhận biết bước thành công, bước bị chặn hoặc dịch vụ không khả dụng. API summary giới hạn 500 sự kiện gần nhất và báo khi kết quả bị cắt; giao diện còn có luồng tải thêm tiến trình theo trang. Khi yêu cầu tổng chi phí phụ thất bại, timeline vẫn có thể hiển thị thay vì mất toàn bộ bằng chứng thực thi.
 
-Ở Hình~\ref{fig:privacy-trace-ui}, giao diện hiển thị riêng số token đầu vào, token đầu ra và nguồn số liệu của một lượt gọi model. Phần tổng quan đánh dấu mức độ đầy đủ của tổng chi phí, còn phần chi tiết cho biết attempt và retry. Đây là trace của chuyến demo được chạy trên hệ thống trong lần chụp ảnh.
+Ở Hình~\ref{fig:privacy-trace-ui}, giao diện hiển thị riêng số token đầu vào, token đầu ra và nguồn số liệu của một lượt gọi model. Phần tổng quan đánh dấu mức độ đầy đủ của tổng chi phí, còn phần chi tiết cho biết attempt và retry. Đây là trace của hai chuyến demo được chạy trên hệ thống trong lần chụp ảnh.
 
 Ảnh trong chương được chụp từ bản web của ứng dụng ở khung hình điện thoại, sử dụng tài khoản và dữ liệu demo. Các hộp xác nhận xóa hoặc đặt chỗ được chụp trước thao tác cuối; điều kiện tại backend được đối chiếu bằng code và kiểm thử.
 
 \begin{figure}[!htbp]
   \centering
-  \subfloat[Tổng quan timeline và trạng thái chi phí]{\includegraphics[height=0.50\textheight]{06-data-privacy-safety/privacy-trace-summary.jpg}}
+  \subfloat[Tiến trình lượt chạy của chuyến ngày 16/12/2026]{\includegraphics[height=0.50\textheight]{06-data-privacy-safety/privacy-trace-summary.png}}
   \hspace{0.04\linewidth}
-  \subfloat[Chi tiết một lượt gọi model]{\includegraphics[height=0.50\textheight]{06-data-privacy-safety/privacy-trace-events.jpg}}
+  \subfloat[Tiến trình lượt chạy của chuyến ngày 20/01/2027]{\includegraphics[height=0.50\textheight]{06-data-privacy-safety/privacy-trace-events.png}}
   \caption{Giao diện minh bạch tiến trình thực thi của trợ lý}
   \label{fig:privacy-trace-ui}
 \end{figure}
