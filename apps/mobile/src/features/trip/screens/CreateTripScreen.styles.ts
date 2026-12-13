@@ -5,10 +5,10 @@ import { tokens } from "../../../theme/tokens";
 export const styles = StyleSheet.create({
   displayTitle: {
     color: tokens.color.ink,
-    fontFamily: tokens.font.extrabold,
+    fontFamily: tokens.font.bold,
     fontSize: tokens.type.display,
     letterSpacing: -0.75,
-    lineHeight: 38,
+    lineHeight: 30,
     marginTop: tokens.spacing.md
   },
   content: {

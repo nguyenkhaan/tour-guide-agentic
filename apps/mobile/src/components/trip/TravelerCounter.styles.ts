@@ -21,7 +21,7 @@ export const styles = StyleSheet.create({
   label: {
     color: tokens.color.inkSoft,
     fontFamily: tokens.font.bold,
-    fontSize: 15
+    fontSize: 14
   },
   subtitle: {
     color: tokens.color.slateMuted,
@@ -35,8 +35,8 @@ export const styles = StyleSheet.create({
   },
   value: {
     color: tokens.color.ink,
-    fontFamily: tokens.font.extrabold,
-    fontSize: 17,
+    fontFamily: tokens.font.bold,
+    fontSize: 15,
     minWidth: 22,
     textAlign: "center"
   },

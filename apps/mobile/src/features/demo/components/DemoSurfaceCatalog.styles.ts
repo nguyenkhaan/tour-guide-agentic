@@ -8,7 +8,7 @@ export const styles = StyleSheet.create({
   row: { alignItems: "center", flexDirection: "row", gap: 12, minHeight: 52, paddingHorizontal: 16, paddingVertical: 8 },
   pressed: { backgroundColor: tokens.color.mist },
   rowCopy: { flex: 1, gap: 2, minWidth: 0 },
-  rowTitle: { color: tokens.color.inkSoft, fontFamily: tokens.font.semibold, fontSize: 14 },
+  rowTitle: { color: tokens.color.inkSoft, fontFamily: tokens.font.semibold, fontSize: 13.5 },
   route: { color: tokens.color.slateMuted, fontFamily: tokens.font.monoMedium, fontSize: 11 },
   chip: { alignItems: "center", borderRadius: tokens.radius.pill, flexDirection: "row", gap: 3, minHeight: 22, paddingHorizontal: 8, paddingVertical: 3 },
   chipApi: { backgroundColor: tokens.color.verifiedWash },

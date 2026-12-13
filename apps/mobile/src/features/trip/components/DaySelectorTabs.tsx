@@ -71,7 +71,7 @@ const styles = StyleSheet.create({
   tabText: {
     color: tokens.color.faint,
     fontFamily: tokens.font.semibold,
-    fontSize: 13.5
+    fontSize: 13
   },
   underline: {
     backgroundColor: "transparent",

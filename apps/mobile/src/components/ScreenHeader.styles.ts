@@ -35,7 +35,7 @@ export const styles = StyleSheet.create({
     color: tokens.color.inkSoft,
     fontFamily: tokens.font.bold,
     fontSize: tokens.type.subtitle,
-    lineHeight: 24
+    lineHeight: 22
   },
   titleCentered: { fontSize: tokens.type.subtitle, textAlign: "center" },
   subtitle: {
@@ -51,10 +51,10 @@ export const styles = StyleSheet.create({
   largeTitle: {
     color: tokens.color.ink,
     flex: 1,
-    fontFamily: tokens.font.extrabold,
+    fontFamily: tokens.font.bold,
     fontSize: tokens.type.display,
     letterSpacing: -0.75,
-    lineHeight: 38
+    lineHeight: 30
   },
   largeSubtitle: {
     color: tokens.color.slateMuted,

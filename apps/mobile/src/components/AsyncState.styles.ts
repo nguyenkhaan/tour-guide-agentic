@@ -91,7 +91,7 @@ export const styles = StyleSheet.create({
     color: tokens.color.inkSoft,
     fontFamily: tokens.font.bold,
     fontSize: tokens.type.title,
-    lineHeight: 28,
+    lineHeight: 26,
     textAlign: "center"
   }
 });

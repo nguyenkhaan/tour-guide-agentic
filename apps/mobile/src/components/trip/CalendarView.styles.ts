@@ -12,7 +12,7 @@ export const styles = StyleSheet.create({
     width: tokens.size.touchTarget
   },
   day: { alignItems: "center", aspectRatio: 1, justifyContent: "center", width: "14.285714%" },
-  dayLabel: { color: tokens.color.ink, fontFamily: tokens.font.semibold, fontSize: 15 },
+  dayLabel: { color: tokens.color.ink, fontFamily: tokens.font.semibold, fontSize: 14 },
   dayLabelSelected: { color: tokens.color.white },
   dayLabelDisabled: { color: tokens.color.faint },
   daySelected: { backgroundColor: tokens.color.green, borderRadius: tokens.radius.pill },
@@ -27,7 +27,7 @@ export const styles = StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: tokens.spacing.md
   },
-  jumpButtonLabel: { color: tokens.color.white, fontFamily: tokens.font.semibold, fontSize: 14 },
+  jumpButtonLabel: { color: tokens.color.white, fontFamily: tokens.font.semibold, fontSize: 13.5 },
   jumpControls: { alignItems: "flex-end", flexDirection: "row", gap: tokens.spacing.sm },
   jumpError: { color: tokens.color.red, fontFamily: tokens.font.medium, fontSize: 13, marginTop: tokens.spacing.sm },
   jumpField: { flex: 1, gap: tokens.spacing.xxs },
@@ -38,7 +38,7 @@ export const styles = StyleSheet.create({
     borderWidth: 1.5,
     color: tokens.color.ink,
     fontFamily: tokens.font.monoSemibold,
-    fontSize: 15,
+    fontSize: 14,
     height: tokens.size.touchTarget,
     paddingHorizontal: tokens.spacing.sm
   },
@@ -60,7 +60,7 @@ export const styles = StyleSheet.create({
   },
   monthButtonDisabled: { opacity: 0.5 },
   monthControls: { alignItems: "center", flexDirection: "row", justifyContent: "space-between", marginBottom: tokens.spacing.md },
-  monthLabel: { color: tokens.color.ink, fontFamily: tokens.font.bold, fontSize: 18 },
+  monthLabel: { color: tokens.color.ink, fontFamily: tokens.font.bold, fontSize: 16 },
   overlay: { backgroundColor: tokens.color.backdrop, flex: 1, justifyContent: "flex-end" },
   overlayTablet: { alignItems: "center", justifyContent: "center", padding: tokens.spacing.lg },
   sheet: {
@@ -70,7 +70,7 @@ export const styles = StyleSheet.create({
     padding: tokens.spacing.lg
   },
   sheetHeader: { alignItems: "center", flexDirection: "row", justifyContent: "space-between", marginBottom: tokens.spacing.md },
-  sheetTitle: { color: tokens.color.ink, fontFamily: tokens.font.extrabold, fontSize: 20 },
+  sheetTitle: { color: tokens.color.ink, fontFamily: tokens.font.bold, fontSize: 17 },
   trigger: {
     alignItems: "center",
     backgroundColor: tokens.color.card,

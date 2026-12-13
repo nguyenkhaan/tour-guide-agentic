@@ -18,7 +18,7 @@ export const styles = StyleSheet.create({
     color: tokens.color.inkSoft,
     flex: 1,
     fontFamily: tokens.font.bold,
-    fontSize: 15
+    fontSize: 14
   },
   cardWarn: { backgroundColor: tokens.color.cautionWash, borderColor: tokens.color.cautionWash },
   container: { gap: 12 },
@@ -51,7 +51,7 @@ export const styles = StyleSheet.create({
     color: tokens.color.redDark,
     flex: 1,
     fontFamily: tokens.font.bold,
-    fontSize: 13.5
+    fontSize: 13
   },
   status: {
     alignItems: "center",

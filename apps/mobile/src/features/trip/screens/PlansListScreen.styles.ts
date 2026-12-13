@@ -8,8 +8,8 @@ export const styles = StyleSheet.create({
   listContent: { paddingBottom: 100, paddingHorizontal: tokens.spacing.lg, paddingTop: 10 },
   header: { alignItems: "flex-start", flexDirection: "row", justifyContent: "space-between", marginBottom: 14, marginTop: 8 },
   headerTextCol: { flex: 1, gap: 2 },
-  navTitle: { color: tokens.color.ink, fontFamily: tokens.font.extrabold, fontSize: tokens.type.display, letterSpacing: -0.75, lineHeight: 38 },
-  headerSub: { color: tokens.color.slateMuted, fontFamily: tokens.font.medium, fontSize: 13.5 },
+  navTitle: { color: tokens.color.ink, fontFamily: tokens.font.bold, fontSize: tokens.type.display, letterSpacing: -0.75, lineHeight: 30 },
+  headerSub: { color: tokens.color.slateMuted, fontFamily: tokens.font.medium, fontSize: 13 },
   sortButton: {
     alignItems: "center",
     backgroundColor: tokens.color.card,
@@ -43,7 +43,7 @@ export const styles = StyleSheet.create({
     width: 56
   },
   emptyTitle: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: tokens.type.title, marginTop: 16, textAlign: "center" },
-  emptyMessage: { color: tokens.color.slateMuted, fontFamily: tokens.font.medium, fontSize: 14, lineHeight: 20, marginBottom: 22, marginTop: 8, textAlign: "center" },
+  emptyMessage: { color: tokens.color.slateMuted, fontFamily: tokens.font.medium, fontSize: 13.5, lineHeight: 20, marginBottom: 22, marginTop: 8, textAlign: "center" },
   selectionHeader: {
     alignItems: "center",
     backgroundColor: tokens.color.card,
@@ -68,7 +68,7 @@ export const styles = StyleSheet.create({
     paddingHorizontal: tokens.spacing.sm
   },
   selectionCancelText: { color: tokens.color.slateMuted, fontFamily: tokens.font.semibold, fontSize: tokens.type.supporting },
-  selectionCount: { color: tokens.color.ink, fontFamily: tokens.font.bold, fontSize: 16 },
+  selectionCount: { color: tokens.color.ink, fontFamily: tokens.font.bold, fontSize: 15 },
   selectionSelectAllText: { color: tokens.color.roamBlue, fontFamily: tokens.font.bold, fontSize: tokens.type.supporting },
   selectionDeleteBtn: {
     alignItems: "center",
@@ -136,7 +136,7 @@ export const styles = StyleSheet.create({
     marginBottom: 4,
     width: 52
   },
-  deleteModalTitle: { color: tokens.color.ink, fontFamily: tokens.font.extrabold, fontSize: tokens.type.title },
+  deleteModalTitle: { color: tokens.color.ink, fontFamily: tokens.font.bold, fontSize: tokens.type.title },
   deleteModalMessage: { color: tokens.color.slate, fontFamily: tokens.font.regular, fontSize: tokens.type.supporting, lineHeight: 21, marginBottom: 8 },
   deleteModalActions: { gap: 10 },
   deleteCancelBtn: {
@@ -162,5 +162,5 @@ export const styles = StyleSheet.create({
   deleteConfirmBtnText: { color: tokens.color.white, fontFamily: tokens.font.bold, fontSize: tokens.type.button },
   errorBanner: { backgroundColor: tokens.color.alertWash, borderRadius: tokens.radius.lg, padding: 14 },
   errorText: { color: tokens.color.alertRed, fontFamily: tokens.font.medium, fontSize: tokens.type.meta },
-  loadMoreRetryText: { color: tokens.color.roamBlue, fontFamily: tokens.font.bold, fontSize: 14 }
+  loadMoreRetryText: { color: tokens.color.roamBlue, fontFamily: tokens.font.bold, fontSize: 13.5 }
 });

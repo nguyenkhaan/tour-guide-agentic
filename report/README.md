@@ -17,8 +17,10 @@ Cần TeX Live (hoặc TinyTeX) có pdflatex, latexmk, bibtex và các gói:
 ```bash
 tlmgr install memoir vntex babel-vietnamese babel-english hyphen-vietnamese \
   biblatex csquotes anyfontsize placeins dblfloatfix lineno makecell \
-  mathtools caption subfig titlesec fancyhdr pgf
+  mathtools caption subfig titlesec fancyhdr pgf rsfs
 ```
+
+`rsfs` là bắt buộc: `mathptmx` (font Times trong `project.cls`) nạp phông `rsfs10` ngay khi văn bản có công thức, ví dụ `$\ge 30$`. Thiếu gói này, `pdflatex` dừng với lỗi `Font rsfs10 not loadable`. Nếu một lần build bị ngắt giữa chừng, chạy `make distclean` rồi `make` để xoá `main.aux` hỏng.
 
 Tài liệu tham khảo dùng `biblatex` với backend `bibtex` (không cần `biber`). Chuỗi tiếng Việt cho mục tài liệu tham khảo nằm trong `vietnamese.lbx`.
 

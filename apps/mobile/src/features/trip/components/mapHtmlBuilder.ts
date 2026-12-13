@@ -697,7 +697,7 @@ export function buildGoogleMapHtml(
             label: {
               text: String(pin.orderNumber),
               color: "#FFFFFF",
-              fontWeight: "800",
+              fontWeight: "700",
               fontSize: "12px"
             },
             icon: {

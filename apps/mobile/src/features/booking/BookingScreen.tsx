@@ -552,8 +552,8 @@ const styles = StyleSheet.create({
   },
   statVal: {
     color: tokens.color.ink,
-    fontFamily: tokens.font.extrabold,
-    fontSize: 17
+    fontFamily: tokens.font.bold,
+    fontSize: 15
   },
   statValOk: {
     color: tokens.color.verifiedGreen
@@ -586,7 +586,7 @@ const styles = StyleSheet.create({
   infoInk: { color: tokens.color.roamBlueDeep },
   inkSoft: { color: tokens.color.inkSoft },
   bannerCopy: { flex: 1, gap: 2 },
-  bannerTitleWarn: { color: tokens.color.cautionAmber, fontFamily: tokens.font.bold, fontSize: 14 },
+  bannerTitleWarn: { color: tokens.color.cautionAmber, fontFamily: tokens.font.bold, fontSize: 13.5 },
   alertInk: { color: tokens.color.alertRed },
   sec: {
     alignItems: "center",
@@ -596,7 +596,7 @@ const styles = StyleSheet.create({
   },
   secTitle: {
     color: tokens.color.ink,
-    fontFamily: tokens.font.extrabold,
+    fontFamily: tokens.font.bold,
     fontSize: tokens.type.title,
     letterSpacing: -0.3
   },
@@ -652,7 +652,7 @@ const styles = StyleSheet.create({
   cardTitle: {
     color: tokens.color.inkSoft,
     fontFamily: tokens.font.bold,
-    fontSize: 15.5
+    fontSize: 14.5
   },
   optionSub: {
     color: tokens.color.slateMuted,
@@ -661,8 +661,8 @@ const styles = StyleSheet.create({
   },
   hotelPrice: {
     color: tokens.color.ink,
-    fontFamily: tokens.font.extrabold,
-    fontSize: 16
+    fontFamily: tokens.font.bold,
+    fontSize: 15
   },
   policyPill: {
     alignSelf: "flex-start",
@@ -693,12 +693,12 @@ const styles = StyleSheet.create({
   moneyKey: {
     color: tokens.color.slate,
     fontFamily: tokens.font.regular,
-    fontSize: 14.5
+    fontSize: 14
   },
   moneyVal: {
     color: tokens.color.inkSoft,
     fontFamily: tokens.font.bold,
-    fontSize: 15
+    fontSize: 14
   },
   divider: {
     backgroundColor: tokens.color.mist,
@@ -714,8 +714,8 @@ const styles = StyleSheet.create({
   },
   totalPrice: {
     color: tokens.color.roamBlue,
-    fontFamily: tokens.font.extrabold,
-    fontSize: 28,
+    fontFamily: tokens.font.bold,
+    fontSize: 22,
     letterSpacing: -0.6
   },
   dangerTextBtn: {
@@ -726,7 +726,7 @@ const styles = StyleSheet.create({
   dangerTextBtnLabel: {
     color: tokens.color.alertRed,
     fontFamily: tokens.font.bold,
-    fontSize: 14.5
+    fontSize: 14
   },
   confirmedHero: {
     alignItems: "center",
@@ -743,13 +743,13 @@ const styles = StyleSheet.create({
   },
   confirmedTitle: {
     color: tokens.color.ink,
-    fontFamily: tokens.font.extrabold,
+    fontFamily: tokens.font.bold,
     fontSize: tokens.type.headline
   },
   confirmedSub: {
     color: tokens.color.slate,
     fontFamily: tokens.font.medium,
-    fontSize: 14.5
+    fontSize: 14
   },
   recordsSection: { gap: 10 },
   historyGroup: {

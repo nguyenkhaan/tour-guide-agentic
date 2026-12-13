@@ -26,9 +26,9 @@ export const styles = StyleSheet.create({
     width: 44
   },
   tripCopy: { flex: 1, gap: 2, minWidth: 0 },
-  tripTitle: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: 15 },
+  tripTitle: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: 14 },
   tripChange: { justifyContent: "center", minHeight: 44, paddingHorizontal: 6 },
-  link: { color: tokens.color.roamBlue, fontFamily: tokens.font.bold, fontSize: 14 },
+  link: { color: tokens.color.roamBlue, fontFamily: tokens.font.bold, fontSize: 13.5 },
   overline: {
     color: tokens.color.slateMuted,
     fontFamily: tokens.font.bold,
@@ -53,7 +53,7 @@ export const styles = StyleSheet.create({
   },
   runHead: { alignItems: "flex-start", flexDirection: "row", gap: 10, justifyContent: "space-between" },
   runCopy: { flex: 1, gap: 2, minWidth: 0 },
-  runTitle: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: 16 },
+  runTitle: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: 15 },
   runMeta: { color: tokens.color.slateMuted, fontFamily: tokens.font.monoMedium, fontSize: 12, lineHeight: 16 },
   infoTiles: { flexDirection: "row", gap: 8, marginTop: 12 },
   infoTile: {
@@ -64,7 +64,7 @@ export const styles = StyleSheet.create({
     minWidth: 0,
     padding: 12
   },
-  infoValue: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: 15, lineHeight: 20 },
+  infoValue: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: 14, lineHeight: 20 },
   timeline: { marginTop: 16 },
   tlItem: { flexDirection: "row", gap: 12 },
   tlRail: { alignItems: "center", width: 28 },
@@ -82,7 +82,7 @@ export const styles = StyleSheet.create({
   step: { flex: 1, minWidth: 0, paddingTop: 3 },
   stepSpaced: { paddingBottom: 18 },
   stepCopy: { gap: 2, minWidth: 0 },
-  stepTitle: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: 14.5 },
+  stepTitle: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: 14 },
   stepDetail: { color: tokens.color.slateMuted, fontFamily: tokens.font.regular, fontSize: tokens.type.small, marginTop: 2 },
   // `.banner.mist`
   alert: {

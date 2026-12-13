@@ -1466,7 +1466,7 @@ describe("PS2.1.5 AC 5: Source Attribution, PoiDetailSheet Close & Locate CTA, T
     assertInteractiveTouchTarget(closeBtn);
   });
 
-  it("closes PoiDetailSheet and focuses the corresponding pin on map when 'Định vị trên bản đồ' is pressed", () => {
+  it("keeps PoiDetailSheet under the map and focuses the corresponding pin when 'Định vị trên bản đồ' is pressed", () => {
     render(<ScreenWithDraft destinationId="da-lat" scenario="valid" />);
 
     const day1Slots = validFixture.itinerary.days[0].slots;
@@ -1480,9 +1480,14 @@ describe("PS2.1.5 AC 5: Source Attribution, PoiDetailSheet Close & Locate CTA, T
     const locateBtn = screen.getByRole("button", { name: /Định vị trên bản đồ/ });
     fireEvent.press(locateBtn);
 
-    expect(screen.queryByTestId("poi-detail-sheet")).toBeNull();
+    expect(screen.getByTestId("trip-map-screen")).toBeTruthy();
     const slotCards = screen.getAllByTestId("timeline-slot-card");
     expect(slotCards[1].props.accessibilityState?.selected).toBe(true);
+
+    // Closing the map returns to the same place sheet.
+    fireEvent.press(screen.getByTestId("trip-map-close"));
+    expect(screen.queryByTestId("trip-map-screen")).toBeNull();
+    expect(screen.getByTestId("poi-detail-sheet")).toBeTruthy();
   });
 });
 
@@ -1523,6 +1528,29 @@ describe("AC 4 & AC 5 Entrypoints: Day Tabs Order, Header Edit, Card-Body Detail
     );
     return { navigation: mockNavigation, api, ...view };
   }
+
+  it("keeps the place sheet under Cẩm nang, narration, Q&A and edit screens so Back returns to it", () => {
+    const { navigation } = renderLiveResult();
+    fireEvent.press(screen.getByLabelText(/^#1 Thác Datanla/));
+    expect(screen.getByTestId("poi-detail-sheet")).toBeTruthy();
+
+    fireEvent.press(screen.getByTestId("poi-open-guide-btn"));
+
+    expect(navigation.navigate).toHaveBeenCalledWith("GuideDetail", expect.objectContaining({ destinationId: "da-lat" }));
+    expect(screen.getByTestId("poi-detail-sheet")).toBeTruthy();
+
+    fireEvent.press(screen.getByTestId("poi-narrate-btn"));
+    expect(navigation.navigate).toHaveBeenCalledWith("NarrationReader", expect.objectContaining({ destinationId: "da-lat" }));
+    expect(screen.getByTestId("poi-detail-sheet")).toBeTruthy();
+
+    fireEvent.press(screen.getByTestId("poi-ask-btn"));
+    expect(navigation.navigate).toHaveBeenCalledWith("NarrationChat", expect.objectContaining({ destinationId: "da-lat" }));
+    expect(screen.getByTestId("poi-detail-sheet")).toBeTruthy();
+
+    fireEvent.press(screen.getByTestId("poi-edit-btn"));
+    expect(navigation.navigate).toHaveBeenCalledWith("ItineraryEdit", expect.objectContaining({ tripId: "trip-1" }));
+    expect(screen.getByTestId("poi-detail-sheet")).toBeTruthy();
+  });
 
   it("orders DaySelectorTabs above inline map, weather banner, and timeline slot cards", () => {
     const view = renderLiveResult();

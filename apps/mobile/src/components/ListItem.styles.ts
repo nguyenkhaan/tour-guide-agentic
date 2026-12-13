@@ -20,7 +20,7 @@ export const styles = StyleSheet.create({
   pressed: { opacity: 0.88 },
   copy: { flex: 1, minWidth: 0 },
   eyebrow: { fontSize: tokens.type.overline },
-  title: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: tokens.type.subtitle, lineHeight: 24 },
+  title: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: tokens.type.subtitle, lineHeight: 22 },
   titleDark: { color: tokens.color.white },
   caption: { color: tokens.color.slateMuted, fontFamily: tokens.font.medium, fontSize: tokens.type.meta, lineHeight: 18, marginTop: 2 },
   captionDark: { color: "rgba(255,255,255,0.75)" },

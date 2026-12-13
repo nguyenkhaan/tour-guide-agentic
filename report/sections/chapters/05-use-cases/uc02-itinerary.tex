@@ -1,24 +1,241 @@
 \section{UC-02: Lập lịch trình nhiều ngày có kiểm tra ràng buộc - Minh}
 \label{sec:uc02}
 % Người phụ trách: Phạm Hoàng Thái. Nguồn: docs/use-cases/UC-02-itinerary.md, skills/itinerary-planning
+% Ghi chú phân công báo cáo: Minh viết mục này theo bảng phân công trong report/CONTENT.md.
 
 \subsection{Mô tả và mảng kiến thức}
-\placeholder
+Sau khi người dùng hoàn tất hồ sơ chuyến đi hợp lệ ở UC-01 (\texttt{route = "plan"}), UC-02 chịu trách nhiệm xây dựng lịch trình nhiều ngày (1--5 ngày) chi tiết theo từng khung giờ (\emph{slot}) cho điểm đến đã chọn (\texttt{da-lat} hoặc \texttt{nha-trang}). Khác với việc yêu cầu mô hình ngôn ngữ sinh toàn bộ lịch trình tự do, hệ thống tách bạch rõ hai vai trò: mô hình chỉ đề xuất thứ tự địa điểm và khung giờ dự kiến từ danh sách ứng viên công khai, còn toàn bộ dữ kiện thực tế (giờ mở cửa, giá vé, thời gian di chuyển, dự báo thời tiết, vùng hạn chế) và bước kiểm tra tính khả thi đều do mã nguồn phía máy chủ đảm nhiệm.
+
+UC-02 phủ ba mảng kiến thức trọng tâm của môn học: \textbf{K1} (đầu ra có cấu trúc \texttt{PlannerDraft} ép lược đồ JSON chặt và vòng lặp sinh--kiểm--sửa có giới hạn), \textbf{K2} (sử dụng danh mục công cụ đọc có kiểm soát kết hợp kỹ năng khai báo \texttt{itinerary-planning}) và \textbf{K7} (kiểm chứng tất định bằng bộ \texttt{ItineraryValidator}, đối chiếu không bịa đặt số liệu và kiểm thử qua tập eval). Bảng~\ref{tab:uc02-acceptance} tóm tắt các tiêu chí chấp nhận chính và cách hệ thống đáp ứng.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Tiêu chí chấp nhận của UC-02 và cách hệ thống đáp ứng}
+  \label{tab:uc02-acceptance}
+  \small
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{4.8cm}>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    \textbf{Tiêu chí chấp nhận} & \textbf{Cách hiện thực trong mã nguồn} \\
+    \midrule
+    $\ge 85\%$ lịch trình qua validator trong tối đa 4 vòng & Đồ thị LangGraph giới hạn \texttt{MAX\_PLANNER\_ROUNDS = 4}, giữ bản ít lỗi nhất và trả kèm \texttt{violations[]} nếu hết vòng vẫn còn lỗi \\
+    0 giá vé hoặc giờ mở cửa bịa đặt & Mô hình chỉ sinh \texttt{poi\_id} và khung giờ; node \texttt{enrich\_slots} điền giá, giờ mở cửa, di chuyển từ dữ liệu đã xác minh và gắn nhãn \texttt{unverified} khi thiếu \\
+    Công cụ mạng có lược đồ, timeout và cơ chế dự phòng & \texttt{ProviderHttpClient} áp dụng timeout 10 giây, retry tối đa 1 lần; thời tiết lỗi dùng cache 30 phút hoặc \texttt{unavailable}; lộ trình lỗi dùng \texttt{travel\_matrix.json} hoặc giữ \texttt{unverified} \\
+    Cô lập tuyệt đối theo điểm đến & Mọi \texttt{poi\_id}, cache và vùng hạn chế kiểm tiền tố \texttt{<destination\_id>:poi:...}; lệch điểm đến bị chặn ngay bởi validator \\
+    Trace đầy đủ từng vòng lập và sửa lỗi & Ghi sự kiện \texttt{workflow\_step}, \texttt{skill\_call}, \texttt{tool\_call}, \texttt{model\_call} và \texttt{validator\_run} gắn chung \texttt{run\_id} và \texttt{trip\_id} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
 \subsection{Luồng xử lý (LangGraph workflow)}
-\placeholder
+Luồng lập lịch được biên dịch thành đồ thị \texttt{StateGraph(PlanningState)} trong \texttt{apps/backend/src/agentic/workflows/planning/graph.py}, gồm năm node nối tiếp và một nhánh điều kiện quay vòng sau bước kiểm tra, như minh họa ở Hình~\ref{fig:uc02-flow}:
+\begin{enumerate}
+  \item \textbf{\texttt{load\_skill}:} Nạp và xác thực hợp đồng kỹ năng khai báo \texttt{itinerary-planning} qua \texttt{SkillRunner} trước khi cho phép gọi bất kỳ công cụ nào.
+  \item \textbf{\texttt{gather\_facts}:} Thu thập dữ kiện công khai theo đúng \texttt{destination\_id} với mức đồng thời có giới hạn (\texttt{FACT\_CALL\_CONCURRENCY = 8}), bao gồm danh sách tối đa 30 POI ứng viên (gồm cả điểm tham quan, ăn uống và cơ sở lưu trú), sở thích còn hạn từ UC-07 qua \texttt{PlannerMemoryPolicy}, giờ mở cửa, trạng thái vùng hạn chế và dự báo thời tiết từng ngày. Trong các lượt sửa theo góp ý reviewer hoặc replan, ảnh chụp dữ kiện (\texttt{PlanningFacts}) được tái sử dụng để giảm độ trễ.
+  \item \textbf{\texttt{draft\_itinerary}:} Gọi mô hình ngôn ngữ với đầu ra có cấu trúc \texttt{PlannerDraft} để sắp xếp tối đa 8 điểm dừng mỗi ngày trong khung \texttt{08:00--21:00}. Mô hình chỉ nhận siêu dữ liệu công khai và danh sách phản hồi lỗi (\texttt{feedback}) của vòng trước, không nhận tọa độ địa lý hay thông tin định danh người dùng.
+  \item \textbf{\texttt{enrich\_slots}:} Chuyển đổi \texttt{PlannerDraft} thành \texttt{ItineraryDTO} bằng mã tất định: đối chiếu lại từng POI trong danh mục, tính giá vé theo nhóm khách (\texttt{quote\_ticket\_price}), tra chặng di chuyển giữa các điểm liền kề qua \texttt{get\_travel\_time} (giới hạn đồng thời 4 chặng, lưu bộ nhớ đệm trong cùng lượt chạy) và gắn thông tin thời tiết theo ngày.
+  \item \textbf{\texttt{validate\_draft}:} Chạy \texttt{ItineraryValidator}, thử sửa lịch cục bộ tất định cho các lỗi dịch giờ đơn giản, ghi vết \texttt{validator\_run} và cập nhật bản tốt nhất (\texttt{best}). Hàm điều kiện \texttt{\_after\_validate} kết thúc đồ thị khi lịch trình không còn lỗi mức \texttt{error} hoặc đã đạt 4 vòng; ngược lại quay về \texttt{draft\_itinerary}.
+\end{enumerate}
+
+Ở tầng API, lịch trình được lưu ở trạng thái bản nháp (\texttt{draft}) và chuyển tiếp sang hội đồng ba tác tử rà soát của UC-06 (Mục~\ref{sec:uc06}) trước khi người dùng xác nhận chính thức qua \texttt{POST /api/trips/\{trip\_id\}/itinerary/confirm}. Để hỗ trợ theo dõi tiến trình trên di động, backend cung cấp thêm cặp endpoint bất đồng bộ \texttt{POST /api/trips/\{trip\_id\}/itinerary/runs} và \texttt{GET /api/trips/\{trip\_id\}/itinerary/runs/\{run\_id\}}.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+      box/.style={draw, rounded corners=2pt, align=center, font=\small\linespread{1.05}\selectfont, text width=6.4cm, minimum height=0.95cm, inner sep=4pt},
+      side/.style={draw, rounded corners=2pt, align=center, font=\small\linespread{1.05}\selectfont, text width=3.6cm, minimum height=0.95cm, inner sep=4pt, fill=gray!8},
+      arr/.style={->, >=stealth, thick},
+      lbl/.style={font=\footnotesize\linespread{1.05}\selectfont, align=center}
+    ]
+    \node[box, fill=gray!10] (s1) at (0,0) {\texttt{load\_skill}\\Xác thực hợp đồng kỹ năng \texttt{itinerary-planning}};
+    \node[box] (s2) at (0,-1.85) {\texttt{gather\_facts}\\Lọc POI, nạp bộ nhớ UC-07, lấy giờ mở cửa, vùng hạn chế, thời tiết};
+    \node[box] (s3) at (0,-3.75) {\texttt{draft\_itinerary} (LLM structured output)\\Sinh \texttt{PlannerDraft}: thứ tự \texttt{poi\_id}, \texttt{role}, khung giờ};
+    \node[box] (s4) at (0,-5.65) {\texttt{enrich\_slots} (tất định phía máy chủ)\\Điền giá vé, giờ mở cửa, thời gian di chuyển, nhãn \texttt{unverified}};
+    \node[box, fill=gray!12] (s5) at (0,-7.55) {\texttt{validate\_draft}\\Chạy \texttt{ItineraryValidator}, thử sửa giờ cục bộ, cập nhật bản tốt nhất};
+    \node[box, fill=gray!10] (endn) at (0,-9.55) {Trả \texttt{PlanningResult} bản tốt nhất $\rightarrow$ Hội đồng review (UC-06)};
+    \node[side] (fb) at (6.2,-5.65) {Tạo \texttt{feedback} lỗi mức \texttt{error}\\kèm khung giờ mở cửa đã xác minh};
+
+    \draw[arr] (s1) -- (s2);
+    \draw[arr] (s2) -- (s3);
+    \draw[arr] (s3) -- (s4);
+    \draw[arr] (s4) -- (s5);
+    \draw[arr] (s5) -- node[lbl, right] {hợp lệ hoặc đủ 4 vòng} (endn);
+    \draw[arr] (s5.east) -| node[lbl, below, pos=0.25] {\texttt{invalid} và \texttt{round < 4}} (fb.south);
+    \draw[arr] (fb.north) |- (s3.east);
+  \end{tikzpicture}
+  \caption{Luồng xử lý LangGraph của UC-02 với vòng lặp sinh--điền dữ kiện--kiểm tra--sửa lỗi}
+  \label{fig:uc02-flow}
+\end{figure}
+
 \subsection{Schema đầu vào và đầu ra}
-\placeholder
+Mọi lược đồ trao đổi của UC-02 được định nghĩa chặt chẽ bằng Pydantic với cấu hình \texttt{extra="forbid"} và bất biến (\texttt{frozen=True}) trong \texttt{apps/backend/src/shared/itinerary\_dto.py} và \texttt{apps/backend/src/agentic/workflows/planning/contract.py}. Bảng~\ref{tab:uc02-schema} tổng hợp các lược đồ chính từ đầu vào yêu cầu, bản nháp nội bộ của mô hình cho tới kết quả trả về ứng dụng di động.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Các lược đồ dữ liệu đầu vào, trung gian và đầu ra của UC-02}
+  \label{tab:uc02-schema}
+  \small
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{3.8cm}>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    \textbf{Lược đồ} & \textbf{Trường trọng tâm} & \textbf{Ý nghĩa và ràng buộc} \\
+    \midrule
+    \texttt{CreateItineraryRequest} & \texttt{expected\_version}, \texttt{session\_constraint\_ids}, \texttt{excluded\_memory\_ids} & Kiểm soát đồng thời lạc quan (OCC); danh sách ràng buộc phiên (tối đa 20) và mục bộ nhớ người dùng tạm loại trừ \\
+    \texttt{TripProfile} (từ UC-01) & \texttt{destination\_id}, \texttt{start\_date}, \texttt{end\_date}, \texttt{travelers}, \texttt{budget\_vnd}, \texttt{pace}, \texttt{lodging} & Bắt buộc \texttt{route = "plan"}; \texttt{lodging} hỗ trợ 3 chế độ \texttt{none}, \texttt{auto}, \texttt{selected} \\
+    \texttt{PlannerDraft} (đầu ra LLM) & \texttt{days[]} $\rightarrow$ \texttt{stops[]} (\texttt{poi\_id}, \texttt{role}, \texttt{start\_time}, \texttt{end\_time}, \texttt{note}) & Tối đa 5 ngày và 8 điểm dừng/ngày; tuyệt đối không chứa trường giá, giờ mở cửa hay khoảng cách để ngăn mô hình bịa số liệu \\
+    \texttt{SlotDTO} & \texttt{slot\_id}, \texttt{slot\_role}, \texttt{poi\_id}, \texttt{start\_time}, \texttt{end\_time}, \texttt{travel\_minutes\_from\_prev}, \texttt{travel\_status}, \texttt{cost\_vnd}, \texttt{price\_status}, \texttt{opening\_hours\_status} & \texttt{slot\_role} gồm 7 giá trị (\texttt{activity}, \texttt{meal} và 5 vai trò vòng đời lưu trú); mọi trường thiếu giữ \texttt{null} kèm trạng thái \texttt{unverified} \\
+    \texttt{ItineraryResponse} & \texttt{trip\_id}, \texttt{run\_id}, \texttt{version}, \texttt{status}, \texttt{validation\_status}, \texttt{planner\_rounds}, \texttt{itinerary}, \texttt{validation}, \texttt{daily\_weather}, \texttt{memory\_context} & Trả bản nháp kèm \texttt{ValidationResult} (tổng chi, phút hoạt động, quãng đi bộ, danh sách \texttt{violations[]}); không chứa \texttt{user\_id} hay trạng thái thô \\
+    \texttt{ItineraryRunStatusResponse} & \texttt{run\_id}, \texttt{status}, \texttt{current\_step}, \texttt{round}, \texttt{review\_round}, \texttt{steps[]}, \texttt{result}, \texttt{clarification\_questions} & Phục vụ polling tiến trình bất đồng bộ qua 5 trạng thái (\texttt{running}, \texttt{needs\_clarification}, \texttt{completed}, \texttt{failed}, \texttt{cancelled}) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
 \subsection{Thành phần harness}
-\placeholder
+Để mô hình ngôn ngữ hoạt động trong ranh giới an toàn và có thể kiểm chứng lại, UC-02 vận hành trên sáu thành phần harness phối hợp chặt chẽ trong backend, được trình bày ở Bảng~\ref{tab:uc02-harness}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Các thành phần harness tham gia vào luồng lập lịch UC-02}
+  \label{tab:uc02-harness}
+  \small
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{4.0cm}>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    \textbf{Thành phần harness} & \textbf{Vai trò cụ thể trong UC-02} \\
+    \midrule
+    \texttt{DestinationRegistry} & Nạp danh mục POI, khách sạn, vùng hạn chế và ma trận di chuyển theo \texttt{destination\_id}; đảm bảo không trộn dữ liệu giữa Đà Lạt và Nha Trang \\
+    \texttt{SkillRegistry} \& \texttt{SkillRunner} & Kiểm tra tính hợp lệ của hợp đồng kỹ năng \texttt{itinerary-planning} và ghi nhận sự kiện \texttt{skill\_call} làm nút cha cho các lệnh gọi công cụ \\
+    \texttt{AgentToolRegistry} \& \texttt{ProviderHttpClient} & Quản lý quyền gọi công cụ theo ngữ cảnh, ép lược đồ vào/ra, áp dụng timeout 10 giây, retry 1 lần và giới hạn số gọi đồng thời tới nhà cung cấp ngoài \\
+    \texttt{PlannerMemoryPolicy} & Đọc tóm tắt sở thích đã đồng ý từ UC-07, xếp hạng ứng viên theo ưu tiên, hạ ưu tiên điểm đã đi và lọc bỏ dữ liệu nhạy cảm/tọa độ trước khi gửi cho mô hình \\
+    \texttt{ItineraryValidator} & Bộ kiểm tra ràng buộc tất định thuần mã nguồn, độc lập hoàn toàn với LLM, trả về \texttt{ValidationResult} có cấu trúc \\
+    \texttt{TraceRecorder} & Ghi vết đầy đủ mọi node, công cụ, mô hình và validator gắn cùng \texttt{run\_id}, tự động che dữ liệu nhạy cảm và tọa độ chính xác \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
 \subsection{Skill itinerary-planning}
-\placeholder
+Kỹ năng \texttt{itinerary-planning} (phiên bản \texttt{1.2.0}) được lưu dạng khai báo tại \texttt{skills/itinerary-planning/} gồm tài liệu hướng dẫn \texttt{SKILL.md} và tệp hợp đồng máy đọc được \texttt{contract.json}. Theo nguyên tắc an toàn của dự án, kỹ năng hoàn toàn không chứa mã thực thi tùy ý và không cấp thêm quyền ghi trạng thái, ghi bộ nhớ hay đặt chỗ.
+
+Hợp đồng kỹ năng quy định rõ danh sách cho phép (\emph{allowlist}) gồm đúng 10 công cụ chỉ đọc và kiểm tra: \texttt{search\_poi}, \texttt{get\_poi}, \texttt{get\_opening\_hours}, \texttt{check\_restricted\_area}, \texttt{get\_weather\_forecast}, \texttt{get\_travel\_time}, \texttt{get\_user\_preferences}, \texttt{get\_trip\_context}, \texttt{validate\_itinerary\_candidate} và \texttt{retrieve\_knowledge}. Kỹ năng yêu cầu planner khai thác đầy đủ siêu dữ liệu POI phiên bản \texttt{2026.11.14} (như \texttt{visit\_duration\_range\_minutes}, \texttt{opening\_hours\_scope}, \texttt{ticket\_price\_scope}, \texttt{access\_status}, \texttt{last\_entry\_time}, \texttt{mass\_schedule}, \texttt{check\_in\_time}, \texttt{check\_out\_time}), tuân thủ chế độ lưu trú (\texttt{none}, \texttt{auto}, \texttt{selected}), gắn nhãn vai trò \texttt{slot\_role} tường minh và giới hạn cứng \texttt{max\_planner\_rounds = 4}, \texttt{max\_review\_rounds = 2}.
+
 \subsection{Validator ràng buộc}
-\placeholder
+Bộ \texttt{ItineraryValidator} (\texttt{apps/backend/src/services/itinerary\_validator.py}) kết hợp với các hàm kiểm tra bổ sung trong \texttt{validate\_draft.py} thẩm định toàn diện lịch trình bằng mã nguồn tất định. Mọi vi phạm được phân loại thành hai mức độ: \texttt{error} (buộc quay vòng sửa lỗi) và \texttt{warning} (cảnh báo minh bạch cho người dùng đối với dữ liệu chưa xác minh). Bảng~\ref{tab:uc02-validator-rules} liệt kê các nhóm quy tắc kiểm tra chính.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Các nhóm quy tắc kiểm tra tất định của \texttt{ItineraryValidator}}
+  \label{tab:uc02-validator-rules}
+  \small
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{4.3cm}>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    \textbf{Nhóm quy tắc} & \textbf{Mã vi phạm tiêu biểu} & \textbf{Cách kiểm tra bằng mã và xử lý thiếu dữ liệu} \\
+    \midrule
+    Cô lập điểm đến & \texttt{destination\_mismatch}, \texttt{poi\_namespace\_invalid} & Mọi \texttt{poi\_id} phải mang tiền tố \texttt{<destination\_id>:poi:} và tồn tại trong danh mục điểm đến hiện tại \\
+    Khung giờ \& di chuyển & \texttt{invalid\_time\_window}, \texttt{slot\_overlap}, \texttt{insufficient\_travel\_time}, \texttt{travel\_time\_unverified}, \texttt{day\_without\_stops} & Các slot không chồng lấn; khoảng cách giữa hai slot liên tiếp $\ge \texttt{travel\_minutes\_from\_prev}$; mỗi ngày phải có điểm dừng; chặng thiếu dữ liệu phát cảnh báo \texttt{unverified} \\
+    Giờ mở cửa & \texttt{outside\_opening\_hours}, \texttt{opening\_hours\_unverified} & Phân tích cú pháp OSM qua \texttt{parse\_opening\_hours} theo đúng thứ trong tuần; toàn bộ khung \texttt{[start, end]} phải nằm gọn trong một khoảng mở cửa; thiếu giờ mở cửa gắn nhãn chưa xác minh \\
+    Nhịp độ (D-07) & \texttt{pace\_time\_exceeded}, \texttt{pace\_distance\_exceeded}, \texttt{walking\_distance\_unverified} & Kiểm tổng phút hoạt động và quãng đi bộ theo ngưỡng: \texttt{relaxed} (6 giờ / 4 km), \texttt{moderate} (8 giờ / 7 km), \texttt{packed} (10 giờ / 10 km); các slot vai trò lưu trú không cộng vào giờ hoạt động; chặng đi bộ thiếu khoảng cách không được cộng 0 \\
+    Ngân sách & \texttt{budget\_exceeded}, \texttt{budget\_incomplete} & Tổng \texttt{cost\_vnd} đã biết giá $\le \texttt{budget\_vnd.total}$; khoản \texttt{null} giữ nguyên và gắn cờ \texttt{has\_incomplete\_budget} \\
+    Thời tiết (D-06) & \texttt{weather\_hazard\_rain}, \texttt{weather\_hazard\_thunderstorm} & Không xếp hoạt động ngoài trời dài $> 120$ phút nếu tổng mưa $\ge 10$ mm trong cửa sổ 3 giờ hoặc mã WMO thuộc nhóm dông bão (\{95, 96, 99\}) \\
+    Vùng hạn chế (D-11) & \texttt{restricted\_area\_active}, \texttt{restricted\_area\_unknown} & Chặn cứng POI nằm trong vùng có \texttt{status = "active"} còn hiệu lực; vùng ứng viên \texttt{status = "unknown"} phát cảnh báo thận trọng \\
+    Vòng đời lưu trú \& replan & \texttt{lodging\_inconsistent\_accommodation}, \texttt{lodging\_checkin\_before\_verified\_time}, \texttt{lodging\_checkout\_after\_verified\_time}, \texttt{must\_include\_missing}, \texttt{must\_exclude\_present} & Với chuyến nhiều ngày có lưu trú: dùng thống nhất một cơ sở, đúng trình tự nhận phòng/gửi hành lý, về cuối ngày, xuất phát sáng hôm sau và trả phòng ngày cuối; kiểm tra ràng buộc giữ/loại POI khi replan theo phạm vi \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
 \subsection{Vòng lặp lập kế hoạch và sửa lỗi}
-\placeholder
+Để cân bằng giữa độ chính xác và chi phí gọi mô hình, cơ chế sửa lỗi trong UC-02 được thiết kế theo hai tầng kế tiếp nhau trong giới hạn tối đa 4 vòng (\texttt{MAX\_PLANNER\_ROUNDS = 4}):
+\begin{enumerate}
+  \item \textbf{Tầng 1 -- Sửa lịch cục bộ tất định (\texttt{\_repair\_schedule}):} Ngay trong node \texttt{validate\_draft}, nếu toàn bộ lỗi mức \texttt{error} của bản nháp đều thuộc nhóm căn chỉnh thời gian sửa được (\texttt{insufficient\_travel\_time}, \texttt{outside\_opening\_hours}, \texttt{lodging\_checkin\_before\_verified\_time}, \texttt{lodging\_checkout\_after\_verified\_time}) và không nằm trên ngày đã khóa, máy chủ tự động dịch chuyển khung giờ các slot bằng hàm \texttt{\_align\_day}. Thuật toán tôn trọng giờ mở cửa, mốc nhận/trả phòng và thời gian di chuyển đã xác minh; khi thiếu quỹ giờ, hệ thống có thể nén thời lượng tham quan hoặc ăn uống xuống tối thiểu 30 phút nhưng giữ nguyên thời lượng lưu trú. Riêng ở vòng cuối (vòng 4), nếu một điểm tùy chọn vẫn không thể xếp lọt khung mở cửa, hệ thống có thể loại bỏ điểm đó miễn ngày đó vẫn còn hoạt động tham quan/ăn uống, sau đó gọi lại \texttt{enrich\_slots} để tính lại lộ trình liền kề và chạy lại toàn bộ validator.
+  \item \textbf{Tầng 2 -- Vòng lặp phản hồi cho LLM:} Nếu lịch trình vẫn còn lỗi mức \texttt{error} và \texttt{round < 4}, hệ thống tổng hợp danh sách \texttt{feedback} chỉ gồm các lỗi mức \texttt{error} (không gửi cảnh báo thông tin làm nhiễu mô hình), kèm khung giờ mở cửa đã xác minh của đúng thứ trong tuần đối với từng lỗi \texttt{outside\_opening\_hours} và ánh xạ \texttt{slot\_ref} về POI/khung giờ thực tế qua \texttt{previous\_slots}. Sau mỗi vòng, bản có số lỗi mức \texttt{error} thấp nhất (ưu tiên bản mới hơn khi bằng nhau) được giữ trong trường \texttt{best}. Nếu hết 4 vòng vẫn chưa sạch lỗi, đồ thị dừng lại và trả về bản tốt nhất kèm trạng thái \texttt{validation\_status = "invalid"} cùng danh sách vi phạm để hiển thị minh bạch trên giao diện.
+\end{enumerate}
+
 \subsection{Xử lý lỗi}
-\placeholder
+Hệ thống phân tách rõ lỗi thiếu dữ kiện tạm thời với lỗi xung đột nghiệp vụ nhằm đảm bảo không bao giờ làm mất lịch trình hiện có hoặc ép dữ liệu thiếu thành giá trị giả định. Bảng~\ref{tab:uc02-errors} tổng hợp các tình huống lỗi chính và cơ chế xử lý tương ứng.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Các tình huống lỗi và cơ chế phục hồi trong UC-02}
+  \label{tab:uc02-errors}
+  \small
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{4.0cm}>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    \textbf{Tình huống lỗi} & \textbf{Cơ chế xử lý của hệ thống} \\
+    \midrule
+    Lỗi API thời tiết (\texttt{timeout}, \texttt{unavailable}, \texttt{invalid\_data}) & Thử lại tối đa 1 lần; dùng cache 30 phút theo \texttt{destination\_id} nếu có; nếu không có cache, gắn \texttt{weather\_status = "unavailable"} và giữ các trường số \texttt{null}, không giả định trời đẹp \\
+    Lỗi API lộ trình (Google Routes / openrouteservice) & Fallback sang \texttt{travel\_matrix.json} (còn hạn 7 ngày); nếu nhà cung cấp ngoài lỗi, cờ \texttt{routing\_down} ngắt các lệnh gọi tiếp theo trong cùng lượt chạy để tránh tốn thêm timeout, giữ \texttt{travel\_status = "unverified"} và không ước lượng đường chim bay \\
+    Model không sinh được nháp hợp lược đồ & Nếu không có bản nháp hợp lệ nào sau quá trình chạy (\texttt{best is None}), phát \texttt{ToolError("invalid\_data", "planner")}, không ghi đè lịch trình cũ \\
+    Xung đột phiên bản hoặc chạy trùng lượt & Kiểm tra \texttt{expected\_version} (OCC) và chặn tạo lượt mới khi chuyến đi đang có run hoạt động, trả HTTP 409 kèm yêu cầu tải lại; chọn POI ngoài danh mục trả HTTP 422 \\
+    Hết hạn ràng buộc phiên hoặc mất kết nối khi polling & Quá hạn \texttt{session\_expires\_at} bị ngắt bởi \texttt{asyncio.timeout} và trả lỗi \texttt{conflict}; lỗi GET trạng thái tạm thời được ứng dụng di động thử lại có giới hạn và cho phép tiếp tục theo dõi cùng \texttt{run\_id}, không gửi lại POST tạo lịch trùng lặp \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
 \subsection{Giao diện người dùng}
-\placeholder
+Trên ứng dụng di động (\texttt{apps/mobile/src/features/trip/screens/}), luồng UC-02 được thể hiện qua ba màn hình chính kết nối trực tiếp với API backend, được minh họa trong Hình~\ref{fig:uc02-ui-plan} và Hình~\ref{fig:uc02-ui-edit}:
+\begin{itemize}
+  \item \textbf{Màn hình tiến trình lập lịch (\texttt{PlanGeneratingScreen}):} Hiển thị trực quan 5 giai đoạn xử lý từ API polling (\texttt{gather\_facts}, \texttt{draft\_itinerary}, \texttt{enrich\_slots}, \texttt{validate\_draft} và \texttt{review\_draft}), huy hiệu số vòng lập kế hoạch/kiểm duyệt (tối đa 4 vòng lập và 2 vòng kiểm duyệt), mẹo du lịch theo điểm đến cùng nút hủy hoặc thử lại an toàn (Hình~\ref{fig:uc02-ui-plan}(a), (b)).
+  \item \textbf{Màn hình kết quả lịch trình (\texttt{ItineraryResultScreen}):} Trình bày lịch trình theo từng ngày dạng dòng thời gian (\texttt{TimelineSlotCard}) xen kẽ thẻ thời gian di chuyển (\texttt{TransitPill}), thanh thời tiết theo ngày (\texttt{WeatherAndToolBanner}), khung cảnh báo vi phạm (\texttt{ViolationBanner}), bản đồ tuyến đi tương tác (\texttt{TripMapScreen} trên nền Leaflet/OpenStreetMap), khu vực tổng hợp góp ý của ba tác tử rà soát (\texttt{ReviewSummary}) và nút xác nhận lưu lịch trình. Mọi mục thiếu giá vé, giờ mở cửa, dịch vụ gửi hành lý hoặc dự báo ngoài phạm vi 15 ngày đều gắn nhãn chưa xác minh rõ ràng (Hình~\ref{fig:uc02-ui-plan}(c) và Hình~\ref{fig:uc02-ui-edit}(c)).
+  \item \textbf{Màn hình chỉnh sửa và lập lại lịch trình (\texttt{ItineraryEditScreen}):} Cho phép người dùng chỉnh sửa trực tiếp từng slot (ghi chú, đổi POI cùng điểm đến, đổi khung giờ, thêm/xóa slot qua \texttt{PATCH /api/trips/\{trip\_id\}/itinerary}) hoặc yêu cầu lập lại có phạm vi (\texttt{replan}) theo ngày mục tiêu, chọn nhanh tiêu chí thời tiết/không gian/nhịp độ/quãng đường và các ghi chú bổ sung (Hình~\ref{fig:uc02-ui-edit}(a), (b)).
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{minipage}[t]{0.31\linewidth}
+    \centering
+    {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=\dimexpr\linewidth-0.8pt\relax]{05-use-cases/uc02/uc02-generating-start.png}}}\\[2pt]
+    {\small (a) Bắt đầu lập lịch (Vòng 1/4)}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.31\linewidth}
+    \centering
+    {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=\dimexpr\linewidth-0.8pt\relax]{05-use-cases/uc02/uc02-generating-progress.png}}}\\[2pt]
+    {\small (b) Tiến trình 5 bước đang chạy}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.31\linewidth}
+    \centering
+    {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=\dimexpr\linewidth-0.8pt\relax]{05-use-cases/uc02/uc02-result-day1.png}}}\\[2pt]
+    {\small (c) Kết quả lịch trình Ngày 1}
+  \end{minipage}
+  \caption{Giao diện tiến trình lập lịch và kết quả lịch trình nhiều ngày của UC-02 tại Đà Lạt}
+  \label{fig:uc02-ui-plan}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{minipage}[t]{0.31\linewidth}
+    \centering
+    {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=\dimexpr\linewidth-0.8pt\relax]{05-use-cases/uc02/uc02-edit-slot.png}}}\\[2pt]
+    {\small (a) Chỉnh sửa điểm dừng thủ công}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.31\linewidth}
+    \centering
+    {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=\dimexpr\linewidth-0.8pt\relax]{05-use-cases/uc02/uc02-replan-options.png}}}\\[2pt]
+    {\small (b) Tùy chọn tối ưu lại lịch trình}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.31\linewidth}
+    \centering
+    {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=\dimexpr\linewidth-0.8pt\relax]{05-use-cases/uc02/uc02-result-optimized.png}}}\\[2pt]
+    {\small (c) Lịch trình sau khi tối ưu lại}
+  \end{minipage}
+  \caption{Giao diện chỉnh sửa điểm dừng, tùy chọn lập lại có phạm vi và kết quả sau tối ưu}
+  \label{fig:uc02-ui-edit}
+\end{figure}
+% TODO: bổ sung ảnh chụp tab bản đồ tuyến đi (TripMapScreen) nếu người dùng cung cấp thêm ảnh.
+
 \subsection{Trace minh họa}
-\placeholder
+Để minh họa khả năng quan sát toàn bộ vòng lặp lập kế hoạch và sửa lỗi mà không làm lộ dữ liệu cá nhân hay tọa độ chính xác, Bảng~\ref{tab:uc02-trace} trích dẫn chuỗi 6 sự kiện từ tệp trace mẫu đã che dữ liệu \texttt{docs/traces/UC-02-itinerary.jsonl} (\texttt{run\_id = run\_01JCF8B100DA1A700000000001}, điểm đến \texttt{da-lat}, nhịp độ \texttt{relaxed}). Kịch bản cho thấy dự báo mưa lớn buổi chiều ($12{,}5$ mm trong khung \texttt{14:00--17:00}) khiến validator phát hiện vi phạm \texttt{heavy\_rain\_outdoor} ở vòng 1; sau đó planner thay thế \texttt{day1-slot3} bằng điểm trong nhà \texttt{da-lat:poi:003} ở vòng 2 và vượt qua validator với 0 vi phạm (\texttt{state\_version = 3}). Ngoài bản tóm tắt này, kho mã nguồn còn lưu các trace thực thi đầy đủ cho cả hai điểm đến tại \texttt{docs/traces/PS3.1.6-UC02-repair-da-lat.jsonl} và \texttt{docs/traces/PS3.1.6-UC02-repair-nha-trang.jsonl}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Chuỗi sự kiện trace minh họa vòng lặp kiểm tra--sửa lỗi của UC-02 (\texttt{da-lat})}
+  \label{tab:uc02-trace}
+  \small
+  \begin{tabularx}{\linewidth}{@{}>{\centering\arraybackslash}p{0.8cm}>{\raggedright\arraybackslash}p{2.3cm}>{\raggedright\arraybackslash}p{2.5cm}>{\raggedright\arraybackslash}X>{\raggedleft\arraybackslash}p{1.6cm}@{}}
+    \toprule
+    \textbf{STT} & \textbf{Node} & \textbf{Loại sự kiện} & \textbf{Hành động và tóm tắt kết quả đã che dữ liệu} & \textbf{Độ trễ (ms)} \\
+    \midrule
+    1 & \texttt{planner} & \texttt{skill\_call} & Nạp kỹ năng \texttt{itinerary-planning}; xác nhận danh sách công cụ được phép & 8,4 \\
+    2 & \texttt{planner} & \texttt{tool\_call} & Gọi \texttt{search\_poi} (\texttt{da-lat}, nhóm \texttt{nature}, \texttt{history}, \texttt{food}): 6 POI khớp, 0 rò rỉ địa điểm khác & 19,6 \\
+    3 & \texttt{planner} & \texttt{tool\_call} & Gọi \texttt{get\_weather\_forecast} (Open-Meteo): 24 giờ dự báo, lượng mưa cực đại 3 giờ là 12,5 mm (\texttt{14:00--17:00}) & 318,2 \\
+    4 & \texttt{validator} & \texttt{validator\_run} & Kiểm tra vòng 1 (\texttt{relaxed}): \texttt{invalid}, vi phạm \texttt{day1-slot3:heavy\_rain\_outdoor}, quyết định \texttt{request\_replan} & 5,3 \\
+    5 & \texttt{planner} & \texttt{model\_call} & Sửa lịch vòng 2: thay \texttt{day1-slot3} bằng POI trong nhà \texttt{da-lat:poi:003} (4,5 giờ hoạt động; 2,1 km đi bộ; 980/360 token vào/ra) & 495,0 \\
+    6 & \texttt{validator} & \texttt{validator\_run} & Kiểm tra vòng 2: \texttt{valid}, 0 vi phạm, 0 rò rỉ điểm đến, quyết định \texttt{approve}, \texttt{state\_version = 3} & 4,9 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}

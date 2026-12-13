@@ -68,10 +68,10 @@ export const styles = StyleSheet.create({
   },
   heroTitle: {
     color: tokens.color.white,
-    fontFamily: tokens.font.extrabold,
+    fontFamily: tokens.font.bold,
     fontSize: tokens.type.headline,
     letterSpacing: -0.4,
-    lineHeight: 30
+    lineHeight: 28
   },
   heroBudget: {
     color: "rgba(255, 255, 255, 0.86)",
@@ -147,8 +147,8 @@ export const styles = StyleSheet.create({
   statusPillTextMist: { color: tokens.color.slateMuted },
   cardTitle: {
     color: tokens.color.ink,
-    fontFamily: tokens.font.extrabold,
-    fontSize: 16,
+    fontFamily: tokens.font.bold,
+    fontSize: 15,
     letterSpacing: -0.2,
     lineHeight: 21
   },
@@ -197,7 +197,7 @@ export const styles = StyleSheet.create({
     color: tokens.color.ink,
     flex: 1,
     fontFamily: tokens.font.bold,
-    fontSize: 15,
+    fontSize: 14,
     minHeight: 40,
     minWidth: 0,
     paddingHorizontal: tokens.spacing.sm

@@ -51,7 +51,7 @@ export const styles = StyleSheet.create({
     fontFamily: tokens.font.bold,
     fontSize: tokens.type.headline,
     letterSpacing: -0.4,
-    lineHeight: 32
+    lineHeight: 27
   },
   description: {
     color: tokens.color.slate,
@@ -87,8 +87,8 @@ export const styles = StyleSheet.create({
   otpDigit: {
     color: tokens.color.ink,
     fontFamily: tokens.font.bold,
-    fontSize: 22,
-    lineHeight: 28
+    fontSize: 19,
+    lineHeight: 26
   },
   otpHiddenInput: {
     ...StyleSheet.absoluteFill,
@@ -136,7 +136,7 @@ export const styles = StyleSheet.create({
     color: tokens.color.slate,
     flex: 1,
     fontFamily: tokens.font.medium,
-    fontSize: 13.5,
+    fontSize: 13,
     lineHeight: 20
   },
   errorBanner: {
@@ -151,7 +151,7 @@ export const styles = StyleSheet.create({
     color: tokens.color.inkSoft,
     flex: 1,
     fontFamily: tokens.font.medium,
-    fontSize: 13.5,
+    fontSize: 13,
     lineHeight: 20
   },
   dock: {

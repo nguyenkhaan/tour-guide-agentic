@@ -66,7 +66,7 @@ export const styles = StyleSheet.create({
   destinationName: {
     color: tokens.color.inkSoft,
     fontFamily: tokens.font.bold,
-    fontSize: 17
+    fontSize: 15
   },
   divider: {
     backgroundColor: tokens.color.mist,
@@ -85,13 +85,13 @@ export const styles = StyleSheet.create({
   fieldContent: { flex: 1 },
   heroHeadline: {
     color: tokens.color.roamBlue,
-    fontFamily: tokens.font.extrabold,
+    fontFamily: tokens.font.bold,
     fontSize: tokens.type.display,
     letterSpacing: -0.75,
-    lineHeight: 38
+    lineHeight: 30
   },
   heroHeadlineBold: {
-    fontFamily: tokens.font.extrabold
+    fontFamily: tokens.font.bold
   },
   pillStack: {
     gap: 8
@@ -179,7 +179,7 @@ export const styles = StyleSheet.create({
   paceText: {
     color: tokens.color.inkSoft,
     fontFamily: tokens.font.semibold,
-    fontSize: 15
+    fontSize: 14
   },
   paceTextOn: {
     color: tokens.color.lagoonInk,
@@ -234,7 +234,7 @@ export const styles = StyleSheet.create({
   fieldLabel: {
     color: tokens.color.inkSoft,
     fontFamily: tokens.font.semibold,
-    fontSize: 13.5,
+    fontSize: 13,
     marginBottom: 4
   },
   budgetInputRow: {
@@ -251,7 +251,7 @@ export const styles = StyleSheet.create({
     color: tokens.color.ink,
     flex: 1,
     fontFamily: tokens.font.semibold,
-    fontSize: 15,
+    fontSize: 14,
     paddingVertical: 10
   },
   budgetUnit: {
@@ -302,7 +302,7 @@ export const styles = StyleSheet.create({
   subSectionLabel: {
     color: tokens.color.inkSoft,
     fontFamily: tokens.font.semibold,
-    fontSize: 14,
+    fontSize: 13.5,
     marginTop: 4
   },
   subSectionRow: {

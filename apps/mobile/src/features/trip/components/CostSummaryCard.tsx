@@ -121,7 +121,7 @@ const styles = StyleSheet.create({
   },
   statValue: {
     fontFamily: tokens.font.bold,
-    fontSize: 16,
+    fontSize: 15,
     color: tokens.color.ink
   },
   statLabel: {
@@ -143,12 +143,12 @@ const styles = StyleSheet.create({
   },
   costTitle: {
     fontFamily: tokens.font.medium,
-    fontSize: 14,
+    fontSize: 13.5,
     color: tokens.color.muted
   },
   costAmount: {
     fontFamily: tokens.font.monoSemibold,
-    fontSize: 16,
+    fontSize: 15,
     color: tokens.color.green
   },
   budgetLimitRow: {

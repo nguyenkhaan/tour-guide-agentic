@@ -10,7 +10,7 @@ export const styles = StyleSheet.create({
   addButtonDisabled: { opacity: 0.5 },
   // `.banner.info`
   alert: { alignItems: "flex-start", backgroundColor: tokens.color.roamBlueWash, borderRadius: tokens.radius.lg, flexDirection: "row", gap: 12, marginTop: 8, padding: 14 },
-  alertText: { color: tokens.color.roamBlueDeep, flex: 1, fontFamily: tokens.font.medium, fontSize: 13.5, lineHeight: 20 },
+  alertText: { color: tokens.color.roamBlueDeep, flex: 1, fontFamily: tokens.font.medium, fontSize: 13, lineHeight: 20 },
   chipScroll: { marginHorizontal: -24, marginTop: 16 },
   chipRow: { gap: 8, paddingHorizontal: 24 },
   // `.mem` / `.mem.sens`
@@ -20,7 +20,7 @@ export const styles = StyleSheet.create({
   overlineRow: { alignItems: "center", flexDirection: "row", gap: 4 },
   overline: { color: tokens.color.slateMuted, fontFamily: tokens.font.bold, fontSize: 11, letterSpacing: 0.8, lineHeight: 16, textTransform: "uppercase" },
   overlineSensitive: { color: tokens.color.alertRed },
-  cardTitle: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: 16, lineHeight: 24, marginTop: 4 },
+  cardTitle: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: 15, lineHeight: 22, marginTop: 4 },
   cardMeta: { color: tokens.color.slateMuted, fontFamily: tokens.font.medium, fontSize: 12, lineHeight: 16, marginTop: 4 },
   cardMetaSensitive: { color: tokens.color.alertRed },
   // CreateMemoryForm card
@@ -30,13 +30,13 @@ export const styles = StyleSheet.create({
   createCloseDisabled: { opacity: 0.45 },
   describe: { borderTopColor: tokens.color.mist, borderTopWidth: 1, gap: 8, marginTop: 12, paddingTop: 8 },
   describeToggle: { alignItems: "center", flexDirection: "row", gap: 8, minHeight: tokens.size.touchTarget },
-  describeToggleText: { color: tokens.color.roamBlue, flex: 1, fontFamily: tokens.font.semibold, fontSize: 14 },
+  describeToggleText: { color: tokens.color.roamBlue, flex: 1, fontFamily: tokens.font.semibold, fontSize: 13.5 },
   createFooter: { borderTopColor: tokens.color.mist, borderTopWidth: 1, marginTop: 12, paddingTop: 16 },
   meta: { color: tokens.color.slateMuted, fontFamily: tokens.font.medium, fontSize: 13 },
   detail: { borderTopColor: tokens.color.mist, borderTopWidth: 1, gap: 8, marginTop: 12, paddingTop: 12 },
   detailRow: { alignItems: "flex-start", flexDirection: "row", gap: 8 },
   detailLabel: { color: tokens.color.slateMuted, fontFamily: tokens.font.medium, fontSize: 13, width: 88 },
-  detailValue: { color: tokens.color.inkSoft, flex: 1, fontFamily: tokens.font.regular, fontSize: 13.5, lineHeight: 19 },
+  detailValue: { color: tokens.color.inkSoft, flex: 1, fontFamily: tokens.font.regular, fontSize: 13, lineHeight: 19 },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: tokens.spacing.sm },
   // Form fields: light label + `.input` (14.5px regular) and `.chips` choices
   field: { gap: 8, marginTop: 14 },
@@ -45,7 +45,7 @@ export const styles = StyleSheet.create({
   inputInvalid: { borderColor: tokens.color.alertRed },
   fieldError: { color: tokens.color.alertRed, fontFamily: tokens.font.medium, fontSize: 12.5, lineHeight: 18 },
   hint: { color: tokens.color.slateMuted, fontFamily: tokens.font.regular, fontSize: 12.5, lineHeight: 18, marginTop: 10 },
-  createTitle: { color: tokens.color.inkSoft, flex: 1, fontFamily: tokens.font.bold, fontSize: 17, lineHeight: 24 },
-  input: { backgroundColor: tokens.color.skyGround, borderColor: tokens.color.mistTrack, borderRadius: tokens.radius.md, borderWidth: 1, color: tokens.color.inkSoft, fontFamily: tokens.font.regular, fontSize: 14.5, minHeight: 48, paddingHorizontal: 14, paddingVertical: 10 },
-  errorText: { color: tokens.color.alertRed, fontFamily: tokens.font.medium, fontSize: 13.5 }
+  createTitle: { color: tokens.color.inkSoft, flex: 1, fontFamily: tokens.font.bold, fontSize: 15, lineHeight: 22 },
+  input: { backgroundColor: tokens.color.skyGround, borderColor: tokens.color.mistTrack, borderRadius: tokens.radius.md, borderWidth: 1, color: tokens.color.inkSoft, fontFamily: tokens.font.regular, fontSize: 14, minHeight: 48, paddingHorizontal: 14, paddingVertical: 10 },
+  errorText: { color: tokens.color.alertRed, fontFamily: tokens.font.medium, fontSize: 13 }
 });

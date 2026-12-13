@@ -11,7 +11,7 @@ export const styles = StyleSheet.create({
     flexShrink: 1,
     fontFamily: tokens.font.bold,
     fontSize: tokens.type.title,
-    lineHeight: 28
+    lineHeight: 26
   },
   action: { alignItems: "center", flexDirection: "row", justifyContent: "center", minHeight: 24 },
   actionText: { color: tokens.color.roamBlue, fontFamily: tokens.font.bold, fontSize: tokens.type.supporting }

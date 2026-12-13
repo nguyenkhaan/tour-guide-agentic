@@ -79,10 +79,10 @@ export const styles = StyleSheet.create({
   },
   brandTitle: {
     color: tokens.color.white,
-    fontFamily: tokens.font.extrabold,
+    fontFamily: tokens.font.bold,
     fontSize: tokens.type.display,
     letterSpacing: -0.75,
-    lineHeight: 38
+    lineHeight: 30
   },
   brandSubtitle: {
     color: tokens.color.white,
@@ -109,7 +109,7 @@ export const styles = StyleSheet.create({
     fontFamily: tokens.font.bold,
     fontSize: tokens.type.headline,
     letterSpacing: -0.4,
-    lineHeight: 32
+    lineHeight: 27
   },
   sheetSubtitle: {
     color: tokens.color.slateMuted,
@@ -147,7 +147,7 @@ export const styles = StyleSheet.create({
     color: tokens.color.inkSoft,
     flex: 1,
     fontFamily: tokens.font.medium,
-    fontSize: 13.5,
+    fontSize: 13,
     lineHeight: 20
   },
   inputs: {
@@ -182,5 +182,12 @@ export const styles = StyleSheet.create({
   switchAction: {
     color: tokens.color.roamBlue,
     fontFamily: tokens.font.bold
+  },
+  demoAccount: {
+    color: tokens.color.slateMuted,
+    fontFamily: tokens.font.medium,
+    fontSize: tokens.type.caption,
+    lineHeight: 16,
+    textAlign: "center"
   }
 });

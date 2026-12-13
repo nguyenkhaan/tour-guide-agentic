@@ -164,10 +164,10 @@ const styles = StyleSheet.create({
   // `.checking` pill with the real run stage
   checking: { alignItems: "center", alignSelf: "flex-start", backgroundColor: tokens.color.card, borderColor: tokens.color.mistTrack, borderRadius: tokens.radius.pill, borderWidth: 1, flexDirection: "row", gap: 8, minHeight: 34, paddingHorizontal: 14 },
   checkingText: { color: tokens.color.slate, fontFamily: tokens.font.semibold, fontSize: 12.5 },
-  heading: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: tokens.type.title, lineHeight: 28 },
+  heading: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: tokens.type.title, lineHeight: 26 },
   // `.reader`
-  answer: { color: tokens.color.inkSoft, fontFamily: tokens.font.regular, fontSize: 18, lineHeight: 30 },
-  sectionTitle: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: tokens.type.title, lineHeight: 28, marginTop: 8 },
+  answer: { color: tokens.color.inkSoft, fontFamily: tokens.font.regular, fontSize: 16, lineHeight: 28 },
+  sectionTitle: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: tokens.type.title, lineHeight: 26, marginTop: 8 },
   error: { color: tokens.color.alertRed, fontFamily: tokens.font.medium, lineHeight: 22 },
   followUp: { marginTop: 6 },
   playerDock: { paddingBottom: 10, paddingHorizontal: 16, paddingTop: 6 }

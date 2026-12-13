@@ -18,8 +18,8 @@ export const styles = StyleSheet.create({
   destinationName: {
     color: tokens.color.ink,
     flexShrink: 1,
-    fontFamily: tokens.font.extrabold,
-    fontSize: 20
+    fontFamily: tokens.font.bold,
+    fontSize: 17
   },
   heroCard: {
     backgroundColor: tokens.color.roamBlue,
@@ -56,10 +56,10 @@ export const styles = StyleSheet.create({
   },
   heroHeadline: {
     color: tokens.color.white,
-    fontFamily: tokens.font.extrabold,
+    fontFamily: tokens.font.bold,
     fontSize: tokens.type.headline,
     letterSpacing: -0.4,
-    lineHeight: 30
+    lineHeight: 28
   },
   heroDates: {
     color: "rgba(255, 255, 255, 0.92)",
@@ -92,7 +92,7 @@ export const styles = StyleSheet.create({
   editTextBtnLabel: {
     color: tokens.color.roamBlue,
     fontFamily: tokens.font.bold,
-    fontSize: 15
+    fontSize: 14
   },
   heroCopy: { flex: 1, minWidth: 0 },
   heroLabelCard: {
@@ -203,6 +203,6 @@ export const styles = StyleSheet.create({
   statValue: {
     color: tokens.color.inkSoft,
     fontFamily: tokens.font.bold,
-    fontSize: 16
+    fontSize: 15
   }
 });

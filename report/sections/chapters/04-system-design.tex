@@ -1,81 +1,621 @@
-\chapter{Thiết kế hệ thống - Nhân}
+\chapter{Thiết kế hệ thống - Khánh}
 \label{chap:system-design}
 
 \section{Kiến trúc tổng thể}
 % BẮT BUỘC: kiến trúc agent = model + harness. Nguồn: docs/design/architecture.md
+Hệ thống TGA Lang Thang được xây dựng theo triết lý thiết kế \emph{Agent = Model + Harness}: mô hình ngôn ngữ lớn (LLM) đảm nhận khả năng hiểu ngôn ngữ tự nhiên, trích xuất thông tin và lập luận theo ngữ cảnh, trong khi lớp phần mềm bao quanh (\emph{harness}) chịu trách nhiệm xác thực danh tính, cung cấp dữ kiện có nguồn qua công cụ, áp đặt lược đồ đầu ra, kiểm chứng ràng buộc bằng mã xác định, quản lý trạng thái và ghi nhận truy vết. Nhờ cách phân tách này, mọi hành vi quan trọng về an toàn, ngân sách và quyền riêng tư đều được bảo đảm bằng mã kiểm soát phía máy chủ thay vì đặt niềm tin vào lời nhắc prompt.
+
 \subsection{Sơ đồ kiến trúc}
-\placeholder
+Kiến trúc phân lớp tổng thể của hệ thống được minh họa trong Hình~\ref{fig:sys-arch}. Ứng dụng di động React Native chỉ giao tiếp duy nhất với máy chủ FastAPI thông qua bộ client sinh tự động từ OpenAPI; toàn bộ thành phần xử lý nghiệp vụ xác định lẫn đồ thị điều phối agent bằng LangGraph đều vận hành trong cùng một tiến trình FastAPI để tránh phát sinh thêm ranh giới tin cậy và giao dịch phân tán không cần thiết.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+      layer/.style={draw, rounded corners=2pt, align=center, font=\footnotesize, text width=12.4cm, minimum height=0.95cm, inner sep=4pt},
+      half/.style={draw, rounded corners=2pt, align=center, font=\footnotesize, text width=5.6cm, minimum height=1.75cm, inner sep=4pt, fill=gray!8},
+      infra/.style={draw, rounded corners=2pt, align=center, font=\footnotesize, text width=3.8cm, minimum height=1.45cm, inner sep=4pt, fill=gray!12},
+      arr/.style={->, >=stealth, thick}
+    ]
+    \node[layer] (mob) at (0,0) {\textbf{Ứng dụng di động (Expo + React Native + TypeScript)}\\Generated OpenAPI Client, bản đồ Leaflet/OSM, quản lý token trong RAM};
+
+    \node[layer, fill=gray!6] (api) at (0,-2.0) {\textbf{Tầng FastAPI Routers (/api/*), xác thực JWT và Pydantic DTO}\\Chuẩn hóa lỗi ErrorEnvelope, cô lập quyền sở hữu từ JWT sub};
+
+    \node[half] (svc) at (-3.4,-4.7) {\textbf{Các dịch vụ (Services)}\\Auth, CRUD chuyến đi, đặt chỗ giả lập, cổng duyệt, quản lý memory, dọn dẹp hết hạn};
+    \node[half] (wf) at (3.4,-4.7) {\textbf{Tầng Agentic (LangGraph + Harness)}\\Intake, Planner, RAG Narration, Incident, Multi-Agent Review, Validator, Tool Gateway, Skills, Trace};
+
+    \node[infra] (db) at (-4.5,-8.5) {\textbf{Supabase PostgreSQL}\\20 bảng quan hệ,\\JSONB state, OCC, trace};
+    \node[infra] (rag) at (0,-8.3) {\textbf{RAG và Dữ liệu tĩnh}\\Qdrant Cloud, Gemini Embedding 2, DestinationRegistry};
+    \node[infra] (ext) at (4.5,-8.3) {\textbf{Dịch vụ ngoài}\\Model Provider (LLM),\\Open-Meteo, openrouteservice};
+
+    \draw[arr] (mob) -- (api);
+    \draw[arr] (api.south) -- (0,-3.1) -| (svc.north);
+    \draw[arr] (api.south) -- (0,-3.1) -| (wf.north);
+    \draw[arr] (svc.east) -- (wf.west);
+
+    \draw[arr] ([xshift=-1.1cm]svc.south) -- (db.north);
+    \draw[arr] ([xshift=1.4cm]svc.south) |- (-0.6,-6.45) -- ([xshift=-0.6cm]rag.north);
+    \draw[arr] ([xshift=-2.2cm]wf.south) |- (-3.5,-7.0) -- ([xshift=1.0cm]db.north);
+    \draw[arr] ([xshift=-0.8cm]wf.south) |- (0.6,-6.45) -- ([xshift=0.6cm]rag.north);
+    \draw[arr] ([xshift=1.1cm]wf.south) -- (ext.north);
+  \end{tikzpicture}
+  \caption{Sơ đồ kiến trúc phân lớp tổng thể}
+  \label{fig:sys-arch}
+\end{figure}
+
 \subsection{Trách nhiệm của từng lớp}
-\placeholder
+Hệ thống áp dụng nguyên tắc kiến trúc tinh gọn: không bổ sung lớp Repository hay Domain trừu tượng tách rời khỏi mô hình dữ liệu SQLAlchemy; mỗi yêu cầu HTTP nhận một phiên cơ sở dữ liệu bất đồng bộ riêng và đóng ngay sau khi hoàn tất. Bảng~\ref{tab:sys-layers} tóm tắt trách nhiệm và ranh giới cấm của từng lớp kiến trúc.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Trách nhiệm và ranh giới cấm của các lớp kiến trúc trong hệ thống}
+  \label{tab:sys-layers}
+  \small
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    \textbf{Lớp kiến trúc} & \textbf{Trách nhiệm chính} & \textbf{Ranh giới cấm tuyệt đối} \\
+    \midrule
+    Ứng dụng di động (Client) & Hiển thị trạng thái xử lý của agent, bản đồ, nguồn trích dẫn; xin quyền vị trí theo phiên và nhận xác nhận người dùng qua OpenAPI client & Không giữ khóa bí mật, không tự suy diễn giá/giờ mở cửa, không gọi trực tiếp cơ sở dữ liệu, Qdrant hay LLM \\
+    \addlinespace
+    API Routers và Pydantic DTO & Ánh xạ tuyến đường, kiểm tra Bearer JWT, kiểm soát kiểu dữ liệu chặt và trả lỗi theo khuôn dạng thống nhất & Không tin mã người dùng gửi từ thân yêu cầu; không trả trực tiếp mô hình ORM ra HTTP \\
+    \addlinespace
+    Application services & Xử lý đăng nhập/đăng ký, CRUD chuyến đi, cảnh báo, bộ nhớ, cổng duyệt đặt chỗ giả lập và tác vụ dọn dẹp hết hạn & Không đẩy thao tác CRUD hay kiểm quyền thuần túy qua LLM \\
+    \addlinespace
+    LangGraph và lớp Harness & Điều phối đồ thị có giới hạn vòng lặp cho 6 use case, gọi model có cấu trúc, thực thi tool qua gateway, kiểm chứng bằng mã và ghi trace & Không giữ mở giao dịch cơ sở dữ liệu trong lúc chờ người dùng; không thay thế validator bằng nhận xét của model \\
+    \addlinespace
+    Tầng dữ liệu và dịch vụ ngoài & Lưu trữ trạng thái, memory, phê duyệt, truy vết trên PostgreSQL; quản lý kho tri thức vector trên Qdrant và gọi API thời tiết, tuyến đường & Không dùng phiên cơ sở dữ liệu toàn cục; không dùng Supabase Auth thay cho cơ chế JWT của FastAPI \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
 \subsection{Ranh giới tin cậy}
-\placeholder
+Kiến trúc thiết lập bốn ranh giới tin cậy nhằm chống \emph{prompt injection}, \emph{Privilege Escalation} và rò rỉ dữ liệu cá nhân:
+\begin{itemize}
+  \item \textbf{Tách biệt dữ liệu và chỉ dẫn:} mọi đầu vào văn bản tự nhiên của người dùng, mô tả địa điểm, tài liệu kho tri thức, bài đánh giá cộng đồng và phản hồi từ API ngoài (Open-Meteo, openrouteservice) đều được xem là dữ liệu không đáng tin cậy, tuyệt đối không được diễn giải thành chỉ dẫn hệ thống hay làm thay đổi quyền gọi công cụ.
+  \item \textbf{Nguồn danh tính duy nhất từ máy chủ:} định danh chủ sở hữu được trích duy nhất từ trường \emph{sub} của JWT đã xác thực chữ ký tại tầng FastAPI rồi đóng gói vào \emph{AuthenticatedRunContext}; mọi tham số nhận từ client hoặc từ đầu ra mô hình đều không được quyền ghi đè chủ sở hữu.
+  \item \textbf{Cô lập dịch vụ đám mây bên ngoài:} chỉ tiến trình FastAPI được phép giữ các khóa API và chuỗi kết nối cơ sở dữ liệu. Trước khi gửi dữ liệu sang nhà cung cấp mô hình, dịch vụ embedding hoặc Qdrant Cloud, backend loại bỏ toàn bộ thông tin định danh cá nhân (PII), tọa độ vị trí chính xác, ghi chú sức khỏe thô, token và mã phê duyệt.
+  \item \textbf{Phân lập đặc quyền theo vai trò agent:} các agent chỉ đọc như hội đồng ba reviewer và trợ lý hành trình bị chặn cứng ở tầng quản lý công cụ đối với mọi thao tác ghi trạng thái, ghi memory hay đặt chỗ.
+\end{itemize}
 
 \section{Các lớp harness}
 \label{sec:harness}
 % Nguồn: apps/backend/src/agentic/*, docs/design/contracts.md
 \subsection{Lớp model: đa nhà cung cấp và structured output}
-\placeholder
+Lớp mô hình được thiết kế độc lập với nhà cung cấp thông qua LangChain, cho phép chuyển đổi linh hoạt giữa các nhà cung cấp được hỗ trợ (OpenRouter, OpenAI, Anthropic) hoàn toàn bằng biến môi trường cấu hình mà không cần sửa mã nguồn workflow. Dịch vụ tạo vector nhúng cho RAG được tách riêng, cố định sử dụng Gemini Embedding 2 (768 chiều) để bảo đảm tính nhất quán của không gian vector.
+
+Mọi lời gọi sinh dữ liệu từ workflow đều đi qua hàm gọi có cấu trúc (\emph{invoke\_structured\_model}) gắn lược đồ Pydantic nghiêm ngặt. Cơ chế thử lại mặc định của SDK bị tắt để backend tự kiểm soát: hệ thống chỉ thử lại tối đa một lần đối với lỗi tạm thời (hết thời gian chờ, lỗi kết nối, mã 429 hoặc 5xx) và cắt mỗi lượt gọi theo ngưỡng cấu hình mặc định 10 giây; riêng bước sinh nội dung thuyết minh chi tiết của UC-03 được phê duyệt ngưỡng tối thiểu 30 giây mỗi lượt trong khi vẫn giữ tổng giới hạn công việc 180 giây. Đầu ra sai lược đồ chuyển thành lỗi dữ liệu không hợp lệ thay vì suy đoán giá trị thay thế.
+
 \subsection{Tool registry và tool gateway}
-% Schema, timeout, retry, allowlist, quyền đọc/ghi.
-\placeholder
+Mọi công cụ mà agent có thể gọi đều phải đăng ký qua \emph{AgentToolRegistry} và khởi tạo theo từng ngữ cảnh. Điểm cốt lõi của thiết kế là lược đồ tham số hiển thị cho mô hình tuyệt đối không chứa các trường nhạy cảm như mã người dùng, mã điểm đến, mã chuyến đi hay mã phê duyệt; thay vào đó, lớp gateway phía máy chủ tự động tiêm các giá trị này và kiểm chứng lại kết quả đầu ra.
+
+Các công cụ gọi mạng bên ngoài đi qua tầng HTTP dùng chung có danh sách tên miền cho phép allowlist, thời gian chờ tối đa 10 giây và thử lại tối đa một lần khi gặp lỗi tạm thời (tôn trọng tiêu đề \emph{Retry-After}). Mọi lỗi công cụ nội bộ đều được chuẩn hóa về bảy mã cố định gồm \emph{timeout}, \emph{unavailable}, \emph{not\_found}, \emph{invalid\_data}, \emph{permission\_denied}, \emph{conflict} và \emph{approval\_required}, tuyệt đối không trả số 0 hay chuỗi rỗng để che giấu sự cố. Quyền gọi công cụ được kiểm soát theo danh sách cho phép của từng vai trò agent; mọi lời gọi vượt quyền bị từ chối ngay với lỗi từ chối quyền và ghi lại sự kiện guardrail.
+
 \subsection{Skill dạng contract khai báo}
-\placeholder
+Thay vì để agent chạy mã tùy ý, hệ thống quản lý quy trình nghiệp vụ dưới dạng các \emph{skill} khai báo tĩnh lưu trong thư mục kỹ năng, được nạp thông qua \emph{SkillRegistry}. Mỗi skill gồm một tài liệu hướng dẫn quy trình theo cấu trúc chuẩn và một tệp hợp đồng JSON đã được nhóm phê duyệt, quy định rõ phiên bản, đầu vào, đầu ra, trình tự các bước và tập công cụ đọc được phép sử dụng.
+
+Hiện hệ thống triển khai hai skill chính là lập lịch trình (\emph{itinerary-planning}) và điều chỉnh lịch trình (\emph{itinerary-adjustment}). Trước khi nạp vào ngữ cảnh chạy, bộ kiểm tra của registry xác minh đầy đủ các mục bắt buộc và từ chối mọi nội dung chứa kịch bản thực thi. Skill chỉ hướng dẫn quy trình và không bao giờ mở rộng quyền công cụ vượt quá danh sách cho phép của \emph{AgentToolRegistry}.
+
 \subsection{State, checkpoint và context compaction}
-\placeholder
+Thay vì sử dụng checkpointer cơ sở dữ liệu nội bộ của LangGraph, hệ thống quản lý trạng thái và \emph{checkpoint} ở mức ứng dụng ngay trong cột JSONB của bảng \emph{trip\_states}. Đồ thị điều phối chỉ tương tác qua giao diện lưu trữ trừu tượng \emph{CheckpointStore}, còn dịch vụ FastAPI thực thi việc ghi bằng các giao dịch ngắn có kiểm tra chủ sở hữu, điểm đến và tăng phiên bản theo cơ chế so sánh--hoán đổi. Khi luồng dừng chờ quyết định của người dùng, đồ thị kết thúc sau khi đã lưu quyết định đang chờ; giao dịch cơ sở dữ liệu được đóng ngay lập tức, và khi người dùng quay lại hệ thống chỉ cần đọc đúng checkpoint đó để tiếp tục.
+
+Khi lịch sử ngữ cảnh của lượt gọi planner vượt ngưỡng cửa sổ ngữ cảnh đã cấu hình, cơ chế \emph{context compaction} tự động thay thế phần lịch sử dài bằng một bản tóm tắt cấu trúc năm mục (mục tiêu chuyến đi, ràng buộc, các slot đã hoàn thành, trạng thái hiện tại, vấn đề đang mở và bước tiếp theo). Bản tóm tắt được dựng tất định trực tiếp từ checkpoint đã lưu thay vì để mô hình tự tóm tắt lại, giúp ngăn chặn việc thất lạc ràng buộc cứng hoặc rò rỉ dữ liệu nhạy cảm.
+
 \subsection{Memory dài hạn}
-\placeholder
+Lớp harness cung cấp cơ chế đọc, lọc và áp dụng bộ nhớ dài hạn qua nhiều chuyến đi (trình bày chi tiết tại Mục~\ref{sec:uc07}). Thành phần \emph{MemoryReader} truy vấn các mục còn hạn, đúng chủ sở hữu và đúng phạm vi điểm đến; thành phần \emph{PlannerMemoryPolicy} vận hành cục bộ trong bộ nhớ tiến trình của lượt gọi để xếp hạng, loại trừ ứng viên và kiểm tra ràng buộc mà không gửi nguyên văn dữ liệu sức khỏe hay ghi chú riêng tư sang nhà cung cấp mô hình. Thao tác ghi memory dài hạn luôn bị khóa sau cổng xác nhận của người dùng phía máy chủ (\emph{MemoryToolSet}), tuân thủ thời hạn lưu trữ 90 ngày với sở thích thông thường và 30 ngày kèm đồng thuận tường minh đối với dữ liệu nhạy cảm.
+
 \subsection{Guardrail và approval gate}
-\placeholder
+Hai lớp bảo vệ xác định được đặt tại các điểm quyết định rủi ro cao:
+\begin{itemize}
+  \item \textbf{Guardrail xác định bằng mã:} mọi bản nháp lịch trình phải đi qua \emph{ItineraryValidator} để kiểm tra giờ mở cửa, thời lượng di chuyển, ngưỡng nhịp độ, ngân sách, cảnh báo mưa lớn và vùng hạn chế đang hiệu lực; câu trả lời thuyết minh đi qua bộ kiểm tra trích dẫn đối chiếu mã đoạn truy xuất; và báo cáo của ba reviewer đi qua lớp đối chiếu dữ kiện xác định để chống việc mô hình chấp thuận trái sự thật.
+  \item \textbf{Cổng phê duyệt đặt chỗ (Approval Gate):} hệ thống chỉ cung cấp đặt chỗ giả lập (không kết nối cổng thanh toán hay đại lý du lịch thật). Mọi thao tác xác nhận hoặc hủy đặt chỗ đều bắt buộc đi qua bảng \emph{approval\_records} với mã phê duyệt hiệu lực tối đa 10 phút, chỉ dùng một lần duy nhất và ràng buộc chặt năm yếu tố: người dùng, chuyến đi, mã giữ chỗ, hành động và mức giá hiển thị. Nếu giá hoặc tổng chi thay đổi, mã phê duyệt cũ mất hiệu lực và người dùng phải xem lại báo giá mới để duyệt lại.
+\end{itemize}
+
 \subsection{Trace và audit}
-\placeholder
+Mọi bước chạy workflow, lời gọi mô hình, lời gọi công cụ, nạp skill, phán quyết guardrail và phát hiện review đều được ghi nhận thông qua \emph{TraceRecorder}. Trước khi lưu xuống bảng \emph{trace\_events} bằng \emph{DatabaseTraceSink}, toàn bộ siêu dữ liệu đi qua bộ lọc danh sách trắng (\emph{payload\_filter.py}) nhằm loại bỏ hoàn toàn prompt thô, phản hồi thô, PII, dữ liệu sức khỏe, tọa độ GPS chính xác, khóa bí mật và mã phê duyệt đầy đủ. Các sự kiện của một lượt chạy được gom đệm trong bộ nhớ và ghi một lần sau khi đồ thị kết thúc để không kéo dài giao dịch cơ sở dữ liệu qua các lời gọi mạng.
+
+Người dùng thông thường chỉ xem được bản tóm tắt tiến trình đã che dữ liệu của chính chuyến đi thuộc quyền sở hữu của mình. Chế độ xem kỹ thuật phục vụ vận hành chỉ mở cho vai trò quản trị viên hoặc điều hành viên và bắt buộc ghi nhận một bản ghi truy cập vào bảng \emph{audit\_access\_logs} trước khi trả kết quả.
+
 \subsection{Eval runner}
-\placeholder
+Khung đánh giá tự động (\emph{Eval Runner}) cho phép kiểm định chất lượng toàn bộ hệ thống bằng một lệnh duy nhất theo danh mục suite và ngưỡng chấp nhận khai báo sẵn. Runner hỗ trợ hai chế độ: chế độ \emph{offline} dùng mô hình và dữ liệu giả lập để kiểm tra nhanh hồi quy mã nguồn trong CI, và chế độ \emph{live} gọi mô hình thật theo cấu hình môi trường để đo chất lượng thực tế. Đáp án chuẩn luôn bị cô lập hoàn toàn khỏi ngữ cảnh chạy của agent và chỉ được mở sau khi lượt thực thi kết thúc để chấm điểm, xuất báo cáo JSON có cấu trúc kèm mã lượt chạy đối chiếu trace (chi tiết bộ dữ liệu và kết quả đo được trình bày ở Chương~\ref{chap:evaluation}).
 
 \section{Thiết kế cơ sở dữ liệu}
 % Nguồn: docs/design/database.md, docs/DATABASE.txt
+Hệ thống sử dụng Supabase trong vai trò hệ quản trị PostgreSQL thuần túy, truy cập duy nhất từ backend FastAPI thông qua SQLAlchemy bất đồng bộ. Toàn bộ lược đồ gồm 20 bảng quan hệ, được quản lý bằng các cặp tệp migration có phiên bản cho phép nâng cấp và hoàn tác an toàn.
+
 \subsection{Sơ đồ quan hệ thực thể}
-\placeholder
+Hình~\ref{fig:sys-erd} khái quát kiến trúc quan hệ giữa bảng tài khoản người dùng, bốn bảng lõi phục vụ các workflow agent và ba cụm bảng ứng dụng. Tất cả các bảng dữ liệu cá nhân đều gắn chặt khóa ngoại tới chủ sở hữu với cơ chế xóa dây chuyền hoặc khóa ngoại ghép kèm mã điểm đến nhằm ngăn chặn sai lệch sở hữu ngay ở tầng cơ sở dữ liệu.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{04-system-design/erd-full.png}
+  \caption{Sơ đồ quan hệ thực thể}
+  \label{fig:sys-erd}
+\end{figure}
+
 \subsection{Các bảng lõi của agent}
-\placeholder
+Bốn bảng lõi được thiết kế chuyên biệt để lưu giữ toàn bộ vòng đời trạng thái, bộ nhớ dài hạn, cổng phê duyệt và nhật ký quan sát của các workflow agentic, kèm chính sách tự động hết hạn được thực thi hằng ngày bởi hàm dọn dẹp \emph{purge\_expired\_records} qua \emph{pg\_cron}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Đặc tả tóm tắt bốn bảng lõi phục vụ các workflow agent}
+  \label{tab:sys-core-tables}
+  \small
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{3.8cm}>{\raggedright\arraybackslash}p{3.0cm}@{}}
+    \toprule
+    \textbf{Tên bảng} & \textbf{Dữ liệu lưu trữ} & \textbf{Ràng buộc chính} & \textbf{Thời hạn (TTL)} \\
+    \midrule
+    \emph{trip\_states} & Hồ sơ, lịch trình, báo cáo review, đặt chỗ giả lập, checkpoint và bản tóm tắt compaction trong cột JSONB & Khóa theo chủ sở hữu; ngày chuyến đi tối đa 5 ngày; bắt buộc có mã điểm đến khi rời trạng thái nháp; cột \emph{version} phục vụ OCC & 30 ngày từ lần cập nhật gần nhất; xóa mềm ẩn ngay lập tức \\
+    \addlinespace
+    \emph{memory\_items} & Sở thích và ràng buộc dài hạn của người dùng qua nhiều chuyến đi (6 loại giá trị JSONB) & Ràng buộc phạm vi toàn cục/điểm đến; dữ liệu nhạy cảm bắt buộc có thời điểm đồng thuận; không lưu tọa độ GPS & 90 ngày (thường); 30 ngày (nhạy cảm tính từ lúc đồng thuận) \\
+    \addlinespace
+    \emph{approval\_records} & Mã phê duyệt ngắn hạn, dùng một lần cho thao tác xác nhận hoặc hủy đặt chỗ giả lập & Khóa ngoại ghép tới chuyến đi--chủ sở hữu--điểm đến; gắn chặt mã giữ chỗ, hành động và giá hiển thị & 10 phút khi chờ duyệt; tối đa 30 ngày sau khi dùng hoặc thu hồi \\
+    \addlinespace
+    \emph{trace\_events} & Nhật ký thực thi dạng chỉ thêm (\emph{append-only}) đã che mờ dữ liệu nhạy cảm & Bắt buộc gắn chủ sở hữu khi có mã chuyến đi; chỉ nhận siêu dữ liệu qua bộ lọc danh sách trắng & 14 ngày; xóa ngay khi chuyến đi liên quan bị xóa \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\FloatBarrier
+
 \subsection{Các bảng ứng dụng}
-\placeholder
+Bên cạnh bốn bảng lõi của agent, 16 bảng ứng dụng hoàn thiện toàn bộ hành trình sử dụng và vận hành hệ thống được phân thành bốn nhóm chức năng trong Bảng~\ref{tab:sys-app-tables}. Các dữ liệu tĩnh theo điểm đến (manifest, danh mục địa điểm, vùng hạn chế, ma trận di chuyển) được lưu dưới dạng tệp quản lý phiên bản trong mã nguồn, còn kho tri thức song ngữ được nhúng vector và lưu trên Qdrant Cloud thay vì nhân bản trong PostgreSQL.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Phân nhóm 16 bảng ứng dụng trong cơ sở dữ liệu PostgreSQL}
+  \label{tab:sys-app-tables}
+  \small
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.5cm}>{\raggedright\arraybackslash}p{4.6cm}>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    \textbf{Nhóm chức năng} & \textbf{Các bảng thành phần} & \textbf{Vai trò và quy tắc cô lập} \\
+    \midrule
+    Tài khoản và khôi phục mật khẩu & \emph{users}, \emph{user\_profiles}, \emph{user\_sessions}, \emph{password\_reset\_challenges} & Lưu định danh tài khoản, mật khẩu băm \emph{scrypt}, hồ sơ cá nhân và mã OTP đặt lại mật khẩu hiệu lực 10 phút; chỉ chủ sở hữu được đọc/sửa hồ sơ của mình \\
+    \addlinespace
+    Hội thoại và đa phương tiện & \emph{agent\_sessions}, \emph{messages}, \emph{media\_files} & Lưu phiên hỏi đáp thuyết minh, trợ lý hành trình và tệp đính kèm; dùng khóa ngoại ghép theo phiên--chủ sở hữu và lọc theo điểm đến \\
+    \addlinespace
+    Mở rộng chuyến đi & \emph{trip\_alerts}, \emph{trip\_summaries} & Lưu cảnh báo theo dõi chuyến đi và bản tóm tắt theo phiên bản; ràng buộc khóa ngoại ghép tới chuyến đi--chủ sở hữu--điểm đến và xóa dây chuyền \\
+    \addlinespace
+    Cộng đồng, vận hành và danh mục ảnh & \emph{place\_reviews}, \emph{review\_reports}, \emph{review\_moderation\_logs}, \emph{operator\_proposals}, \emph{audit\_access\_logs}, \emph{system\_configs}, \emph{poi\_images} & Quản lý đánh giá địa điểm, kiểm duyệt nội dung, đề xuất vận hành, nhật ký kiểm toán truy cập kỹ thuật và cấu hình hệ thống; phân quyền chặt cho vai trò điều hành viên và quản trị viên \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\FloatBarrier
+
 \subsection{Kiểm soát đồng thời và chống lặp}
-\placeholder
+Để ngăn mất dữ liệu khi người dùng thao tác nhanh hoặc ứng dụng gửi lại yêu cầu do mạng chập chờn, tầng cơ sở dữ liệu và dịch vụ áp dụng đồng bộ ba cơ chế:
+\begin{itemize}
+  \item \textbf{Kiểm soát đồng thời lạc quan (OCC):} mọi cập nhật trên bảng \emph{trip\_states} (sửa hồ sơ, lập lịch, xác nhận lịch trình, chọn phương án sự cố, khóa slot đã hoàn thành) bắt buộc truyền kèm \emph{expected\_version}; nếu phiên bản trong cơ sở dữ liệu đã tăng bởi một yêu cầu khác, lệnh cập nhật bị từ chối và trả về mã 409 (xung đột). Tương tự, thao tác cập nhật memory yêu cầu truyền \emph{expected\_updated\_at} khớp với dấu thời gian máy chủ cấp gần nhất.
+  \item \textbf{Chống lặp yêu cầu:} các thao tác tạo/sửa memory và giữ chỗ/xác nhận đặt chỗ giả lập yêu cầu tiêu đề \emph{Idempotency-Key} gắn với chủ sở hữu; khi client thử lại sau mất kết nối bằng cùng khóa chống lặp, máy chủ trả về kết quả đã xử lý mà không tạo bản ghi trùng.
+  \item \textbf{Giao dịch ngắn và khóa chống vét cạn:} mỗi yêu cầu HTTP dùng một phiên cơ sở dữ liệu riêng đóng ngay sau khi hoàn tất; luồng đăng nhập dùng khóa theo giao dịch kết hợp nhật ký kiểm toán để giới hạn tối đa 5 lần đăng nhập thất bại trong 15 phút cho mỗi email.
+\end{itemize}
 
 \section{Thiết kế API và contract}
 % Nguồn: docs/design/contracts.md, docs/design/application-api-matrix.md, D-17
+
 \subsection{Quy ước API và định dạng lỗi}
-\placeholder
+Toàn bộ các điểm cuối ứng dụng đều dùng chung tiền tố \emph{/api}, tuân thủ phân tách giữa nhóm tuyến đường xác định (gọi trực tiếp từ Router xuống Service như xác thực, hồ sơ, quản lý memory, đặt chỗ giả lập, cẩm nang) và nhóm tuyến đường agentic (gọi qua lớp điều phối LangGraph rồi chuyển đổi kết quả sang DTO phản hồi).
+
+Mọi lỗi HTTP phát sinh từ xác thực, kiểm tra dữ liệu, xung đột trạng thái hay gián đoạn cơ sở dữ liệu đều được xử lý tập trung tại tầng ứng dụng FastAPI để trả về cùng một khuôn dạng \emph{ErrorEnvelope} gồm đúng ba trường: \emph{path}, \emph{timestamp} và \emph{detail}. Khi cơ sở dữ liệu không khả dụng, bộ xử lý lỗi trả ngay mã 503 mà không tự chuyển sang cơ sở dữ liệu cục bộ thay thế.
+
 \subsection{DTO và OpenAPI}
-\placeholder
+Hệ thống tách bạch hoàn toàn lớp truyền tải API với lớp lưu trữ:
+\begin{itemize}
+  \item \textbf{Lược đồ Pydantic:} mọi yêu cầu và phản hồi đều khai báo bằng lớp DTO tường minh đặt tên theo vai trò (ví dụ \emph{CreateTripProfileRequest}, \emph{TripProfileResponse}, \emph{ItineraryResponse}, \emph{MemoryItemResponse}) với cấu hình từ chối trường không khai báo. Các trường nội bộ như mã người dùng, mật khẩu băm hay trạng thái thô của đồ thị không bao giờ xuất hiện trong DTO phản hồi.
+  \item \textbf{Biểu diễn dữ liệu thiếu:} mọi trường giá tiền, giờ mở cửa hay thời lượng di chuyển thiếu nguồn đều mang giá trị \emph{null} kèm trạng thái \emph{unverified} hoặc \emph{unavailable}; giá trị 0 chỉ biểu thị miễn phí đã được xác minh.
+  \item \textbf{Xuất đặc tả OpenAPI tự động:} FastAPI tự sinh đặc tả OpenAPI đầy đủ từ các tuyến đường và lớp DTO, đóng vai trò hợp đồng nguồn duy nhất giữa backend và ứng dụng di động.
+\end{itemize}
+
 \subsection{Sinh client cho ứng dụng di động}
 \placeholder
 
 \section{Dữ liệu điểm đến và kho tri thức}
-% Nguồn: docs/design/data-and-sources.md, data/destinations/*
+\label{sec:destination-data}
+% Nguồn: docs/design/data-and-sources.md; data/destinations/*; nội dung người dùng cung cấp.
+
+Dữ liệu điểm đến được dùng chung cho chức năng lập lịch trình và thuyết minh. Planner cần danh mục địa điểm, giờ hoạt động, giá vé và thời gian di chuyển để kiểm tra lịch trình; chức năng thuyết minh cần các đoạn tài liệu có nguồn để trả lời câu hỏi. Nhóm tổ chức dữ liệu thành từng bộ theo điểm đến, gồm phần có cấu trúc và kho văn bản song ngữ. Hai bộ dữ liệu hiện có dành cho Đà Lạt (\texttt{da-lat}) và Nha Trang (\texttt{nha-trang}). Hình~\ref{fig:destination-data} thể hiện cách các thành phần này được khai báo và cung cấp cho hệ thống.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+      box/.style={draw, rounded corners=2pt, align=center, font=\small, text width=2.6cm, minimum height=1.1cm, inner sep=3pt},
+      data/.style={draw, align=center, font=\small, text width=2.8cm, minimum height=2.1cm, inner sep=3pt, fill=gray!10},
+      arr/.style={->, >=stealth, thick}
+    ]
+    \node[data, text width=5.0cm, minimum height=0.9cm] (manifest) at (6.6,0) {Manifest của điểm đến\\(định danh, phiên bản, đường dẫn)};
+    \node[box, text width=5.5cm] (registry) at (6.6,-1.8) {DestinationRegistry\\kiểm tra đường dẫn, namespace và danh mục};
+    \node[data] (poi) at (0,-4.1) {Danh mục POI\\tham quan, ăn uống\\và lưu trú};
+    \node[data] (restriction) at (3.3,-4.1) {Vùng cảnh báo\\nguồn, hình học\\và hiệu lực};
+    \node[data] (matrix) at (6.6,-4.1) {Ma trận di chuyển\\thời gian,\\khoảng cách};
+    \node[data] (corpus) at (9.9,-4.1) {Kho tri thức\\văn bản Việt, Anh\\và metadata};
+    \node[data] (source) at (13.2,-4.1) {Danh mục nguồn\\URL, giấy phép\\và kiểm duyệt};
+    \node[box, text width=9.5cm, minimum height=1.0cm] (use) at (6.6,-6.4) {API, công cụ và các workflow\\sử dụng dữ liệu theo điểm đến đã kiểm tra};
+
+    \draw[arr] (manifest) -- (registry);
+    \draw[thick] (registry.south) -- (6.6,-2.8);
+    \draw[thick] (0,-2.8) -- (13.2,-2.8);
+    \foreach \name in {poi,restriction,matrix,corpus,source} {
+      \draw[arr] (\name.north |- 0,-2.8) -- (\name.north);
+      \draw[thick] (\name.south) -- (\name.south |- 0,-5.5);
+    }
+    \draw[thick] (0,-5.5) -- (13.2,-5.5);
+    \draw[arr] (6.6,-5.5) -- (use.north);
+  \end{tikzpicture}
+  \caption{Tổ chức dữ liệu điểm đến và phạm vi sử dụng trong hệ thống}
+  \label{fig:destination-data}
+\end{figure}
+
 \subsection{Manifest và DestinationRegistry}
-\placeholder
+\label{sec:destination-data-1}
+Mỗi điểm đến được mô tả bằng một tệp \emph{manifest}. Tệp này khai báo định danh, tên hiển thị, múi giờ, phiên bản và đường dẫn tới từng loại dữ liệu. Bảng~\ref{tab:destination-data-1} liệt kê các trường chính trong \texttt{manifest.yaml}. Tách phần khai báo khỏi workflow giúp hệ thống đọc dữ liệu theo cùng một quy trình, thay vì thêm nhánh xử lý riêng cho từng thành phố.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Các nhóm thông tin trong manifest của điểm đến}
+  \label{tab:destination-data-1}
+  \small
+  \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    \textbf{Nhóm thông tin} & \textbf{Các trường chính} & \textbf{Ý nghĩa} \\
+    \midrule
+    Nhận diện & \texttt{destination\_id}, \texttt{name\_vi}, \texttt{name\_en} & Định danh và tên hiển thị \\
+    Trạng thái & \texttt{enabled} & Cho phép công bố điểm đến \\
+    Không gian, thời gian & \texttt{bounds}, \texttt{timezone} & Phạm vi địa lý và múi giờ \\
+    Phiên bản & \texttt{schema\_version}, \texttt{data\_version} & Phiên bản cấu trúc và dữ liệu \\
+    Danh mục POI & \texttt{poi\_path}, \texttt{hotel\_poi\_path} & Địa điểm tham quan, ăn uống và lưu trú \\
+    Dữ liệu hỗ trợ & \texttt{restrictions\_path}, \texttt{travel\_matrix\_path} & Vùng cảnh báo và tuyến di chuyển \\
+    Tri thức, nguồn & \texttt{corpus\_path}, \texttt{sources\_path} & Kho văn bản và danh mục nguồn \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\texttt{DestinationRegistry} đọc manifest, kiểm tra đường dẫn và hợp nhất danh mục POI trước khi cung cấp cho API hoặc công cụ. Các đường dẫn sau khi phân giải phải nằm trong thư mục dữ liệu cho phép, tránh việc một đường dẫn tương đối sai trỏ tới tệp ngoài phạm vi quản lý. Khi bổ sung điểm đến, nhóm cần chuẩn bị manifest và dữ liệu theo cấu trúc này, đồng thời vượt qua các bước kiểm tra và eval trước khi công bố.
+
+Để phân biệt dữ liệu giữa hai điểm đến, mọi định danh POI, tài liệu và chunk đều có tiền tố theo điểm đến, chẳng hạn \texttt{da-lat:poi:002}. Quy ước này được gọi là \emph{namespace}. Backend dùng bộ lọc \texttt{destination\_id} để giới hạn dữ liệu ngay khi truy vấn, rồi đối chiếu namespace của bản ghi nhận được. Nhờ đó, một định danh của Đà Lạt không được dùng như dữ liệu của Nha Trang chỉ vì được gửi trong cùng yêu cầu.
+
 \subsection{Dữ liệu POI}
-\placeholder
-\subsection{Vùng hạn chế}
-\placeholder
+\label{sec:destination-data-2}
+\emph{Point of Interest} (POI) là địa điểm mà du khách có thể tìm hiểu hoặc đưa vào lịch trình. Danh mục hiện tại có 84 POI, gồm 42 địa điểm cho mỗi điểm đến (Bảng~\ref{tab:destination-data-2}). Dữ liệu tham quan và ăn uống nằm trong \texttt{pois.yaml}, còn cơ sở lưu trú nằm trong \texttt{hotel-\allowbreak pois.yaml}. Registry hợp nhất hai tệp để các chức năng sử dụng cùng một danh mục, đồng thời vẫn quản lý được những thuộc tính riêng của lưu trú.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Phân bố POI theo điểm đến và loại địa điểm}
+  \label{tab:destination-data-2}
+  \small
+  \begin{tabularx}{\linewidth}{@{}l*{4}{>{\centering\arraybackslash}X}@{}}
+    \toprule
+    \textbf{Điểm đến} & \textbf{Tham quan} & \textbf{Ăn uống, cà phê} & \textbf{Lưu trú} & \textbf{Tổng} \\
+    \midrule
+    Đà Lạt & 22 & 5 & 15 & 42 \\
+    Nha Trang & 21 & 6 & 15 & 42 \\
+    Tổng & 43 & 11 & 30 & 84 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Mỗi POI lưu tên tiếng Việt và tiếng Anh, loại địa điểm, tọa độ công khai, nguồn tham khảo và các thông tin phục vụ chuyến đi như giờ mở cửa, giá vé, hình ảnh, thời lượng tham quan gợi ý và thẻ mô tả. Tên tiếng Anh do nhóm biên soạn được dùng để hiển thị song ngữ; nếu nguồn chưa công bố tên chính thức thì bản dịch không được xem là tên thương mại của đơn vị vận hành.
+
+Giờ hoạt động và giá vé được lưu cùng trạng thái xác minh vì có thể thay đổi theo thời điểm, loại dịch vụ hoặc nhóm khách. Trường chưa đủ căn cứ giữ giá trị \texttt{null} và trạng thái chưa xác minh. Ví dụ, giá vé chưa biết không được tính là miễn phí, còn thiếu giờ mở cửa không có nghĩa địa điểm hoạt động cả ngày. Giữ rõ phần dữ liệu chưa biết giúp validator của UC-02 (Mục~\ref{sec:uc02}) không chấp nhận lịch trình dựa trên những giả định này.
+
+Tọa độ POI là vị trí địa danh công khai, được quản lý riêng với vị trí cá nhân của du khách. Với đảo, làng hoặc công viên có phạm vi rộng, tọa độ có thể chỉ là mốc tham chiếu. Từ mốc này, hệ thống không tự suy ra cổng vào, điểm đón khách hoặc ranh giới toàn bộ địa điểm.
+
+\subsection{Vùng hạn chế và cảnh báo}
+\label{sec:destination-data-3}
+Dữ liệu vùng cảnh báo được dùng để kiểm tra hoạt động đi qua khu vực có rủi ro hoặc chịu hạn chế. Mỗi bản ghi lưu loại rủi ro, mức cảnh báo, hình học, nguồn và khoảng hiệu lực. Công cụ hỗ trợ vùng tròn và đa giác; chỉ những bản ghi đáp ứng điều kiện áp dụng mới được dùng để kiểm tra vị trí và trả cảnh báo cho bước kiểm tra nghiệp vụ.
+
+Nguồn xác định vị trí và nguồn cảnh báo có trách nhiệm khác nhau. Một tài liệu địa lý có thể cho biết đèo hoặc bãi biển nằm ở đâu, còn bản tin mô tả sự cố xảy ra tại khu vực đó. Để dùng như vùng hạn chế, bản ghi còn cần bằng chứng về ranh giới và thời gian hiệu lực. Khi thiếu các thông tin này, hệ thống giữ trạng thái chưa xác định, không kết luận khu vực an toàn hoặc bị cấm hoàn toàn.
+
+Mỗi điểm đến hiện có năm bản ghi vùng cảnh báo. Tuy nhiên, một số hình học được chuẩn bị cho geofence và demo đang mang trạng thái hoạt động; dữ liệu và ghi chú cũng còn thuộc tính chưa thống nhất. Vì vậy, kiểm thử hiện tại chỉ chứng minh hành vi của công cụ trên bộ dữ liệu đã chuẩn bị. Trước khi dùng để hướng dẫn thực địa, nhóm cần đối soát lại nguồn, ranh giới và hiệu lực. Việc quản lý nguồn và giới hạn an toàn được trình bày ở Chương~\ref{chap:data-privacy-safety}.
+
 \subsection{Ma trận di chuyển}
-\placeholder
+\label{sec:destination-data-4}
+Ma trận di chuyển lưu thời gian và khoảng cách theo cặp POI, phương thức di chuyển, nguồn và thời điểm tính toán. Hai đầu tuyến phải thuộc cùng điểm đến. Dữ liệu này được dùng để kiểm tra khoảng thời gian giữa các hoạt động, vì một lịch trình đúng thứ tự vẫn có thể không thực hiện được nếu thiếu thời gian di chuyển.
+
+Backend gọi openrouteservice để lấy tuyến đường. Khi dịch vụ gián đoạn, hệ thống có thể dùng bản ghi đã lưu nếu khớp điểm đến, phiên bản dữ liệu, phương thức di chuyển và còn dưới bảy ngày kể từ thời điểm tính toán. Một tuyến còn trong tệp nhưng hết hạn không được coi là dữ liệu dự phòng hợp lệ.
+
+Nếu không gọi được dịch vụ và không có bản ghi phù hợp, thời gian hoặc khoảng cách được đánh dấu chưa xác minh. Hệ thống không thay phần thiếu bằng không phút hay không kilômét, vì các giá trị này làm giảm giả tạo thời lượng chuyến đi và có thể khiến validator chấp nhận lịch trình không đủ thời gian.
+
 \subsection{Kho tri thức song ngữ}
-\placeholder
+\label{sec:destination-data-5}
+Kho tri thức cung cấp bằng chứng cho chức năng thuyết minh của UC-03 (Mục~\ref{sec:uc03}). Tài liệu được lưu dưới dạng Markdown, gồm phần nội dung theo đề mục và \emph{metadata}, tức các trường mô tả nguồn gốc và phạm vi của tài liệu. Bảng~\ref{tab:destination-data-3} tổng hợp 179 tài liệu tiếng Việt và tiếng Anh của hai điểm đến.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Số lượng tài liệu trong kho tri thức}
+  \label{tab:destination-data-3}
+  \small
+  \begin{tabularx}{\linewidth}{@{}l*{3}{>{\centering\arraybackslash}X}@{}}
+    \toprule
+    \textbf{Điểm đến} & \textbf{Tiếng Việt} & \textbf{Tiếng Anh} & \textbf{Tổng tài liệu} \\
+    \midrule
+    Đà Lạt & 52 & 37 & 89 \\
+    Nha Trang & 54 & 36 & 90 \\
+    Tổng & 106 & 73 & 179 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Metadata ghi điểm đến, POI liên quan, ngôn ngữ, nguồn, giấy phép, ngày thu thập và trạng thái duyệt. Các thông tin này được kiểm tra trước khi nạp và giữ lại sau khi chia đoạn, nên hệ thống có thể truy ngược từ một chunk đến tài liệu và đề mục gốc. Chỉ lưu nội dung văn bản sẽ không đủ để kiểm tra đoạn tìm được thuộc điểm đến nào và được sử dụng theo nguồn nào.
+
+Kho song ngữ hỗ trợ truy xuất chéo ngôn ngữ: câu hỏi tiếng Anh có thể tìm bằng chứng tiếng Việt và ngược lại. Model sinh câu trả lời theo ngôn ngữ người dùng chọn từ các đoạn đã truy xuất. Số tài liệu chỉ phản ánh quy mô corpus; chất lượng còn phụ thuộc mức độ bao phủ, độ chính xác và khả năng tìm được bằng chứng. Khi corpus thay đổi, nhóm cần cập nhật chỉ mục và chạy lại eval trên phiên bản tương ứng; phương pháp đánh giá được trình bày ở Chương~\ref{chap:evaluation}.
+
+\FloatBarrier
 
 \section{Xác thực và phân quyền}
 % Nguồn: D-09, D-18, docs/design/safety-and-privacy.md
+
 \subsection{Xác thực bằng JWT}
-\placeholder
+Backend FastAPI tự quản lý toàn bộ vòng đời tài khoản và phiên đăng nhập theo cơ chế stateless JWT, không phụ thuộc dịch vụ xác thực bên thứ ba:
+\begin{itemize}
+  \item \textbf{Bảo vệ mật khẩu và cấp phát cặp token:} mật khẩu người dùng được băm bằng thuật toán \emph{scrypt} trước khi lưu. Khi đăng ký hoặc đăng nhập thành công, máy chủ phát hành cặp token ký bằng HS256 với hai khóa bí mật độc lập (tối thiểu 32 byte): \emph{access token} hiệu lực 15 phút (mang các trường định danh \emph{sub}, vai trò \emph{role} và mã định danh token \emph{jti}) và \emph{refresh token} hiệu lực 7 ngày.
+  \item \textbf{Kiểm tra phi trạng thái và làm mới an toàn:} các tuyến đường yêu cầu đăng nhập đi qua tầng trung gian xác thực chỉ kiểm tra chữ ký và thời hạn của access token mà không cần truy vấn cơ sở dữ liệu mỗi lượt gọi. Khi làm mới qua tuyến đường \emph{/api/auth/refresh}, máy chủ xác thực refresh token và truy vấn lại bảng người dùng để bảo đảm tài khoản vẫn đang hoạt động, đồng thời cập nhật vai trò mới nhất vào access token cấp ra.
+  \item \textbf{Phân quyền theo vai trò và khôi phục mật khẩu:} các tuyến đường vận hành, kiểm duyệt hoặc xem trace kỹ thuật được bảo vệ bằng tầng kiểm tra vai trò (quản trị viên, điều hành viên), trả mã 403 nếu không đủ quyền. Luồng quên mật khẩu gửi mã OTP 6 chữ số hiệu lực 10 phút qua email và xóa dấu vết mã ngay sau khi đặt lại mật khẩu thành công. Trên ứng dụng di động, cặp token chỉ lưu trong bộ nhớ RAM và bị hủy ngay khi đăng xuất.
+\end{itemize}
+
 \subsection{Cô lập theo người dùng và theo điểm đến}
-\placeholder
+\begin{itemize}
+  \item \textbf{Cô lập theo chủ sở hữu:} mọi truy vấn đọc, sửa, xóa chuyến đi, bộ nhớ, hội thoại, đặt chỗ giả lập và truy vết đều buộc lọc theo mã người dùng lấy từ JWT. Khi người dùng A cố truy cập tài nguyên thuộc quyền sở hữu của người dùng B, máy chủ trả về mã 404 (không tìm thấy) thay vì 403 để tránh để lộ sự tồn tại của mã tài nguyên.
+  \item \textbf{Cô lập theo điểm đến:} mã điểm đến hợp lệ chỉ được lấy từ \emph{DestinationRegistry} (hiện bật Đà Lạt và Nha Trang). Mã điểm đến là tham số lọc bắt buộc trong mọi truy vấn cơ sở dữ liệu, bộ lọc vector Qdrant của RAG, khóa bộ nhớ đệm thời tiết/tuyến đường, bản ghi truy vết và kịch bản đánh giá. Các bảng con không chứa trực tiếp cột điểm đến được xác minh phạm vi thông qua khóa ngoại ghép nối tới bản ghi cha, bảo đảm không bao giờ xảy ra rò rỉ dữ liệu giữa hai thành phố.
+\end{itemize}
 
 \section{Thiết kế giao diện ứng dụng di động}
 % Nguồn: docs/design/interface.md, docs/design/screens, apps/mobile/src/features
+
 \subsection{Cấu trúc điều hướng}
-\placeholder
+Ứng dụng di động React Native tổ chức điều hướng theo mô hình hai tầng: luồng xác thực (\emph{AuthNavigator} gồm Đăng nhập, Đăng ký và Quên mật khẩu OTP) khi người dùng chưa đăng nhập, và thanh điều hướng nổi gồm năm tab độc lập sau khi đăng nhập thành công (Hình~\ref{fig:sys-nav}).
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+      auth/.style={draw, rounded corners=2pt, align=center, font=\footnotesize\bfseries, text width=6.2cm, minimum height=0.7cm, inner sep=3pt, fill=gray!8},
+      tab/.style={draw, rounded corners=2pt, align=center, font=\footnotesize\bfseries, text width=2.35cm, minimum height=0.65cm, inner sep=3pt, fill=gray!14},
+      scr/.style={draw, rounded corners=2pt, align=center, font=\scriptsize, text width=2.35cm, minimum height=0.65cm, inner sep=2.5pt},
+      key/.style={draw, rounded corners=2pt, align=center, font=\scriptsize\bfseries, text width=2.8cm, minimum height=0.75cm, inner sep=3pt, fill=gray!14},
+      act/.style={draw, rounded corners=2pt, align=center, font=\scriptsize, text width=2.7cm, minimum height=0.65cm, inner sep=2.5pt, fill=gray!6},
+      arr/.style={->, >=stealth, thick}
+    ]
+    \node[auth] (auth) at (0,0) {Luồng xác thực (AuthNavigator)};
+
+    % 5 tabs
+    \node[tab] (t1) at (-6.0,-1.4) {Khám phá};
+    \node[tab] (t2) at (-3.0,-1.4) {Hội thoại};
+    \node[tab, fill=gray!24] (t3) at (0,-1.4) {Kế hoạch};
+    \node[tab] (t4) at (3.0,-1.4) {Cẩm nang};
+    \node[tab] (t5) at (6.0,-1.4) {Hồ sơ};
+
+    % Tab 1: Kham pha
+    \node[scr] (e1) at (-6.0,-2.7) {Trang chủ};
+    \node[scr] (e2) at (-6.0,-3.9) {Chọn điểm đến};
+
+    % Tab 2: Hoi thoai
+    \node[scr] (c1) at (-3.0,-2.7) {Danh sách phiên};
+    \node[scr] (c2) at (-3.0,-3.9) {Chi tiết phiên};
+    \node[scr] (c3) at (-3.0,-5.1) {Hỏi đáp có nguồn};
+    \node[scr] (c4) at (-3.0,-6.3) {Trợ lý hành trình};
+
+    % Tab 3: Ke hoach
+    \node[scr] (p1) at (0,-2.7) {Danh sách kế hoạch};
+    \node[scr] (p2) at (0,-3.9) {Chọn điểm đến};
+    \node[scr] (p3) at (0,-5.1) {Thiết lập cơ bản};
+    \node[scr] (p4) at (0,-6.3) {Sở thích chuyến đi};
+    \node[scr] (p5) at (0,-7.5) {Gợi ý và làm rõ};
+    \node[scr] (p6) at (0,-8.7) {Tổng quan hồ sơ};
+    \node[scr] (p7) at (0,-9.9) {Đang tạo lịch trình};
+    \node[key] (p8) at (0,-11.2) {Kết quả lịch trình\\và Bản đồ};
+
+    % Cac man hinh tac vu mo tu Lich trinh
+    \node[act] (a1) at (-4.8,-12.8) {Chỉnh sửa lịch trình};
+    \node[act] (a2) at (-1.6,-12.8) {Đặt chỗ giả lập};
+    \node[act] (a3) at (1.6,-12.8) {Báo sự cố};
+    \node[act] (a4) at (4.8,-12.8) {Tiến trình xử lý};
+
+    % Tab 4: Cam nang
+    \node[scr] (g1) at (3.0,-2.7) {Danh mục địa điểm};
+    \node[scr] (g2) at (3.0,-3.9) {Chi tiết địa điểm};
+    \node[scr] (g3) at (3.0,-5.1) {Trình đọc thuyết minh};
+    \node[scr] (g4) at (3.0,-6.3) {Hỏi đáp có nguồn};
+
+    % Tab 5: Ho so
+    \node[scr] (u1) at (6.0,-2.7) {Hồ sơ cá nhân};
+    \node[scr] (u2) at (6.0,-3.9) {Sở thích đã ghi nhớ};
+    \node[scr] (u3) at (6.0,-5.1) {Quyền riêng tư};
+    \node[scr] (u4) at (6.0,-6.3) {Tiến trình xử lý};
+
+    % Auth -> 5 tabs
+    \draw[arr] (auth.south) -- (0,-0.7) -| (t1.north);
+    \draw[arr] (auth.south) -- (0,-0.7) -| (t2.north);
+    \draw[arr] (auth.south) -- (t3.north);
+    \draw[arr] (auth.south) -- (0,-0.7) -| (t4.north);
+    \draw[arr] (auth.south) -- (0,-0.7) -| (t5.north);
+
+    % Tab 1 flow
+    \draw[arr] (t1) -- (e1);
+    \draw[arr] (e1) -- (e2);
+
+    % Tab 2 flow
+    \draw[arr] (t2) -- (c1);
+    \draw[arr] (c1.west) -- (-4.5,-2.7) |- (c2.west);
+    \draw[arr] (-4.5,-3.9) |- (c3.west);
+    \draw[arr] (-4.5,-5.1) |- (c4.west);
+
+    % Tab 3 flow
+    \draw[arr] (t3) -- (p1);
+    \draw[arr] (p1) -- (p2);
+    \draw[arr] (p2) -- (p3);
+    \draw[arr] (p3) -- (p4);
+    \draw[arr] (p4) -- (p5);
+    \draw[arr] (p5) -- (p6);
+    \draw[arr] (p6) -- (p7);
+    \draw[arr] (p7) -- (p8);
+    \draw[arr] (p8.south) -- (0,-12.0) -| (a1.north);
+    \draw[arr] (p8.south) -- (0,-12.0) -| (a2.north);
+    \draw[arr] (p8.south) -- (0,-12.0) -| (a3.north);
+    \draw[arr] (p8.south) -- (0,-12.0) -| (a4.north);
+
+    % Tab 4 flow
+    \draw[arr] (t4) -- (g1);
+    \draw[arr] (g1) -- (g2);
+    \draw[arr] (g2.east) -- (4.5,-3.9) |- (g3.east);
+    \draw[arr] (4.5,-5.1) |- (g4.east);
+
+    % Tab 5 flow
+    \draw[arr] (t5) -- (u1);
+    \draw[arr] (u1.east) -- (7.5,-2.7) |- (u2.east);
+    \draw[arr] (7.5,-3.9) |- (u3.east);
+    \draw[arr] (7.5,-5.1) |- (u4.east);
+  \end{tikzpicture}
+  \caption{Cấu trúc điều hướng năm tab độc lập của ứng dụng di động}
+  \label{fig:sys-nav}
+\end{figure}
+
+Mỗi tab duy trì một ngăn xếp màn hình (\emph{stack}) độc lập trong suốt phiên làm việc để việc chuyển tab không làm mất dữ liệu đang nhập. Nút \emph{Kế hoạch} được bố trí dạng nút tròn nổi ở trung tâm nhằm rút ngắn thao tác truy cập luồng lập lịch. Nút quay lại (kể cả phím Back của hệ điều hành Android) chỉ lùi theo trình tự trong ngăn xếp hiện tại thay vì nhảy ngược lịch sử chuyển tab; khi người dùng đăng xuất, toàn bộ năm ngăn xếp và dữ liệu phiên trong RAM được giải phóng hoàn toàn.
+
 \subsection{Các màn hình chính}
-\placeholder
-\subsection{Bản đồ và trạng thái giao diện}
-\placeholder
+Mỗi use case cốt lõi đều có một đường thao tác liền mạch từ giao diện đến kết quả xác thực từ máy chủ. Bảng~\ref{tab:sys-screens} tổng hợp các nhóm màn hình chính và chức năng cốt lõi tương ứng.
+
+\noindent\textbf{- Màn hình Chọn điểm đến:}
+\begin{figure}[htbp]
+  \centering
+  {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=0.42\linewidth]{04-system-design/destination-select-page.png}}}
+  \caption{Màn hình Chọn điểm đến}
+  \label{fig:ui-destination-select}
+\end{figure}
+\FloatBarrier
+
+\noindent\textbf{- Màn hình Kết quả lịch trình:}
+\begin{figure}[htbp]
+  \centering
+  {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=0.42\linewidth]{04-system-design/itinerary-result-page.png}}}
+  \caption{Màn hình Kết quả lịch trình}
+  \label{fig:ui-itinerary-result}
+\end{figure}
+\FloatBarrier
+
+\noindent\textbf{- Màn hình Bản đồ lịch trình:}
+\begin{figure}[htbp]
+  \centering
+  {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=0.42\linewidth]{04-system-design/itinerary-map-page.png}}}
+  \caption{Màn hình Bản đồ lịch trình}
+  \label{fig:ui-itinerary-map}
+\end{figure}
+\FloatBarrier
+
+\noindent\textbf{- Màn hình Cẩm nang địa điểm:}
+\begin{figure}[htbp]
+  \centering
+  {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=0.42\linewidth]{04-system-design/guide-list-page.png}}}
+  \caption{Màn hình Cẩm nang địa điểm}
+  \label{fig:ui-guide-list}
+\end{figure}
+\FloatBarrier
+
+\noindent\textbf{- Màn hình Chi tiết địa điểm:}
+\begin{figure}[htbp]
+  \centering
+  {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=0.42\linewidth]{04-system-design/guide-detail-page.png}}}
+  \caption{Màn hình Chi tiết địa điểm}
+  \label{fig:ui-guide-detail}
+\end{figure}
+\FloatBarrier
+
+\noindent\textbf{- Màn hình Trình đọc thuyết minh (trạng thái đang tạo):}
+\begin{figure}[htbp]
+  \centering
+  {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=0.42\linewidth]{04-system-design/narration-loading-page.png}}}
+  \caption{Màn hình Trình đọc thuyết minh ở trạng thái đang tạo}
+  \label{fig:ui-narration-loading}
+\end{figure}
+\FloatBarrier
+
+\noindent\textbf{- Màn hình Trình đọc thuyết minh:}
+\begin{figure}[htbp]
+  \centering
+  {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=0.42\linewidth]{04-system-design/narration-reader-page.png}}}
+  \caption{Màn hình Trình đọc thuyết minh có trích dẫn và giọng đọc}
+  \label{fig:ui-narration-reader}
+\end{figure}
+\FloatBarrier
+
+\noindent\textbf{- Màn hình Báo sự cố (chọn loại sự cố và hoạt động):}
+\begin{figure}[htbp]
+  \centering
+  {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=0.42\linewidth]{04-system-design/incident-report-page.png}}}
+  \caption{Màn hình Báo sự cố (chọn loại sự cố và hoạt động)}
+  \label{fig:ui-incident-report}
+\end{figure}
+\FloatBarrier
+
+\noindent\textbf{- Màn hình Báo sự cố (tiến trình xử lý):}
+\begin{figure}[htbp]
+  \centering
+  {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=0.42\linewidth]{04-system-design/incident-processing-page.png}}}
+  \caption{Màn hình Báo sự cố (tiến trình xử lý)}
+  \label{fig:ui-incident-processing}
+\end{figure}
+\FloatBarrier
+
+\noindent\textbf{- Màn hình Báo sự cố (chọn phương án điều chỉnh):}
+\begin{figure}[htbp]
+  \centering
+  {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=0.42\linewidth]{04-system-design/incident-options-page.png}}}
+  \caption{Màn hình Báo sự cố (chọn phương án điều chỉnh)}
+  \label{fig:ui-incident-options}
+\end{figure}
+\FloatBarrier
+
+\noindent\textbf{- Màn hình Báo sự cố (đã cập nhật lịch trình):}
+\begin{figure}[htbp]
+  \centering
+  {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=0.42\linewidth]{04-system-design/incident-updated-page.png}}}
+  \caption{Màn hình Báo sự cố (đã cập nhật lịch trình)}
+  \label{fig:ui-incident-updated}
+\end{figure}
+\FloatBarrier
+
+\noindent\textbf{- Màn hình Sở thích đã ghi nhớ:}
+\begin{figure}[htbp]
+  \centering
+  {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=0.42\linewidth]{04-system-design/memory-list-page.png}}}
+  \caption{Màn hình Sở thích đã ghi nhớ}
+  \label{fig:ui-memory-list}
+\end{figure}
+\FloatBarrier
+
+\noindent\textbf{- Màn hình Trung tâm quyền riêng tư:}
+\begin{figure}[htbp]
+  \centering
+  {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=0.42\linewidth]{04-system-design/privacy-center-page.png}}}
+  \caption{Màn hình Trung tâm quyền riêng tư}
+  \label{fig:ui-privacy-center}
+\end{figure}
+\FloatBarrier
+
+\noindent\textbf{- Màn hình Minh bạch hệ thống (tiến trình xử lý):}
+\begin{figure}[htbp]
+  \centering
+  {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=0.42\linewidth]{04-system-design/trace-summary-page.png}}}
+  \caption{Màn hình Minh bạch hệ thống (tiến trình xử lý)}
+  \label{fig:ui-trace-summary}
+\end{figure}
+\FloatBarrier
+
+\begin{table}[htbp]
+  \centering
+  \caption{Tổng hợp các nhóm màn hình}
+  \label{tab:sys-screens}
+  \small
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{4.4cm}@{}}
+    \toprule
+    \textbf{Nhóm màn hình} & \textbf{Hành động chính của người dùng} & \textbf{Trạng thái đặc biệt cần xử lý} \\
+    \midrule
+    Chọn điểm đến và tạo hồ sơ (UC-01) & Chọn Đà Lạt hoặc Nha Trang từ danh mục thật; nhập nhu cầu theo bước hoặc mô tả tự do, trả lời câu hỏi làm rõ và chọn địa điểm gợi ý & Thiếu hoặc mâu thuẫn dữ kiện; điểm đến ngoài phạm vi hỗ trợ \\
+    \addlinespace
+    Lịch trình, bản đồ và review (UC-02, UC-06) & Xem lịch trình theo ngày và trên bản đồ, kiểm tra chi phí, kết quả đánh giá riêng của ba reviewer, chỉnh sửa thủ công và xác nhận kế hoạch & Giờ mở cửa hoặc giá chưa xác minh; còn cảnh báo mức cao cần đồng ý tường minh \\
+    \addlinespace
+    Cẩm nang, thuyết minh và trợ lý (UC-03) & Duyệt danh mục địa điểm, hỏi đáp có trích dẫn nguồn, nghe thuyết minh đọc văn bản (TTS) hoặc trò chuyện với Trợ lý hành trình gắn chuyến đi & Kho tri thức chưa có thông tin; phân biệt thiếu bằng chứng với lỗi quá thời gian chờ \\
+    \addlinespace
+    Xử lý sự cố và đặt chỗ giả lập (UC-04) & Báo sự cố, so sánh và chọn phương án điều chỉnh; giữ chỗ, xem chính sách giá và xác nhận hoặc hủy đặt chỗ giả lập & Khôi phục đúng quyết định chờ sau khi đóng ứng dụng; giá thay đổi cần duyệt lại \\
+    \addlinespace
+    Sở thích, quyền riêng tư và truy vết (UC-07) & Xem, lọc, sửa, xóa từng mục memory; quản lý quyền vị trí; xem tiến trình xử lý theo từng lượt chạy của agent & Đồng thuận riêng 30 ngày cho mục nhạy cảm; che hoàn toàn payload kỹ thuật \\
+    \bottomrule
+  \end{tabularx}
+\end{table}

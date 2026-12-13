@@ -6,6 +6,7 @@ import type { CompanionStep } from "../../../api/client/tourGuideApi";
 import { tokens } from "../../../theme/tokens";
 import { RECONNECTING_COPY, stageCopy, thinkingSummary } from "../stageCopy";
 import { styles } from "./ThinkingSteps.styles";
+import { USE_NATIVE_DRIVER } from "../../../theme/motion";
 
 const NARROW_WIDTH = 360;
 
@@ -24,8 +25,8 @@ function PulsingDot() {
   useEffect(() => {
     if (reduceMotion) return;
     const loop = Animated.loop(Animated.sequence([
-      Animated.timing(opacity, { toValue: 0.3, duration: 450, useNativeDriver: true }),
-      Animated.timing(opacity, { toValue: 1, duration: 450, useNativeDriver: true })
+      Animated.timing(opacity, { toValue: 0.3, duration: 450, useNativeDriver: USE_NATIVE_DRIVER }),
+      Animated.timing(opacity, { toValue: 1, duration: 450, useNativeDriver: USE_NATIVE_DRIVER })
     ]));
     loop.start();
     return () => loop.stop();

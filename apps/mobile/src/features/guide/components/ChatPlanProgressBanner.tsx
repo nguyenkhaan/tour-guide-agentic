@@ -66,7 +66,7 @@ export function ChatPlanInterruption({ onDismiss }: { onDismiss: () => void }) {
 const styles = StyleSheet.create({
   panel: { backgroundColor: tokens.color.roamBlueWash, borderRadius: tokens.radius.lg, paddingHorizontal: 14, paddingVertical: 8, gap: 4 },
   heading: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 4, minHeight: 32 },
-  title: { flex: 1, minWidth: 0, color: tokens.color.roamBlueDeep, fontFamily: tokens.font.bold, fontSize: 14 },
+  title: { flex: 1, minWidth: 0, color: tokens.color.roamBlueDeep, fontFamily: tokens.font.bold, fontSize: 13.5 },
   row: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 32 },
   item: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 6 },
   itemTitle: { flex: 1, minWidth: 0, color: tokens.color.inkSoft, fontFamily: tokens.font.medium, fontSize: 13 },

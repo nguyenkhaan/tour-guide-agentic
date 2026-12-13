@@ -21,7 +21,7 @@ export const styles = StyleSheet.create({
   dateSubtitle: { fontSize: 10.5 },
   titlePress: { justifyContent: "center", minHeight: 44 },
   titleRowInline: { alignItems: "center", flexDirection: "row", gap: 6 },
-  destinationTitle: { color: tokens.color.ink, flexShrink: 1, fontFamily: tokens.font.extrabold, fontSize: tokens.type.title, letterSpacing: -0.3 },
+  destinationTitle: { color: tokens.color.ink, flexShrink: 1, fontFamily: tokens.font.bold, fontSize: tokens.type.title, letterSpacing: -0.3 },
   actRowScroll: { marginBottom: 14, marginHorizontal: -20 },
   actRow: { gap: 8, paddingHorizontal: 20 },
   actChip: {
@@ -68,11 +68,11 @@ export const styles = StyleSheet.create({
     borderColor: "transparent"
   },
   dayTabLabel: { fontSize: 10.5 },
-  dayTabNumber: { color: tokens.color.inkSoft, fontFamily: tokens.font.extrabold, fontSize: 20, lineHeight: 24 },
+  dayTabNumber: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: 17, lineHeight: 22 },
   dayTabNumberActive: { color: tokens.color.white },
   dayHeaderRow: { alignItems: "center", flexDirection: "row", gap: 12, justifyContent: "space-between", marginBottom: 12 },
   dayHeaderCopy: { flex: 1, minWidth: 0 },
-  dayTitle: { color: tokens.color.ink, fontFamily: tokens.font.extrabold, fontSize: tokens.type.headline, letterSpacing: -0.4, lineHeight: 30, marginTop: 4 },
+  dayTitle: { color: tokens.color.ink, fontFamily: tokens.font.bold, fontSize: tokens.type.headline, letterSpacing: -0.4, lineHeight: 28, marginTop: 4 },
   dayBadges: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 20 },
   shadowBadge: { ...tokens.shadow.card },
   draftCard: {
@@ -117,16 +117,16 @@ export const styles = StyleSheet.create({
   // Action grid
   actionGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 22 },
   actionCell: { alignItems: "center", backgroundColor: tokens.color.card, borderColor: tokens.color.skyGround, borderRadius: tokens.radius.lg, borderWidth: 1, flexBasis: "47%", flexDirection: "row", flexGrow: 1, gap: 12, padding: 12, ...tokens.shadow.card },
-  actionLabel: { color: tokens.color.inkSoft, flex: 1, fontFamily: tokens.font.bold, fontSize: 13.5 },
+  actionLabel: { color: tokens.color.inkSoft, flex: 1, fontFamily: tokens.font.bold, fontSize: 13 },
   deletePlanButton: { alignItems: "center", alignSelf: "center", flexDirection: "row", gap: 6, marginTop: 20, minHeight: 48, paddingHorizontal: 16 },
-  deletePlanButtonText: { color: tokens.color.alertRed, fontFamily: tokens.font.bold, fontSize: 14 },
+  deletePlanButtonText: { color: tokens.color.alertRed, fontFamily: tokens.font.bold, fontSize: 13.5 },
   // Ink pill matching `.edit-fab` in ITI-02
   editButton: { alignItems: "center", backgroundColor: tokens.color.ink, borderRadius: tokens.radius.pill, flexDirection: "row", gap: 8, minHeight: 44, paddingHorizontal: 18, ...tokens.shadow.hero },
-  editButtonText: { color: tokens.color.white, fontFamily: tokens.font.bold, fontSize: 14 },
+  editButtonText: { color: tokens.color.white, fontFamily: tokens.font.bold, fontSize: 13.5 },
   // ITI-01b Save modal
-  saveHeadline: { color: tokens.color.ink, fontFamily: tokens.font.extrabold, fontSize: tokens.type.display, letterSpacing: -0.75, lineHeight: 38 },
+  saveHeadline: { color: tokens.color.ink, fontFamily: tokens.font.bold, fontSize: tokens.type.display, letterSpacing: -0.75, lineHeight: 30 },
   saveHeadlineSub: { color: tokens.color.slate, fontFamily: tokens.font.medium },
-  saveLead: { color: tokens.color.slateMuted, fontFamily: tokens.font.medium, fontSize: 14, lineHeight: 20, marginBottom: 18, marginTop: 8 },
+  saveLead: { color: tokens.color.slateMuted, fontFamily: tokens.font.medium, fontSize: 13.5, lineHeight: 20, marginBottom: 18, marginTop: 8 },
   saveDock: {
     backgroundColor: tokens.color.skyGround,
     borderTopColor: tokens.color.mist,
@@ -144,20 +144,20 @@ export const styles = StyleSheet.create({
   saveSecondaryBtnText: {
     color: tokens.color.roamBlue,
     fontFamily: tokens.font.bold,
-    fontSize: 14.5
+    fontSize: 14
   },
   statGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   statCell: { backgroundColor: tokens.color.card, borderRadius: tokens.radius.xl, flexBasis: "47%", flexGrow: 1, padding: 14, ...tokens.shadow.card },
   statHead: { alignItems: "center", flexDirection: "row", gap: 8 },
   statIcon: { alignItems: "center", borderRadius: tokens.radius.sm, height: 36, justifyContent: "center", width: 36 },
   statLabel: { color: tokens.color.inkSoft, fontFamily: tokens.font.semibold, fontSize: tokens.type.caption },
-  statValue: { color: tokens.color.ink, fontFamily: tokens.font.extrabold, fontSize: 20, lineHeight: 24, marginTop: 10 },
+  statValue: { color: tokens.color.ink, fontFamily: tokens.font.bold, fontSize: 17, lineHeight: 22, marginTop: 10 },
   findings: { gap: 12, marginTop: 14 },
   ackOption: { alignItems: "center", backgroundColor: tokens.color.card, borderColor: tokens.color.mist, borderRadius: tokens.radius.xl, borderWidth: 1, flexDirection: "row", gap: 12, minHeight: 56, marginTop: 16, paddingHorizontal: 16, paddingVertical: 14, ...tokens.shadow.card },
   ackOptionOn: { borderColor: tokens.color.roamBlue, borderWidth: 1.5 },
   ackRadio: { alignItems: "center", borderColor: tokens.color.slateFaint, borderRadius: 12, borderWidth: 2, height: 24, justifyContent: "center", width: 24 },
   ackRadioOn: { backgroundColor: tokens.color.roamBlue, borderColor: tokens.color.roamBlue },
-  ackText: { color: tokens.color.inkSoft, flex: 1, fontFamily: tokens.font.semibold, fontSize: 14.5 },
+  ackText: { color: tokens.color.inkSoft, flex: 1, fontFamily: tokens.font.semibold, fontSize: 14 },
   saveButton: { marginTop: 12 },
   confirmCancelBtn: {
     flex: 1,
@@ -172,7 +172,7 @@ export const styles = StyleSheet.create({
   },
   confirmCancelBtnText: {
     fontFamily: tokens.font.semibold,
-    fontSize: 14,
+    fontSize: 13.5,
     color: tokens.color.ink
   },
   confirmDeleteBtn: {
@@ -189,7 +189,7 @@ export const styles = StyleSheet.create({
   },
   confirmDeleteBtnText: {
     fontFamily: tokens.font.semibold,
-    fontSize: 14,
+    fontSize: 13.5,
     color: tokens.color.white
   },
   confirmModalActions: {
@@ -217,7 +217,7 @@ export const styles = StyleSheet.create({
   },
   confirmModalMessage: {
     fontFamily: tokens.font.regular,
-    fontSize: 14,
+    fontSize: 13.5,
     color: tokens.color.muted,
     lineHeight: 20
   },
@@ -233,8 +233,8 @@ export const styles = StyleSheet.create({
     elevation: 24
   },
   confirmModalTitle: {
-    fontFamily: tokens.font.extrabold,
-    fontSize: 18,
+    fontFamily: tokens.font.bold,
+    fontSize: 16,
     color: tokens.color.ink
   },
   deleteErrorBanner: {
@@ -283,6 +283,6 @@ export const styles = StyleSheet.create({
     backgroundColor: tokens.color.card,
     color: tokens.color.ink,
     fontFamily: tokens.font.bold,
-    fontSize: 18
+    fontSize: 16
   },
 });

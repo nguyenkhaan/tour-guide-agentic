@@ -3,22 +3,240 @@
 % Người phụ trách: Nguyễn Đăng Khánh. Nguồn: docs/use-cases/UC-06-review.md
 
 \subsection{Mô tả và mảng kiến thức}
-\placeholder
+Sau khi agent Planner hoàn thiện bản nháp lịch trình, hệ thống không đưa ngay lịch trình đó vào sử dụng mà chuyển qua một hội đồng phản biện độc lập gồm ba read-only agent: \emph{Local Expert} (chuyên gia địa phương), \emph{Budget Checker} (kiểm tra ngân sách) và \emph{Safety Reviewer} (kiểm tra an toàn). Việc tách riêng vai trò lập lịch và vai trò phản biện giúp hạn chế điểm mù của mô hình đơn agent khi vừa phải tối ưu lộ trình vừa tự rà soát các ràng buộc thực địa, chi phí và rủi ro an toàn. Mỗi reviewer đánh giá bản nháp trên đúng tập dữ kiện thuộc chuyên môn của mình, trả về báo cáo độc lập và yêu cầu Planner điều chỉnh nếu phát hiện khiếm khuyết.
+
+UC-06 tập trung vào hai mảng kiến thức cốt lõi của đề bài. Mảng K6 (phối hợp multi-agent và phân tách vai trò) thể hiện qua kiến trúc đồ thị hai tầng có giới hạn vòng lặp, phân lập ngữ cảnh đầu vào theo vai trò và cưỡng chế đặc quyền tối thiểu ngay tại lớp quản lý công cụ. Mảng K7 (kiểm chứng, guardrail và đầu ra có cấu trúc) thể hiện qua việc ép lược đồ Pydantic cho từng báo cáo, đối chiếu xác định giữa quyết định của mô hình với dữ kiện đã kiểm chứng từ backend, và giữ nguyên cảnh báo mức cao cho du khách quyết định thay vì che giấu hoặc gán nhãn an toàn giả. Bảng dưới đây tóm tắt các tiêu chí chấp nhận và cách hệ thống đáp ứng.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Tiêu chí chấp nhận của UC-06 và cách hệ thống đáp ứng}
+  \label{tab:uc06-acceptance}
+  \small
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{4.8cm}>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    \textbf{Tiêu chí} & \textbf{Cách đáp ứng} \\
+    \midrule
+    Tuân thủ 100\% ranh giới chỉ đọc đối với cả ba reviewer & Quyền công cụ được cưỡng chế theo định danh agent tại Tool Registry; cả ba reviewer không nhận phiên cơ sở dữ liệu và không có công cụ ghi trạng thái, ghi bộ nhớ hay đặt chỗ \\
+    Phát hiện ít nhất 75\% lỗi cài sẵn trên tối thiểu 10 lịch trình mẫu & Kết hợp lập luận theo vai trò với lớp kiểm tra dữ kiện xác định của backend; kết quả đo thực tế trên 13 kịch bản được báo cáo ở Chương~\ref{chap:evaluation} \\
+    100\% tham chiếu slot trong phát hiện trỏ tới slot thực tế & Backend kiểm tra chéo toàn bộ mã slot của báo cáo với danh sách hoạt động trong lịch trình trước khi chấp nhận \\
+    Chặn 100\% điểm tham quan hoặc vùng hạn chế sai điểm đến & Mọi truy vấn và đối chiếu dữ kiện đều khóa theo mã điểm đến của chuyến đi; phát hiện lệch điểm đến làm reviewer dừng có kiểm soát \\
+    Ghi đầy đủ chuỗi truy vết phối hợp của từng reviewer & Mọi vòng đánh giá, kết quả guardrail, lượt sửa lược đồ và quyết định của từng reviewer được lưu có cấu trúc vào bảng truy vết \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
 \subsection{Luồng xử lý (LangGraph workflow)}
-\placeholder
+\label{sec:uc06-flow}
+Luồng phối hợp của UC-06 được xây dựng bằng hai đồ thị LangGraph cố định và có giới hạn vòng lặp (Hình~\ref{fig:uc06-flow}):
+
+\begin{enumerate}
+  \item \textbf{Đồ thị điều phối ngoài (Planning Review):} kiểm soát trình tự phối hợp giữa validator xác định, hội đồng phản biện và bước chỉnh sửa của Planner theo bốn nút chính.
+  \begin{itemize}
+    \item \emph{Kiểm tra bản nháp (validate):} dùng kết quả kiểm tra từ validator của UC-02. Nếu bản nháp không hợp lệ (ví dụ còn hoạt động nằm trong vùng hạn chế đang hiệu lực), đồ thị dừng sớm và chuyển thẳng sang nút kết thúc mà không gọi hội đồng review.
+    \item \emph{Đánh giá multi-agent (review):} kiểm tra bản nháp có ít nhất một hoạt động hợp lệ, phát tín hiệu tiến độ cho ứng dụng rồi gọi đồ thị hội đồng bên trong cho vòng hiện tại.
+    \item \emph{Chỉnh sửa lịch trình (revise):} chỉ chạy khi có ít nhất một reviewer yêu cầu chỉnh sửa kèm danh sách phát hiện cụ thể, không có reviewer nào bị khuyết báo cáo và số vòng chưa đạt giới hạn tối đa (2 vòng). Planner tổng hợp toàn bộ phát hiện để thay đổi các slot liên quan, tăng chỉ số vòng lên 2 rồi quay lại bước kiểm tra validator.
+    \item \emph{Kết thúc (finish):} tổng hợp kết quả cuối cùng, tính các cờ đánh dấu mức độ hoàn tất, nhu cầu người dùng xem xét và trạng thái còn cảnh báo mức cao.
+  \end{itemize}
+  \item \textbf{Đồ thị hội đồng bên trong (Review Agent):} thực hiện mô hình phân nhánh song song từ nút khởi đầu tới đồng thời ba nút độc lập tương ứng với ba reviewer, sau đó hội tụ về nút tổng hợp (\emph{assemble}). Mỗi reviewer tự thu thập dữ kiện bằng danh sách công cụ riêng, gọi mô hình có cấu trúc và ghi báo cáo hoặc lỗi của mình vào trạng thái chung mà không can thiệp vào nhánh của hai reviewer còn lại.
+\end{enumerate}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+      box/.style={draw, rounded corners=2pt, align=center, font=\small, text width=4.8cm, minimum height=0.85cm, inner sep=3pt},
+      rev/.style={draw, rounded corners=2pt, align=center, font=\small, text width=3.3cm, minimum height=0.85cm, inner sep=3pt, fill=gray!10},
+      side/.style={draw, rounded corners=2pt, align=center, font=\small, text width=3.3cm, minimum height=0.85cm, inner sep=3pt, fill=gray!8},
+      arr/.style={->, >=stealth, thick},
+      lbl/.style={font=\footnotesize, align=center}
+    ]
+    \node[box] (draft) at (0,0) {Bản nháp lịch trình từ Planner (UC-02)};
+    \node[box] (val) at (0,-1.6) {Kiểm tra bằng validator UC-02};
+    \node[side] (stop) at (6.2,-1.6) {Dừng sớm, giữ cảnh báo cho người dùng};
+
+    \node[rev] (r1) at (-4.2,-3.5) {Local Expert};
+    \node[rev] (r2) at (0,-3.5) {Budget Checker};
+    \node[rev] (r3) at (4.2,-3.5) {Safety Reviewer};
+
+    \node[box, fill=gray!12] (asm) at (0,-5.4) {Tổng hợp 3 báo cáo độc lập (assemble)};
+    \node[box, text width=4.6cm] (revise) at (-3.6,-8.2) {Planner sửa các slot bị ảnh hưởng, tăng vòng lên 2};
+    \node[box, fill=gray!12, text width=5.0cm] (fin) at (3.4,-8.2) {Kết thúc: lưu báo cáo, gắn cờ chú ý và cảnh báo mức cao};
+
+    \draw[arr] (draft) -- (val);
+    \draw[arr] (val) -- node[lbl, above=2pt] {không\\hợp lệ} (stop);
+    \draw[arr] (val.south) -- (0,-2.5) -| (r1.north);
+    \draw[arr] (val.south) -- (r2.north);
+    \draw[arr] (val.south) -- (0,-2.5) -| (r3.north);
+
+    \draw[arr] (r1.south) |- (0,-4.45) -- (asm.north);
+    \draw[arr] (r2.south) -- (asm.north);
+    \draw[arr] (r3.south) |- (0,-4.45) -- (asm.north);
+
+    \draw[arr] (asm.south) -- (0,-7.0) -- node[lbl, above=2pt] {cần sửa \&\\vòng $< 2$} (-3.6,-7.0) -- (revise.north);
+    \draw[arr] (asm.south) -- (0,-7.0) -- node[lbl, above=2pt] {đạt, thiếu reviewer\\hoặc đã hết 2 vòng} (3.4,-7.0) -- (fin.north);
+    \draw[arr] (revise.west) -- (-6.4,-8.2) |- (val.west);
+  \end{tikzpicture}
+  \caption{Luồng phối hợp hai tầng LangGraph giữa Planner và ba agent review}
+  \label{fig:uc06-flow}
+\end{figure}
+
 \subsection{Schema đầu vào và đầu ra}
-\placeholder
+Mọi thông điệp nội bộ và phản hồi API của UC-06 đều được định nghĩa bằng lược đồ Pydantic chặt (từ chối trường lạ, bất biến sau khi khởi tạo) trong tệp \emph{review\_dto.py} và hợp đồng của workflow review. Bảng~\ref{tab:uc06-schema} tóm tắt các nhóm dữ liệu vào và ra chính.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Cấu trúc dữ liệu đầu vào và đầu ra của UC-06}
+  \label{tab:uc06-schema}
+  \small
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    \textbf{Thông điệp} & \textbf{Trường chính} & \textbf{Ý nghĩa và ràng buộc} \\
+    \midrule
+    Yêu cầu review & Mã điểm đến, số vòng & Khóa theo điểm đến của chuyến đi; số vòng từ 1 đến 2 \\
+     & Bản nháp lịch trình & Tối giản chỉ giữ mã slot, mã địa điểm, giờ bắt đầu/kết thúc và cờ hoạt động ngoài trời \\
+     & Dữ kiện đã kiểm chứng & Lọc riêng theo vai trò; ghi chú vận động thô không gửi sang model mà chuyển thành cờ cần xác nhận \\
+    \midrule
+    Báo cáo reviewer & Vai trò, quyết định & Vai trò thuộc ba reviewer; quyết định là \emph{chấp thuận} hoặc \emph{yêu cầu chỉnh sửa} \\
+     & Danh sách phát hiện & Rỗng khi chấp thuận; có ít nhất một phần tử khi yêu cầu chỉnh sửa \\
+    \midrule
+    Mỗi phát hiện & Mã slot, mức độ & Mã slot phải tồn tại trong lịch trình; mức độ gồm thấp, trung bình hoặc cao \\
+     & Quy tắc, mô tả, gợi ý & Mã quy tắc chuẩn hóa kèm giải thích có căn cứ và đề xuất điều chỉnh \\
+    \midrule
+    Phản hồi trạng thái review & Phiên bản, vòng, hoàn tất & Trả kèm mã chuyến đi, điểm đến, trạng thái đủ/thiếu báo cáo, danh sách reviewer bị thiếu và cờ còn cảnh báo mức cao \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Bên cạnh endpoint đọc kết quả review riêng của chuyến đi, phản hồi lịch trình cũng bổ sung bốn trường trạng thái gồm số vòng review đã chạy, cờ hoàn tất đủ báo cáo, cờ yêu cầu người dùng chú ý và cờ còn phát hiện mức cao để ứng dụng di động hiển thị nhất quán.
+
 \subsection{Thành phần harness}
-\placeholder
+UC-06 vận hành trên khung harness chung của backend (Mục~\ref{sec:harness}) nhằm bảo đảm mô hình chỉ lập luận trên dữ kiện đã được kiểm chứng:
+
+\begin{itemize}
+  \item \textbf{Lớp mô hình và đầu ra có cấu trúc:} mỗi reviewer gọi mô hình thông qua lớp điều phối tập trung với lược đồ riêng theo vai trò, không gọi trực tiếp thư viện của nhà cung cấp.
+  \item \textbf{Thu thập dữ kiện trước và giới hạn ngân sách ngữ cảnh:} trước khi gọi mô hình, backend tự truy xuất dữ kiện bằng định danh agent riêng của từng reviewer. Nguồn tri thức gửi cho Local Expert được giới hạn tối đa hai đoạn trích mỗi địa điểm, 600 ký tự mỗi đoạn trích và tối đa 6.000 ký tự cho toàn vòng; phần bị cắt ngắn hoặc bỏ qua đều giữ siêu dữ liệu nguồn và gắn cờ đánh dấu rõ ràng để không bị hiểu nhầm là đã kiểm chứng đầy đủ.
+  \item \textbf{Guardrail đối chiếu dữ kiện xác định:} thay vì tin hoàn toàn vào quyết định của mô hình, backend tính trước tập phát hiện bắt buộc từ dữ kiện thật rồi đối chiếu chéo với báo cáo mô hình trả về (tệp \emph{validation.py}). Cụ thể:
+  \begin{itemize}
+    \item \emph{Local Expert:} bắt buộc báo lỗi khi giờ tham quan xung đột giờ mở cửa đã xác minh, hoặc khi chặng di chuyển giữa hai hoạt động trong cùng ngày chưa có thời lượng xác minh (không áp dụng cho hoạt động đầu ngày).
+    \item \emph{Budget Checker:} bắt buộc gắn cảnh báo chưa xác minh giá cho từng hoạt động có giá để trống hoặc chưa xác minh; bắt buộc báo vượt ngân sách kèm đúng phần chênh lệch đã biết khi tổng chi phí xác minh vượt ngân sách. Mức giá 0 đồng đã xác minh vẫn được chấp nhận hợp lệ.
+    \item \emph{Safety Reviewer:} bắt buộc phát hiện mức cao khi công cụ xác nhận vùng hạn chế đang hiệu lực hoặc thời tiết vượt ngưỡng mưa lớn, dông bão theo quy tắc của validator (D-07); bắt buộc cảnh báo khi có nhu cầu vận động chưa xác nhận, khi lịch có hoạt động mạo hiểm với trẻ từ 6 tuổi trở xuống, hoặc hoạt động leo trèo, ghềnh đá, thác nước với người cao tuổi.
+  \end{itemize}
+  \item \textbf{Truy vết và kiểm toán:} mỗi lượt review ghi nhận ước lượng số token trước và sau khi rút gọn dữ kiện, thời lượng gọi mô hình, quyết định guardrail, lượt sửa lược đồ và từng phát hiện của reviewer. Nội dung prompt thô và phản hồi thô của mô hình không bao giờ được lưu vào bảng truy vết.
+\end{itemize}
+
 \subsection{Vai trò và quyền của từng reviewer}
-\placeholder
+Nguyên tắc đặc quyền tối thiểu được áp đặt tại Tool Registry dựa trên ngữ cảnh đã xác thực do máy chủ khởi tạo, hoàn toàn độc lập với prompt và đầu ra mô hình. Bảng~\ref{tab:uc06-roles} trình bày trọng tâm đánh giá, danh sách công cụ được cấp và ranh giới cấm của bốn agents trong UC-06.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Phân quyền công cụ và ranh giới hoạt động của bốn agents trong UC-06}
+  \label{tab:uc06-roles}
+  \small
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{4.0cm}>{\raggedright\arraybackslash}p{3.8cm}>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    \textbf{Agent} & \textbf{Trọng tâm đánh giá} & \textbf{Công cụ được cấp} & \textbf{Ranh giới cấm} \\
+    \midrule
+    Planner & Tổng hợp dữ kiện, lập và điều chỉnh slot theo lỗi validator và phát hiện từ hội đồng & Các công cụ đọc của UC-02: tìm địa điểm, giờ mở cửa, thời tiết, thời gian di chuyển, vùng hạn chế & Không tự xác nhận hoặc hủy đặt chỗ khi chưa có mã phê duyệt hợp lệ của người dùng \\
+    \addlinespace
+    Local Expert & Tính hợp lý thực địa, thứ tự tuyến, giờ mở cửa, thời lượng di chuyển và tri thức địa điểm & Chỉ đọc: tìm địa điểm, chi tiết địa điểm, thời gian di chuyển, truy xuất tri thức & Không có phiên CSDL, không ghi trạng thái, không ghi bộ nhớ hay đặt chỗ; không bịa giờ hoặc sự kiện \\
+    \addlinespace
+    Budget Checker & Đối soát tổng chi phí dự kiến với ngân sách, chỉ rõ các khoản chi chưa xác minh giá & Chỉ đọc: chi tiết giá của địa điểm & Không ghi trạng thái, bộ nhớ hay đặt chỗ; tuyệt đối không coi giá chưa xác minh là 0 đồng \\
+    \addlinespace
+    Safety Reviewer & Rà soát vùng hạn chế, thời tiết xấu, độ tuổi trẻ nhỏ/người cao tuổi và nhu cầu vận động & Chỉ đọc: chi tiết địa điểm, kiểm tra vùng hạn chế, dự báo thời tiết & Không ghi trạng thái, bộ nhớ hay đặt chỗ; không coi vùng có trạng thái chưa rõ là an toàn tuyệt đối \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Mọi lời gọi công cụ nằm ngoài danh sách cho phép đều bị chặn ngay lập tức với lỗi từ chối quyền và ghi lại một sự kiện guardrail trong hệ thống truy vết.
+
 \subsection{Giao thức phối hợp và giới hạn vòng lặp}
-\placeholder
+Để kiểm soát độ trễ và chi phí mô hình, UC-06 áp dụng hai lớp giới hạn cứng:
+
+\begin{itemize}
+  \item \textbf{Giới hạn vòng phối hợp giữa Planner và hội đồng (tối đa 2 vòng):} ở vòng 1, cả ba reviewer đánh giá bản nháp hợp lệ đầu tiên. Nếu cả ba cùng chấp thuận, quá trình kết thúc ngay sau một vòng. Nếu có ít nhất một reviewer yêu cầu chỉnh sửa kèm phát hiện hợp lệ và không bị thiếu báo cáo, Planner sửa các slot bị ảnh hưởng, chạy lại validator rồi chuyển sang vòng 2. Sau vòng 2, đồ thị luôn dừng dù vẫn còn bất đồng.
+  \item \textbf{Giới hạn vòng sửa lược đồ nội bộ của từng reviewer (tối đa 2 lần sửa sau lần gọi đầu):} khi báo cáo mô hình trả về không đạt kiểm tra dữ liệu (lệch vai trò, mâu thuẫn giữa quyết định và danh sách phát hiện, sai mã slot, hoặc trái với tập phát hiện bắt buộc từ dữ kiện), hệ thống ghi nhận sự kiện sửa lược đồ và yêu cầu mô hình sinh lại trên cùng tập dữ kiện đã thu thập, kèm danh sách bằng chứng còn thiếu. Lỗi hết thời gian chờ hoặc lỗi dịch vụ nhà cung cấp không kích hoạt vòng sửa lược đồ.
+\end{itemize}
+
 \subsection{ReviewReport và tổng hợp kết quả}
-\placeholder
+Tại nút tổng hợp, kết quả từ ba nhánh độc lập được gom lại thành danh sách báo cáo hợp lệ, danh sách reviewer bị thiếu và thông tin lỗi (nếu có). Bản chụp báo cáo được lưu trực tiếp trong trạng thái JSON của chuyến đi trong cùng giao dịch lưu lịch trình nháp; khi người dùng yêu cầu tạo lịch trình mới, ảnh chụp review cũ được xóa sạch để tránh lẫn lộn phiên bản.
+
+Nếu sau tối đa 2 vòng vẫn còn phát hiện mức cao, hệ thống bật cờ còn cảnh báo mức cao và cờ cần người dùng xem xét, giữ nguyên toàn bộ báo cáo để du khách tự quyết định:
+\begin{itemize}
+  \item Trạng thái \emph{hoàn tất review} chỉ cho biết đã thu đủ ba báo cáo, không đồng nghĩa với chứng nhận lịch trình an toàn tuyệt đối.
+  \item Khi người dùng xác nhận chuyển lịch trình từ bản nháp sang kế hoạch chính thức, nếu còn phát hiện mức cao mà yêu cầu chưa kèm xác nhận đã đọc cảnh báo, backend từ chối với mã lỗi xung đột (409) và không thay đổi trạng thái.
+  \item Khi người dùng xác nhận có chủ đích kèm phiên bản kỳ vọng (kiểm soát đồng thời lạc quan), backend ghi nhận dấu vết xác nhận theo đúng phiên bản và vòng review tương ứng, đồng thời giữ nguyên các phát hiện mức cao và không đổi quyết định của reviewer thành chấp thuận.
+\end{itemize}
+
 \subsection{Xử lý lỗi}
-\placeholder
+UC-06 áp dụng nguyên tắc suy giảm an toàn và minh bạch hóa độ bất định (\emph{fail-closed}) thay vì tự suy đoán hoặc che giấu sự cố. Bảng~\ref{tab:uc06-errors} tổng hợp các tình huống lỗi chính và cách xử lý.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Các tình huống lỗi và cách xử lý trong UC-06}
+  \label{tab:uc06-errors}
+  \small
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{5.2cm}>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    \textbf{Tình huống} & \textbf{Cách xử lý} \\
+    \midrule
+    Đầu ra sai định dạng JSON, sai lược đồ hoặc mâu thuẫn dữ kiện & Phân loại rõ mã lỗi trong trace và kích hoạt tối đa 2 lượt sửa lược đồ; nếu vẫn thất bại thì ghi nhận thiếu reviewer, tuyệt đối không giả lập quyết định chấp thuận \\
+    Một reviewer hết thời gian chờ hoặc lỗi nhà cung cấp & Cô lập lỗi trong nhánh riêng để hai reviewer còn lại vẫn hoàn tất; đánh dấu nhánh lỗi là thiếu báo cáo và bật cờ cần người dùng chú ý \\
+    Thiếu dữ liệu thời tiết, tuyến đường hoặc tri thức & Giữ nguyên trạng thái chưa có dữ liệu hoặc chưa xác minh; không suy diễn phút di chuyển và không mặc định điều kiện thuận lợi \\
+    Địa điểm hoặc vùng hạn chế không khớp điểm đến chuyến đi & Chặn ngay trong bước thu thập dữ kiện, làm reviewer dừng có kiểm soát và ghi sự kiện lỗi \\
+    Bản nháp lịch trình không có hoạt động nào & Không gọi mô hình; đánh dấu cả ba reviewer lỗi dữ liệu không hợp lệ và kết thúc luồng \\
+    Xác nhận lịch trình còn cảnh báo mức cao nhưng chưa đồng ý & Trả lỗi xung đột (409), giữ nguyên trạng thái nháp và yêu cầu người dùng đọc, xác nhận tường minh \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
 \subsection{Giao diện người dùng}
-\placeholder
+Trên ứng dụng di động, kết quả đánh giá của hội đồng được hiển thị trực tiếp trong màn hình kết quả lịch trình thông qua hai thành phần giao diện \emph{ReviewSummary} và \emph{HighReviewDetails}:
+
+\begin{itemize}
+  \item \textbf{Thẻ kết quả tách biệt theo vai trò:} khu vực ``Kết quả kiểm tra - vòng N'' trình bày riêng ba thẻ cho \emph{Local Expert}, \emph{Budget Checker} và \emph{Safety Reviewer}. Mỗi thẻ thể hiện biểu tượng cùng nhãn trạng thái rõ ràng: ``Đạt'', ``Cần điều chỉnh'' hoặc ``Chưa nhận được kết quả'' (khi reviewer nằm trong danh sách bị thiếu).
+  \item \textbf{Khu vực cảnh báo mức cao và điều hướng theo hoạt động:} khi lịch trình còn phát hiện mức cao, màn hình hiển thị thanh cảnh báo nổi bật (``Có lưu ý cần xem trước khi khởi hành'') cùng khối ``Cảnh báo mức cao'' liệt kê chi tiết mức độ, vai trò phát hiện, tên điểm dừng liên quan và gợi ý xử lý. Người dùng có thể chạm trực tiếp vào từng dòng phát hiện để nhảy tới đúng hoạt động bị ảnh hưởng trên lịch trình.
+  \item \textbf{Bước xác nhận có chủ đích:} trước khi chốt lịch trình chính thức, nếu còn cảnh báo mức cao, ứng dụng yêu cầu người dùng xác nhận đã xem xét các lưu ý này để gửi kèm phiên bản hiện tại lên máy chủ.
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{minipage}[t]{0.42\linewidth}
+    \centering
+    {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=\dimexpr\linewidth-0.8pt\relax]{04-system-design/itinerary-result-page.png}}}\\[2pt]
+    {\small (a) Bản nháp lịch trình}
+  \end{minipage}\hspace{0.06\linewidth}
+  \begin{minipage}[t]{0.42\linewidth}
+    \centering
+    {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=\dimexpr\linewidth-0.8pt\relax]{04-system-design/trace-summary-page.png}}}\\[2pt]
+    {\small (b) Màn hình tiến trình xử lý}
+  \end{minipage}
+  \caption{Giao diện theo dõi kết quả kiểm tra lịch trình và tiến trình xử lý của UC-06}
+  \label{fig:uc06-ui}
+\end{figure}
+\FloatBarrier
+
 \subsection{Trace minh họa}
-\placeholder
+Chuỗi sự kiện trong Bảng~\ref{tab:uc06-trace} minh họa một lượt phối hợp hai vòng giữa Planner và hội đồng ba reviewer cho chuyến đi Đà Lạt (ngân sách 8.000.000 đồng, có trẻ 6 tuổi và ghi chú hạn chế leo dốc), trích từ tệp trace mẫu đã che dữ liệu nhạy cảm (\emph{UC-06-review.jsonl}). Tương tự các tệp trace mẫu khác trong kho tài liệu, đây là trace tổng hợp dùng để minh họa trình tự sự kiện và cấu trúc ghi nhận; kết quả đo thực tế trên 13 kịch bản cài lỗi và 6 cặp so sánh có/không có reviewer được trình bày chi tiết tại Chương~\ref{chap:evaluation}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Chuỗi sự kiện truy vết phối hợp multi-agent minh họa cho UC-06 (Đà Lạt)}
+  \label{tab:uc06-trace}
+  \small
+  \begin{tabularx}{\linewidth}{@{}>{\centering\arraybackslash}p{0.8cm}>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}p{2.5cm}>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    \textbf{Bước} & \textbf{Agent} & \textbf{Quyết định} & \textbf{Tóm tắt dữ kiện đã che} \\
+    \midrule
+    1 & Local Expert & Yêu cầu chỉnh sửa & Vòng 1, không có công cụ ghi; phát hiện ngược tuyến mức trung bình tại hoạt động 2 ngày 2 (từ Thác Pongour về trung tâm mất 75 phút). \\
+    \addlinespace
+    2 & Budget Checker & Chấp thuận & Vòng 1, không có công cụ ghi, không quy đổi giá trống thành 0 đồng; tổng chi phí nằm trong hạn mức 8.000.000 đồng. \\
+    \addlinespace
+    3 & Safety Reviewer & Yêu cầu chỉnh sửa & Vòng 1, không có công cụ ghi; phát hiện rủi ro mức cao tại hoạt động 3 ngày 2 do đoạn leo dốc dài không phù hợp với trẻ 6 tuổi. \\
+    \addlinespace
+    4 & Planner & Chuyển sang vòng 2 & Thay hai điểm tham quan bị ảnh hưởng bằng hai điểm phù hợp cùng điểm đến Đà Lạt; chạy lại validator đạt hợp lệ, nâng phiên bản trạng thái lên 3. \\
+    \addlinespace
+    5 & Hội đồng vòng 2 & Chấp thuận & Cả ba reviewer cùng chấp thuận, số phát hiện mức cao còn tồn bằng 0, chốt phiên bản trạng thái lên 4. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Chuỗi truy vết cho thấy ba đặc tính cốt lõi của UC-06: mọi reviewer đều chạy với số công cụ ghi bằng 0; các phát hiện ở vòng 1 gắn chặt với mã hoạt động cụ thể để Planner chỉnh sửa đúng trọng tâm và kiểm chứng lại bằng validator; và vòng lặp hội tụ dứt điểm ở vòng 2 với phiên bản trạng thái tăng đơn điệu từ 3 lên 4 mà không lưu nội dung prompt hay dữ liệu cá nhân thô.

@@ -91,7 +91,7 @@ function createFullApiMock(overrides: Partial<jest.Mocked<TourGuideApi>> = {}): 
 describe("Phase 2 PlansList navigation & tripId hydration", () => {
   it("hydrates ItineraryResultScreen from route.params.tripId when draft has no trip or itinerary (AC 2)", async () => {
     const tripApi = createTripApiMock();
-    const navigation = { navigate: jest.fn(), replace: jest.fn(), goBack: jest.fn() };
+    const navigation = { navigate: jest.fn(), replace: jest.fn(), goBack: jest.fn(), addListener: jest.fn() };
 
     render(
       <AuthProvider tripApi={tripApi}>
@@ -122,7 +122,7 @@ describe("Phase 2 PlansList navigation & tripId hydration", () => {
         .fn<ReturnType<NonNullable<TripApi["getTrip"]>>, Parameters<NonNullable<TripApi["getTrip"]>>>()
         .mockRejectedValue(new ApiClientError("unavailable", "Không tải được lịch trình", 503))
     });
-    const navigation = { navigate: jest.fn(), replace: jest.fn(), goBack: jest.fn() };
+    const navigation = { navigate: jest.fn(), replace: jest.fn(), goBack: jest.fn(), addListener: jest.fn() };
 
     render(
       <AuthProvider tripApi={tripApi}>
@@ -160,7 +160,7 @@ describe("Phase 2 PlansList navigation & tripId hydration", () => {
     fireEvent.press(await screen.findByTestId("bottom-tab-plan"));
     expect(tabDispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "JUMP_TO", payload: { name: "PlanTab" } }));
 
-    const tripNav = { navigate: jest.fn(), replace: jest.fn(), goBack: jest.fn() };
+    const tripNav = { navigate: jest.fn(), replace: jest.fn(), goBack: jest.fn(), addListener: jest.fn() };
     render(
       <AuthProvider api={fullApi}>
         <TripDraftProvider

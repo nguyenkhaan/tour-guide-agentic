@@ -71,7 +71,7 @@ export const styles = StyleSheet.create({
     fontFamily: tokens.font.bold,
     fontSize: tokens.type.headline,
     letterSpacing: -0.4,
-    lineHeight: 32
+    lineHeight: 27
   },
   sheetSubtitle: {
     color: tokens.color.slateMuted,
@@ -91,7 +91,7 @@ export const styles = StyleSheet.create({
     color: tokens.color.inkSoft,
     flex: 1,
     fontFamily: tokens.font.medium,
-    fontSize: 13.5,
+    fontSize: 13,
     lineHeight: 20
   },
   inputs: {
@@ -121,7 +121,7 @@ export const styles = StyleSheet.create({
     color: tokens.color.inkSoft,
     flex: 1,
     fontFamily: tokens.font.medium,
-    fontSize: 13.5,
+    fontSize: 13,
     lineHeight: 20
   },
   termsLink: {
