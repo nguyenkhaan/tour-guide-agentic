@@ -192,11 +192,6 @@ Báo cáo
 │       ├── 7.7.1 Kiểm thử backend
 │       ├── 7.7.2 Kiểm thử ứng dụng di động
 │       └── 7.7.3 Pipeline CI
-├── Chương 8. Triển khai và demo
-│   ├── 8.1 Môi trường và cài đặt
-│   ├── 8.2 Triển khai hệ thống
-│   ├── 8.3 Kết quả giao diện
-│   └── 8.4 Video demo và trace mẫu
 ├── Kết luận
 │   ├── Kết quả đạt được
 │   ├── Giới hạn của giải pháp
@@ -225,5 +220,4 @@ Báo cáo
 | 15 | 5.7 Các năng lực ứng dụng bổ trợ: `sections/chapters/05-use-cases/supporting-features.tex` | Chưa phân công |
 | 16 | Chương 6. Dữ liệu, quyền riêng tư và an toàn: `sections/chapters/06-data-privacy-safety.tex` | Khánh |
 | 17 | Chương 7. Kiểm thử và đánh giá: `sections/chapters/07-evaluation.tex` | An |
-| 18 | Chương 8. Triển khai và demo: `sections/chapters/08-deployment-demo.tex` | Minh |
-| 19 | Kết luận: `sections/chapters/09-conclusion.tex` | Thái |
+| 18 | Kết luận: `sections/chapters/09-conclusion.tex` | Thái |
