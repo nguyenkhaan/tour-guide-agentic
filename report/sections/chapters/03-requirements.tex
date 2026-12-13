@@ -1,19 +1,19 @@
 \chapter{Phân tích yêu cầu}
 \label{chap:requirements}
 
-Chương này phân tích các tác nhân tham gia hệ thống, tập hợp user story cốt lõi, nhóm yêu cầu chức năng (gồm cả nền tảng ứng dụng và sáu use case agentic), các yêu cầu phi chức năng và sơ đồ use case tổng quát. Các đặc tả dưới đây làm cơ sở trực tiếp cho phần thiết kế kiến trúc ở Chương~\ref{chap:system-design} và hiện thực chi tiết ở Chương~\ref{chap:use-cases}.
+Chương này phân tích các tác nhân tham gia hệ thống, các user story chính, nhóm yêu cầu chức năng (gồm cả nền tảng ứng dụng và sáu use case agentic), các yêu cầu phi chức năng và sơ đồ use case tổng quát. Các đặc tả dưới đây làm cơ sở trực tiếp cho phần thiết kế kiến trúc ở Chương~\ref{chap:system-design} và hiện thực chi tiết ở Chương~\ref{chap:use-cases}.
 
 \section{Tác nhân và user story}
 % Nguồn: docs/user-story.md
-Mục tiêu của mục này là xác định rõ các tác nhân tương tác với TGA Lang Thang cùng các nhu cầu nghiệp vụ cốt lõi cần đáp ứng. Hệ thống phân biệt rành mạch tác nhân con người (theo ba vai trò \texttt{user}, \texttt{operator} và \texttt{admin}) với nhóm dịch vụ ngoài mà chỉ backend FastAPI\cite{fastapi} được phép kết nối.
+Hệ thống phân biệt tác nhân con người (theo ba vai trò \texttt{user}, \texttt{operator} và \texttt{admin}) với nhóm dịch vụ ngoài mà chỉ backend FastAPI\cite{fastapi} được phép kết nối.
 
 \textbf{Du khách (\texttt{user}):} là người dùng cuối sử dụng tiếng Việt hoặc tiếng Anh cho chuyến đi 1--5 ngày theo nhóm 1--6 người tại điểm đến được hỗ trợ. Du khách khai báo nhu cầu, kiểm tra hồ sơ, xem lịch trình trên bản đồ, đặt chỗ giả lập, hỏi thuyết minh có trích dẫn, báo sự cố để điều chỉnh lịch, trao đổi với trợ lý hành trình và quản lý bộ nhớ sở thích cùng quyền riêng tư.
 
-\textbf{Điều phối viên và quản trị viên (\texttt{operator}, \texttt{admin}):} là nhân sự nội bộ được xác thực thông qua claim vai trò (\texttt{role}) trong JWT. Cả \texttt{operator} và \texttt{admin} đều có quyền xử lý báo cáo đánh giá cộng đồng, phê duyệt đề xuất cập nhật dữ liệu điểm đến và đọc tóm tắt trace kỹ thuật (\texttt{technical=true}); riêng \texttt{admin} phụ trách quản lý cấu hình hệ thống (\texttt{/api/admin/configs}), tra cứu nhật ký kiểm toán truy cập và vận hành bảng điều khiển theo dõi bộ đánh giá hệ thống (\texttt{/api/admin/evals/*}).
+\textbf{Điều phối viên và quản trị viên (\texttt{operator}, \texttt{admin}):} là nhân sự nội bộ được xác thực qua claim vai trò (\texttt{role}) trong JWT. Cả \texttt{operator} và \texttt{admin} đều có quyền xử lý báo cáo đánh giá cộng đồng, phê duyệt đề xuất cập nhật dữ liệu điểm đến và đọc tóm tắt trace kỹ thuật (\texttt{technical=true}); riêng \texttt{admin} phụ trách quản lý cấu hình hệ thống (\texttt{/api/admin/configs}), tra cứu nhật ký kiểm toán truy cập và vận hành bảng điều khiển theo dõi bộ đánh giá hệ thống (\texttt{/api/admin/evals/*}).
 
-\textbf{Các hệ thống và dịch vụ ngoài:} bao gồm nhà cung cấp mô hình ngôn ngữ thông qua lớp LangChain\cite{langchain} (OpenRouter, OpenAI hoặc Anthropic), dịch vụ nhúng \texttt{gemini-\allowbreak embedding-2}\cite{geminiembedding} và kho vector Qdrant Cloud\cite{qdrant} cho RAG, dịch vụ dự báo thời tiết Open-Meteo\cite{openmeteo}, dịch vụ định tuyến Google Routes\cite{googleroutes} và open\-route\-service\cite{openrouteservice}, kho lưu trữ đối tượng tương thích S3/MinIO cho tệp media và máy chủ SMTP/Mailpit để gửi mã OTP khôi phục mật khẩu.
+\textbf{Các hệ thống và dịch vụ ngoài:} bao gồm nhà cung cấp mô hình ngôn ngữ OpenRouter, OpenAI hoặc Anthropic (gọi qua LangChain\cite{langchain}), dịch vụ nhúng \texttt{gemini-\allowbreak embedding-2}\cite{geminiembedding} và kho vector Qdrant Cloud\cite{qdrant} cho RAG, dịch vụ dự báo thời tiết Open-Meteo\cite{openmeteo}, dịch vụ định tuyến Google Routes\cite{googleroutes} và open\-route\-service\cite{openrouteservice}, kho lưu trữ đối tượng tương thích S3/MinIO cho tệp media và máy chủ SMTP/Mailpit để gửi mã OTP khôi phục mật khẩu.
 
-Từ danh mục yêu cầu người dùng đã đặc tả, Bảng~\ref{tab:req-user-stories} tổng hợp các user story đại diện cho phía du khách, nhân sự vận hành và trách nhiệm đáp ứng tương ứng của hệ thống theo sáu use case trọng tâm của đề tài.
+Bảng~\ref{tab:req-user-stories} tổng hợp các user story tiêu biểu của du khách và nhân sự vận hành, cùng phần hệ thống phải đáp ứng theo sáu use case của đề tài.
 
 \begin{table}[htbp]
   \centering
@@ -41,11 +41,11 @@ Từ danh mục yêu cầu người dùng đã đặc tả, Bảng~\ref{tab:req-
 
 \section{Yêu cầu chức năng}
 % Nguồn: docs/product/spec.md §3, docs/design/application-api-matrix.md
-Sáu use case agentic là các lát cắt nghiệp vụ dùng để đánh giá khả năng suy luận và kiểm soát tác tử, không phải toàn bộ phạm vi phần mềm. Để người dùng hoàn thành hành trình đầu-cuối trên ứng dụng di động\cite{expo}, toàn bộ chức năng được chia thành nhóm chức năng ứng dụng nền (gồm 91 đường dẫn với 109 thao tác HTTP đã đặc tả) và nhóm chức năng agentic điều phối qua LangGraph\cite{langgraph} bên trong backend.
+Để người dùng hoàn thành hành trình đầu-cuối trên ứng dụng di động\cite{expo}, toàn bộ chức năng được chia thành nhóm chức năng ứng dụng nền (gồm 91 đường dẫn với 109 thao tác HTTP đã đặc tả) và nhóm chức năng agentic điều phối qua LangGraph\cite{langgraph} bên trong backend.
 
 \subsection{Nhóm chức năng ứng dụng}
 % Tài khoản/phiên, chuyến đi, cẩm nang, trợ lý, hồ sơ, quyền riêng tư.
-Nhóm chức năng ứng dụng cung cấp hạ tầng xác thực, quản lý dữ liệu người dùng, khám phá điểm đến, tương tác hội thoại và vận hành hệ thống thông qua các endpoint dùng tiền tố \texttt{/api} và cấu trúc lỗi thống nhất. Các thao tác tất định trong nhóm này được xử lý trực tiếp tại tầng nghiệp vụ theo từng request mà không đi qua mô hình ngôn ngữ. Bảng~\ref{tab:req-app-functions} tóm tắt bảy nhóm năng lực ứng dụng chính được cung cấp cho client di động và quản trị.
+Nhóm chức năng ứng dụng cung cấp hạ tầng xác thực, quản lý dữ liệu người dùng, khám phá điểm đến, tương tác hội thoại và vận hành hệ thống qua các endpoint dùng tiền tố \texttt{/api} và cấu trúc lỗi thống nhất. Các thao tác tất định trong nhóm này được xử lý trực tiếp tại tầng nghiệp vụ theo từng request mà không đi qua mô hình ngôn ngữ. Bảng~\ref{tab:req-app-functions} tóm tắt bảy nhóm năng lực ứng dụng chính được cung cấp cho client di động và quản trị.
 
 {\small
 \begin{longtable}{@{}>{\raggedright\arraybackslash}p{3.1cm}>{\raggedright\arraybackslash}p{4.8cm}>{\raggedright\arraybackslash}p{7.9cm}@{}}
@@ -81,7 +81,7 @@ Nhóm chức năng ứng dụng cung cấp hạ tầng xác thực, quản lý d
 }
 
 \subsection{Nhóm chức năng agentic (UC-01 đến UC-07)}
-Nhóm chức năng agentic gồm sáu use case cốt lõi được điều phối bằng đồ thị trạng thái bên trong tiến trình backend. Mỗi use case gắn chặt với một tập mảng kiến thức K1--K8 đã phân công ở Chương~\ref{chap:overview} và được ràng buộc bằng validator hoặc guardrail xác định trước khi trả dữ liệu cho người dùng. Bảng~\ref{tab:req-agentic-uc} tóm tắt đầu vào, cơ chế xử lý và đầu ra bắt buộc của từng use case; thiết kế chi tiết và trace của từng UC được trình bày ở Chương~\ref{chap:use-cases}.
+Nhóm chức năng agentic gồm sáu use case được điều phối bằng đồ thị trạng thái bên trong tiến trình backend. Mỗi use case gắn với một số mảng kiến thức K1--K8 đã phân công ở Chương~\ref{chap:overview} và được ràng buộc bằng validator hoặc guardrail xác định trước khi trả dữ liệu cho người dùng. Bảng~\ref{tab:req-agentic-uc} tóm tắt đầu vào, cơ chế xử lý và đầu ra bắt buộc của từng use case; thiết kế chi tiết và trace của từng UC được trình bày ở Chương~\ref{chap:use-cases}.
 
 {\small
 \begin{longtable}{@{}>{\raggedright\arraybackslash}p{1.2cm}>{\raggedright\arraybackslash}p{1.3cm}>{\raggedright\arraybackslash}p{4.1cm}>{\raggedright\arraybackslash}p{8.8cm}@{}}
@@ -118,9 +118,9 @@ Nhóm chức năng agentic gồm sáu use case cốt lõi được điều phố
 Các yêu cầu phi chức năng quy định những giới hạn bất biến về tính trung thực dữ liệu, an toàn bảo mật, ngân sách vận hành và khả năng mở rộng hệ thống.
 
 \subsection{Tính trung thực dữ liệu}
-Trong miền du lịch, thông tin bịa đặt về giờ mở cửa, giá vé hay vùng nguy hiểm gây rủi ro trực tiếp cho du khách. Hệ thống áp dụng bốn nguyên tắc kiểm soát chặt chẽ đối với mọi lớp dữ liệu và đầu ra mô hình.
+Trong miền du lịch, thông tin bịa đặt về giờ mở cửa, giá vé hay vùng nguy hiểm gây rủi ro trực tiếp cho du khách. Hệ thống áp dụng bốn nguyên tắc cho mọi lớp dữ liệu và đầu ra mô hình.
 
-\textbf{Mọi dữ kiện đều có nguồn kiểm chứng:} toàn bộ bản ghi POI, vùng hạn chế và tài liệu tri thức phải tham chiếu tới nguồn trong sổ cái kiểm duyệt và được kiểm tra tự động trước khi đưa vào vận hành. Trạng thái xác minh của POI chỉ dùng hai mức rõ ràng là đã xác minh (\texttt{verified}) và chưa xác minh (\texttt{unverified}).
+\textbf{Mọi dữ kiện đều có nguồn kiểm chứng:} toàn bộ bản ghi POI, vùng hạn chế và tài liệu tri thức phải tham chiếu tới nguồn trong sổ cái kiểm duyệt và được kiểm tra tự động trước khi đưa vào vận hành. Trạng thái xác minh của POI chỉ có hai mức là đã xác minh (\texttt{verified}) và chưa xác minh (\texttt{unverified}).
 
 \textbf{Không điền ước đoán khi thiếu dữ liệu:} các trường \texttt{opening\_hours}, \texttt{ticket\_price\_vnd}, \texttt{travel\_\allowbreak minutes\_\allowbreak from\_\allowbreak prev} hoặc thông số thời tiết khi thiếu nguồn hoặc gặp lỗi dịch vụ phải giữ giá trị \texttt{null} kèm nhãn \texttt{unverified} hoặc \texttt{unavailable}. Giá trị \texttt{0} chỉ biểu thị điểm tham quan đã được xác minh miễn phí, và khoảng cách đường chim bay không được dùng thay cho tuyến đường thực tế.
 
@@ -131,9 +131,9 @@ Trong miền du lịch, thông tin bịa đặt về giờ mở cửa, giá vé 
 \subsection{Bảo mật và quyền riêng tư}
 Hệ thống được thiết kế theo mô hình ranh giới tin cậy nhiều lớp và nguyên tắc đặc quyền tối thiểu để đối phó với tấn công chèn chỉ dẫn (prompt injection), leo thang quyền và rò rỉ dữ liệu cá nhân\cite{owasp2025llm,greshake2023injection}.
 
-Ở tầng định danh và cô lập tài nguyên, \texttt{user\_id} chỉ được rút ra từ claim \texttt{sub} của Bearer JWT đã xác thực ở tầng backend. Hệ thống tuyệt đối không chấp nhận \texttt{user\_id} từ request body, query string, đầu ra model hay tham số tool; mọi truy cập tài nguyên không thuộc quyền sở hữu hoặc khác điểm đến đều trả \texttt{404 Not Found} để chống dò quét tồn tại. Mọi khóa bí mật của nhà cung cấp mô hình, dịch vụ nhúng, Qdrant, định tuyến, khóa ký JWT và chuỗi kết nối cơ sở dữ liệu được giữ độc quyền phía server.
+Ở tầng định danh và cô lập tài nguyên, \texttt{user\_id} chỉ được rút ra từ claim \texttt{sub} của Bearer JWT đã xác thực ở tầng backend. Hệ thống không chấp nhận \texttt{user\_id} từ request body, query string, đầu ra model hay tham số tool; mọi truy cập tài nguyên không thuộc quyền sở hữu hoặc khác điểm đến đều trả \texttt{404 Not Found} để chống dò quét tồn tại. Mọi khóa bí mật của nhà cung cấp mô hình, dịch vụ nhúng, Qdrant, định tuyến, khóa ký JWT và chuỗi kết nối cơ sở dữ liệu được giữ độc quyền phía server.
 
-Đối với an toàn tác tử và bảo vệ riêng tư, mọi câu nhập tự do, tài liệu RAG, đánh giá cộng đồng và phản hồi API ngoài đều bị xem là dữ liệu không tin cậy, tách biệt khỏi chỉ dẫn hệ thống. Danh sách công cụ của từng tác nhân được khóa tĩnh theo vai trò, trong đó kỹ năng chỉ đóng vai trò mô tả khai báo và ba reviewer của UC-06 chạy hoàn toàn ở chế độ chỉ đọc (không có công cụ ghi trạng thái, bộ nhớ hay đặt chỗ). Tọa độ GPS của du khách chỉ xử lý tạm trong phiên khi được cấp quyền hệ điều hành và không bao giờ lưu xuống PostgreSQL, bộ nhớ dài hạn hay nhật ký trace; bộ lọc trace đồng thời che hoặc loại bỏ prompt thô, PII, mật khẩu, token và mã phê duyệt trước khi ghi nhận.
+Đối với an toàn agent và bảo vệ riêng tư, mọi câu nhập tự do, tài liệu RAG, đánh giá cộng đồng và phản hồi API ngoài đều bị xem là dữ liệu không tin cậy, tách biệt khỏi chỉ dẫn hệ thống. Danh sách công cụ của từng tác nhân được khóa tĩnh theo vai trò, trong đó kỹ năng chỉ đóng vai trò mô tả khai báo và ba reviewer của UC-06 chạy hoàn toàn ở chế độ chỉ đọc (không có công cụ ghi trạng thái, bộ nhớ hay đặt chỗ). Tọa độ GPS của du khách chỉ xử lý tạm trong phiên khi được cấp quyền hệ điều hành và không lưu xuống PostgreSQL, bộ nhớ dài hạn hay nhật ký trace; bộ lọc trace đồng thời che hoặc loại bỏ prompt thô, PII, mật khẩu, token và mã phê duyệt trước khi ghi nhận.
 
 Bên cạnh kiểm soát truy cập theo phiên, chính sách lưu giữ và tự động dọn dữ liệu được áp đặt nhất quán giữa các bảng vận hành như tổng hợp ở Bảng~\ref{tab:req-retention}.
 
@@ -170,7 +170,7 @@ Vì các luồng agentic giao tiếp qua mạng tới nhà cung cấp LLM, dịc
 Kiến trúc hệ thống tách biệt mã điều phối nghiệp vụ khỏi dữ liệu địa phương. Toàn bộ thông tin của từng thành phố được đóng gói theo một bộ dữ liệu và tệp cấu hình chuẩn hóa; mọi POI, vùng hạn chế, tài liệu và khóa bộ nhớ đệm đều mang tiền tố của điểm đến (ví dụ \texttt{da-lat:}) để không trộn lẫn dữ liệu giữa các thành phố. Khi bổ sung điểm đến mới, nhóm phát triển chỉ cần chuẩn bị bộ dữ liệu đáp ứng cổng sẵn sàng (tối thiểu 30 POI, 5 vùng hạn chế có nguồn, 60 tài liệu song ngữ, ma trận di chuyển), sau đó vượt qua cổng kiểm thử 0 rò rỉ chéo và toàn bộ ngưỡng đánh giá của sáu UC trước khi bật cờ kích hoạt mà không phải sửa mã đồ thị hay công cụ nào.
 
 \section{Sơ đồ use case tổng quát}
-Để tổng hợp trực quan ranh giới hệ thống và mối liên hệ giữa các tác nhân với hai nhóm chức năng ứng dụng và agentic đã phân tích ở trên, Hình~\ref{fig:req-use-case-diagram} trình bày sơ đồ use case tổng quát của TGA Lang Thang.
+Hình~\ref{fig:req-use-case-diagram} là sơ đồ use case tổng quát của TGA Lang Thang, thể hiện ranh giới hệ thống và quan hệ giữa các tác nhân với hai nhóm chức năng nêu trên.
 
 \begin{figure}[htbp]
   \centering
@@ -233,5 +233,5 @@ Kiến trúc hệ thống tách biệt mã điều phối nghiệp vụ khỏi d
   \label{fig:req-use-case-diagram}
 \end{figure}
 
-Như thể hiện ở Hình~\ref{fig:req-use-case-diagram}, ranh giới hệ thống được kiểm soát chặt ở tầng FastAPI: du khách thao tác toàn bộ vòng đời chuyến đi trên ứng dụng di động nhưng mọi truy cập tới mô hình ngôn ngữ, kho vector Qdrant, dự báo thời tiết và định tuyến đều đi qua backend. Trong luồng lập lịch trình (UC-02), việc gọi hội đồng ba reviewer (UC-06) mang tính bắt buộc theo quan hệ \texttt{include} để kiểm duyệt bản nháp trước khi du khách xác nhận, trong khi điều phối viên và quản trị viên thực hiện tách biệt các nghiệp vụ kiểm duyệt nội dung, cấu hình và giám sát trace/đánh giá.
+Như thể hiện ở Hình~\ref{fig:req-use-case-diagram}, ranh giới hệ thống nằm ở tầng FastAPI: du khách thao tác toàn bộ vòng đời chuyến đi trên ứng dụng di động nhưng mọi truy cập tới mô hình ngôn ngữ, kho vector Qdrant, dự báo thời tiết và định tuyến đều đi qua backend. Trong luồng lập lịch trình (UC-02), nhóm ba reviewer (UC-06) luôn được gọi theo quan hệ \texttt{include} để rà soát bản nháp trước khi du khách xác nhận, còn điều phối viên và quản trị viên phụ trách riêng việc kiểm duyệt nội dung, cấu hình và theo dõi trace, kết quả đánh giá.
 \FloatBarrier

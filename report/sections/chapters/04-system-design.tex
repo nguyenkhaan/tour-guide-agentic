@@ -3,10 +3,10 @@
 
 \section{Kiến trúc tổng thể}
 % BẮT BUỘC: kiến trúc agent = model + harness. Nguồn: docs/design/architecture.md
-Hệ thống TGA Lang Thang được xây dựng theo triết lý thiết kế \emph{Agent = Model + Harness}: mô hình ngôn ngữ lớn (LLM) đảm nhận khả năng hiểu ngôn ngữ tự nhiên, trích xuất thông tin và lập luận theo ngữ cảnh, trong khi lớp phần mềm bao quanh (\emph{harness}) chịu trách nhiệm xác thực danh tính, cung cấp dữ kiện có nguồn qua công cụ, áp đặt lược đồ đầu ra, kiểm chứng ràng buộc bằng mã xác định, quản lý trạng thái và ghi nhận truy vết. Nhờ cách phân tách này, mọi hành vi quan trọng về an toàn, ngân sách và quyền riêng tư đều được bảo đảm bằng mã kiểm soát phía máy chủ thay vì đặt niềm tin vào lời nhắc prompt.
+Hệ thống TGA Lang Thang được xây dựng theo mô hình \emph{Agent = Model + Harness}: mô hình ngôn ngữ lớn (LLM) hiểu ngôn ngữ tự nhiên, trích xuất thông tin và lập luận theo ngữ cảnh, còn lớp phần mềm bao quanh (\emph{harness}) đảm nhận xác thực danh tính, cung cấp dữ kiện có nguồn qua công cụ, áp đặt lược đồ đầu ra, kiểm chứng ràng buộc bằng mã xác định, quản lý trạng thái và ghi nhận truy vết. Nhờ cách chia này, các hành vi liên quan đến an toàn, ngân sách và quyền riêng tư được kiểm soát bằng mã phía máy chủ, không phụ thuộc vào việc model có làm theo prompt hay không.
 
 \subsection{Sơ đồ kiến trúc}
-Kiến trúc phân lớp tổng thể của hệ thống được minh họa trong Hình~\ref{fig:sys-arch}. Ứng dụng di động React Native chỉ giao tiếp duy nhất với máy chủ FastAPI thông qua bộ client sinh tự động từ OpenAPI; toàn bộ thành phần xử lý nghiệp vụ xác định lẫn đồ thị điều phối agent bằng LangGraph đều vận hành trong cùng một tiến trình FastAPI để tránh phát sinh thêm ranh giới tin cậy và giao dịch phân tán không cần thiết.
+Kiến trúc phân lớp của hệ thống được minh họa trong Hình~\ref{fig:sys-arch}. Ứng dụng di động React Native chỉ giao tiếp với máy chủ FastAPI qua client sinh tự động từ OpenAPI; phần xử lý nghiệp vụ tất định và các đồ thị LangGraph đều chạy trong cùng một tiến trình FastAPI, nhờ đó không phát sinh thêm ranh giới tin cậy hay giao dịch phân tán.
 
 \begin{figure}[htbp]
   \centering
@@ -43,7 +43,7 @@ Kiến trúc phân lớp tổng thể của hệ thống được minh họa tro
 \end{figure}
 
 \subsection{Trách nhiệm của từng lớp}
-Hệ thống áp dụng kiến trúc tinh gọn, không thêm các lớp trừu tượng không cần thiết; mỗi yêu cầu HTTP dùng một phiên cơ sở dữ liệu riêng và đóng ngay sau khi hoàn tất. Bảng~\ref{tab:sys-layers} tóm tắt trách nhiệm và ranh giới cấm của từng lớp kiến trúc.
+Kiến trúc được giữ đơn giản, không thêm lớp trừu tượng khi chưa cần; mỗi yêu cầu HTTP dùng một phiên cơ sở dữ liệu riêng và đóng ngay sau khi hoàn tất. Bảng~\ref{tab:sys-layers} tóm tắt trách nhiệm và ranh giới cấm của từng lớp kiến trúc.
 
 \begin{table}[htbp]
   \centering
@@ -52,7 +52,7 @@ Hệ thống áp dụng kiến trúc tinh gọn, không thêm các lớp trừu 
   \small
   \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
     \toprule
-    \textbf{Lớp kiến trúc} & \textbf{Trách nhiệm chính} & \textbf{Ranh giới cấm tuyệt đối} \\
+    \textbf{Lớp kiến trúc} & \textbf{Trách nhiệm chính} & \textbf{Điều không được làm} \\
     \midrule
     Ứng dụng di động (Client) & Hiển thị trạng thái xử lý của agent, bản đồ, nguồn trích dẫn; xin quyền vị trí theo phiên và nhận xác nhận người dùng qua OpenAPI client & Không giữ khóa bí mật, không tự suy diễn giá/giờ mở cửa, không gọi trực tiếp cơ sở dữ liệu, Qdrant hay LLM \\
     \addlinespace
@@ -70,29 +70,29 @@ Hệ thống áp dụng kiến trúc tinh gọn, không thêm các lớp trừu 
 \subsection{Ranh giới tin cậy}
 Kiến trúc thiết lập bốn ranh giới tin cậy nhằm chống \emph{prompt injection}, \emph{Privilege Escalation} và rò rỉ dữ liệu cá nhân:
 \begin{itemize}
-  \item \textbf{Tách biệt dữ liệu và chỉ dẫn:} mọi đầu vào văn bản tự nhiên của người dùng, mô tả địa điểm, tài liệu kho tri thức, bài đánh giá cộng đồng và phản hồi từ API ngoài (Open-Meteo, openrouteservice) đều được xem là dữ liệu không đáng tin cậy, tuyệt đối không được diễn giải thành chỉ dẫn hệ thống hay làm thay đổi quyền gọi công cụ.
+  \item \textbf{Tách biệt dữ liệu và chỉ dẫn:} mọi đầu vào văn bản tự nhiên của người dùng, mô tả địa điểm, tài liệu kho tri thức, bài đánh giá cộng đồng và phản hồi từ API ngoài (Open-Meteo, openrouteservice) đều được xem là dữ liệu không đáng tin cậy, không được diễn giải thành chỉ dẫn hệ thống hay làm thay đổi quyền gọi công cụ.
   \item \textbf{Nguồn danh tính duy nhất từ máy chủ:} định danh chủ sở hữu được trích duy nhất từ trường \emph{sub} của JWT đã xác thực chữ ký tại tầng FastAPI rồi gắn cố định vào ngữ cảnh của lượt chạy; mọi tham số nhận từ client hoặc từ đầu ra mô hình đều không được quyền ghi đè chủ sở hữu.
   \item \textbf{Cô lập dịch vụ đám mây bên ngoài:} chỉ tiến trình FastAPI được phép giữ các khóa API và chuỗi kết nối cơ sở dữ liệu. Trước khi gửi dữ liệu sang nhà cung cấp mô hình, dịch vụ embedding hoặc Qdrant Cloud, backend loại bỏ toàn bộ thông tin định danh cá nhân (PII), tọa độ vị trí chính xác, ghi chú sức khỏe thô, token và mã phê duyệt.
-  \item \textbf{Phân lập đặc quyền theo vai trò agent:} các agent chỉ đọc như hội đồng ba reviewer và trợ lý hành trình bị chặn cứng ở tầng quản lý công cụ đối với mọi thao tác ghi trạng thái, ghi memory hay đặt chỗ.
+  \item \textbf{Phân lập đặc quyền theo vai trò agent:} các agent chỉ đọc như nhóm ba reviewer và trợ lý hành trình bị chặn cứng ở tầng quản lý công cụ đối với mọi thao tác ghi trạng thái, ghi memory hay đặt chỗ.
 \end{itemize}
 
 \section{Các lớp harness}
 \label{sec:harness}
 % Nguồn: apps/backend/src/agentic/*, docs/design/contracts.md
 \subsection{Lớp model: đa nhà cung cấp và structured output}
-Lớp mô hình được thiết kế độc lập với nhà cung cấp thông qua LangChain, cho phép chuyển đổi linh hoạt giữa các nhà cung cấp được hỗ trợ (OpenRouter, OpenAI, Anthropic) hoàn toàn bằng biến môi trường cấu hình mà không cần sửa mã nguồn workflow. Dịch vụ tạo vector nhúng cho RAG được tách riêng, cố định sử dụng Gemini Embedding 2 (768 chiều) để bảo đảm tính nhất quán của không gian vector.
+Lớp mô hình không phụ thuộc nhà cung cấp nhờ LangChain: có thể chuyển giữa OpenRouter, OpenAI và Anthropic chỉ bằng biến môi trường, không cần sửa mã workflow. Embedding cho RAG được tách riêng và cố định dùng Gemini Embedding 2 (768 chiều) để mọi vector nằm trong cùng một không gian.
 
-Mọi lời gọi sinh dữ liệu từ workflow đều yêu cầu mô hình trả về đúng một lược đồ dữ liệu chặt (\emph{structured output}). Backend chỉ thử lại tối đa một lần với lỗi tạm thời như hết thời gian chờ hoặc lỗi kết nối, và mỗi lượt gọi đều có giới hạn thời gian. Đầu ra sai lược đồ chuyển thành lỗi dữ liệu không hợp lệ thay vì suy đoán giá trị thay thế.
+Mọi lời gọi sinh dữ liệu từ workflow đều yêu cầu mô hình trả về theo một lược đồ cố định (\emph{structured output}). Backend chỉ thử lại tối đa một lần với lỗi tạm thời như hết thời gian chờ hoặc lỗi kết nối, và mỗi lượt gọi đều có giới hạn thời gian. Đầu ra sai lược đồ chuyển thành lỗi dữ liệu không hợp lệ thay vì suy đoán giá trị thay thế.
 
 \subsection{Tool registry và tool gateway}
-Mọi công cụ mà agent có thể gọi đều phải được đăng ký trong danh mục công cụ (tool registry) và khởi tạo theo từng ngữ cảnh. Điểm cốt lõi của thiết kế là lược đồ tham số hiển thị cho mô hình tuyệt đối không chứa các trường nhạy cảm như mã người dùng, mã điểm đến, mã chuyến đi hay mã phê duyệt; thay vào đó, lớp gateway phía máy chủ tự động tiêm các giá trị này và kiểm chứng lại kết quả đầu ra.
+Mọi công cụ mà agent có thể gọi đều phải được đăng ký trong danh mục công cụ (tool registry) và khởi tạo theo từng ngữ cảnh. Điểm chính của thiết kế là lược đồ tham số hiển thị cho mô hình không chứa các trường nhạy cảm như mã người dùng, mã điểm đến, mã chuyến đi hay mã phê duyệt; thay vào đó, lớp gateway phía máy chủ tự động tiêm các giá trị này và kiểm chứng lại kết quả đầu ra.
 
-Các công cụ gọi mạng bên ngoài chỉ được truy cập những tên miền cho phép, có giới hạn thời gian chờ và số lần thử lại. Lỗi công cụ được chuẩn hóa về một tập mã cố định (hết thời gian chờ, dịch vụ không khả dụng, không tìm thấy, dữ liệu không hợp lệ, từ chối quyền, xung đột, cần phê duyệt), tuyệt đối không trả số 0 hay chuỗi rỗng để che giấu sự cố. Quyền gọi công cụ được kiểm soát theo danh sách cho phép của từng vai trò agent; mọi lời gọi vượt quyền bị từ chối ngay với lỗi từ chối quyền và ghi lại sự kiện guardrail.
+Các công cụ gọi mạng bên ngoài chỉ được truy cập những tên miền cho phép, có giới hạn thời gian chờ và số lần thử lại. Lỗi công cụ được chuẩn hóa về một tập mã cố định (hết thời gian chờ, dịch vụ không khả dụng, không tìm thấy, dữ liệu không hợp lệ, từ chối quyền, xung đột, cần phê duyệt), không trả số 0 hay chuỗi rỗng để che giấu sự cố. Quyền gọi công cụ được kiểm soát theo danh sách cho phép của từng vai trò agent; mọi lời gọi vượt quyền bị từ chối ngay với lỗi từ chối quyền và ghi lại sự kiện guardrail.
 
 \subsection{Skill dạng contract khai báo}
-Thay vì để agent chạy mã tùy ý, hệ thống quản lý quy trình nghiệp vụ dưới dạng các \emph{skill} khai báo tĩnh, được nạp qua một bộ đăng ký kỹ năng có kiểm tra. Mỗi skill gồm một tài liệu hướng dẫn quy trình theo cấu trúc chuẩn và một tệp hợp đồng JSON đã được nhóm phê duyệt, quy định rõ phiên bản, đầu vào, đầu ra, trình tự các bước và tập công cụ đọc được phép sử dụng.
+Agent không được chạy mã tùy ý; quy trình nghiệp vụ được viết thành các \emph{skill} khai báo tĩnh và nạp qua một registry có kiểm tra. Mỗi skill gồm một tài liệu hướng dẫn quy trình theo cấu trúc chuẩn và một tệp hợp đồng JSON đã được nhóm phê duyệt, quy định rõ phiên bản, đầu vào, đầu ra, trình tự các bước và tập công cụ đọc được phép sử dụng.
 
-Hiện hệ thống triển khai hai skill chính là lập lịch trình (\emph{itinerary-planning}) và điều chỉnh lịch trình (\emph{itinerary-adjustment}). Trước khi nạp vào ngữ cảnh chạy, bộ kiểm tra của registry xác minh đầy đủ các mục bắt buộc và từ chối mọi nội dung chứa kịch bản thực thi. Skill chỉ hướng dẫn quy trình và không bao giờ mở rộng quyền công cụ vượt quá danh sách cho phép của danh mục công cụ.
+Hiện hệ thống triển khai hai skill chính là lập lịch trình (\emph{itinerary-planning}) và điều chỉnh lịch trình (\emph{itinerary-adjustment}). Trước khi nạp vào ngữ cảnh chạy, bộ kiểm tra của registry xác minh đầy đủ các mục bắt buộc và từ chối mọi nội dung chứa kịch bản thực thi. Skill chỉ hướng dẫn quy trình và không mở rộng quyền công cụ vượt quá danh sách cho phép của danh mục công cụ.
 
 \subsection{State, checkpoint và context compaction}
 Thay vì sử dụng checkpointer cơ sở dữ liệu nội bộ của LangGraph, hệ thống quản lý trạng thái và \emph{checkpoint} ở mức ứng dụng, lưu cùng trạng thái chuyến đi trong PostgreSQL. Đồ thị điều phối chỉ đọc và ghi checkpoint qua một giao diện lưu trữ chung, còn dịch vụ FastAPI thực thi việc ghi bằng các giao dịch ngắn có kiểm tra chủ sở hữu, điểm đến và tăng số phiên bản sau mỗi lần ghi. Khi luồng dừng chờ quyết định của người dùng, đồ thị kết thúc sau khi đã lưu quyết định đang chờ; giao dịch cơ sở dữ liệu được đóng ngay lập tức, và khi người dùng quay lại hệ thống chỉ cần đọc đúng checkpoint đó để tiếp tục.
@@ -103,19 +103,19 @@ Khi lịch sử ngữ cảnh của lượt gọi planner vượt ngưỡng cửa
 Lớp harness cung cấp cơ chế đọc, lọc và áp dụng bộ nhớ dài hạn qua nhiều chuyến đi (trình bày chi tiết tại Mục~\ref{sec:uc07}). Khi đọc, hệ thống chỉ lấy các mục còn hạn, đúng chủ sở hữu và đúng phạm vi điểm đến; việc xếp hạng, loại trừ ứng viên và kiểm tra ràng buộc theo sở thích được thực hiện ngay trong backend mà không gửi nguyên văn dữ liệu sức khỏe hay ghi chú riêng tư sang nhà cung cấp mô hình. Thao tác ghi memory dài hạn luôn phải chờ người dùng xác nhận, tuân thủ thời hạn lưu trữ 90 ngày với sở thích thông thường và 30 ngày kèm đồng thuận tường minh đối với dữ liệu nhạy cảm.
 
 \subsection{Trace và audit}
-Mọi bước chạy workflow, lời gọi mô hình, lời gọi công cụ, nạp skill, phán quyết guardrail và phát hiện review đều được ghi nhận thành sự kiện trace. Trước khi lưu xuống cơ sở dữ liệu, toàn bộ siêu dữ liệu đi qua bộ lọc danh sách trắng nhằm loại bỏ hoàn toàn prompt thô, phản hồi thô, PII, dữ liệu sức khỏe, tọa độ GPS chính xác, khóa bí mật và mã phê duyệt đầy đủ.
+Mọi bước chạy workflow, lời gọi mô hình, lời gọi công cụ, nạp skill, phán quyết guardrail và phát hiện review đều được ghi nhận thành sự kiện trace. Trước khi lưu xuống cơ sở dữ liệu, siêu dữ liệu đi qua bộ lọc danh sách trắng để loại bỏ prompt thô, phản hồi thô, PII, dữ liệu sức khỏe, tọa độ GPS chính xác, khóa bí mật và mã phê duyệt đầy đủ.
 
 Người dùng thông thường chỉ xem được bản tóm tắt tiến trình đã che dữ liệu của chính chuyến đi thuộc quyền sở hữu của mình. Chế độ xem kỹ thuật phục vụ vận hành chỉ mở cho vai trò quản trị viên hoặc điều hành viên và bắt buộc ghi nhận một bản ghi kiểm toán truy cập trước khi trả kết quả.
 
 \subsection{Eval runner}
-Khung đánh giá tự động (\emph{Eval Runner}) cho phép kiểm định chất lượng toàn bộ hệ thống bằng một lệnh duy nhất theo danh mục suite và ngưỡng chấp nhận khai báo sẵn. Runner hỗ trợ hai chế độ: chế độ \emph{offline} dùng mô hình và dữ liệu giả lập để kiểm tra nhanh hồi quy mã nguồn trong CI, và chế độ \emph{live} gọi mô hình thật theo cấu hình môi trường để đo chất lượng thực tế. Đáp án chuẩn luôn bị cô lập hoàn toàn khỏi ngữ cảnh chạy của agent và chỉ được mở sau khi lượt thực thi kết thúc để chấm điểm và xuất báo cáo kết quả (chi tiết bộ dữ liệu và kết quả đo được trình bày ở Chương~\ref{chap:evaluation}).
+Eval Runner chạy toàn bộ bộ đánh giá bằng một lệnh theo danh mục suite và ngưỡng chấp nhận khai báo sẵn. Runner hỗ trợ hai chế độ: chế độ \emph{offline} dùng mô hình và dữ liệu giả lập để kiểm tra hồi quy nhanh trong CI, và chế độ \emph{live} gọi mô hình thật theo cấu hình môi trường để đo chất lượng thực tế. Đáp án chuẩn được tách khỏi ngữ cảnh chạy của agent và chỉ được mở sau khi lượt thực thi kết thúc để chấm điểm và xuất báo cáo kết quả (chi tiết bộ dữ liệu và kết quả đo được trình bày ở Chương~\ref{chap:evaluation}).
 
 \section{Thiết kế cơ sở dữ liệu}
 % Nguồn: docs/design/database.md, docs/DATABASE.txt
-Hệ thống sử dụng Supabase trong vai trò hệ quản trị PostgreSQL thuần túy, truy cập duy nhất từ backend FastAPI thông qua SQLAlchemy bất đồng bộ. Toàn bộ lược đồ gồm 20 bảng quan hệ, được quản lý bằng các tệp migration có phiên bản.
+Hệ thống chỉ dùng Supabase như một cơ sở dữ liệu PostgreSQL; chỉ backend FastAPI truy cập vào đó, qua SQLAlchemy bất đồng bộ. Toàn bộ lược đồ gồm 20 bảng quan hệ, được quản lý bằng các tệp migration có phiên bản.
 
 \subsection{Sơ đồ quan hệ thực thể}
-Hình~\ref{fig:sys-erd} khái quát kiến trúc quan hệ giữa bảng tài khoản người dùng, bốn bảng lõi phục vụ các workflow agent và ba cụm bảng ứng dụng. Tất cả các bảng dữ liệu cá nhân đều gắn chặt khóa ngoại tới chủ sở hữu với cơ chế xóa dây chuyền hoặc khóa ngoại ghép kèm mã điểm đến nhằm ngăn chặn sai lệch sở hữu ngay ở tầng cơ sở dữ liệu.
+Hình~\ref{fig:sys-erd} khái quát kiến trúc quan hệ giữa bảng tài khoản người dùng, bốn bảng lõi phục vụ các workflow agent và ba cụm bảng ứng dụng. Tất cả các bảng dữ liệu cá nhân đều gắn chặt khóa ngoại tới chủ sở hữu với cơ chế xóa dây chuyền hoặc khóa ngoại ghép kèm mã điểm đến để chặn sai lệch sở hữu ngay ở tầng cơ sở dữ liệu.
 
 \begin{figure}[htbp]
   \centering
@@ -125,7 +125,7 @@ Hình~\ref{fig:sys-erd} khái quát kiến trúc quan hệ giữa bảng tài kh
 \end{figure}
 
 \subsection{Các bảng lõi của agent}
-Bốn bảng lõi được thiết kế chuyên biệt để lưu giữ toàn bộ vòng đời trạng thái, bộ nhớ dài hạn, cổng phê duyệt và nhật ký quan sát của các workflow agentic, kèm chính sách tự động hết hạn được thực thi bằng một tác vụ dọn dẹp chạy hằng ngày.
+Bốn bảng lõi lưu vòng đời trạng thái, bộ nhớ dài hạn, cổng phê duyệt và nhật ký quan sát của các workflow agentic, kèm chính sách tự động hết hạn được thực thi bằng một tác vụ dọn dẹp chạy hằng ngày.
 
 \begin{table}[htbp]
   \centering
@@ -150,7 +150,7 @@ Bốn bảng lõi được thiết kế chuyên biệt để lưu giữ toàn b�
 \FloatBarrier
 
 \subsection{Các bảng ứng dụng}
-Bên cạnh bốn bảng lõi của agent, 16 bảng ứng dụng hoàn thiện toàn bộ hành trình sử dụng và vận hành hệ thống được phân thành bốn nhóm chức năng trong Bảng~\ref{tab:sys-app-tables}. Các dữ liệu tĩnh theo điểm đến (manifest, danh mục địa điểm, vùng hạn chế, ma trận di chuyển) được lưu dưới dạng tệp quản lý phiên bản trong mã nguồn, còn kho tri thức song ngữ được nhúng vector và lưu trên Qdrant Cloud thay vì nhân bản trong PostgreSQL.
+Bên cạnh bốn bảng lõi của agent, 16 bảng ứng dụng phục vụ việc sử dụng và vận hành hệ thống, chia thành bốn nhóm chức năng trong Bảng~\ref{tab:sys-app-tables}. Các dữ liệu tĩnh theo điểm đến (manifest, danh mục địa điểm, vùng hạn chế, ma trận di chuyển) được lưu dưới dạng tệp quản lý phiên bản trong mã nguồn, còn kho tri thức song ngữ được nhúng vector và lưu trên Qdrant Cloud thay vì nhân bản trong PostgreSQL.
 
 \begin{table}[htbp]
   \centering
@@ -396,11 +396,11 @@ Kho song ngữ hỗ trợ truy xuất chéo ngôn ngữ: câu hỏi tiếng Anh 
   \label{fig:sys-nav}
 \end{figure}
 
-Mỗi tab duy trì một ngăn xếp màn hình (\emph{stack}) độc lập trong suốt phiên làm việc để việc chuyển tab không làm mất dữ liệu đang nhập. Nút \emph{Kế hoạch} được bố trí dạng nút tròn nổi ở trung tâm nhằm rút ngắn thao tác truy cập luồng lập lịch. Nút quay lại chỉ lùi trong ngăn xếp của tab hiện tại; khi người dùng đăng xuất, dữ liệu phiên được xóa hoàn toàn.
+Mỗi tab duy trì một ngăn xếp màn hình (\emph{stack}) độc lập trong suốt phiên làm việc để việc chuyển tab không làm mất dữ liệu đang nhập. Nút \emph{Kế hoạch} được bố trí dạng nút tròn nổi ở trung tâm để vào luồng lập lịch nhanh hơn. Nút quay lại chỉ lùi trong ngăn xếp của tab hiện tại; khi người dùng đăng xuất, dữ liệu phiên được xóa hoàn toàn.
 
 \FloatBarrier
 \subsection{Các màn hình chính}
-Mỗi use case cốt lõi đều có một đường thao tác liền mạch từ giao diện đến kết quả xác thực từ máy chủ. Bảng~\ref{tab:sys-screens} tổng hợp các nhóm màn hình chính và chức năng cốt lõi tương ứng; các hình tiếp theo minh họa giao diện thực tế của từng nhóm.
+Mỗi use case đều có một luồng thao tác đi từ giao diện đến kết quả do máy chủ trả về. Bảng~\ref{tab:sys-screens} tổng hợp các nhóm màn hình chính và chức năng tương ứng; các hình tiếp theo minh họa giao diện thực tế của từng nhóm.
 
 \begin{table}[htbp]
   \centering

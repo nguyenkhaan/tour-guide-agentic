@@ -16,12 +16,12 @@ UC-01 tập trung vào hai mảng kiến thức. Mảng \textbf{K1 (mô hình, s
     \toprule
     \textbf{Tiêu chí} & \textbf{Cách hệ thống đáp ứng} \\
     \midrule
-    100\% đầu ra hợp lược đồ; tối đa 2 lần tự sửa & Mô hình được gọi ở chế độ JSON Schema chặt; đầu ra sai lược đồ được yêu cầu sửa lại tối đa 2 lần, quá giới hạn thì trả lỗi rõ ràng thay vì chuyển hồ sơ hỏng sang UC-02. \\
+    100\% đầu ra hợp lược đồ; tối đa 2 lần tự sửa & Mô hình được gọi ở chế độ JSON Schema chặt; đầu ra sai lược đồ được yêu cầu sửa lại tối đa 2 lần, quá giới hạn thì trả lỗi thay vì chuyển hồ sơ hỏng sang UC-02. \\
     Trích đúng ràng buộc cứng ở $\geq 90\%$ yêu cầu chuẩn & Prompt trích xuất tách từng ràng buộc theo ngôn ngữ gốc; dữ liệu người dùng chọn trực tiếp trên biểu mẫu (ngày, số khách) luôn được ưu tiên hơn phần mô hình trích xuất. \\
     Thiếu dữ kiện thì hỏi tối đa 3 câu/lượt, không tự đoán & Trường thiếu được giữ rỗng; hệ thống sinh tối đa 3 câu hỏi làm rõ gắn với chuyến đi. \\
     100\% ca mâu thuẫn được phát hiện và chuyển sang hỏi lại & Mã kiểm tra ngày về sớm hơn ngày đi, chuyến đi quá 5 ngày, số ngày nói ra khác số ngày đã chọn và nhóm khách quá 6 người. \\
     Điểm đến ngoài phạm vi được định tuyến riêng & Tên điểm đến được đối chiếu với danh mục đang bật (Đà Lạt, Nha Trang); nếu không khớp, hệ thống giữ lại tên người dùng nêu và báo chưa hỗ trợ. \\
-    Trace đầy đủ quyết định và 0 lỗi thực thi & Mỗi bước tiếp nhận, gọi mô hình, kiểm tra lược đồ và định tuyến đều được ghi trace đã che dữ liệu cá nhân. \\
+    Trace ghi đủ quyết định và 0 lỗi thực thi & Mỗi bước tiếp nhận, gọi mô hình, kiểm tra lược đồ và định tuyến đều được ghi trace đã che dữ liệu cá nhân. \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -130,7 +130,7 @@ Trên ứng dụng di động\cite{expo,reactnative}, luồng UC-01 được hi�
 
 \textbf{Bước 4/4 -- Tổng quan:} trình bày lại toàn bộ hồ sơ, đánh dấu ``Chưa xác minh'' cho các trường còn thiếu, cho phép bỏ áp dụng từng sở thích đã ghi nhớ cho chuyến này và chỉ bật nút ``Tạo lịch trình với AI'' khi hồ sơ đã sẵn sàng và không còn thay đổi chưa lưu.
 
-Song song với biểu mẫu bốn bước, giao diện ``Trợ lý du lịch'' cho phép du khách lập kế hoạch chuyến đi trực tiếp thông qua hội thoại bằng ngôn ngữ tự nhiên (Hình~\ref{fig:uc01-ui-chat} và Hình~\ref{fig:uc01-ui-chat-plan}). Với câu mô tả đã đủ dữ kiện kèm ràng buộc địa điểm hoặc lưu trú (Hình~\ref{fig:uc01-ui-chat}(b)), hệ thống trích xuất ngay điểm đến, ngày đi--về, số người lớn, ngân sách, nhu cầu lưu trú và điểm muốn ghé thành thẻ hồ sơ để người dùng xác nhận. Với yêu cầu ngắn còn thiếu thông tin (Hình~\ref{fig:uc01-ui-chat-plan}), trợ lý chủ động hỏi lại các dữ kiện còn thiếu (như ngày đi, nhu cầu lưu trú) ngay trong đoạn hội thoại; các tin nhắn chứa thông tin cá nhân hoặc sức khỏe nhạy cảm được tự động ẩn khỏi lịch sử trò chuyện và không lưu khi chưa có đồng ý (Hình~\ref{fig:uc01-ui-chat-plan}(a)). Sau khi thu thập đủ thông tin kết hợp với giá trị mặc định từ hồ sơ cá nhân, hệ thống đề xuất thẻ kế hoạch nháp để người dùng rà soát (Hình~\ref{fig:uc01-ui-chat-plan}(b)) và chỉ bắt đầu tạo kế hoạch trong nền sau khi người dùng xác nhận (Hình~\ref{fig:uc01-ui-chat-plan}(c)).
+Song song với biểu mẫu bốn bước, giao diện ``Trợ lý du lịch'' cho phép du khách lập kế hoạch chuyến đi trực tiếp qua hội thoại bằng ngôn ngữ tự nhiên (Hình~\ref{fig:uc01-ui-chat} và Hình~\ref{fig:uc01-ui-chat-plan}). Với câu mô tả đã đủ dữ kiện kèm ràng buộc địa điểm hoặc lưu trú (Hình~\ref{fig:uc01-ui-chat}(b)), hệ thống trích xuất ngay điểm đến, ngày đi--về, số người lớn, ngân sách, nhu cầu lưu trú và điểm muốn ghé thành thẻ hồ sơ để người dùng xác nhận. Với yêu cầu ngắn còn thiếu thông tin (Hình~\ref{fig:uc01-ui-chat-plan}), trợ lý chủ động hỏi lại các dữ kiện còn thiếu (như ngày đi, nhu cầu lưu trú) ngay trong đoạn hội thoại; các tin nhắn chứa thông tin cá nhân hoặc sức khỏe nhạy cảm được tự động ẩn khỏi lịch sử trò chuyện và không lưu khi chưa có đồng ý (Hình~\ref{fig:uc01-ui-chat-plan}(a)). Sau khi thu thập đủ thông tin kết hợp với giá trị mặc định từ hồ sơ cá nhân, hệ thống đề xuất thẻ kế hoạch nháp để người dùng rà soát (Hình~\ref{fig:uc01-ui-chat-plan}(b)) và chỉ bắt đầu tạo kế hoạch trong nền sau khi người dùng xác nhận (Hình~\ref{fig:uc01-ui-chat-plan}(c)).
 
 \begin{figure}[htbp]
   \centering

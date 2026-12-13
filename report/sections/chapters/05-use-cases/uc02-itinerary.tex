@@ -6,7 +6,7 @@
 \subsection{Mô tả và mảng kiến thức}
 Sau khi hồ sơ chuyến đi ở UC-01 đã sẵn sàng, UC-02 xây dựng lịch trình nhiều ngày (1--5 ngày) theo từng khung giờ (\emph{slot}) cho điểm đến đã chọn. Thay vì để mô hình ngôn ngữ tự viết toàn bộ lịch trình, hệ thống tách rõ hai vai trò: mô hình chỉ đề xuất thứ tự địa điểm và khung giờ từ danh sách ứng viên công khai, còn mọi dữ kiện thực tế (giờ mở cửa, giá vé, thời gian di chuyển, thời tiết, vùng hạn chế) và việc kiểm tra tính khả thi đều do mã phía máy chủ đảm nhiệm.
 
-UC-02 phủ ba mảng kiến thức: \textbf{K1} (bản nháp có cấu trúc theo lược đồ JSON chặt và vòng lặp sinh--kiểm--sửa có giới hạn), \textbf{K2} (dùng các công cụ đọc có kiểm soát cùng một kỹ năng lập lịch khai báo) và \textbf{K7} (kiểm chứng bằng bộ validator tất định, không chấp nhận số liệu bịa đặt và đánh giá qua tập eval). Bảng~\ref{tab:uc02-acceptance} tóm tắt các tiêu chí chấp nhận chính và cách hệ thống đáp ứng.
+UC-02 phủ ba mảng kiến thức: \textbf{K1} (bản nháp có cấu trúc theo lược đồ JSON nghiêm ngặt và vòng lặp sinh--kiểm--sửa có giới hạn), \textbf{K2} (dùng các công cụ đọc có kiểm soát cùng một kỹ năng lập lịch khai báo) và \textbf{K7} (kiểm chứng bằng bộ validator tất định, không chấp nhận số liệu bịa đặt và đánh giá qua tập eval). Bảng~\ref{tab:uc02-acceptance} tóm tắt các tiêu chí chấp nhận chính và cách hệ thống đáp ứng.
 
 \begin{table}[htbp]
   \centering
@@ -20,7 +20,7 @@ UC-02 phủ ba mảng kiến thức: \textbf{K1} (bản nháp có cấu trúc th
     $\ge 85\%$ lịch trình qua validator trong tối đa 4 vòng & Đồ thị LangGraph giới hạn 4 vòng lập kế hoạch, luôn giữ bản ít lỗi nhất và trả kèm danh sách vi phạm nếu hết vòng vẫn còn lỗi \\
     0 giá vé hoặc giờ mở cửa bịa đặt & Mô hình chỉ chọn địa điểm và khung giờ; giá, giờ mở cửa và thời gian di chuyển được điền bằng mã từ dữ liệu đã xác minh, thiếu thì gắn nhãn chưa xác minh \\
     Công cụ mạng có lược đồ, timeout và cơ chế dự phòng & Timeout 10 giây, thử lại tối đa 1 lần; thời tiết lỗi dùng bộ đệm 30 phút hoặc báo không khả dụng; lộ trình lỗi dùng ma trận di chuyển tính sẵn hoặc giữ trạng thái chưa xác minh \\
-    Cô lập tuyệt đối theo điểm đến & Mọi địa điểm, bộ đệm và vùng hạn chế phải mang tiền tố của điểm đến hiện tại; dữ liệu lệch điểm đến bị validator chặn \\
+    Cô lập theo điểm đến & Mọi địa điểm, bộ đệm và vùng hạn chế phải mang tiền tố của điểm đến hiện tại; dữ liệu lệch điểm đến bị validator chặn \\
     Trace đầy đủ từng vòng lập và sửa lỗi & Mỗi bước workflow, lần nạp kỹ năng, lời gọi công cụ, lời gọi mô hình và lần chạy validator đều được ghi trace theo cùng lượt chạy \\
     \bottomrule
   \end{tabularx}
@@ -36,7 +36,7 @@ Luồng lập lịch là một đồ thị LangGraph gồm năm bước nối ti
   \item \textbf{Kiểm tra:} chạy validator, tự sửa các lỗi lệch giờ đơn giản và lưu lại bản tốt nhất. Đồ thị kết thúc khi lịch trình không còn lỗi nghiêm trọng hoặc đã đủ 4 vòng; ngược lại quay về bước sinh bản nháp.
 \end{enumerate}
 
-Lịch trình được lưu ở trạng thái bản nháp và chuyển sang nhóm ba tác tử rà soát của UC-06 (Mục~\ref{sec:uc06}) trước khi người dùng xác nhận chính thức. Để ứng dụng di động theo dõi được tiến trình, backend cho phép chạy lập lịch dưới dạng tác vụ nền và hỏi trạng thái định kỳ.
+Lịch trình được lưu ở trạng thái bản nháp và chuyển sang nhóm ba agent rà soát của UC-06 (Mục~\ref{sec:uc06}) trước khi người dùng xác nhận chính thức. Để ứng dụng di động theo dõi được tiến trình, backend cho phép chạy lập lịch dưới dạng tác vụ nền và hỏi trạng thái định kỳ.
 
 \begin{figure}[htbp]
   \centering
@@ -67,7 +67,7 @@ Lịch trình được lưu ở trạng thái bản nháp và chuyển sang nhó
 \end{figure}
 
 \subsection{Schema đầu vào và đầu ra}
-Mọi dữ liệu trao đổi của UC-02 được khai báo bằng lược đồ chặt, từ chối trường không khai báo. Bảng~\ref{tab:uc02-schema} tóm tắt dữ liệu chính từ yêu cầu đầu vào, bản nháp do mô hình sinh cho tới kết quả trả về ứng dụng.
+Mọi dữ liệu trao đổi của UC-02 được khai báo bằng lược đồ nghiêm ngặt, từ chối trường không khai báo. Bảng~\ref{tab:uc02-schema} tóm tắt dữ liệu chính từ yêu cầu đầu vào, bản nháp do mô hình sinh cho tới kết quả trả về ứng dụng.
 
 \begin{table}[htbp]
   \centering
@@ -113,10 +113,10 @@ UC-02 vận hành trên sáu thành phần harness phối hợp trong backend (B
 \subsection{Skill lập lịch trình}
 Kỹ năng lập lịch được lưu dưới dạng khai báo, gồm một tài liệu hướng dẫn quy trình và một tệp hợp đồng mà máy đọc được. Kỹ năng không chứa mã thực thi và không cấp thêm quyền ghi trạng thái, ghi bộ nhớ hay đặt chỗ.
 
-Hợp đồng kỹ năng cho phép đúng 10 công cụ chỉ đọc, thuộc các nhóm tra cứu địa điểm và giờ mở cửa, kiểm tra vùng hạn chế, dự báo thời tiết, thời gian di chuyển, sở thích người dùng, ngữ cảnh chuyến đi, tra cứu kho tri thức và kiểm tra thử một bản nháp. Kỹ năng yêu cầu planner tận dụng thông tin chi tiết của từng địa điểm (thời lượng tham quan gợi ý, giờ vào cửa cuối, giờ nhận/trả phòng\ldots), tuân thủ nhu cầu lưu trú, gắn vai trò rõ ràng cho từng khung giờ và giới hạn tối đa 4 vòng lập kế hoạch, 2 vòng rà soát.
+Hợp đồng kỹ năng cho phép đúng 10 công cụ chỉ đọc, thuộc các nhóm tra cứu địa điểm và giờ mở cửa, kiểm tra vùng hạn chế, dự báo thời tiết, thời gian di chuyển, sở thích người dùng, ngữ cảnh chuyến đi, tra cứu kho tri thức và kiểm tra thử một bản nháp. Kỹ năng yêu cầu planner tận dụng thông tin chi tiết của từng địa điểm (thời lượng tham quan gợi ý, giờ vào cửa cuối, giờ nhận/trả phòng\ldots), tuân thủ nhu cầu lưu trú, gắn vai trò cho từng khung giờ và giới hạn tối đa 4 vòng lập kế hoạch, 2 vòng rà soát.
 
 \subsection{Validator ràng buộc}
-Validator kiểm tra lịch trình hoàn toàn bằng mã. Mỗi vi phạm thuộc một trong hai mức: \emph{lỗi} (buộc quay vòng sửa) và \emph{cảnh báo} (hiển thị minh bạch cho người dùng khi dữ liệu chưa được xác minh). Bảng~\ref{tab:uc02-validator-rules} liệt kê các nhóm quy tắc chính.
+Validator kiểm tra lịch trình hoàn toàn bằng mã. Mỗi vi phạm thuộc một trong hai mức: \emph{lỗi} (buộc quay vòng sửa) và \emph{cảnh báo} (hiển thị cho người dùng khi dữ liệu chưa được xác minh). Bảng~\ref{tab:uc02-validator-rules} liệt kê các nhóm quy tắc chính.
 
 \begin{table}[htbp]
   \centering
@@ -143,7 +143,7 @@ Validator kiểm tra lịch trình hoàn toàn bằng mã. Mỗi vi phạm thu�
 Để cân bằng giữa độ chính xác và chi phí gọi mô hình, việc sửa lỗi trong UC-02 diễn ra theo hai tầng trong giới hạn tối đa 4 vòng:
 \begin{enumerate}
   \item \textbf{Sửa cục bộ bằng mã:} nếu mọi lỗi của bản nháp chỉ là lệch giờ (thiếu thời gian di chuyển, ngoài giờ mở cửa, sai giờ nhận/trả phòng), máy chủ tự dịch chuyển khung giờ mà không cần gọi lại mô hình. Khi thiếu quỹ thời gian, thời lượng tham quan hoặc ăn uống có thể được rút ngắn tới tối thiểu 30 phút. Ở vòng cuối, một điểm tùy chọn không thể xếp vừa giờ mở cửa có thể bị bỏ, sau đó lịch trình được tính lại và kiểm tra lại toàn bộ.
-  \item \textbf{Phản hồi cho mô hình:} nếu vẫn còn lỗi và chưa đủ 4 vòng, hệ thống gửi lại cho mô hình danh sách lỗi nghiêm trọng (không gửi cảnh báo để tránh nhiễu), kèm giờ mở cửa đã xác minh của địa điểm bị lỗi. Sau mỗi vòng, bản có ít lỗi nhất được giữ lại. Nếu hết 4 vòng vẫn còn lỗi, hệ thống trả bản tốt nhất cùng trạng thái chưa hợp lệ và danh sách vi phạm để hiển thị minh bạch trên giao diện.
+  \item \textbf{Phản hồi cho mô hình:} nếu vẫn còn lỗi và chưa đủ 4 vòng, hệ thống gửi lại cho mô hình danh sách lỗi nghiêm trọng (không gửi cảnh báo để tránh nhiễu), kèm giờ mở cửa đã xác minh của địa điểm bị lỗi. Sau mỗi vòng, bản có ít lỗi nhất được giữ lại. Nếu hết 4 vòng vẫn còn lỗi, hệ thống trả bản tốt nhất cùng trạng thái chưa hợp lệ và danh sách vi phạm để hiển thị trên giao diện.
 \end{enumerate}
 
 \subsection{Xử lý lỗi}
@@ -171,7 +171,7 @@ Hệ thống phân biệt lỗi thiếu dữ kiện tạm thời với lỗi xun
 Trên ứng dụng di động, UC-02 được thể hiện qua ba màn hình chính (Hình~\ref{fig:uc02-ui-plan} và Hình~\ref{fig:uc02-ui-edit}):
 \begin{itemize}
   \item \textbf{Màn hình tiến trình lập lịch:} hiển thị năm giai đoạn xử lý (thu thập dữ kiện, sinh bản nháp, bổ sung dữ kiện, kiểm tra và rà soát), số vòng lập kế hoạch/rà soát, mẹo du lịch theo điểm đến cùng nút hủy hoặc thử lại (Hình~\ref{fig:uc02-ui-plan}(a), (b)).
-  \item \textbf{Màn hình kết quả lịch trình:} trình bày lịch trình từng ngày dạng dòng thời gian xen kẽ thời gian di chuyển, thời tiết theo ngày, cảnh báo vi phạm, bản đồ tuyến đi trên nền Leaflet/OpenStreetMap, góp ý của ba tác tử rà soát và nút xác nhận lịch trình. Mọi mục thiếu giá vé, giờ mở cửa hoặc dự báo ngoài phạm vi 15 ngày đều gắn nhãn chưa xác minh (Hình~\ref{fig:uc02-ui-plan}(c) và Hình~\ref{fig:uc02-ui-edit}(c)).
+  \item \textbf{Màn hình kết quả lịch trình:} trình bày lịch trình từng ngày dạng dòng thời gian xen kẽ thời gian di chuyển, thời tiết theo ngày, cảnh báo vi phạm, bản đồ tuyến đi trên nền Leaflet/OpenStreetMap, góp ý của ba agent rà soát và nút xác nhận lịch trình. Mọi mục thiếu giá vé, giờ mở cửa hoặc dự báo ngoài phạm vi 15 ngày đều gắn nhãn chưa xác minh (Hình~\ref{fig:uc02-ui-plan}(c) và Hình~\ref{fig:uc02-ui-edit}(c)).
   \item \textbf{Màn hình chỉnh sửa và lập lại lịch trình:} cho phép sửa trực tiếp từng khung giờ (ghi chú, đổi địa điểm cùng điểm đến, đổi giờ, thêm/xóa) hoặc yêu cầu lập lại một số ngày theo tiêu chí thời tiết, không gian, nhịp độ, quãng đường và ghi chú bổ sung (Hình~\ref{fig:uc02-ui-edit}(a), (b)).
 \end{itemize}
 
