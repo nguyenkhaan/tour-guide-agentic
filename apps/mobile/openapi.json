@@ -6712,6 +6712,22 @@
             "title": "Language",
             "type": "string"
           },
+          "outcome": {
+            "anyOf": [
+              {
+                "enum": [
+                  "knowledge",
+                  "clarification",
+                  "out_of_scope"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
           "persisted": {
             "anyOf": [
               {

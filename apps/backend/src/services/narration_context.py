@@ -43,6 +43,7 @@ class NarrationResolution:
     clarification: str | None = None
     options: tuple[NarrationPoiOption, ...] = ()
     suggested_destination: str | None = None
+    outside_scope: bool = False
 
 
 def resolve_narration(
@@ -71,7 +72,12 @@ def resolve_narration(
             without_names,
         )
     )
-    turns = tuple(turn for turn in turns if turn.metadata.get("intent") != "trip")
+    turns = tuple(
+        turn
+        for turn in turns
+        if turn.metadata.get("intent") not in {"trip", "out_of_scope"}
+        and turn.metadata.get("outcome") != "out_of_scope"
+    )
     previous = turns[0] if turns else None
     preferred = (
         previous.metadata.get("language", request.preferred_language)
@@ -168,6 +174,7 @@ def resolve_narration(
             "Hỏi đáp có nguồn chỉ hỗ trợ kiến thức về địa điểm, không xử lý lịch trình, thời tiết hay đặt chỗ của chuyến đi."
             if language == "vi"
             else "This feature answers place knowledge questions only, not trip schedules, weather or bookings.",
+            outside_scope=True,
         )
     if ambiguous or (follow_up and not ids and not (repeat_topic and previous)):
         candidates = ids or previous_ids or tuple(catalog)[:6]

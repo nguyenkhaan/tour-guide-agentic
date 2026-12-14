@@ -12,6 +12,7 @@ from src.shared.memory_dto import MemoryProposalResultResponse
 
 Language = Literal["vi", "en"]
 NarrationMode = Literal["short", "detailed"]
+NarrationOutcome = Literal["knowledge", "clarification", "out_of_scope"]
 NarrationStatus = Literal[
     "completed",
     "insufficient_evidence",
@@ -222,6 +223,7 @@ class NarrationResponse(BaseModel):
     destination_id: DestinationId
     language: Language
     status: NarrationStatus
+    outcome: NarrationOutcome | None = None
     answer: str | None
     citations: tuple[CitationResponse, ...]
     insufficient_evidence: bool

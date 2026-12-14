@@ -8,7 +8,11 @@ from sqlalchemy import select
 
 from src.agentic.runtime.dependencies import AgentRuntime
 from src.agentic.trace.event_recorder import TraceRecorder
-from src.agentic.workflows.narration.graph import CitationVerdict, NarrationDraft
+from src.agentic.workflows.narration.graph import CitationVerdict, NarrationClaim, NarrationDraft
+from src.agentic.workflows.place_qa.contract import (
+    PLACE_QA_OUT_OF_SCOPE_NOTICE,
+    PlaceQaDecision,
+)
 from src.app import app
 from src.middlewares.auth_middleware import AuthenticatedUser, auth_middleware
 from src.models.agent_sessions import AgentSessionModel
@@ -116,3 +120,111 @@ class NarrationApiIntegrationTests(IsolatedSupabaseIntegrationTestCase):
         self.assertEqual((await self.narrate(poi_id="nha-trang:poi:002")).status_code, 422)
         async with self.test_sessionmaker() as db:
             self.assertIsNone(await db.scalar(select(MessageModel)))
+
+    async def test_out_of_scope_persists_without_poi_metadata_and_followup_keeps_topic(self):
+        hit = hit_fixture()
+        vi_draft_1 = NarrationDraft(
+            language="vi",
+            answer=[
+                NarrationClaim(text="Ga Đà Lạt hoàn thành năm 1938.", chunk_ids=[hit.chunk_id])
+            ],
+            insufficient_evidence=False,
+        )
+        vi_draft_2 = NarrationDraft(
+            language="vi",
+            answer=[
+                NarrationClaim(text="Nhà ga có ba mái chóp đặc trưng.", chunk_ids=[hit.chunk_id])
+            ],
+            insufficient_evidence=False,
+        )
+        observed_poi_ids: list[tuple[str, ...]] = []
+        rag_calls = 0
+
+        async def post_turn(question: str, responses: list[object], **extra):
+            nonlocal rag_calls
+            model = FakeModel(responses)
+
+            def runtime(*, context, session, trace_sink):
+                return AgentRuntime(
+                    context, model, TraceRecorder(context, trace_sink), "test", "test"
+                )
+
+            @asynccontextmanager
+            async def graph(agent_runtime, destinations):
+                nonlocal rag_calls
+                rag_calls += 1
+                real = make_graph(agent_runtime.context, (hit,), model, agent_runtime.trace)
+                orig_run = real.run
+
+                async def tracked_run(*args, **kwargs):
+                    observed_poi_ids.append(tuple(kwargs.get("poi_ids", ())))
+                    return await orig_run(*args, **kwargs)
+
+                real.run = tracked_run  # type: ignore[method-assign]
+                yield real
+
+            with (
+                patch(
+                    "src.modules.narration.narration_service.create_agent_runtime",
+                    side_effect=runtime,
+                ),
+                patch("src.modules.narration.narration_service.narration_graph", graph),
+            ):
+                return await self.client.post(
+                    "/api/narration",
+                    json={
+                        "agent_session_id": str(self.session_id),
+                        "destination_id": "da-lat",
+                        "intent": "knowledge",
+                        "question": question,
+                        "language": "auto",
+                        **extra,
+                    },
+                )
+
+        # Turn 1: Knowledge turn about Ga Đà Lạt
+        r1 = await post_turn(
+            "Ga Đà Lạt xây năm nào?",
+            [PlaceQaDecision(route="knowledge"), vi_draft_1, CitationVerdict(supported=[True])],
+        )
+        self.assertEqual(r1.status_code, 200, r1.text)
+        self.assertEqual(r1.json()["outcome"], "knowledge")
+        self.assertEqual(len(r1.json()["citations"]), 1)
+        self.assertEqual(rag_calls, 1)
+
+        # Turn 2: Pure "Hello" even with selected poi_ids -> out_of_scope, zero RAG calls
+        r2 = await post_turn(
+            "Hello",
+            [PlaceQaDecision(route="out_of_scope", out_of_scope_reason="general_out_of_scope")],
+            poi_ids=["da-lat:poi:002"],
+        )
+        self.assertEqual(r2.status_code, 200, r2.text)
+        b2 = r2.json()
+        self.assertEqual(b2["status"], "completed")
+        self.assertEqual(b2["outcome"], "out_of_scope")
+        self.assertEqual(b2["answer"], PLACE_QA_OUT_OF_SCOPE_NOTICE)
+        self.assertEqual(b2["citations"], [])
+        self.assertEqual(b2["poi_ids"], [])
+        self.assertEqual(rag_calls, 1)
+
+        # Turn 3: Follow-up after out_of_scope keeps Ga Đà Lạt topic from PostgreSQL history
+        r3 = await post_turn(
+            "Kiến trúc của nó có gì đặc biệt?",
+            [PlaceQaDecision(route="knowledge"), vi_draft_2, CitationVerdict(supported=[True])],
+        )
+        self.assertEqual(r3.status_code, 200, r3.text)
+        self.assertEqual(r3.json()["outcome"], "knowledge")
+        self.assertEqual(rag_calls, 2)
+        self.assertEqual(observed_poi_ids[-1], ("da-lat:poi:002",))
+
+        async with self.test_sessionmaker() as db:
+            messages = (
+                await db.scalars(select(MessageModel).order_by(MessageModel.created_at))
+            ).all()
+        self.assertEqual(len(messages), 6)
+        hello_user = messages[2]
+        hello_assistant = messages[3]
+        self.assertEqual(hello_user.metadata_json.get("outcome"), "out_of_scope")
+        self.assertNotIn("poi_ids", hello_user.metadata_json)
+        self.assertEqual(hello_assistant.metadata_json.get("outcome"), "out_of_scope")
+        self.assertEqual(hello_assistant.citations_json, [])

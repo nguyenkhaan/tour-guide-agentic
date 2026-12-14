@@ -6,6 +6,8 @@ from uuid import uuid4
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.agentic.workflows.place_qa.contract import PlaceQaDecision
+from src.agentic.workflows.place_qa.graph import PlaceQaGraph
 from src.agentic.workflows.plan_chat.contract import (
     PlanChatOutcome,
     PlanDraft,
@@ -294,9 +296,20 @@ class ChatPlanApprovalGuardTests(unittest.IsolatedAsyncioTestCase):
         recent_rows.scalars.return_value.all.return_value = []
         self.db.execute.return_value = recent_rows
         self.db.scalar.side_effect = [self.proposal_row]
-        clarification = await self.service.narrate(
-            self.request("What should I see in Nha Trang?", intent="knowledge"), self.subject
-        )
+        with (
+            patch(
+                "src.modules.narration.narration_service.create_agent_runtime",
+                return_value=Mock(),
+            ),
+            patch.object(
+                PlaceQaGraph,
+                "classify",
+                new=AsyncMock(return_value=PlaceQaDecision(route="knowledge")),
+            ),
+        ):
+            clarification = await self.service.narrate(
+                self.request("What should I see in Nha Trang?", intent="knowledge"), self.subject
+            )
         self.assertEqual(clarification.status, "needs_clarification")
         self.assertEqual(clarification.suggested_destination_id, "nha-trang")
         self.session_lookup.assert_awaited_with(

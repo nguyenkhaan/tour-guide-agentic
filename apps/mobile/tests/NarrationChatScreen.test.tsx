@@ -160,7 +160,7 @@ it("keeps catalog and advanced settings out of the initial chat", async () => {
   expect(screen.getByLabelText("Câu hỏi về địa điểm")).toBeTruthy();
 });
 
-it("shows a memory suggestion in place Q&A", async () => {
+it("shows a memory suggestion only in legacy general chat, never in place Q&A", async () => {
   const api = apiFixture();
   const proposal = memoryProposal();
   api.startNarrationRun.mockResolvedValue({
@@ -168,7 +168,7 @@ it("shows a memory suggestion in place Q&A", async () => {
     memory_suggestion: memorySuggestion(proposal)
   });
   const confirmMemoryProposal = jest.fn().mockResolvedValue({});
-  show(api, { destinationId: "da-lat" }, jest.fn(), { confirmMemoryProposal } as never);
+  show(api, { destinationId: "da-lat", chatIntent: "auto" }, jest.fn(), { confirmMemoryProposal } as never);
 
   await ask(proposal.source);
 
@@ -179,6 +179,41 @@ it("shows a memory suggestion in place Q&A", async () => {
   fireEvent.press(screen.getByRole("button", { name: "Đồng ý lưu" }));
   fireEvent.press(await screen.findByRole("button", { name: "Tiếp tục" }));
   expect(await screen.findByText("Sở thích của bạn đã được lưu.")).toBeTruthy();
+});
+
+it("never shows a memory card on an out_of_scope place Q&A reply even if a response includes memory_suggestion", async () => {
+  const api = apiFixture();
+  const proposal = memoryProposal();
+  const scopeNotice = "Tôi chỉ hỗ trợ hỏi đáp về địa điểm. Vui lòng đặt câu hỏi liên quan đến địa điểm.";
+  const scopeResult: NarrationResponse = {
+    ...answer,
+    run_id: "run-scope-mem",
+    status: "completed",
+    outcome: "out_of_scope",
+    answer: scopeNotice,
+    citations: [],
+    poi_ids: []
+  };
+  api.startNarrationRun.mockResolvedValue({
+    ...run(scopeResult),
+    memory_suggestion: memorySuggestion(proposal)
+  });
+  api.listSessionMessages.mockResolvedValue({
+    items: [
+      { ...message, message_id: "u-mem", role: "user", content: proposal.source, citations_json: [], metadata_json: { outcome: "out_of_scope" }, run_id: "run-scope-mem" },
+      { ...message, message_id: "a-mem", role: "assistant", content: scopeNotice, citations_json: [], metadata_json: { outcome: "out_of_scope" }, run_id: "run-scope-mem" }
+    ],
+    has_more: false,
+    next_cursor: null
+  });
+  show(api, { destinationId: "da-lat", chatIntent: "knowledge" }, jest.fn(), { confirmMemoryProposal: jest.fn() } as never);
+
+  await ask(proposal.source);
+
+  expect(await screen.findByText(scopeNotice)).toBeTruthy();
+  expect(screen.getByTestId("place-qa-scope-notice")).toBeTruthy();
+  expect(screen.queryByText("Lưu sở thích cho chuyến sau?")).toBeNull();
+  expect(screen.queryByText(/Chưa đủ bằng chứng/)).toBeNull();
 });
 
 it("trip-linked place QA has no trip scope or itinerary transfer and submits knowledge only", async () => {
@@ -577,4 +612,103 @@ it("shows a withheld private message as a locked note, not the raw server placeh
   show(api, { agentSessionId: session.agent_session_id });
   expect(await screen.findByText("Đã ẩn thông tin sức khỏe/cá nhân khỏi lịch sử trò chuyện")).toBeTruthy();
   expect(screen.queryByText(placeholder)).toBeNull();
+});
+
+it("handles Hello -> scope notice -> POI answer -> Thanks -> scope notice -> follow-up keeping topic, mixed greeting+question, and provider error", async () => {
+  const scopeNotice = "Tôi chỉ hỗ trợ hỏi đáp về địa điểm. Vui lòng đặt câu hỏi liên quan đến địa điểm.";
+  const followUpAnswer = "Ga Đà Lạt nổi bật với ba mái chóp.";
+  const transcript: Message[] = [];
+  let seq = 0;
+
+  const api = apiFixture();
+  api.listSessionMessages.mockImplementation(async () => ({
+    items: [...transcript],
+    has_more: false,
+    next_cursor: null
+  }));
+  api.startNarrationRun.mockImplementation(async (body) => {
+    seq += 1;
+    const runId = `run-flow-${seq}`;
+    const stamp = `2026-12-15T00:0${seq}:00Z`;
+    if (body.question === "Hello" || body.question === "Cảm ơn") {
+      const result: NarrationResponse = {
+        ...answer,
+        run_id: runId,
+        status: "completed",
+        outcome: "out_of_scope",
+        answer: scopeNotice,
+        citations: [],
+        poi_ids: []
+      };
+      transcript.push(
+        { ...message, message_id: `u-${seq}`, role: "user", content: body.question, citations_json: [], metadata_json: { outcome: "out_of_scope", intent: "out_of_scope" }, run_id: runId, created_at: stamp },
+        { ...message, message_id: `a-${seq}`, role: "assistant", content: scopeNotice, citations_json: [], metadata_json: { outcome: "out_of_scope", intent: "out_of_scope" }, run_id: runId, created_at: `2026-12-15T00:0${seq}:01Z` }
+      );
+      return { ...run(result), run_id: runId };
+    }
+    if (body.question === "Lỗi nhà cung cấp") {
+      const result: NarrationResponse = {
+        ...answer,
+        run_id: runId,
+        status: "provider_unavailable",
+        outcome: null,
+        answer: null,
+        citations: [],
+        insufficient_evidence: false,
+        retryable: true,
+        poi_ids: []
+      };
+      return { ...run(result), run_id: runId, status: "failed" };
+    }
+    const content = body.question.includes("Kiến trúc") ? followUpAnswer : answer.answer!;
+    const result: NarrationResponse = {
+      ...answer,
+      run_id: runId,
+      status: "completed",
+      outcome: "knowledge",
+      answer: content,
+      citations: [source],
+      poi_ids: [poi.poi_id]
+    };
+    transcript.push(
+      { ...message, message_id: `u-${seq}`, role: "user", content: body.question, citations_json: [], metadata_json: { outcome: "knowledge", poi_ids: [poi.poi_id] }, run_id: runId, created_at: stamp },
+      { ...message, message_id: `a-${seq}`, role: "assistant", content, citations_json: [source], metadata_json: { outcome: "knowledge", poi_ids: [poi.poi_id] }, run_id: runId, created_at: `2026-12-15T00:0${seq}:01Z` }
+    );
+    return { ...run(result), run_id: runId };
+  });
+
+  show(api, { destinationId: "da-lat", chatIntent: "knowledge" });
+  await screen.findByText("Bạn muốn khám phá điều gì?");
+
+  // 1. Hello -> scope notice (no citations, no false insufficient evidence, no memory card)
+  await ask("Hello");
+  expect(await screen.findByText(scopeNotice)).toBeTruthy();
+  expect(screen.getAllByTestId("place-qa-scope-notice")).toHaveLength(1);
+  expect(screen.queryByLabelText(/Xem nguồn/)).toBeNull();
+  expect(screen.queryByText(/Chưa đủ bằng chứng/)).toBeNull();
+  expect(screen.queryByText("Lưu sở thích cho chuyến sau?")).toBeNull();
+
+  // 2. Mixed Hello + POI question -> grounded cited answer (no greeting echo)
+  await ask("Hello, Ga Đà Lạt hoàn thành năm nào?");
+  expect(await screen.findByText(answer.answer!)).toBeTruthy();
+  expect(screen.getAllByLabelText("Xem nguồn 1: Lịch sử").length).toBeGreaterThanOrEqual(1);
+
+  // 3. Cảm ơn -> scope notice, MUST preserve selected POI topic
+  await waitFor(() => expect(screen.getByLabelText("Câu hỏi về địa điểm").props.editable).toBe(true));
+  await ask("Cảm ơn");
+  await waitFor(() => expect(api.startNarrationRun).toHaveBeenCalledTimes(3));
+  await waitFor(() => expect(screen.getAllByTestId("place-qa-scope-notice")).toHaveLength(2));
+
+  // 4. Follow-up after Cảm ơn still sends preserved poi_ids = [Ga Đà Lạt]
+  await waitFor(() => expect(screen.getByLabelText("Câu hỏi về địa điểm").props.editable).toBe(true));
+  await ask("Kiến trúc của nó có gì đặc biệt?");
+  expect(await screen.findByText(followUpAnswer)).toBeTruthy();
+  const followUpCall = api.startNarrationRun.mock.calls.at(-1)?.[0];
+  expect(followUpCall.poi_ids).toEqual([poi.poi_id]);
+
+  // 5. Provider error -> retryable error banner, never false insufficient-evidence badge
+  await waitFor(() => expect(screen.getByLabelText("Câu hỏi về địa điểm").props.editable).toBe(true));
+  await ask("Lỗi nhà cung cấp");
+  expect(await screen.findByText(/Dịch vụ trả lời tạm thời gián đoạn/)).toBeTruthy();
+  expect(screen.queryByText(/Chưa đủ bằng chứng/)).toBeNull();
 });

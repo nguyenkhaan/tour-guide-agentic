@@ -120,7 +120,7 @@ class ChatPlanMemoryDeferralTests(IntakeHarness):
         self.assertIsNotNone(run["memory_suggestion"])
         self.assertEqual(len(self.suggestions.calls), 1)
 
-    async def test_knowledge_entry_point_unchanged(self):
+    async def test_knowledge_entry_point_never_invokes_memory_under_d29(self):
         self.model.responses.extend(())
         with patch.object(
             narration_service.NarrationService, "_execute_run", AsyncMock(return_value=None)
@@ -136,5 +136,5 @@ class ChatPlanMemoryDeferralTests(IntakeHarness):
                 },
             )
         self.assertEqual(response.status_code, 202, response.text)
-        self.assertIsNotNone(response.json()["memory_suggestion"])
-        self.assertEqual(len(self.suggestions.calls), 1)
+        self.assertIsNone(response.json()["memory_suggestion"])
+        self.assertEqual(len(self.suggestions.calls), 0)

@@ -3975,6 +3975,8 @@ export interface components {
              * @enum {string}
              */
             language: "vi" | "en";
+            /** Outcome */
+            outcome?: ("knowledge" | "clarification" | "out_of_scope") | null;
             /** Persisted */
             persisted?: boolean | null;
             plan_job?: components["schemas"]["ChatPlanJobDTO"] | null;

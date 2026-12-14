@@ -198,6 +198,7 @@ PUBLIC_TRACE_NODES = frozenset(
         "narration_retrieve",
         "narration_generate",
         "narration_check",
+        "place_qa_scope",
         "narration_configuration",
         "trip_suggestions",
         "select_suggestions",
