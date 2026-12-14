@@ -1,3 +1,5 @@
+import re
+import unicodedata
 from collections.abc import Awaitable, Callable
 from uuid import UUID
 
@@ -28,6 +30,7 @@ from src.shared.itinerary_dto import ItineraryResponse
 from src.shared.trip_state_dto import TripState
 
 NAME = "adjust_itinerary"
+DURATION_CHANGE_ISSUE = "duration_change_unsupported"
 CONFLICT_ISSUES = {
     "Trip version conflict": "stale_trip_version",
     "Trip state has changed; reload it and try again": "stale_trip_version",
@@ -39,6 +42,57 @@ CONFLICT_ISSUES = {
 AdjustItineraryRunner = Callable[
     [AuthenticatedRunContext, ReplanItineraryRequest], Awaitable[ItineraryResponse]
 ]
+
+_NUMBER = (
+    r"(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|"
+    r"mot|hai|ba|bon|nam|sau|bay|tam|chin|muoi)"
+)
+_DAY = r"(?:day|days|ngay)"
+_TRIP = r"(?:trip|itinerary|plan|draft|chuyen di|lich trinh|ke hoach|ban nhap)"
+_GAP = r"[^.!?\n]{0,60}"
+_SHORTEN = (
+    r"(?:shorten(?:ed|ing)?|reduce(?:d|ing)?|cut|trim(?:med|ming)?|"
+    r"compress(?:ed|ing)?|condense(?:d|ing)?|rut ngan)"
+)
+_EXTEND = (
+    r"(?:extend(?:ed|ing)?|lengthen(?:ed|ing)?|expand(?:ed|ing)?|"
+    r"stretch(?:ed|ing)?|prolong(?:ed|ing)?|keo dai)"
+)
+_CHANGE = (
+    r"(?:change(?:d|ing)?|set|make|made|turn(?:ed|ing)?|convert(?:ed|ing)?|"
+    r"adjust(?:ed|ing)?|alter(?:ed|ing)?|doi)"
+)
+_DURATION_CHANGE_PATTERNS = tuple(
+    re.compile(pattern)
+    for pattern in (
+        rf"\b{_SHORTEN}\b{_GAP}\b{_TRIP}\b",
+        rf"\b{_EXTEND}\b{_GAP}\b{_TRIP}\b",
+        rf"\b{_SHORTEN}\b{_GAP}\b(?:to|into|down to|con|thanh|xuong)\b{_GAP}{_NUMBER}[\s-]*{_DAY}\b",
+        rf"\b{_EXTEND}\b{_GAP}\b(?:to|into|con|thanh|len)\b{_GAP}{_NUMBER}[\s-]*{_DAY}\b",
+        rf"\b{_SHORTEN}\b{_GAP}\bby\b{_GAP}{_NUMBER}[\s-]*{_DAY}\b",
+        rf"\b{_EXTEND}\b{_GAP}\bby\b{_GAP}{_NUMBER}[\s-]*{_DAY}\b",
+        rf"\b(?:add|remove|drop|delete|insert)\s+(?:an?\s+|one\s+|another\s+|extra\s+|more\s+|fewer\s+|less\s+|\d+\s+)?{_DAY}\b",
+        rf"\b(?:remove|drop|delete|cut|add|insert)\b{_GAP}\b(?:first|second|third|fourth|fifth|last|final|extra|another)\s+{_DAY}\b",
+        rf"\b(?:them|bot|giam|tang|xoa|bo)\b{_GAP}\b{_DAY}\b",
+        rf"\b(?:fewer|more|less|extra)\b\s+{_DAY}\b",
+        rf"\b{_DAY}\b\s+(?:fewer|more|less)\b",
+        rf"\b{_CHANGE}\b{_GAP}\b(?:to|into|thanh|con)\b{_GAP}(?:an?\s+)?{_NUMBER}[\s-]*{_DAY}\b",
+        rf"\bmake\b{_GAP}\b(?:it|this|that|the trip|the plan|the draft)\b{_GAP}(?:an?\s+)?{_NUMBER}[\s-]*{_DAY}\b",
+        rf"\b(?:change(?:d|ing)?|alter(?:ed|ing)?|adjust(?:ed|ing)?|set|doi)\b{_GAP}\b(?:trip length|trip duration|number of days|day count|so ngay|thoi luong chuyen di)\b",
+        rf"\b{_NUMBER}[\s-]*{_DAY}\b{_GAP}\b(?:instead of|rather than|thay vi)\b",
+    )
+)
+
+
+def feedback_requests_duration_change(feedback: tuple[str, ...]) -> bool:
+    """Detect a requested trip-length change that scoped replanning cannot persist."""
+    folded = " ".join(feedback).casefold().replace("đ", "d")
+    text = "".join(
+        character
+        for character in unicodedata.normalize("NFD", folded)
+        if not unicodedata.combining(character)
+    )
+    return any(pattern.search(text) for pattern in _DURATION_CHANGE_PATTERNS)
 
 
 class AdjustItineraryTool:
@@ -137,6 +191,32 @@ class AdjustItineraryTool:
         call_context = scoped_chatbot_context(context, destination, NAME, trip_id=requested_trip_id)
         skills = scoped_skill_runner(self._skills, call_context, NAME)
         trip_id = requested_trip_id
+        instruction = "\n".join(text.strip() for text in args.feedback if text.strip()) or None
+        if feedback_requests_duration_change(args.feedback):
+            active_version = resolved_version
+            if active_version is None and self._session is not None:
+                owned = await self._owned_trip(context, trip_id)
+                if owned is None:
+                    return AdjustItineraryToolOutput(
+                        status="needs_clarification",
+                        destination_id=destination,
+                        trip_id=None,
+                        issues=("no_active_trip",),
+                    )
+                owned_destination, active_version, _ = owned
+                if owned_destination != destination:
+                    raise ToolError("invalid_data", NAME)
+            if active_version is None and self._version_resolver is not None:
+                active_version = await self._version_resolver(call_context)
+            if active_version is None:
+                active_version = args.expected_version
+            return AdjustItineraryToolOutput(
+                status="needs_clarification",
+                destination_id=destination,
+                trip_id=str(trip_id),
+                version=active_version,
+                issues=(DURATION_CHANGE_ISSUE,),
+            )
         missing, issues = validate_poi_constraints(
             self._destinations,
             destination,
@@ -152,7 +232,6 @@ class AdjustItineraryTool:
                 missing_fields=missing,
                 issues=issues,
             )
-        instruction = "\n".join(text.strip() for text in args.feedback if text.strip()) or None
         try:
             request = ReplanItineraryRequest(
                 expected_version=args.expected_version if args.expected_version is not None else 1,

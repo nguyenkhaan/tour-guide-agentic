@@ -594,7 +594,7 @@ class AssistantChatApiTests(IsolatedSupabaseIntegrationTestCase):
 
         async def adjust_draft(
             context: AuthenticatedRunContext,
-            _request: ReplanItineraryRequest,
+            request: ReplanItineraryRequest,
         ) -> ItineraryResponse:
             if context.trip_id is None:
                 raise ToolError("invalid_data", "adjust_itinerary")
@@ -616,14 +616,16 @@ class AssistantChatApiTests(IsolatedSupabaseIntegrationTestCase):
                     raise ToolError("invalid_data", "adjust_itinerary")
                 destination = str(row["destination_id"])
                 version = int(row["version"]) + 1
+                state = dict(row["state_json"] or {})
+                persisted_days = state.get("itinerary", {}).get("itinerary", {}).get("days", ())
                 itinerary = self._itinerary_response(
                     context,
                     trip_id=context.trip_id,
                     destination=destination,
                     version=version,
-                    day_count=1,
+                    day_count=len(persisted_days) or 2,
+                    revised_days=frozenset(request.target_days),
                 )
-                state = dict(row["state_json"] or {})
                 state["itinerary_confirmation"] = "draft"
                 state["itinerary"] = self._state_itinerary(itinerary)
                 await database.execute(
@@ -726,6 +728,7 @@ class AssistantChatApiTests(IsolatedSupabaseIntegrationTestCase):
         destination: str,
         version: int,
         day_count: int,
+        revised_days: frozenset[int] = frozenset(),
     ) -> ItineraryResponse:
         poi_id = DA_LAT_POI if destination == "da-lat" else NHA_TRANG_POI
         days = tuple(
@@ -736,7 +739,11 @@ class AssistantChatApiTests(IsolatedSupabaseIntegrationTestCase):
                     {
                         "slot_id": f"day-{day_number}-slot-1",
                         "poi_id": poi_id,
-                        "poi_name": f"Reviewed public fixture {day_number}",
+                        "poi_name": (
+                            f"Revised public fixture {day_number}"
+                            if day_number in revised_days
+                            else f"Reviewed public fixture {day_number}"
+                        ),
                         "destination_id": destination,
                         "start_time": "08:30:00",
                         "end_time": "10:00:00",
@@ -854,7 +861,7 @@ class AssistantChatApiTests(IsolatedSupabaseIntegrationTestCase):
             [["da-lat:doc:station"], ["nha-trang:doc:station"]],
         )
 
-    async def test_create_itinerary_and_follow_up_adjustment_persist_created_plan_cards(
+    async def test_duration_change_is_refused_and_scoped_day_adjustment_persists(
         self,
     ) -> None:
         self._install_controlled_capabilities()
@@ -895,8 +902,13 @@ class AssistantChatApiTests(IsolatedSupabaseIntegrationTestCase):
         self.provider.tool_calls.append(
             _tool_call(
                 "adjust_itinerary",
-                {"trip_id": trip_id, "target_days": [1], "expected_version": 1},
-                "call-adjust-nha-trang",
+                {
+                    "trip_id": trip_id,
+                    "target_days": [1],
+                    "expected_version": 1,
+                    "feedback": ["Shorten that draft to one day."],
+                },
+                "call-shorten-nha-trang",
             )
         )
         second = await self._send(
@@ -907,10 +919,20 @@ class AssistantChatApiTests(IsolatedSupabaseIntegrationTestCase):
             },
         )
         self.assertEqual(second.status_code, 201, second.text)
-        adjusted = second.json()["assistant_message"]["created_plans"]
-        self.assertEqual(len(adjusted), 1)
-        self.assertEqual(adjusted[0]["trip_id"], trip_id)
-        self.assertEqual((adjusted[0]["status"], adjusted[0]["day_count"]), ("draft", 1))
+        refused = second.json()["assistant_message"]["created_plans"]
+        self.assertEqual(len(refused), 1)
+        self.assertEqual(refused[0]["trip_id"], trip_id)
+        self.assertEqual((refused[0]["status"], refused[0]["day_count"]), ("draft", 2))
+        tool_messages = [
+            message
+            for message in self.provider.requests[-1]["messages"]
+            if message["role"] == "tool"
+        ]
+        self.assertEqual(len(tool_messages), 1)
+        tool_result = json.loads(tool_messages[0]["content"])
+        self.assertEqual(tool_result["status"], "needs_clarification")
+        self.assertEqual(tool_result["issues"], ["duration_change_unsupported"])
+        self.assertEqual((tool_result["trip_id"], tool_result["version"]), (trip_id, 1))
 
         system_prompt = self.provider.requests[2]["messages"][0]["content"]
         self.assertIn(trip_id, system_prompt)
@@ -921,11 +943,49 @@ class AssistantChatApiTests(IsolatedSupabaseIntegrationTestCase):
             trip_id=UUID(trip_id),
             user_id=OWNER,
         )
+        self.assertEqual(rows[0]["version"], 1)
+
+        self.provider.tool_calls.append(
+            _tool_call(
+                "adjust_itinerary",
+                {
+                    "trip_id": trip_id,
+                    "target_days": [2],
+                    "expected_version": 1,
+                    "feedback": ["Adjust only day 2 to use a different reviewed stop."],
+                },
+                "call-adjust-day-two",
+            )
+        )
+        third = await self._send(
+            session_id,
+            {
+                "content": "Adjust only day 2 to use a different reviewed stop.",
+                "client_turn_id": "plans-0003",
+            },
+        )
+        self.assertEqual(third.status_code, 201, third.text)
+        adjusted = third.json()["assistant_message"]["created_plans"]
+        self.assertEqual(len(adjusted), 1)
+        self.assertEqual(adjusted[0]["trip_id"], trip_id)
+        self.assertEqual((adjusted[0]["status"], adjusted[0]["day_count"]), ("draft", 2))
+        self.assertEqual(adjusted[0]["stop_count"], 2)
+
+        rows = await self._rows(
+            "SELECT version, state_json FROM trip_states "
+            "WHERE trip_id = :trip_id AND user_id = :user_id",
+            trip_id=UUID(trip_id),
+            user_id=OWNER,
+        )
         self.assertEqual(rows[0]["version"], 2)
+        days = rows[0]["state_json"]["itinerary"]["itinerary"]["days"]
+        self.assertEqual([day["day_number"] for day in days], [1, 2])
+        self.assertEqual(days[0]["slots"][0]["poi_name"], "Reviewed public fixture 1")
+        self.assertEqual(days[1]["slots"][0]["poi_name"], "Revised public fixture 2")
         trace = await self._rows(
             "SELECT trip_id, destination_id, node FROM trace_events "
             "WHERE run_id = :run_id AND event_type = 'tool_call'",
-            run_id=str(UUID(second.json()["run_id"])),
+            run_id=str(UUID(third.json()["run_id"])),
         )
         self.assertEqual(
             [(str(row["trip_id"]), row["destination_id"], row["node"]) for row in trace],
@@ -937,9 +997,9 @@ class AssistantChatApiTests(IsolatedSupabaseIntegrationTestCase):
         persisted = [
             item["created_plans"] for item in listing.json()["items"] if item["role"] == "assistant"
         ]
-        self.assertEqual(len(persisted), 2)
+        self.assertEqual(len(persisted), 3)
         self.assertEqual(
             [[plan["trip_id"] for plan in plans] for plans in persisted],
-            [[trip_id], [trip_id]],
+            [[trip_id], [trip_id], [trip_id]],
         )
-        self.assertEqual(persisted[-1][0]["day_count"], 1)
+        self.assertEqual([plans[0]["day_count"] for plans in persisted], [2, 2, 2])
