@@ -58,6 +58,25 @@ describe("AgentSessionsScreen", () => {
     expect(navigation.navigate).toHaveBeenCalledWith("NarrationChat", { chatIntent: "auto", agentSessionId: "rag-1", destinationId: "da-lat", title: "Hỏi về Đà Lạt" });
   });
 
+  it("labels and reopens an assistant chat by its saved session id", async () => {
+    const api = createApi({ listAgentSessions: jest.fn().mockResolvedValue({ items: [{
+      agent_session_id: "assistant-1",
+      kind: "assistant_chat",
+      title: "Chuyen di mua dong",
+      destination_id: null,
+      trip_id: null,
+      status: "active",
+      updated_at: "2026-11-22T12:00:00Z"
+    }] }) });
+    const navigation = renderList(api);
+
+    expect(await screen.findByText("Trợ lý AI")).toBeOnTheScreen();
+    fireEvent.press(screen.getByText("Chuyen di mua dong"));
+    expect(navigation.navigate).toHaveBeenCalledWith("AssistantChat", expect.objectContaining({
+      agentSessionId: "assistant-1"
+    }));
+  });
+
   it("opens the exact trip assistant session rather than the save-only composer", async () => {
     const api = createApi({ listAgentSessions: jest.fn().mockResolvedValue({ items: [{ agent_session_id: "trip-session-1", title: "Trợ lý Đà Lạt", destination_id: "da-lat", trip_id: "trip-1", status: "active", updated_at: "2026-11-22T00:00:00Z" }] }) });
     const navigation = renderList(api);
@@ -166,8 +185,8 @@ describe("AgentSessionsScreen", () => {
   it("opens a fresh assistant without creating an empty session", async () => {
     const api = createApi({ listAgentSessions: jest.fn().mockResolvedValue({ items: [], next_cursor: null, has_more: false }) });
     const navigation = renderList(api);
-    fireEvent.press(await screen.findByLabelText("Cuộc trò chuyện mới"));
-    expect(navigation.push).toHaveBeenCalledWith("NarrationChat", { chatIntent: "auto" });
+    fireEvent.press(await screen.findByTestId("sessions-create"));
+    expect(navigation.push.mock.calls[0]?.[0]).toBe("AssistantChat");
     expect(api.createAgentSession).not.toHaveBeenCalled();
   });
 
