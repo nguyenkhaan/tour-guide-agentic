@@ -41,7 +41,7 @@ const initialValues: Record<Kind, CreateMemory["value"]> = {
   visited_poi: { poi_id: "", visited_date: "" }
 };
 /** Kinds whose value has a free-text `note` field that can carry what the user already typed. */
-const NOTE_KINDS: ReadonlySet<Kind> = new Set<Kind>(["food_preference", "dietary_allergy", "general_note", "mobility"]);
+const NOTE_KINDS: ReadonlySet<Kind> = new Set<Kind>(["dietary_allergy", "general_note", "mobility"]);
 
 function noteOf(value: CreateMemory["value"] | null): string {
   return value && "note" in value ? value.note ?? "" : "";
@@ -136,8 +136,7 @@ export function CreateMemoryForm({ catalogApi, busy, error, onCancel, onSave, on
     {kind === "visited_poi" && normalized && "visited_date" in normalized &&
       normalized.visited_date > new Date().toISOString().slice(0, 10) ?
       <Text accessibilityRole="alert" style={styles.errorText}>Ngày đã ghé không thể ở tương lai.</Text> : null}
-    {error ? <Text accessibilityRole="alert" style={styles.errorText}>{error}</Text> : null}
-    {/* Secondary path: describe in words and let the server classify it into a proposal (UC-07). */}
+    {error ? <Text accessibilityRole="alert" style={styles.errorText}>{error}</Text> : null}    {/* Secondary path: describe in words and let the server classify it into a proposal (UC-07). */}
     <View style={styles.describe}>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: describing, disabled: busy }} disabled={busy}
         onPress={() => setDescribing((open) => !open)} style={styles.describeToggle}>
