@@ -68,7 +68,10 @@ from src.shared.trip_state_dto import TripState
 _REDACTED = "[REDACTED]"
 _COORDINATE_LATITUDE = r"[+-]?(?:90(?:\.0+)?|[0-8]?\d(?:\.\d+)?)"
 _COORDINATE_LONGITUDE = r"[+-]?(?:180(?:\.0+)?|(?:1[0-7]\d|[0-9]?\d)(?:\.\d+)?)"
-_COORDINATE_LABEL_SEPARATOR = r"(?:\s*[:=]\s*|\s+)"
+_COORDINATE_LATITUDE_PRECISE = r"[+-]?(?:90\.0{3,}|[0-8]?\d\.\d{3,})"
+_COORDINATE_LONGITUDE_PRECISE = r"[+-]?(?:180\.0{3,}|(?:1[0-7]\d|[0-9]?\d)\.\d{3,})"
+_COORDINATE_EXPLICIT_SEPARATOR = r"\s*[:=]\s*"
+_COORDINATE_WHITESPACE_SEPARATOR = r"\s+"
 _LATITUDE_LABEL = r"lat(?:itude)?"
 _LONGITUDE_LABEL = r"lon(?:gitude)?|lng|long"
 _SENSITIVE_KEY_EXACT = frozenset({"lat", "lon", "lng", "auth"})
@@ -126,17 +129,8 @@ _TEXT_REDACTION_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     ),
     (
         re.compile(
-            rf"(?i)\b({_LATITUDE_LABEL})({_COORDINATE_LABEL_SEPARATOR})"
-            rf"({_COORDINATE_LATITUDE})(\s*[,;&]\s*)"
-            rf"({_LONGITUDE_LABEL})({_COORDINATE_LABEL_SEPARATOR})"
-            rf"({_COORDINATE_LONGITUDE})(?![\d.])"
-        ),
-        rf"\1\2{_REDACTED}\4\5\6{_REDACTED}",
-    ),
-    (
-        re.compile(
             rf"(?i)\b({_LATITUDE_LABEL})"
-            rf"({_COORDINATE_LABEL_SEPARATOR})"
+            rf"({_COORDINATE_EXPLICIT_SEPARATOR})"
             rf"({_COORDINATE_LATITUDE})(?![\d.])"
         ),
         rf"\1\2{_REDACTED}",
@@ -144,8 +138,24 @@ _TEXT_REDACTION_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     (
         re.compile(
             rf"(?i)\b({_LONGITUDE_LABEL})"
-            rf"({_COORDINATE_LABEL_SEPARATOR})"
+            rf"({_COORDINATE_EXPLICIT_SEPARATOR})"
             rf"({_COORDINATE_LONGITUDE})(?![\d.])"
+        ),
+        rf"\1\2{_REDACTED}",
+    ),
+    (
+        re.compile(
+            rf"(?i)\b({_LATITUDE_LABEL})"
+            rf"({_COORDINATE_WHITESPACE_SEPARATOR})"
+            rf"({_COORDINATE_LATITUDE_PRECISE})(?![\d.])"
+        ),
+        rf"\1\2{_REDACTED}",
+    ),
+    (
+        re.compile(
+            rf"(?i)\b({_LONGITUDE_LABEL})"
+            rf"({_COORDINATE_WHITESPACE_SEPARATOR})"
+            rf"({_COORDINATE_LONGITUDE_PRECISE})(?![\d.])"
         ),
         rf"\1\2{_REDACTED}",
     ),

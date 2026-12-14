@@ -16,10 +16,18 @@ OWNER = "assistant-privacy-owner"
 CREATE = "/api/assistant-chat/sessions"
 COORDINATE_CASES = (
     ("lat 10.123456 lon 100.654321", ("10.123456", "100.654321")),
+    ("lat 10.123456, long 100.654321", ("10.123456", "100.654321")),
     ("latitude: 10.223456, longitude: 100.754321", ("10.223456", "100.754321")),
     ("latitude: 10.323456", ("10.323456",)),
+    ("long 100.654321", ("100.654321",)),
+    ("long=100.654321", ("100.654321",)),
     ("lng=100.854321", ("100.854321",)),
     ("geo:10.423456,100.954321", ("10.423456", "100.954321")),
+)
+LONG_PROSE_CASES = (
+    "I have a long 10 day trip.",
+    "It was a long 12 hour flight.",
+    "long 10.5 hike",
 )
 ORDINARY_PROSE = "We drove 12.5 km using v1.2, paid 250000 VND on 2026-12-14 at 10:30."
 SYNTHETIC_MODEL_CREDENTIAL = "synthetic-provider-test-material"
@@ -70,12 +78,14 @@ class AssistantChatPrivacyTests(IsolatedSupabaseIntegrationTestCase):
                 )
                 self.assertEqual(response.status_code, 201, response.text)
 
-        prose = await self.client.post(
-            f"{CREATE}/{session_id}/messages",
-            json={"content": ORDINARY_PROSE, "client_turn_id": "privacy-0006"},
-        )
-        self.assertEqual(prose.status_code, 201, prose.text)
-        self.assertEqual(prose.json()["user_message"]["content"], ORDINARY_PROSE)
+        prose_cases = (*LONG_PROSE_CASES, ORDINARY_PROSE)
+        for index, content in enumerate(prose_cases, start=len(COORDINATE_CASES) + 1):
+            prose = await self.client.post(
+                f"{CREATE}/{session_id}/messages",
+                json={"content": content, "client_turn_id": f"privacy-{index:04d}"},
+            )
+            self.assertEqual(prose.status_code, 201, prose.text)
+            self.assertEqual(prose.json()["user_message"]["content"], content)
 
         coordinates = [value for _content, values in COORDINATE_CASES for value in values]
         provider_requests = json.dumps(self.provider.requests, ensure_ascii=False)
@@ -99,5 +109,8 @@ class AssistantChatPrivacyTests(IsolatedSupabaseIntegrationTestCase):
         for coordinate in coordinates:
             self.assertNotIn(coordinate, provider_requests)
             self.assertNotIn(coordinate, persisted_messages)
+        for content in prose_cases:
+            self.assertIn(content, provider_requests)
+            self.assertIn(content, persisted_messages)
         self.assertIn("[REDACTED]", provider_requests)
         self.assertIn("[REDACTED]", persisted_messages)

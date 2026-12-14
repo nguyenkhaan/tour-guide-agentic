@@ -241,11 +241,14 @@ class ConversationRedactionTests(unittest.TestCase):
         cases = (
             ("lat=10.123456 lon=100.654321", ("10.123456", "100.654321")),
             ("lat 10.223456 lon 100.754321", ("10.223456", "100.754321")),
+            ("lat 10.123456, long 100.654321", ("10.123456", "100.654321")),
             ("latitude: 10.323456, longitude: 100.854321", ("10.323456", "100.854321")),
             ("latitude: 10.423456", ("10.423456",)),
             ("lat 10.523456", ("10.523456",)),
             ("lon=100.954321", ("100.954321",)),
             ("lng: 101.054321", ("101.054321",)),
+            ("long 100.654321", ("100.654321",)),
+            ("long=100.654321", ("100.654321",)),
             ("long 101.154321", ("101.154321",)),
             ("longitude=101.254321", ("101.254321",)),
             ("geo:10.623456,101.354321", ("10.623456", "101.354321")),
@@ -262,6 +265,15 @@ class ConversationRedactionTests(unittest.TestCase):
         content = "We drove 12.5 km using v1.2, paid 250000 VND on 2026-12-14 at 10:30."
 
         self.assertEqual(redact_sensitive_text(content), content)
+
+    def test_ambiguous_long_prose_is_preserved(self) -> None:
+        for content in (
+            "I have a long 10 day trip.",
+            "It was a long 12 hour flight.",
+            "long 10.5 hike",
+        ):
+            with self.subTest(content=content):
+                self.assertEqual(redact_sensitive_text(content), content)
 
 
 class ConversationDtoAndOpenApiTests(unittest.TestCase):
