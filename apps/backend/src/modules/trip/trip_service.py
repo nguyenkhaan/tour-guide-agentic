@@ -43,12 +43,14 @@ from src.models.trip_summaries import TripSummaryModel
 from src.modules.trip.trip_dto import (
     ApprovalAction,
     CompletedSlotsResponse,
+    ItineraryCandidate,
     PatchItineraryRequest,
     PatchItineraryResponse,
     TraceSummaryResponse,
     TripAlertClosingStatus,
     TripAlertSeverity,
     TripAlertStatus,
+    TripResponse,
     TripStatus,
     UpdateCompletedSlotsRequest,
 )
@@ -170,6 +172,210 @@ class TripService:
         await self._session.refresh(trip)
         await self._session.commit()
         return trip
+
+    async def _lock_active_trip(self, user_id: str, trip_id: uuid.UUID) -> TripStateModel | None:
+        return await self._session.scalar(
+            select(TripStateModel)
+            .where(*_owned_active_trip(user_id, trip_id))
+            .with_for_update()
+            .execution_options(**FRESH_ROWS)
+        )
+
+    async def apply_itinerary_candidate(
+        self,
+        user_id: str,
+        candidate: ItineraryCandidate,
+        *,
+        acknowledge_high_findings: bool = False,
+    ) -> TripResponse:
+        """Apply a validated itinerary candidate inside the caller's active transaction (NO commit).
+
+        Only called by ``ItineraryProposalService.confirm`` after ownership, digest, expiry,
+        and dependency checks have succeeded. Never invokes planner/model/external tools.
+        """
+        _ensure_supported_destination(candidate.destination_id)
+        if candidate.validation.status == "invalid":
+            raise HTTPException(
+                status_code=http_status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="Itinerary candidate is invalid",
+            )
+        if candidate.review.has_high_findings and not acknowledge_high_findings:
+            raise HTTPException(
+                status_code=http_status.HTTP_409_CONFLICT,
+                detail="High review findings require explicit acknowledgement",
+            )
+
+        context = candidate.memory_context
+        if context is not None:
+            # Session-only constraints never persist to trip_states.
+            overrides: dict[str, Any] = {"session_constraint_count": 0}
+            if context.pace_source == "session":
+                overrides.update(
+                    pace_source="unset",
+                    effective_pace=None,
+                    max_activity_minutes_per_day=None,
+                    max_walking_distance_m_per_day=None,
+                )
+            context = context.model_copy(update=overrides)
+
+        planning_profile = candidate.profile.model_copy(
+            update={
+                "lodging": candidate.profile.planning_lodging(),
+                "pace": context.effective_pace
+                if context and context.effective_pace
+                else candidate.profile.pace,
+            }
+        )
+        review_reports = [report.model_dump(mode="json") for report in candidate.review.reports]
+
+        if candidate.operation == "create":
+            trip_id = candidate.candidate_id
+            itinerary_dto = candidate.itinerary.model_copy(update={"trip_id": str(trip_id)})
+            itinerary_payload: dict[str, Any] = {
+                "planning_profile": planning_profile.model_dump(mode="json"),
+                "memory_context": context.model_dump(mode="json") if context else None,
+                "run_id": str(candidate.run_id),
+                "planner_rounds": candidate.planner_rounds,
+                "weather_status": {
+                    day.isoformat(): status for day, status in candidate.weather_status.items()
+                },
+                "itinerary": itinerary_dto.model_dump(mode="json"),
+                "validation": candidate.validation.model_dump(mode="json"),
+            }
+            if candidate.review.has_high_findings:
+                itinerary_payload["review_acknowledgement"] = {
+                    "state_version": 1,
+                    "review_round": candidate.review.review_round,
+                }
+            state = TripState(
+                profile=candidate.profile,
+                itinerary=itinerary_payload,
+                itinerary_confirmation="confirmed",
+                review_round=candidate.review.review_round,
+                review_reports=review_reports,
+            )
+            trip = TripStateModel(
+                trip_id=trip_id,
+                user_id=user_id,
+                destination_id=candidate.destination_id,
+                title=candidate.title,
+                start_date=candidate.profile.start_date,
+                end_date=candidate.profile.end_date,
+                status="planned",
+                version=1,
+                state_json=state.model_dump(mode="json"),
+            )
+            try:
+                async with self._session.begin_nested():
+                    self._session.add(trip)
+                    await self._session.flush()
+            except IntegrityError:
+                raise HTTPException(
+                    status_code=http_status.HTTP_409_CONFLICT,
+                    detail="Trip candidate could not be created",
+                ) from None
+            await self._session.refresh(trip)
+            return TripResponse.model_validate(trip)
+
+        # Update existing trip atomically with OCC and UC-04 protections.
+        if candidate.target_trip_id is None or candidate.base_version is None:
+            raise HTTPException(
+                status_code=http_status.HTTP_409_CONFLICT,
+                detail="Update candidate requires target trip and base version",
+            )
+        existing_trip = await self._lock_active_trip(user_id, candidate.target_trip_id)
+        if existing_trip is None:
+            raise HTTPException(
+                status_code=http_status.HTTP_409_CONFLICT,
+                detail="Target trip no longer exists or is unavailable",
+            )
+        if existing_trip.version != candidate.base_version:
+            raise HTTPException(
+                status_code=http_status.HTTP_409_CONFLICT,
+                detail="Trip state has changed; reload it and try again",
+            )
+        if existing_trip.destination_id != candidate.destination_id:
+            raise HTTPException(
+                status_code=http_status.HTTP_409_CONFLICT,
+                detail="Trip destination mismatch",
+            )
+        try:
+            existing_state = TripState.model_validate(dict(existing_trip.state_json or {}))
+        except ValidationError:
+            raise HTTPException(
+                status_code=http_status.HTTP_409_CONFLICT,
+                detail="Trip state is incompatible",
+            ) from None
+        if existing_state.pending_decision is not None:
+            raise HTTPException(
+                status_code=http_status.HTTP_409_CONFLICT,
+                detail="Resolve the pending trip decision before applying itinerary changes",
+            )
+
+        candidate_slot_ids = {
+            slot.slot_id for day in candidate.itinerary.days for slot in day.slots
+        }
+        if any(slot_id not in candidate_slot_ids for slot_id in existing_state.completed_slot_ids):
+            raise HTTPException(
+                status_code=http_status.HTTP_409_CONFLICT,
+                detail="Completed slots must be preserved when applying itinerary changes",
+            )
+        confirmed_booking_pois = {
+            str(booking.get("poi_id"))
+            for booking in existing_state.bookings
+            if booking.get("status") == "confirmed" and booking.get("poi_id")
+        }
+        if confirmed_booking_pois:
+            candidate_poi_ids = {
+                slot.poi_id for day in candidate.itinerary.days for slot in day.slots
+            }
+            if any(poi_id not in candidate_poi_ids for poi_id in confirmed_booking_pois):
+                raise HTTPException(
+                    status_code=http_status.HTTP_409_CONFLICT,
+                    detail="Confirmed bookings must be preserved when applying itinerary changes",
+                )
+
+        itinerary_dto = candidate.itinerary.model_copy(
+            update={"trip_id": str(candidate.target_trip_id)}
+        )
+        itinerary_payload = {
+            "planning_profile": planning_profile.model_dump(mode="json"),
+            "memory_context": context.model_dump(mode="json") if context else None,
+            "run_id": str(candidate.run_id),
+            "planner_rounds": candidate.planner_rounds,
+            "weather_status": {
+                day.isoformat(): status for day, status in candidate.weather_status.items()
+            },
+            "itinerary": itinerary_dto.model_dump(mode="json"),
+            "validation": candidate.validation.model_dump(mode="json"),
+        }
+        if candidate.review.has_high_findings:
+            itinerary_payload["review_acknowledgement"] = {
+                "state_version": candidate.base_version + 1,
+                "review_round": candidate.review.review_round,
+            }
+        updated_state = existing_state.model_copy(
+            update={
+                "profile": candidate.profile,
+                "itinerary": itinerary_payload,
+                "itinerary_confirmation": "confirmed",
+                "review_round": candidate.review.review_round,
+                "review_reports": review_reports,
+            }
+        )
+        updated_trip = await self.update_trip_state(
+            user_id,
+            candidate.target_trip_id,
+            expected_version=candidate.base_version,
+            state_json=updated_state.model_dump(mode="json"),
+            status="planned",
+            title=candidate.title,
+            destination_id=candidate.destination_id,
+            start_date=candidate.profile.start_date,
+            end_date=candidate.profile.end_date,
+            commit=False,
+        )
+        return TripResponse.model_validate(updated_trip)
 
     async def get_trip(self, user_id: str, trip_id: uuid.UUID) -> TripStateModel:
         trip = await self._session.scalar(

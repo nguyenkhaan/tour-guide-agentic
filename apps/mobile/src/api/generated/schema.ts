@@ -196,6 +196,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/agent-sessions/{session_id}/itinerary-proposals/{proposal_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Itinerary Proposal */
+        get: operations["get_itinerary_proposal_api_agent_sessions__session_id__itinerary_proposals__proposal_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agent-sessions/{session_id}/itinerary-proposals/{proposal_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Itinerary Proposal */
+        post: operations["cancel_itinerary_proposal_api_agent_sessions__session_id__itinerary_proposals__proposal_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agent-sessions/{session_id}/itinerary-proposals/{proposal_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm Itinerary Proposal */
+        post: operations["confirm_itinerary_proposal_api_agent_sessions__session_id__itinerary_proposals__proposal_id__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/assistant-chat/sessions": {
         parameters: {
             query?: never;
@@ -1922,6 +1973,39 @@ export interface components {
             /** Idempotency Key */
             idempotency_key: string;
         };
+        /** CandidateReviewSummary */
+        CandidateReviewSummary: {
+            /**
+             * Has High Findings
+             * @default false
+             */
+            has_high_findings: boolean;
+            /**
+             * Missing Reviewers
+             * @default []
+             */
+            missing_reviewers: ("local_expert" | "budget_checker" | "safety_reviewer")[];
+            /**
+             * Reports
+             * @default []
+             */
+            reports: components["schemas"]["ItineraryReviewReportResponse"][];
+            /**
+             * Requires User Attention
+             * @default true
+             */
+            requires_user_attention: boolean;
+            /**
+             * Review Complete
+             * @default false
+             */
+            review_complete: boolean;
+            /**
+             * Review Round
+             * @default 0
+             */
+            review_round: number;
+        };
         /** ChatPlanJobDTO */
         ChatPlanJobDTO: {
             /**
@@ -2175,6 +2259,23 @@ export interface components {
             hold_id: string;
             /** Idempotency Key */
             idempotency_key: string;
+        };
+        /**
+         * ConfirmItineraryProposalRequest
+         * @description Explicit confirmation payload bound to revision, canonical digest, and idempotency key.
+         */
+        ConfirmItineraryProposalRequest: {
+            /**
+             * Acknowledge High Findings
+             * @default false
+             */
+            acknowledge_high_findings: boolean;
+            /** Digest */
+            digest: string;
+            /** Idempotency Key */
+            idempotency_key: string;
+            /** Revision */
+            revision: number;
         };
         /** ConfirmItineraryRequest */
         ConfirmItineraryRequest: {
@@ -3177,6 +3278,146 @@ export interface components {
             trip_id?: string | null;
         };
         /**
+         * ItineraryDiff
+         * @description Server-computed preview diff between saved itinerary (if any) and candidate.
+         */
+        ItineraryDiff: {
+            /**
+             * Added Count
+             * @default 0
+             */
+            added_count: number;
+            /**
+             * Changed Days
+             * @default []
+             */
+            changed_days: number[];
+            /**
+             * Changes
+             * @default []
+             */
+            changes: components["schemas"]["ItineraryDiffSlotChange"][];
+            /**
+             * Cost Delta Status
+             * @default unverified
+             * @enum {string}
+             */
+            cost_delta_status: "verified" | "unverified";
+            /** Cost Delta Vnd */
+            cost_delta_vnd?: number | null;
+            /** Has Changes */
+            has_changes: boolean;
+            /**
+             * Modified Count
+             * @default 0
+             */
+            modified_count: number;
+            /**
+             * Removed Count
+             * @default 0
+             */
+            removed_count: number;
+        };
+        /** ItineraryDiffSlotChange */
+        ItineraryDiffSlotChange: {
+            /** After Cost Vnd */
+            after_cost_vnd?: number | null;
+            /** After End Time */
+            after_end_time?: string | null;
+            /** After Poi Id */
+            after_poi_id?: string | null;
+            /** After Start Time */
+            after_start_time?: string | null;
+            /** Before Cost Vnd */
+            before_cost_vnd?: number | null;
+            /** Before End Time */
+            before_end_time?: string | null;
+            /** Before Poi Id */
+            before_poi_id?: string | null;
+            /** Before Start Time */
+            before_start_time?: string | null;
+            /**
+             * Change Type
+             * @enum {string}
+             */
+            change_type: "added" | "removed" | "modified";
+            /** Day Number */
+            day_number: number;
+            /** Slot Id */
+            slot_id: string;
+        };
+        /**
+         * ItineraryProposalResponse
+         * @description Public preview projection of an itinerary proposal; zero internal dependency/JWT fields.
+         */
+        ItineraryProposalResponse: {
+            /** Applied At */
+            applied_at?: string | null;
+            /** Base Version */
+            base_version?: number | null;
+            /** Cancelled At */
+            cancelled_at?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Destination Id */
+            destination_id: string;
+            diff: components["schemas"]["ItineraryDiff"];
+            /** Digest */
+            digest: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            itinerary: components["schemas"]["ItineraryDTO"];
+            /**
+             * Operation
+             * @enum {string}
+             */
+            operation: "create" | "update";
+            profile: components["schemas"]["TripProfile"];
+            /**
+             * Proposal Id
+             * Format: uuid
+             */
+            proposal_id: string;
+            /** Result Trip Id */
+            result_trip_id?: string | null;
+            /** Result Trip Version */
+            result_trip_version?: number | null;
+            review: components["schemas"]["CandidateReviewSummary"];
+            /** Revision */
+            revision: number;
+            /**
+             * Session Id
+             * Format: uuid
+             */
+            session_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "preparing" | "awaiting_confirmation" | "applied" | "cancelled" | "expired" | "superseded";
+            /** Target Trip Id */
+            target_trip_id?: string | null;
+            /** Title */
+            title?: string | null;
+            validation: components["schemas"]["ValidationResult"];
+        };
+        /**
+         * ItineraryProposalResult
+         * @description Result of confirming an itinerary proposal.
+         */
+        ItineraryProposalResult: {
+            proposal: components["schemas"]["ItineraryProposalResponse"];
+            trip?: components["schemas"]["TripResponse"] | null;
+            /** Version */
+            version?: number | null;
+        };
+        /**
          * ItineraryResponse
          * @description Planner output for mobile; never carries user_id or raw trip state.
          */
@@ -3575,6 +3816,7 @@ export interface components {
             created_at: string;
             /** Created Plans */
             created_plans?: components["schemas"]["PlanBoardCardDTO"][];
+            itinerary_proposal?: components["schemas"]["ItineraryProposalResponse"] | null;
             memory_suggestion?: components["schemas"]["MemoryProposalResultResponse"] | null;
             /**
              * Message Id
@@ -4350,7 +4592,7 @@ export interface components {
             /** Instruction */
             instruction?: string | null;
             /** Lodging Mode */
-            lodging_mode?: ("none" | "auto" | "selected") | null;
+            lodging_mode?: ("auto" | "none" | "selected") | null;
             /** Must Exclude Poi Ids */
             must_exclude_poi_ids?: string[];
             /** Must Include Poi Ids */
@@ -6583,6 +6825,196 @@ export interface operations {
                 };
             };
             /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_itinerary_proposal_api_agent_sessions__session_id__itinerary_proposals__proposal_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItineraryProposalResponse"];
+                };
+            };
+            /** @description Bearer token is missing or invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Session or itinerary proposal not found for this user */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Request validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Database or authentication service is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    cancel_itinerary_proposal_api_agent_sessions__session_id__itinerary_proposals__proposal_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItineraryProposalResponse"];
+                };
+            };
+            /** @description Bearer token is missing or invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Session or itinerary proposal not found for this user */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Request validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Database or authentication service is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    confirm_itinerary_proposal_api_agent_sessions__session_id__itinerary_proposals__proposal_id__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmItineraryProposalRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItineraryProposalResult"];
+                };
+            };
+            /** @description Bearer token is missing or invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Session or itinerary proposal not found for this user */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Proposal expired, stale, already applied, or dependency/trip state conflicted */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Request validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Database or authentication service is unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;

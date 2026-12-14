@@ -135,6 +135,12 @@ export type ChatPlanJobs = components["schemas"]["ChatPlanJobListResponse"];
 export type ListAgentSessionsQuery = NonNullable<paths["/api/agent-sessions"]["get"]["parameters"]["query"]>;
 export type ListMessagesQuery = NonNullable<paths["/api/agent-sessions/{agent_session_id}/messages"]["get"]["parameters"]["query"]>;
 export type ListTripAssistantMessagesQuery = NonNullable<paths["/api/trips/{trip_id}/assistant/sessions/{agent_session_id}/messages"]["get"]["parameters"]["query"]>;
+export type ItineraryProposal = components["schemas"]["ItineraryProposalResponse"];
+export type ConfirmItineraryProposalRequest = Omit<
+  components["schemas"]["ConfirmItineraryProposalRequest"],
+  "acknowledge_high_findings"
+> & { acknowledge_high_findings?: boolean };
+export type ItineraryProposalResult = components["schemas"]["ItineraryProposalResult"];
 export type TripCompanion = components["schemas"]["TripCompanionResponse"];
 export type CompanionRun = components["schemas"]["CompanionRunResponse"];
 export type CompanionRunRequest = components["schemas"]["CompanionRunRequest"];
@@ -206,6 +212,13 @@ export type TourGuideApi = {
   deleteAgentSession(agentSessionId: string): Promise<void>;
   listSessionMessages(agentSessionId: string, query?: ListMessagesQuery): Promise<MessagePage>;
   getSessionPlanState?: (agentSessionId: string) => Promise<SessionPlanState>;
+  getItineraryProposal?: (sessionId: string, proposalId: string) => Promise<ItineraryProposal>;
+  confirmItineraryProposal?: (
+    sessionId: string,
+    proposalId: string,
+    body: ConfirmItineraryProposalRequest
+  ) => Promise<ItineraryProposalResult>;
+  cancelItineraryProposal?: (sessionId: string, proposalId: string) => Promise<ItineraryProposal>;
   createSessionMessage(agentSessionId: string, content: string): Promise<Message>;
   createTripAssistantSession?: (tripId: string, body?: TripAssistantSessionRequest) => Promise<AgentSession>;
   listTripAssistantSessions?: (tripId: string) => Promise<AgentSessionPage>;
@@ -659,6 +672,43 @@ export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideAp
       });
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
       return response.data as SessionPlanState;
+    },
+    async getItineraryProposal(sessionId: string, proposalId: string): Promise<ItineraryProposal> {
+      const response = await client.GET("/api/agent-sessions/{session_id}/itinerary-proposals/{proposal_id}", {
+        params: { path: { session_id: sessionId, proposal_id: proposalId } }
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as ItineraryProposal;
+    },
+    async confirmItineraryProposal(
+      sessionId: string,
+      proposalId: string,
+      body: ConfirmItineraryProposalRequest
+    ): Promise<ItineraryProposalResult> {
+      const response = await client.POST(
+        "/api/agent-sessions/{session_id}/itinerary-proposals/{proposal_id}/confirm",
+        {
+          params: { path: { session_id: sessionId, proposal_id: proposalId } },
+          body: {
+            revision: body.revision,
+            digest: body.digest,
+            idempotency_key: body.idempotency_key,
+            acknowledge_high_findings: body.acknowledge_high_findings ?? false
+          }
+        }
+      );
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as ItineraryProposalResult;
+    },
+    async cancelItineraryProposal(sessionId: string, proposalId: string): Promise<ItineraryProposal> {
+      const response = await client.POST(
+        "/api/agent-sessions/{session_id}/itinerary-proposals/{proposal_id}/cancel",
+        {
+          params: { path: { session_id: sessionId, proposal_id: proposalId } }
+        }
+      );
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as ItineraryProposal;
     },
     async createSessionMessage(agentSessionId: string, content: string): Promise<Message> {
       const response = await client.POST("/api/agent-sessions/{agent_session_id}/messages", { params: { path: { agent_session_id: agentSessionId } }, body: { content, role: "user" } });

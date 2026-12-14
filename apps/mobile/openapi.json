@@ -751,6 +751,56 @@
         "title": "CancelBookingRequest",
         "type": "object"
       },
+      "CandidateReviewSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "has_high_findings": {
+            "default": false,
+            "title": "Has High Findings",
+            "type": "boolean"
+          },
+          "missing_reviewers": {
+            "default": [],
+            "items": {
+              "enum": [
+                "local_expert",
+                "budget_checker",
+                "safety_reviewer"
+              ],
+              "type": "string"
+            },
+            "title": "Missing Reviewers",
+            "type": "array"
+          },
+          "reports": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ItineraryReviewReportResponse"
+            },
+            "title": "Reports",
+            "type": "array"
+          },
+          "requires_user_attention": {
+            "default": true,
+            "title": "Requires User Attention",
+            "type": "boolean"
+          },
+          "review_complete": {
+            "default": false,
+            "title": "Review Complete",
+            "type": "boolean"
+          },
+          "review_round": {
+            "default": 0,
+            "maximum": 2.0,
+            "minimum": 0.0,
+            "title": "Review Round",
+            "type": "integer"
+          }
+        },
+        "title": "CandidateReviewSummary",
+        "type": "object"
+      },
       "ChatPlanJobDTO": {
         "properties": {
           "agent_session_id": {
@@ -1448,6 +1498,42 @@
           "idempotency_key"
         ],
         "title": "ConfirmBookingRequest",
+        "type": "object"
+      },
+      "ConfirmItineraryProposalRequest": {
+        "additionalProperties": false,
+        "description": "Explicit confirmation payload bound to revision, canonical digest, and idempotency key.",
+        "properties": {
+          "acknowledge_high_findings": {
+            "default": false,
+            "title": "Acknowledge High Findings",
+            "type": "boolean"
+          },
+          "digest": {
+            "maxLength": 64,
+            "minLength": 64,
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Digest",
+            "type": "string"
+          },
+          "idempotency_key": {
+            "maxLength": 128,
+            "minLength": 8,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "revision": {
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision",
+          "digest",
+          "idempotency_key"
+        ],
+        "title": "ConfirmItineraryProposalRequest",
         "type": "object"
       },
       "ConfirmItineraryRequest": {
@@ -4811,6 +4897,417 @@
         "title": "ItineraryDTO",
         "type": "object"
       },
+      "ItineraryDiff": {
+        "additionalProperties": false,
+        "description": "Server-computed preview diff between saved itinerary (if any) and candidate.",
+        "properties": {
+          "added_count": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Added Count",
+            "type": "integer"
+          },
+          "changed_days": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Changed Days",
+            "type": "array"
+          },
+          "changes": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ItineraryDiffSlotChange"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "cost_delta_status": {
+            "default": "unverified",
+            "enum": [
+              "verified",
+              "unverified"
+            ],
+            "title": "Cost Delta Status",
+            "type": "string"
+          },
+          "cost_delta_vnd": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Delta Vnd"
+          },
+          "has_changes": {
+            "title": "Has Changes",
+            "type": "boolean"
+          },
+          "modified_count": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Modified Count",
+            "type": "integer"
+          },
+          "removed_count": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Removed Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "has_changes"
+        ],
+        "title": "ItineraryDiff",
+        "type": "object"
+      },
+      "ItineraryDiffSlotChange": {
+        "additionalProperties": false,
+        "properties": {
+          "after_cost_vnd": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After Cost Vnd"
+          },
+          "after_end_time": {
+            "anyOf": [
+              {
+                "format": "time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After End Time"
+          },
+          "after_poi_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After Poi Id"
+          },
+          "after_start_time": {
+            "anyOf": [
+              {
+                "format": "time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After Start Time"
+          },
+          "before_cost_vnd": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before Cost Vnd"
+          },
+          "before_end_time": {
+            "anyOf": [
+              {
+                "format": "time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before End Time"
+          },
+          "before_poi_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before Poi Id"
+          },
+          "before_start_time": {
+            "anyOf": [
+              {
+                "format": "time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before Start Time"
+          },
+          "change_type": {
+            "enum": [
+              "added",
+              "removed",
+              "modified"
+            ],
+            "title": "Change Type",
+            "type": "string"
+          },
+          "day_number": {
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Day Number",
+            "type": "integer"
+          },
+          "slot_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Slot Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "change_type",
+          "day_number",
+          "slot_id"
+        ],
+        "title": "ItineraryDiffSlotChange",
+        "type": "object"
+      },
+      "ItineraryProposalResponse": {
+        "additionalProperties": false,
+        "description": "Public preview projection of an itinerary proposal; zero internal dependency/JWT fields.",
+        "properties": {
+          "applied_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Applied At"
+          },
+          "base_version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Version"
+          },
+          "cancelled_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancelled At"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "destination_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "title": "Destination Id",
+            "type": "string"
+          },
+          "diff": {
+            "$ref": "#/components/schemas/ItineraryDiff"
+          },
+          "digest": {
+            "maxLength": 64,
+            "minLength": 64,
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Digest",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "itinerary": {
+            "$ref": "#/components/schemas/ItineraryDTO"
+          },
+          "operation": {
+            "enum": [
+              "create",
+              "update"
+            ],
+            "title": "Operation",
+            "type": "string"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/TripProfile"
+          },
+          "proposal_id": {
+            "format": "uuid",
+            "title": "Proposal Id",
+            "type": "string"
+          },
+          "result_trip_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result Trip Id"
+          },
+          "result_trip_version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result Trip Version"
+          },
+          "review": {
+            "$ref": "#/components/schemas/CandidateReviewSummary"
+          },
+          "revision": {
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "session_id": {
+            "format": "uuid",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "preparing",
+              "awaiting_confirmation",
+              "applied",
+              "cancelled",
+              "expired",
+              "superseded"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "target_trip_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Trip Id"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "validation": {
+            "$ref": "#/components/schemas/ValidationResult"
+          }
+        },
+        "required": [
+          "proposal_id",
+          "session_id",
+          "operation",
+          "destination_id",
+          "revision",
+          "digest",
+          "status",
+          "profile",
+          "itinerary",
+          "diff",
+          "validation",
+          "review",
+          "created_at",
+          "expires_at"
+        ],
+        "title": "ItineraryProposalResponse",
+        "type": "object"
+      },
+      "ItineraryProposalResult": {
+        "additionalProperties": false,
+        "description": "Result of confirming an itinerary proposal.",
+        "properties": {
+          "proposal": {
+            "$ref": "#/components/schemas/ItineraryProposalResponse"
+          },
+          "trip": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TripResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "proposal"
+        ],
+        "title": "ItineraryProposalResult",
+        "type": "object"
+      },
       "ItineraryResponse": {
         "additionalProperties": false,
         "description": "Planner output for mobile; never carries user_id or raw trip state.",
@@ -5756,6 +6253,16 @@
             },
             "title": "Created Plans",
             "type": "array"
+          },
+          "itinerary_proposal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ItineraryProposalResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "memory_suggestion": {
             "anyOf": [
@@ -7912,8 +8419,8 @@
             "anyOf": [
               {
                 "enum": [
-                  "none",
                   "auto",
+                  "none",
                   "selected"
                 ],
                 "type": "string"
@@ -13047,6 +13554,290 @@
         "summary": "Get Session Plan State",
         "tags": [
           "conversations"
+        ]
+      }
+    },
+    "/api/agent-sessions/{session_id}/itinerary-proposals/{proposal_id}": {
+      "get": {
+        "operationId": "get_itinerary_proposal_api_agent_sessions__session_id__itinerary_proposals__proposal_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "proposal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Proposal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItineraryProposalResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bearer token is missing or invalid"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Session or itinerary proposal not found for this user"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Database or authentication service is unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Itinerary Proposal",
+        "tags": [
+          "itinerary-proposals"
+        ]
+      }
+    },
+    "/api/agent-sessions/{session_id}/itinerary-proposals/{proposal_id}/cancel": {
+      "post": {
+        "operationId": "cancel_itinerary_proposal_api_agent_sessions__session_id__itinerary_proposals__proposal_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "proposal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Proposal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItineraryProposalResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bearer token is missing or invalid"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Session or itinerary proposal not found for this user"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Database or authentication service is unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Cancel Itinerary Proposal",
+        "tags": [
+          "itinerary-proposals"
+        ]
+      }
+    },
+    "/api/agent-sessions/{session_id}/itinerary-proposals/{proposal_id}/confirm": {
+      "post": {
+        "operationId": "confirm_itinerary_proposal_api_agent_sessions__session_id__itinerary_proposals__proposal_id__confirm_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "proposal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Proposal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmItineraryProposalRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItineraryProposalResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bearer token is missing or invalid"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Session or itinerary proposal not found for this user"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Proposal expired, stale, already applied, or dependency/trip state conflicted"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Database or authentication service is unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Confirm Itinerary Proposal",
+        "tags": [
+          "itinerary-proposals"
         ]
       }
     },

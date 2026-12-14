@@ -4,6 +4,7 @@ import base64
 import binascii
 import json
 import re
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Any, Literal
 from uuid import UUID, uuid4
@@ -17,7 +18,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.agentic.runtime.context import AuthenticatedRunContext
 from src.agentic.runtime.dependencies import create_agent_runtime
 from src.agentic.workflows.plan_chat.contract import (
-    PLAN_APPROVAL_INTERRUPTED,
     LegacyPlanState,
     PlanIntakeState,
     read_plan_state,
@@ -48,6 +48,10 @@ from src.modules.conversation.conversation_dto import (
 from src.modules.conversation.trip_assistant_dependency import (
     TripAssistantConfigurationError,
     trip_assistant_graph,
+)
+from src.modules.itinerary_proposal.itinerary_proposal_dto import (
+    ITINERARY_PROPOSAL_STORAGE_KEY,
+    project_public_proposal,
 )
 from src.modules.memory.memory_service import MemoryService
 from src.modules.memory_proposal.memory_proposal_service import (
@@ -192,6 +196,35 @@ def _decode_cursor(token: str, expected_kind: CursorKind) -> tuple[datetime, UUI
     except (binascii.Error, UnicodeDecodeError, json.JSONDecodeError, ValueError):
         raise HTTPException(status_code=422, detail="Invalid pagination cursor") from None
     return parsed_ts.astimezone(UTC), parsed_id
+
+
+_SAFE_MESSAGE_METADATA_KEYS: frozenset[str] = frozenset(
+    {
+        "redacted",
+        "language",
+        "status",
+        "outcome",
+        "run_id",
+        "client_turn_id",
+        "run_status",
+        "demo",
+        "steps",
+        "duration_ms",
+        "actions",
+        "poi_ids",
+        "resolved_poi_ids",
+        "active_poi_ids",
+        "intent",
+        "request_intent",
+        "mode",
+        "memory_only",
+        "topic",
+        "destination_id",
+        "clarification_reason",
+        "background_plan_delivery",
+        "plan_job_id",
+    }
+)
 
 
 def _companion_active_conflict() -> HTTPException:
@@ -909,12 +942,17 @@ class ConversationService:
     @staticmethod
     def _to_message_response(row: MessageModel) -> MessageResponse:
         role: MessageRole = row.role  # type: ignore[assignment]
-        metadata = dict(row.metadata_json or {})
-        metadata.pop(PLAN_APPROVAL_INTERRUPTED, None)
-        raw_state = metadata.pop("plan_chat_state", None)
-        raw_cards = metadata.pop("created_plans", ())
-        raw_proposal = metadata.pop("plan_proposal", None)
+        raw_metadata = row.metadata_json if isinstance(row.metadata_json, Mapping) else {}
+        # Strict public projection allowlist: never copy raw metadata_json and drop one key.
+        metadata: dict[str, Any] = {
+            key: raw_metadata[key] for key in _SAFE_MESSAGE_METADATA_KEYS if key in raw_metadata
+        }
+        raw_state = raw_metadata.get("plan_chat_state")
+        raw_cards = raw_metadata.get("created_plans", ())
+        raw_proposal = raw_metadata.get("plan_proposal")
+        raw_itinerary_proposal = raw_metadata.get(ITINERARY_PROPOSAL_STORAGE_KEY)
         proposal = None
+        itinerary_proposal = None
         cards: tuple[PlanBoardCardDTO, ...] = ()
         if role == "assistant":
             try:
@@ -938,6 +976,7 @@ class ConversationService:
                             proposal = proposal.model_copy(update={"status": "expired"})
             except ValidationError:
                 proposal = None
+            itinerary_proposal = project_public_proposal(raw_itinerary_proposal)
         if proposal:
             metadata["plan_proposal"] = proposal.model_dump(mode="json")
         return MessageResponse(
@@ -948,6 +987,7 @@ class ConversationService:
             citations_json=list(row.citations_json or []),
             metadata_json=metadata,
             plan_proposal=proposal,
+            itinerary_proposal=itinerary_proposal,
             created_plans=cards,
             run_id=row.run_id,
             created_at=row.created_at,

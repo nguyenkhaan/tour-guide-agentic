@@ -277,3 +277,105 @@ test("calls the narration endpoint through the generated client", async () => {
   await expect(api.startNarrationRun({ destination_id: "da-lat", question: "Ga Đà Lạt xây khi nào?", mode: "short" })).rejects.toMatchObject({ kind: "unauthorized", status: 401 });
   await expect(api.getNarrationRun("00000000-0000-4000-8000-000000000001", "da-lat")).rejects.toMatchObject({ kind: "unauthorized", status: 401 });
 });
+
+test("itinerary proposal generated wrappers map 401, 422, and 409 D-17 envelopes", async () => {
+  const sessionId = "00000000-0000-4000-8000-000000000011";
+  const proposalId = "00000000-0000-4000-8000-000000000022";
+  const validDigest = "a".repeat(64);
+  const unauthApi = createTourGuideApi({ baseUrl, timeoutMs: 2_000 });
+
+  await expect(unauthApi.getItineraryProposal!(sessionId, proposalId)).rejects.toMatchObject({
+    kind: "unauthorized",
+    status: 401,
+    message: "Authentication required"
+  });
+  await expect(
+    unauthApi.confirmItineraryProposal!(sessionId, proposalId, {
+      revision: 1,
+      digest: validDigest,
+      idempotency_key: "mobile-test-confirm-001"
+    })
+  ).rejects.toMatchObject({
+    kind: "unauthorized",
+    status: 401,
+    message: "Authentication required"
+  });
+  await expect(unauthApi.cancelItineraryProposal!(sessionId, proposalId)).rejects.toMatchObject({
+    kind: "unauthorized",
+    status: 401,
+    message: "Authentication required"
+  });
+
+  // Synthetic JWT signed with ephemeral local integrationAccessKey -> exercises real FastAPI 422 envelope
+  const now = Math.floor(Date.now() / 1000);
+  const header = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url");
+  const claims = Buffer.from(
+    JSON.stringify({
+      sub: "00000000-0000-4000-8000-000000000001",
+      role: "user",
+      jti: "synthetic-proposal-validation",
+      type: "access",
+      iat: now,
+      exp: now + 60
+    })
+  ).toString("base64url");
+  const signature = createHmac("sha256", integrationAccessKey)
+    .update(`${header}.${claims}`)
+    .digest("base64url");
+  const authApi = createTourGuideApi({
+    baseUrl,
+    timeoutMs: 2_000,
+    getAccessToken: () => `${header}.${claims}.${signature}`
+  });
+
+  await expect(authApi.getItineraryProposal!("not-a-uuid", proposalId)).rejects.toMatchObject({
+    kind: "validation_error",
+    status: 422
+  });
+  await expect(
+    authApi.confirmItineraryProposal!(sessionId, proposalId, {
+      revision: 0,
+      digest: "bad-digest",
+      idempotency_key: "short"
+    })
+  ).rejects.toMatchObject({
+    kind: "validation_error",
+    status: 422
+  });
+
+  // Verify HTTP 409 D-17 conflict envelope mapping over real local HTTP through confirmItineraryProposal
+  const conflictServer = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch(request) {
+      const url = new URL(request.url);
+      return new Response(
+        JSON.stringify({
+          path: url.pathname,
+          timestamp: new Date().toISOString(),
+          detail: "Itinerary proposal digest mismatch"
+        }),
+        { status: 409, headers: { "Content-Type": "application/json" } }
+      );
+    }
+  });
+  try {
+    const conflictApi = createTourGuideApi({
+      baseUrl: `http://127.0.0.1:${conflictServer.port}`,
+      timeoutMs: 2_000
+    });
+    await expect(
+      conflictApi.confirmItineraryProposal!(sessionId, proposalId, {
+        revision: 1,
+        digest: validDigest,
+        idempotency_key: "mobile-test-conflict-001"
+      })
+    ).rejects.toMatchObject({
+      kind: "conflict",
+      status: 409,
+      message: "Itinerary proposal digest mismatch"
+    });
+  } finally {
+    conflictServer.stop(true);
+  }
+});
