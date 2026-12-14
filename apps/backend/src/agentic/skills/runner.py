@@ -12,7 +12,7 @@ from src.agentic.tools.shared.contract import ToolError
 from src.agentic.trace.event_recorder import TraceRecorder
 
 Result = TypeVar("Result")
-SKILL_ACTORS = frozenset({"planner"})
+SKILL_ACTORS = frozenset({"planner", "chatbot"})
 
 
 class SkillRunner:
@@ -25,6 +25,10 @@ class SkillRunner:
         self._context = context
         self._registry = registry
         self._trace = trace
+
+    @property
+    def context(self) -> AuthenticatedRunContext:
+        return self._context
 
     async def require(self, name: str, *, node: str) -> SkillContract:
         """Load an allowlisted skill for this actor; every denial is recorded as a guardrail."""

@@ -2,6 +2,7 @@
 
 | Date/ID | Title | Status | Summary |
 | --- | --- | --- | --- |
+| 2026-12-14 | [Hybrid Chatbot Bottom-Layer Skills, Tools, and Tool-Calling Model Provider](20261214-hybrid-chatbot-skills-tools.md) | Accepted | Destination-pinned chatbot tools, declarative skills, and governed tool-calling models reuse the existing planning and narration workflows. |
 | 2026-12-05 | [Non-Blocking Multi-Agent Background Planning in General Chat](20261205-bg-multi-agent-chat-planning.md) | Accepted | Approval releases the composer; background jobs run by destination lane and deliver results to the same conversation. |
 | 2026-11-20 | [Structured Lodging Lifecycle](20261120-planner-lodging-lifecycle.md) | Accepted | Catalog-backed lodging preferences and slot roles, deterministic lifecycle validation, accommodation locking and clarification before async planning. |
 | 2026-11-13 | [Planning Map, Routing, Weather & Real-Time AI Progress Architecture](20261113-planning-map-weather-progress.md) | Accepted (amended) | Keyless Leaflet + OSM, optional Google Maps JS; server routing with ORS/matrix fallback; Open-Meteo `DayWeatherDTO` and async itinerary run polling. |

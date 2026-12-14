@@ -14,6 +14,7 @@ from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from src.agentic.model.factory import LangChainModelFactory
+from src.agentic.runtime.context import AuthenticatedRunContext
 from src.agentic.runtime.dependencies import AgentRuntime
 from src.agentic.runtime.model_call import invoke_structured_model
 from src.agentic.tools.retrieve_knowledge.contract import KnowledgeHit, RetrieveKnowledgeOutput
@@ -180,6 +181,10 @@ class NarrationGraph:
         graph.add_edge("check_citations", "respond")
         graph.add_edge("respond", END)
         self._graph = graph.compile()
+
+    @property
+    def context(self) -> AuthenticatedRunContext:
+        return self._runtime.context
 
     async def run(
         self,

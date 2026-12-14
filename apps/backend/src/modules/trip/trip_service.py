@@ -171,11 +171,14 @@ class TripService:
         await self._session.commit()
         return trip
 
-    async def get_trip(self, user_id: str, trip_id: uuid.UUID) -> TripStateModel:
+    async def get_trip(
+        self, user_id: str, trip_id: uuid.UUID, *, destination_id: str | None = None
+    ) -> TripStateModel:
+        scope = _owned_active_trip(user_id, trip_id)
+        if destination_id is not None:
+            scope += (TripStateModel.destination_id == destination_id,)
         trip = await self._session.scalar(
-            select(TripStateModel)
-            .where(*_owned_active_trip(user_id, trip_id))
-            .execution_options(**FRESH_ROWS)
+            select(TripStateModel).where(*scope).execution_options(**FRESH_ROWS)
         )
         if trip is None:
             raise HTTPException(

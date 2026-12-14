@@ -26,6 +26,7 @@ from src.agentic.workflows.planning.nodes.tool_call import invoke_tool
 from src.services.destination_registry import DestinationRegistry
 from src.services.poi_pricing import quote_ticket_price
 from src.shared.itinerary_dto import (
+    LODGING_ROLES,
     DayPlanDTO,
     DayWeatherDTO,
     ItineraryDTO,
@@ -116,6 +117,7 @@ def create_enrich_slots_node(
         if draft is None:
             return {"itinerary": None}
         profile = state["profile"]
+        lodging_disabled = profile.planning_lodging().mode == "none"
         candidates = {item.poi_id: item for item in state.get("candidates") or ()}
         opening_hours_by_poi = state.get("opening_hours_by_poi") or {}
         daily_weather = state.get("daily_weather") or {}
@@ -152,6 +154,9 @@ def create_enrich_slots_node(
                 start_time = to_local_time(stop.start_time, zone, day_date)
                 end_time = to_local_time(stop.end_time, zone, day_date)
                 locked_match = day_locked.get((stop.poi_id, start_time, end_time))
+                if lodging_disabled and stop.role in LODGING_ROLES and locked_match is None:
+                    feedback.append(f"omit lodging stops on day {draft_day.day_number}")
+                    continue
                 if stop.poi_id in must_exclude and locked_match is None:
                     feedback.append(f"excluded poi_id {stop.poi_id}")
                     continue

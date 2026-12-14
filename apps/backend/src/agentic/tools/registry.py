@@ -1,23 +1,26 @@
 # Bind tools to authenticated context; writes require a server-bound user decision.
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from datetime import UTC, date, datetime
 from time import perf_counter
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any, Literal, TypeVar
 from uuid import UUID
 
 from langchain_core.tools import StructuredTool
-from pydantic import ValidationError
+from pydantic import BaseModel, PrivateAttr, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.agentic.memory.contract import UserPreferenceSnapshot
 from src.agentic.runtime.context import AuthenticatedRunContext
+from src.agentic.tools.adjust_itinerary.contract import AdjustItineraryToolInput
 from src.agentic.tools.booking.tools import BookingToolSet
 from src.agentic.tools.check_restricted_area.contract import (
     RestrictedAreaArguments,
     RestrictedAreaOutput,
 )
 from src.agentic.tools.check_restricted_area.tool import CheckRestrictedAreaTool
+from src.agentic.tools.create_itinerary.contract import CreateItineraryToolInput
 from src.agentic.tools.get_opening_hours.contract import OpeningHoursArguments, OpeningHoursOutput
 from src.agentic.tools.get_opening_hours.tool import GetOpeningHoursTool
 from src.agentic.tools.get_poi.contract import GetPoiArguments
@@ -48,6 +51,7 @@ from src.agentic.tools.memory.contract import (
     MemoryWriteOutput,
 )
 from src.agentic.tools.memory.tools import MemoryToolSet
+from src.agentic.tools.query_location_knowledge.contract import QueryLocationKnowledgeInput
 from src.agentic.tools.search_poi.contract import (
     PoiSummary,
     SearchPoiArguments,
@@ -69,10 +73,11 @@ from src.modules.memory.memory_service import MemoryService
 from src.services.destination_registry import DestinationRegistry
 
 if TYPE_CHECKING:
+    from src.agentic.tools.chatbot_bundle import ChatbotWorkflowTools
     from src.agentic.tools.retrieve_knowledge.tool import RetrieveKnowledgeTool
 
 REVIEWER_ACTORS = frozenset({"local_reviewer", "budget_reviewer", "safety_reviewer"})
-READ_ACTORS = frozenset({"planner", "trip_companion", *REVIEWER_ACTORS})
+READ_ACTORS = frozenset({"planner", "trip_companion", "chatbot", *REVIEWER_ACTORS})
 REVIEWER_TOOLS = {
     "local_reviewer": frozenset({"search_poi", "get_poi", "get_travel_time", "retrieve_knowledge"}),
     "budget_reviewer": frozenset({"get_poi"}),
@@ -94,10 +99,48 @@ COMPANION_TOOLS = frozenset(
 
 # Preserve the reviewer permission contract imported by existing callers/tests.
 ACTOR_TOOL_ALLOWLIST = REVIEWER_TOOLS
+CHATBOT_WORKFLOW_NAMES = frozenset(
+    {"create_itinerary", "adjust_itinerary", "query_location_knowledge"}
+)
+CHATBOT_TOOLS = CHATBOT_WORKFLOW_NAMES | {
+    "search_poi",
+    "get_poi",
+    "get_opening_hours",
+    "get_weather_forecast",
+    "get_travel_time",
+}
 _SCOPED_ACTOR_TOOLS: dict[str, frozenset[str]] = {
     **REVIEWER_TOOLS,
     "trip_companion": COMPANION_TOOLS,
+    "chatbot": CHATBOT_TOOLS,
 }
+
+WorkflowInput = TypeVar("WorkflowInput", bound=BaseModel)
+
+
+class _ChatbotWorkflowTool(StructuredTool):
+    _bound_context: AuthenticatedRunContext = PrivateAttr()
+
+
+def _bind_chatbot_workflow(
+    context: AuthenticatedRunContext,
+    name: str,
+    description: str,
+    schema: type[WorkflowInput],
+    execute: Callable[[AuthenticatedRunContext, WorkflowInput], Awaitable[BaseModel]],
+) -> StructuredTool:
+    async def invoke(**arguments: Any) -> BaseModel:
+        return await execute(context, schema.model_validate(arguments))
+
+    tool = _ChatbotWorkflowTool(
+        name=name,
+        description=description,
+        coroutine=invoke,
+        args_schema=schema,
+        metadata={"permission": TOOL_PERMISSIONS[name]},
+    )
+    tool._bound_context = context
+    return tool
 
 
 class _ZeroArgStrictTool(StructuredTool):
@@ -124,6 +167,7 @@ class AgentToolRegistry:
             restricted_area=self._restricted_area,
             booking=self._booking,
             memory=self._memory,
+            chatbot_workflows=self._chatbot_workflows,
         )
 
     def __init__(
@@ -138,6 +182,7 @@ class AgentToolRegistry:
         memory: MemoryToolSet | None = None,
         *,
         restricted_area: CheckRestrictedAreaTool | None = None,
+        chatbot_workflows: ChatbotWorkflowTools | None = None,
     ) -> None:
         self._destinations = destinations
         self._poi = poi
@@ -169,6 +214,7 @@ class AgentToolRegistry:
             else None
         )
         self._booking = booking
+        self._chatbot_workflows = chatbot_workflows
 
     def with_booking(self, booking: BookingToolSet) -> AgentToolRegistry:
         return AgentToolRegistry(
@@ -181,6 +227,7 @@ class AgentToolRegistry:
             restricted_area=self._restricted_area,
             booking=booking,
             memory=self._memory,
+            chatbot_workflows=self._chatbot_workflows,
         )
 
     def with_memory(self, memory: MemoryToolSet) -> AgentToolRegistry:
@@ -195,6 +242,21 @@ class AgentToolRegistry:
             restricted_area=self._restricted_area,
             booking=self._booking,
             memory=memory,
+            chatbot_workflows=self._chatbot_workflows,
+        )
+
+    def with_chatbot_workflows(self, chatbot_workflows: ChatbotWorkflowTools) -> AgentToolRegistry:
+        return AgentToolRegistry(
+            self._destinations,
+            self._poi,
+            self._weather,
+            knowledge=self._knowledge,
+            travel=self._travel,
+            session=self._session,
+            booking=self._booking,
+            memory=self._memory,
+            restricted_area=self._restricted_area,
+            chatbot_workflows=chatbot_workflows,
         )
 
     def for_context(
@@ -430,13 +492,54 @@ class AgentToolRegistry:
                         tags=["user-confirmed"],
                     ),
                 )
-        if self._knowledge is not None:
+        if self._knowledge is not None and context.actor != "chatbot":
             tools = (*tools, self._knowledge.bind(destination_id))
-        if self._booking is not None and context.actor not in REVIEWER_ACTORS:
+        if (
+            self._booking is not None
+            and context.actor not in REVIEWER_ACTORS
+            and context.actor != "chatbot"
+        ):
             try:
                 tools = (*tools, *self._booking.for_context(context))
             except ToolError:
                 pass
+        workflows = self._chatbot_workflows
+        if context.actor == "chatbot" and workflows is not None:
+            if workflows.create_itinerary is not None:
+                tools = (
+                    *tools,
+                    _bind_chatbot_workflow(
+                        context,
+                        "create_itinerary",
+                        "Create a reviewed draft itinerary for the pinned destination. Ask about missing trip details before retrying.",
+                        CreateItineraryToolInput,
+                        workflows.create_itinerary.execute,
+                    ),
+                )
+            if workflows.adjust_itinerary is not None:
+                tools = (
+                    *tools,
+                    _bind_chatbot_workflow(
+                        context,
+                        "adjust_itinerary",
+                        "Revise the active itinerary. Use numbered target_days for scoped changes. "
+                        "Omit lodging fields unless the traveler asks to change lodging. "
+                        "Omit expected_version unless already known; never guess it. Do not repeat a conflict.",
+                        AdjustItineraryToolInput,
+                        workflows.adjust_itinerary.execute,
+                    ),
+                )
+            if workflows.query_location_knowledge is not None:
+                tools = (
+                    *tools,
+                    _bind_chatbot_workflow(
+                        context,
+                        "query_location_knowledge",
+                        "Answer questions about the pinned destination with reviewed evidence and citations.",
+                        QueryLocationKnowledgeInput,
+                        workflows.query_location_knowledge.execute,
+                    ),
+                )
         allowed = _SCOPED_ACTOR_TOOLS.get(context.actor)
         return tuple(tool for tool in tools if allowed is None or tool.name in allowed)
 
@@ -540,7 +643,16 @@ class AgentToolRegistry:
                 safe_arguments["limit"] = limit
         facts.update(arguments_redacted=safe_arguments, decision="allowed")
         try:
+            if name in CHATBOT_WORKFLOW_NAMES and (
+                not isinstance(tool, _ChatbotWorkflowTool) or tool._bound_context != context
+            ):
+                raise ToolError("permission_denied", name)
             result = await tool.ainvoke(arguments)
+            if (
+                name in CHATBOT_WORKFLOW_NAMES
+                and getattr(result, "destination_id", None) != context.destination_id
+            ):
+                raise ToolError("invalid_data", name)
         except (ToolError, ValidationError, ValueError, TypeError) as caught:
             mapped_error = (
                 caught if isinstance(caught, ToolError) else ToolError("invalid_data", name)
@@ -609,6 +721,8 @@ class AgentToolRegistry:
             summary.update(poi_ids=ids, item_count=len(ids))
         elif name == "get_weather_forecast" and hasattr(result, "hours"):
             summary["hour_count"] = len(result.hours)
+        elif name in CHATBOT_WORKFLOW_NAMES:
+            summary["outcome"] = result.status
         fetched_at = (
             getattr(result, "fetched_at", None)
             or getattr(result, "calculated_at", None)

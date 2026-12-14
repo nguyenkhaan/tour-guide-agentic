@@ -56,6 +56,7 @@ from src.modules.trip.trip_dto import ReplanItineraryRequest, TripResponse
 from src.modules.trip.trip_service import TripService
 from src.services.destination_registry import DestinationRegistry
 from src.shared.itinerary_dto import (
+    LODGING_ROLES,
     CreateItineraryRequest,
     DayPlanDTO,
     DayWeatherDTO,
@@ -428,9 +429,9 @@ def _bound_trip_only_planning(operation):
     """Bound the complete sync workflow, including reviewer calls, by the RAM deadline."""
 
     @wraps(operation)
-    async def invoke(self, user_id, trip_id, body):
+    async def invoke(self, user_id, trip_id, body, **kwargs):
         if not body.session_constraint_ids:
-            return await operation(self, user_id, trip_id, body)
+            return await operation(self, user_id, trip_id, body, **kwargs)
         if self._session_jti is None:
             raise HTTPException(401, "Authenticated session is required")
         deadline = self._constraint_store.session_deadline(
@@ -438,7 +439,7 @@ def _bound_trip_only_planning(operation):
         )
         try:
             async with asyncio.timeout((deadline - datetime.now(UTC)).total_seconds()):
-                return await operation(self, user_id, trip_id, body)
+                return await operation(self, user_id, trip_id, body, **kwargs)
         except TimeoutError:
             raise HTTPException(409, "Trip-only constraints expired; apply them again") from None
 
@@ -564,8 +565,13 @@ class TripPlanningService:
         expected_version: int,
         *,
         allow_completed_slots: bool = False,
+        expected_destination_id: str | None = None,
     ) -> tuple[str, TripState, int]:
-        trip = await self._trips.get_trip(user_id, trip_id)
+        trip = (
+            await self._trips.get_trip(user_id, trip_id, destination_id=expected_destination_id)
+            if expected_destination_id is not None
+            else await self._trips.get_trip(user_id, trip_id)
+        )
         version = trip.version
         destination_id = trip.destination_id
         raw_state = dict(trip.state_json or {})
@@ -780,14 +786,15 @@ class TripPlanningService:
             slot.poi_id
             for day in saved.days
             for slot in day.slots
-            if catalog.get(slot.poi_id, {}).get("category") == "accommodation"
+            if slot.slot_role in LODGING_ROLES
+            and catalog.get(slot.poi_id, {}).get("category") == "accommodation"
         }
         existing_id = old_lodging.accommodation_poi_id if old_lodging else None
         if existing_id is None and len(existing_hotels) == 1:
             existing_id = next(iter(existing_hotels))
         accommodation_id = body.accommodation_poi_id or existing_id
         mode = body.lodging_mode or (
-            "selected" if accommodation_id else old_lodging.mode if old_lodging else "auto"
+            "selected" if accommodation_id else profile.planning_lodging().mode
         )
         if body.accommodation_poi_id:
             hotel = catalog.get(body.accommodation_poi_id)
@@ -803,6 +810,7 @@ class TripPlanningService:
             for day in saved.days
             for slot in day.slots
             if (day.day_number in full_preserved_days or slot.slot_id in completed_set)
+            and slot.slot_role in LODGING_ROLES
             and catalog.get(slot.poi_id, {}).get("category") == "accommodation"
         }
         if anchored_hotels and (mode == "none" or anchored_hotels != {accommodation_id}):
@@ -837,8 +845,17 @@ class TripPlanningService:
         )
 
     async def replan_itinerary(
-        self, user_id: str, trip_id: uuid.UUID, body: ReplanItineraryRequest
+        self,
+        user_id: str,
+        trip_id: uuid.UUID,
+        body: ReplanItineraryRequest,
+        *,
+        expected_destination_id: str | None = None,
     ) -> ItineraryResponse:
+        if expected_destination_id is not None:
+            return await self.create_itinerary(
+                user_id, trip_id, body, expected_destination_id=expected_destination_id
+            )
         return await self.create_itinerary(user_id, trip_id, body)
 
     @_bound_trip_only_planning
@@ -847,6 +864,8 @@ class TripPlanningService:
         user_id: str,
         trip_id: uuid.UUID,
         body: CreateItineraryRequest | ReplanItineraryRequest,
+        *,
+        expected_destination_id: str | None = None,
     ) -> ItineraryResponse:
         allow_completed = isinstance(body, ReplanItineraryRequest) and bool(body.target_days)
         destination_id, trip_state, version = await self._validate_plan_preconditions(
@@ -854,9 +873,16 @@ class TripPlanningService:
             trip_id,
             body.expected_version,
             allow_completed_slots=allow_completed,
+            expected_destination_id=expected_destination_id,
         )
         return await self._create_itinerary(
-            user_id, trip_id, body, destination_id, trip_state, version
+            user_id,
+            trip_id,
+            body,
+            destination_id,
+            trip_state,
+            version,
+            require_valid_draft=expected_destination_id is not None,
         )
 
     async def create_draft_plan_for_chat(
@@ -869,6 +895,7 @@ class TripPlanningService:
         must_exclude_poi_ids: tuple[str, ...],
         on_review: Callable[[], Awaitable[None]],
         publish_draft: Callable[[ItineraryResponse], Awaitable[None]] | None = None,
+        must_include_poi_ids: tuple[str, ...] = (),
     ) -> ItineraryResponse:
         profile, _ = profile_from_client(profile)
         destination_id = profile.destination_id
@@ -902,6 +929,7 @@ class TripPlanningService:
                 "When repairing a schedule, move or remove optional stops that cannot fit.",
             ],
             variation_exclusions=must_exclude_poi_ids,
+            variation_inclusions=must_include_poi_ids,
             on_review=on_review,
             publish_draft=publish_draft,
         )
@@ -918,6 +946,8 @@ class TripPlanningService:
         new_draft: TripStateModel | None = None,
         variation_feedback: list[str] | None = None,
         variation_exclusions: tuple[str, ...] = (),
+        variation_inclusions: tuple[str, ...] = (),
+        require_valid_draft: bool = False,
         on_review: Callable[[], Awaitable[None]] | None = None,
         publish_draft: Callable[[ItineraryResponse], Awaitable[None]] | None = None,
     ) -> ItineraryResponse:
@@ -934,7 +964,9 @@ class TripPlanningService:
         full_locked_slots = replan_ctx.full_locked_slots if replan_ctx else {}
         sanitized_locked_slots = replan_ctx.sanitized_locked_slots if replan_ctx else {}
         target_days = replan_ctx.target_days if replan_ctx else ()
-        must_include_poi_ids = replan_ctx.must_include_poi_ids if replan_ctx else ()
+        must_include_poi_ids = (
+            replan_ctx.must_include_poi_ids if replan_ctx else variation_inclusions
+        )
         must_exclude_poi_ids = (
             replan_ctx.must_exclude_poi_ids if replan_ctx else variation_exclusions
         )
@@ -1036,7 +1068,7 @@ class TripPlanningService:
             await self._persist_trace_after_failure(events, user_id)
             raise
         self._check_session_constraints(user_preferences)
-        if new_draft is not None and (
+        if (new_draft is not None or require_valid_draft) and (
             not planning.validation.is_valid or planning.validation.status == "invalid"
         ):
             await trace.record(
