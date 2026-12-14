@@ -24,10 +24,10 @@ export const styles = StyleSheet.create({
   headCopy: { flex: 1, paddingRight: 12 },
   brandGreeting: {
     color: tokens.color.ink,
-    fontFamily: tokens.font.bold,
+    fontFamily: tokens.font.displayBold,
     fontSize: tokens.type.display,
-    letterSpacing: -0.75,
-    lineHeight: 30
+    letterSpacing: -0.3,
+    lineHeight: 32
   },
   brandTag: {
     color: tokens.color.inkSoft,
@@ -190,10 +190,10 @@ export const styles = StyleSheet.create({
   },
   tripHeroTitle: {
     color: tokens.color.white,
-    fontFamily: tokens.font.bold,
+    fontFamily: tokens.font.displayBold,
     fontSize: tokens.type.display,
-    letterSpacing: -0.75,
-    lineHeight: 30
+    letterSpacing: -0.3,
+    lineHeight: 32
   },
   heroWeatherText: {
     color: tokens.color.white,

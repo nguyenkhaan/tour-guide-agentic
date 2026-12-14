@@ -73,12 +73,11 @@ export const styles = StyleSheet.create({
   },
   obBig: {
     color: tokens.color.white,
-    fontFamily: tokens.font.bold,
+    fontFamily: tokens.font.displayBold,
     fontSize: tokens.type.splash,
-    letterSpacing: -1.2,
-    lineHeight: 38,
-    textAlign: "center",
-    textTransform: "uppercase"
+    letterSpacing: -0.4,
+    lineHeight: 44,
+    textAlign: "center"
   },
   obBigAccent: {
     color: tokens.color.roamBlueLight
@@ -169,12 +168,11 @@ export const styles = StyleSheet.create({
   },
   obTitle: {
     color: tokens.color.roamBlue,
-    fontFamily: tokens.font.bold,
+    fontFamily: tokens.font.displayBold,
     fontSize: tokens.type.hero,
-    letterSpacing: -0.9,
-    lineHeight: 34,
-    textAlign: "center",
-    textTransform: "uppercase"
+    letterSpacing: -0.3,
+    lineHeight: 36,
+    textAlign: "center"
   },
   obTitleInk: {
     color: tokens.color.ink

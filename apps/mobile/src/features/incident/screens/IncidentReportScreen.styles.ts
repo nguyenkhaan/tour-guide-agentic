@@ -20,10 +20,10 @@ export const styles = StyleSheet.create({
   },
   headline: {
     color: tokens.color.ink,
-    fontFamily: tokens.font.bold,
+    fontFamily: tokens.font.displayBold,
     fontSize: tokens.type.display,
-    letterSpacing: -0.75,
-    lineHeight: 30
+    letterSpacing: -0.3,
+    lineHeight: 32
   },
   // 2-col `.inc-type` grid (INC-01)
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },

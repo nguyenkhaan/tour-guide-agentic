@@ -68,9 +68,9 @@ export const styles = StyleSheet.create({
   },
   heroTitle: {
     color: tokens.color.white,
-    fontFamily: tokens.font.bold,
+    fontFamily: tokens.font.displayBold,
     fontSize: tokens.type.headline,
-    letterSpacing: -0.4,
+    letterSpacing: -0.2,
     lineHeight: 28
   },
   heroBudget: {

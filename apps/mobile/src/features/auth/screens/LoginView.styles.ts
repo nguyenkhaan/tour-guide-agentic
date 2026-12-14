@@ -79,10 +79,10 @@ export const styles = StyleSheet.create({
   },
   brandTitle: {
     color: tokens.color.white,
-    fontFamily: tokens.font.bold,
+    fontFamily: tokens.font.displayBold,
     fontSize: tokens.type.display,
-    letterSpacing: -0.75,
-    lineHeight: 30
+    letterSpacing: -0.3,
+    lineHeight: 32
   },
   brandSubtitle: {
     color: tokens.color.white,
@@ -106,10 +106,10 @@ export const styles = StyleSheet.create({
   },
   sheetTitle: {
     color: tokens.color.ink,
-    fontFamily: tokens.font.bold,
+    fontFamily: tokens.font.displayBold,
     fontSize: tokens.type.headline,
-    letterSpacing: -0.4,
-    lineHeight: 27
+    letterSpacing: -0.2,
+    lineHeight: 28
   },
   sheetSubtitle: {
     color: tokens.color.slateMuted,

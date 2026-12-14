@@ -16,8 +16,10 @@ describe("semantic mobile tokens", () => {
     expect(tokens.color.warningText).toBe("#B45309");
     expect(tokens.color.warningSurface).toBe("#FEF3C7");
     expect(tokens.color.warning).not.toBe("#ffcc00");
-    expect(tokens.font.regular).toBe("BeVietnamPro_400Regular");
-    expect(tokens.font.extrabold).toBe("BeVietnamPro_800ExtraBold");
+    expect(tokens.font.display).toBe("PlayfairDisplay_600SemiBold");
+    expect(tokens.font.displayBold).toBe("PlayfairDisplay_700Bold");
+    expect(tokens.font.regular).toBe("Inter_400Regular");
+    expect(tokens.font.extrabold).toBe("Inter_800ExtraBold");
     expect(tokens.font.monoMedium).toBe("JetBrainsMono_500Medium");
     expect(tokens.size.touchTarget).toBeGreaterThanOrEqual(48);
     expect(tokens.size.footer).toBe(72);
