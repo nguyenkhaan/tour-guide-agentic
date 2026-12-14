@@ -121,18 +121,21 @@ export function AgentSessionsScreen({ navigation }: Props) {
     };
   }, [load, navigation]);
 
-  const openChat = (params: NonNullable<RootStackParamList["NarrationChat"]>, fresh = false) => {
+  const openChat = (params: NonNullable<RootStackParamList["NarrationChat"]>) => {
     const tabs = navigation.getParent?.();
     const state = tabs?.getState();
     if (tabs && state?.routeNames.includes("SessionsTab") && state.routes[state.index]?.name !== "SessionsTab") {
       tabs.dispatch(CommonActions.navigate({ name: "SessionsTab", params: { screen: "NarrationChat", params, initial: false } }));
       return;
     }
-    if (fresh) navigation.push("NarrationChat", params);
-    else navigation.navigate("NarrationChat", params);
+    navigation.navigate("NarrationChat", params);
   };
 
   const openSession = (session: AgentSession) => {
+    if (session.kind === "assistant_chat") {
+      navigation.navigate("AssistantChat", { agentSessionId: session.agent_session_id });
+      return;
+    }
     if (session.kind === "trip_companion" && session.status === "archived") {
       // The companion screen always shows the trip's active conversation.
       setActionError(language === "en" ? "Restore the conversation to reopen it." : "Khôi phục hội thoại để mở lại.");
@@ -149,7 +152,7 @@ export function AgentSessionsScreen({ navigation }: Props) {
     openChat({ chatIntent: session.trip_id ? "knowledge" : "auto", agentSessionId: session.agent_session_id, title: session.title ?? "Trợ lý du lịch", ...(session.destination_id ? { destinationId: session.destination_id } : {}) });
   };
 
-  const create = () => openChat({ chatIntent: "auto" }, true);
+  const create = () => navigation.push("AssistantChat");
 
   const setStatus = async (session: AgentSession, status: Filter) => {
     setActionError(null);
@@ -348,6 +351,7 @@ export function AgentSessionsScreen({ navigation }: Props) {
 }
 
 function sessionKindLabel(session: AgentSession, language: UiLanguage = "vi"): string {
+  if (session.kind === "assistant_chat") return language === "en" ? "AI Assistant" : "Trợ lý AI";
   if (session.kind === "trip_companion") return language === "en" ? "Trip assistant" : "Trợ lý hành trình";
   return session.trip_id ? (language === "en" ? "Questions with sources" : "Hỏi đáp có nguồn") : (language === "en" ? "Place questions" : "Hỏi đáp địa điểm");
 }
@@ -360,6 +364,7 @@ function sessionDisplayName(session: AgentSession, language: UiLanguage): string
 
 /** Kind → `.itile` icon and tone: blue `smart_toy` for the trip companion, lagoon for sourced Q&A and chats. */
 function sessionIcon(session: AgentSession): MaterialIconName {
+  if (session.kind === "assistant_chat") return "smart-toy";
   if (session.kind === "trip_companion") return "smart-toy";
   return session.trip_id || session.destination_id ? "menu-book" : "forum";
 }

@@ -761,7 +761,9 @@ describe("Phase 3 AC 5: Collapsible Bottom Violations, Delete Plan Flow & PlansL
       updateAgentSession: jest.fn(),
       deleteAgentSession: jest.fn(),
       listSessionMessages: jest.fn(),
-      createSessionMessage: jest.fn()
+      createSessionMessage: jest.fn(),
+      createAssistantChatSession: jest.fn(),
+      sendAssistantChatMessage: jest.fn()
     };
 
     const listeners: Record<string, Array<() => void>> = {};

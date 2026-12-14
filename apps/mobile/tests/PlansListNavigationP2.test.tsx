@@ -84,6 +84,8 @@ function createFullApiMock(overrides: Partial<jest.Mocked<TourGuideApi>> = {}): 
     deleteAgentSession: jest.fn(),
     listSessionMessages: jest.fn(),
     createSessionMessage: jest.fn(),
+    createAssistantChatSession: jest.fn(),
+    sendAssistantChatMessage: jest.fn(),
     ...overrides
   };
 }

@@ -76,6 +76,7 @@ class SetupTestDbTestCase(unittest.TestCase):
                 "0009_trip_scoped_agent_sessions",
                 "0010_agent_session_kind",
                 "0011_password_reset",
+                "0013_assistant_chat_session_kind",
             ),
         )
         for version in TEST_SCHEMA_MIGRATIONS:
@@ -102,6 +103,7 @@ class SetupTestDbTestCase(unittest.TestCase):
                 "0009_trip_scoped_agent_sessions",
                 "0010_agent_session_kind",
                 "0011_password_reset",
+                "0013_assistant_chat_session_kind",
             ],
         )
         self.assertEqual(
@@ -114,6 +116,7 @@ class SetupTestDbTestCase(unittest.TestCase):
                 "0009_trip_scoped_agent_sessions",
                 "0010_agent_session_kind",
                 "0011_password_reset",
+                "0013_assistant_chat_session_kind",
             ],
         )
         self.assertEqual(pending_test_schema_migrations(set(TEST_SCHEMA_MIGRATIONS)), [])

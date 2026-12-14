@@ -135,7 +135,9 @@ function createFullApiMock(plansApi: jest.Mocked<PlansApi>): jest.Mocked<TourGui
     updateAgentSession: jest.fn(),
     deleteAgentSession: jest.fn(),
     listSessionMessages: jest.fn(),
-    createSessionMessage: jest.fn()
+    createSessionMessage: jest.fn(),
+    createAssistantChatSession: jest.fn(),
+    sendAssistantChatMessage: jest.fn()
   };
 }
 

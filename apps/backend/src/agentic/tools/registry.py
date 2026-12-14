@@ -97,6 +97,7 @@ ACTOR_TOOL_ALLOWLIST = REVIEWER_TOOLS
 _SCOPED_ACTOR_TOOLS: dict[str, frozenset[str]] = {
     **REVIEWER_TOOLS,
     "trip_companion": COMPANION_TOOLS,
+    "assistant_chat": frozenset(),
 }
 
 

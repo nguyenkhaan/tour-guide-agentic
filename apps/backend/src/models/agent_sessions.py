@@ -22,7 +22,14 @@ class AgentSessionModel(Base):
     __tablename__ = "agent_sessions"
     __table_args__ = (
         CheckConstraint("status IN ('active', 'archived')", name="ck_agent_sessions_status"),
-        CheckConstraint("kind IN ('place_qa', 'trip_companion')", name="ck_agent_sessions_kind"),
+        CheckConstraint(
+            "kind IN ('place_qa', 'trip_companion', 'assistant_chat')",
+            name="ck_agent_sessions_kind",
+        ),
+        CheckConstraint(
+            "kind <> 'assistant_chat' OR (trip_id IS NULL AND destination_id IS NULL)",
+            name="ck_agent_sessions_assistant_no_trip",
+        ),
         CheckConstraint(
             "kind <> 'trip_companion' OR trip_id IS NOT NULL",
             name="ck_agent_sessions_companion_trip",

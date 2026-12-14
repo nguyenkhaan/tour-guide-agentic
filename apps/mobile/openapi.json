@@ -194,7 +194,8 @@
             "default": "place_qa",
             "enum": [
               "place_qa",
-              "trip_companion"
+              "trip_companion",
+              "assistant_chat"
             ],
             "title": "Kind",
             "type": "string"
@@ -342,6 +343,29 @@
           "expires_at"
         ],
         "title": "ApprovalResponse",
+        "type": "object"
+      },
+      "AssistantChatTurnResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "assistant_message": {
+            "$ref": "#/components/schemas/MessageResponse"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "user_message": {
+            "$ref": "#/components/schemas/MessageResponse"
+          }
+        },
+        "required": [
+          "run_id",
+          "user_message",
+          "assistant_message"
+        ],
+        "title": "AssistantChatTurnResponse",
         "type": "object"
       },
       "AuditAccessLogListResponse": {
@@ -1537,6 +1561,26 @@
           }
         },
         "title": "CreateAgentSessionRequest",
+        "type": "object"
+      },
+      "CreateAssistantChatSessionRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "CreateAssistantChatSessionRequest",
         "type": "object"
       },
       "CreateItineraryRequest": {
@@ -7209,8 +7253,8 @@
             "anyOf": [
               {
                 "enum": [
-                  "none",
                   "auto",
+                  "none",
                   "selected"
                 ],
                 "type": "string"
@@ -8365,6 +8409,34 @@
           "items"
         ],
         "title": "SearchAvailabilityResponse",
+        "type": "object"
+      },
+      "SendAssistantChatMessageRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "client_turn_id": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9-]{8,64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Turn Id"
+          },
+          "content": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Content",
+            "type": "string"
+          }
+        },
+        "required": [
+          "content"
+        ],
+        "title": "SendAssistantChatMessageRequest",
         "type": "object"
       },
       "SessionCreatedPlansItem": {
@@ -13027,6 +13099,160 @@
         "summary": "Get Session Plan State",
         "tags": [
           "conversations"
+        ]
+      }
+    },
+    "/api/assistant-chat/sessions": {
+      "post": {
+        "operationId": "create_assistant_chat_session_api_assistant_chat_sessions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAssistantChatSessionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentSessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Assistant Chat Session",
+        "tags": [
+          "assistant-chat"
+        ]
+      }
+    },
+    "/api/assistant-chat/sessions/{agent_session_id}/messages": {
+      "post": {
+        "operationId": "send_assistant_chat_message_api_assistant_chat_sessions__agent_session_id__messages_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "agent_session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Agent Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendAssistantChatMessageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantChatTurnResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Send Assistant Chat Message",
+        "tags": [
+          "assistant-chat"
         ]
       }
     },

@@ -196,6 +196,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/assistant-chat/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Assistant Chat Session */
+        post: operations["create_assistant_chat_session_api_assistant_chat_sessions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assistant-chat/sessions/{agent_session_id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send Assistant Chat Message */
+        post: operations["send_assistant_chat_message_api_assistant_chat_sessions__agent_session_id__messages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/login": {
         parameters: {
             query?: never;
@@ -1692,7 +1726,7 @@ export interface components {
              * @default place_qa
              * @enum {string}
              */
-            kind: "place_qa" | "trip_companion";
+            kind: "place_qa" | "trip_companion" | "assistant_chat";
             /**
              * Status
              * @default active
@@ -1745,6 +1779,16 @@ export interface components {
             expires_at: string;
             /** Hold Id */
             hold_id: string | null;
+        };
+        /** AssistantChatTurnResponse */
+        AssistantChatTurnResponse: {
+            assistant_message: components["schemas"]["MessageResponse"];
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            user_message: components["schemas"]["MessageResponse"];
         };
         /** AuditAccessLogListResponse */
         AuditAccessLogListResponse: {
@@ -2188,6 +2232,11 @@ export interface components {
         CreateAgentSessionRequest: {
             /** Destination Id */
             destination_id?: string | null;
+            /** Title */
+            title?: string | null;
+        };
+        /** CreateAssistantChatSessionRequest */
+        CreateAssistantChatSessionRequest: {
             /** Title */
             title?: string | null;
         };
@@ -4064,7 +4113,7 @@ export interface components {
              */
             interests: string[];
             /** Lodging Mode */
-            lodging_mode?: ("none" | "auto" | "selected") | null;
+            lodging_mode?: ("auto" | "none" | "selected") | null;
             /** Notes */
             notes?: string | null;
             /**
@@ -4502,6 +4551,13 @@ export interface components {
              * Format: uuid
              */
             trip_id: string;
+        };
+        /** SendAssistantChatMessageRequest */
+        SendAssistantChatMessageRequest: {
+            /** Client Turn Id */
+            client_turn_id?: string | null;
+            /** Content */
+            content: string;
         };
         /** SessionCreatedPlansItem */
         SessionCreatedPlansItem: {
@@ -6522,6 +6578,119 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SessionPlanStateResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    create_assistant_chat_session_api_assistant_chat_sessions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAssistantChatSessionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentSessionResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    send_assistant_chat_message_api_assistant_chat_sessions__agent_session_id__messages_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agent_session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendAssistantChatMessageRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantChatTurnResponse"];
                 };
             };
             /** @description Unauthorized */

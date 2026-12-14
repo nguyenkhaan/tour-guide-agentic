@@ -10,6 +10,7 @@ Actor = Literal[
     "budget_reviewer",
     "safety_reviewer",
     "trip_companion",
+    "assistant_chat",
 ]
 UserId = Annotated[
     str,

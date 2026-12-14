@@ -154,6 +154,7 @@ MAX_TRIP_LIST_LIMIT = 50
 
 PUBLIC_TRACE_NODES = frozenset(
     {
+        "assistant_chat_respond",
         "guard_context",
         "validate",
         "review",
