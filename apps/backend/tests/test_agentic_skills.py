@@ -27,7 +27,7 @@ class SkillRegistryTests(unittest.TestCase):
         contracts = SkillRegistry().check_all()
         self.assertEqual(
             [contract.name for contract in contracts],
-            ["itinerary-adjustment", "itinerary-planning"],
+            ["itinerary-adjustment", "itinerary-planning", "location-qa"],
         )
         expected_tools = (
             "search_poi",
@@ -42,7 +42,8 @@ class SkillRegistryTests(unittest.TestCase):
             "retrieve_knowledge",
         )
         for contract in contracts:
-            self.assertEqual(contract.allowed_tools, expected_tools)
+            tools = ("retrieve_knowledge",) if contract.name == "location-qa" else expected_tools
+            self.assertEqual(contract.allowed_tools, tools)
         for name in ("other", "../itinerary-planning", "/tmp/skill"):
             with self.subTest(name=name), self.assertRaises(ToolError) as raised:
                 SkillRegistry().load(name)
@@ -60,6 +61,16 @@ class SkillRegistryTests(unittest.TestCase):
 
 
 class SkillRunnerTests(unittest.IsolatedAsyncioTestCase):
+    async def test_chatbot_can_require_location_qa(self) -> None:
+        context = _context("chatbot")
+
+        async def sink(event: TraceEvent) -> None:
+            self.fail(f"Unexpected trace event: {event.event_type}")
+
+        runner = SkillRunner(context, SkillRegistry(), TraceRecorder(context, sink))
+        contract = await runner.require("location-qa", node="load_skill")
+        self.assertEqual(contract.name, "location-qa")
+
     async def test_runner_records_skill_and_rejects_reviewer(self) -> None:
         events: list[TraceEvent] = []
 

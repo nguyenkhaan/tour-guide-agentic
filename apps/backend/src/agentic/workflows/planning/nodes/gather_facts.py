@@ -57,27 +57,36 @@ def create_gather_facts_node(
         except ValueError:
             raise ToolError("invalid_data", "planner") from None
         policy = planning_memory_policy.get()
+        contract = await skills.require(state.get("skill_name", SKILL_NAME), node=NODE_NAME)
         if state.get("facts_reused"):
-            policy = policy or PlannerMemoryPolicy(state["profile"], state.get("user_preferences"))
-            reused_lodging = state["profile"].lodging
-            reused_accommodation = reused_lodging.accommodation_poi_id if reused_lodging else None
-            return {
-                "profile": policy.effective_profile,
-                "candidates": policy.rank_candidates(
-                    state.get("candidates") or (),
-                    must_include=(
-                        *(state.get("must_include_poi_ids") or ()),
-                        *((reused_accommodation,) if reused_accommodation else ()),
+
+            async def reuse_facts(skill_event_id: UUID) -> dict[str, object]:
+                reuse_policy = policy or PlannerMemoryPolicy(
+                    state["profile"], state.get("user_preferences")
+                )
+                reused_lodging = state["profile"].lodging
+                reused_accommodation = (
+                    reused_lodging.accommodation_poi_id if reused_lodging else None
+                )
+                return {
+                    "profile": reuse_policy.effective_profile,
+                    "candidates": reuse_policy.rank_candidates(
+                        state.get("candidates") or (),
+                        must_include=(
+                            *(state.get("must_include_poi_ids") or ()),
+                            *((reused_accommodation,) if reused_accommodation else ()),
+                        ),
                     ),
-                ),
-                "opening_hours_by_poi": state.get("opening_hours_by_poi") or {},
-                "weather": state.get("weather") or {},
-                "weather_status": state.get("weather_status") or {},
-                "daily_weather": state.get("daily_weather") or {},
-                "skill_version": state.get("skill_version") or "reused",
-                "user_preferences": public_preferences(policy.snapshot),
-            }
-        contract = await skills.require(SKILL_NAME, node=NODE_NAME)
+                    "opening_hours_by_poi": state.get("opening_hours_by_poi") or {},
+                    "weather": state.get("weather") or {},
+                    "weather_status": state.get("weather_status") or {},
+                    "daily_weather": state.get("daily_weather") or {},
+                    "skill_version": contract.version,
+                    "skill_event_id": skill_event_id,
+                    "user_preferences": public_preferences(reuse_policy.snapshot),
+                }
+
+            return await skills.run(contract, reuse_facts, node=NODE_NAME)
         dates = trip_dates(state)
         profile = state["profile"]
         dest_timezone = (

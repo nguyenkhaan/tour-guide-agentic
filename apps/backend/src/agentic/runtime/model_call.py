@@ -7,8 +7,9 @@ from typing import Any, Generic
 
 from langchain_core.messages import AIMessage, BaseMessage
 from langchain_core.messages.utils import count_tokens_approximately
+from langchain_core.tools import BaseTool
 
-from src.agentic.model.contract import Output
+from src.agentic.model.contract import Output, ToolCallingModelProvider
 from src.agentic.model.factory import model_attempt_observer
 from src.agentic.model.structured_output import (
     StructuredOutputError,
@@ -195,6 +196,78 @@ async def invoke_structured_model(
         model_attempt_observer.reset(observer_token)
     assert output is not None
     return StructuredModelCall(output=output, usage=usage)
+
+
+@dataclass(frozen=True, slots=True)
+class ToolModelCall:
+    message: AIMessage
+    tool_calls: tuple[dict[str, Any], ...]
+    usage: dict[str, object]
+
+
+async def invoke_tool_calling_model(
+    runtime: AgentRuntime,
+    tools: Sequence[BaseTool | dict[str, Any]],
+    messages: Sequence[BaseMessage],
+    *,
+    node: str,
+    operation: str = "tool_select",
+    round_number: int | None = None,
+    tool_choice: str | None = None,
+) -> ToolModelCall:
+    started = perf_counter()
+    metadata = _prompt_metadata(runtime, messages, operation, round_number)
+    recorded = False
+    usage: dict[str, object] = {}
+
+    async def record_attempt(
+        attempt: int, attempt_started: float, raw_result: Any, error: BaseException | None
+    ) -> None:
+        nonlocal recorded, usage
+        recorded = True
+        wrapped = {"raw": raw_result}
+        usage = usage_metadata(wrapped)
+        safe_error = (
+            map_model_error(error)
+            if isinstance(error, Exception)
+            else (ToolError("unavailable", "model") if error is not None else None)
+        )
+        await runtime.trace.record(
+            node=node,
+            event_type="model_call",
+            started=attempt_started,
+            status="error" if error is not None else "success",
+            metadata={
+                **metadata,
+                **usage,
+                **provider_metadata(wrapped, runtime.model_provider),
+                "attempt": attempt,
+                "retry_count": attempt - 1,
+                "code": safe_error.code if safe_error else None,
+                "retryable": safe_error.retryable if safe_error else None,
+            },
+        )
+
+    observer_token = model_attempt_observer.set(record_attempt)
+    try:
+        if not isinstance(runtime.model, ToolCallingModelProvider):
+            raise ToolError("invalid_data", "model")
+        message = await runtime.model.bind_tools(tools, tool_choice=tool_choice).ainvoke(
+            list(messages)
+        )
+        if not isinstance(message, AIMessage):
+            raise ToolError("invalid_data", "model")
+        if not recorded:
+            await record_attempt(1, started, message, None)
+    except (Exception, asyncio.CancelledError) as error:
+        if not recorded:
+            await record_attempt(1, started, None, error)
+        if isinstance(error, asyncio.CancelledError):
+            raise
+        raise map_model_error(error) from None
+    finally:
+        model_attempt_observer.reset(observer_token)
+    return ToolModelCall(message, tuple(dict(call) for call in message.tool_calls), usage)
 
 
 ## Kết quả: trả output đã kiểm schema và usage; lỗi provider thành ToolError an toàn, luôn có model_call trace.

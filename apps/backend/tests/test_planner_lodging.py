@@ -67,6 +67,7 @@ from src.shared.trip_profile_dto import (
     TripProfile,
     TripProfileInput,
 )
+from src.shared.trip_state_dto import TripState
 from tests.auth_helpers import bearer_headers, use_synthetic_auth
 from tests.test_planner_agent_refactor import _InMemoryReadSession
 from tests.test_trip_workflow_service import FakeSession, FakeTripService
@@ -818,6 +819,28 @@ class LodgingValidatorLifecycleTests(unittest.TestCase):
 
 
 class LodgingPlannerGraphTests(unittest.IsolatedAsyncioTestCase):
+    async def test_planner_omits_model_lodging_stops_when_lodging_is_disabled(self) -> None:
+        draft = PlannerDraft(
+            days=[
+                PlannerDraftDay(
+                    day_number=1,
+                    stops=[
+                        _draft_stop(HOTEL_1, (8, 30), (9, 0), role="lodging_luggage_dropoff"),
+                        _draft_stop(SIGHT_1, (9, 30), (11, 0), role="activity"),
+                    ],
+                ),
+                PlannerDraftDay(
+                    day_number=2,
+                    stops=[_draft_stop(SIGHT_2, (9, 30), (11, 0), role="activity")],
+                ),
+            ]
+        )
+        agent, _, travel = _build_planner([draft])
+        result = await agent.plan(_profile(days=2, lodging={"mode": "none"}), trip_id=uuid4())
+        self.assertTrue(result.validation.is_valid)
+        self.assertEqual([slot.poi_id for slot in result.itinerary.days[0].slots], [SIGHT_1])
+        self.assertEqual(travel.calls, [])
+
     async def test_planner_prioritizes_selected_hotel_preserves_slot_role_and_routes_legs(
         self,
     ) -> None:
@@ -943,6 +966,37 @@ class LodgingPlannerGraphTests(unittest.IsolatedAsyncioTestCase):
 
 
 class LodgingReplanAndPrivacyTests(unittest.IsolatedAsyncioTestCase):
+    async def test_scoped_replan_preserves_hotel_activity_without_locking_lodging(self) -> None:
+        profile = _profile(days=2, lodging={"mode": "none"})
+        hotel_visit = _slot("d1-s1", HOTEL_1, (10, 0), (11, 0), slot_role="activity")
+        preserved = DayPlanDTO(day_number=1, date=START_DATE, slots=(hotel_visit,))
+        itinerary = ItineraryDTO(
+            destination_id="da-lat",
+            days=(
+                preserved,
+                DayPlanDTO(
+                    day_number=2,
+                    date=START_DATE + timedelta(days=1),
+                    slots=(_slot("d2-s1", SIGHT_1, (10, 0), (11, 0), slot_role="activity"),),
+                ),
+            ),
+        )
+        state = TripState(
+            profile=profile,
+            itinerary={"itinerary": itinerary.model_dump(mode="json")},
+            completed_slot_ids=[hotel_visit.slot_id],
+        )
+        service = TripPlanningService(AsyncMock())
+        for mode in (None, "none"):
+            with self.subTest(mode=mode):
+                request = trip_dto.ReplanItineraryRequest(
+                    expected_version=5, target_days=(2,), lodging_mode=mode
+                )
+                context = await service._prepare_replan_context("da-lat", state, request)
+                self.assertEqual(context.profile.planning_lodging().mode, "none")
+                self.assertEqual(context.full_preserved_days, {1: preserved})
+                self.assertEqual(context.full_locked_slots, {hotel_visit.slot_id: hotel_visit})
+
     def _saved_lodging_state(
         self,
         *,

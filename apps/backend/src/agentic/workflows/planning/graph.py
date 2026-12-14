@@ -123,6 +123,7 @@ class PlannerAgent:
         preserved_days: dict[int, DayPlanDTO] | None = None,
         locked_slots: dict[int, tuple[SlotDTO, ...]] | None = None,
         compaction: PlannerCompaction | None = None,
+        skill_name: str | None = None,
     ) -> PlanningResult:
         if (
             profile.route != "plan"
@@ -140,6 +141,13 @@ class PlannerAgent:
                 "round": 0,
                 "feedback": feedback or [],
                 "draft": previous_draft,
+                "skill_name": skill_name
+                if skill_name is not None
+                else (
+                    "itinerary-adjustment"
+                    if previous_draft is not None or target_days or preserved_days or locked_slots
+                    else SKILL_NAME
+                ),
             }
             if previous_itinerary is not None:
                 initial_state["itinerary"] = previous_itinerary
@@ -266,7 +274,10 @@ def build_planner_agent(
     load_skill = create_load_skill_node(runner)
     graph.add_node(
         "load_skill",
-        traced("load_skill", lambda state: load_skill({"skill_name": SKILL_NAME})),
+        traced(
+            "load_skill",
+            lambda state: load_skill({"skill_name": state.get("skill_name", SKILL_NAME)}),
+        ),
     )
     graph.add_node(
         "gather_facts",

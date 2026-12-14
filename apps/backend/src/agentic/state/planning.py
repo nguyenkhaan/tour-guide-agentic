@@ -24,6 +24,7 @@ class PlanningState(TypedDict):
     feedback: list[str]
     enrichment_feedback: NotRequired[list[str]]
     facts_reused: NotRequired[bool]
+    skill_name: NotRequired[str]
     skill_version: NotRequired[str]
     skill_event_id: NotRequired[UUID]
     candidates: NotRequired[tuple[PoiSummary, ...]]
