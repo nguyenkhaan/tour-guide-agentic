@@ -33,13 +33,13 @@ from src.modules.conversation.conversation_service import ConversationService, r
 def _prompt(history: list[BaseMessage], content: str) -> list[BaseMessage]:
     config = agent_model_config()
     window = config.context_window_tokens
-    if window is None:
-        raise ValueError("AGENT_CONTEXT_WINDOW_TOKENS is required for assistant chat")
-    budget = min(
-        EFFECTIVE_PROMPT_BUDGET_CAP,
-        window * PROMPT_BUDGET_PERCENT // 100,
-        window - config.max_output_tokens,
-    )
+    budget = EFFECTIVE_PROMPT_BUDGET_CAP
+    if window is not None:
+        budget = min(
+            EFFECTIVE_PROMPT_BUDGET_CAP,
+            window * PROMPT_BUDGET_PERCENT // 100,
+            window - config.max_output_tokens,
+        )
     system = SystemMessage(content=ASSISTANT_CHAT_SYSTEM_PROMPT)
     current = HumanMessage(content=content)
     while True:

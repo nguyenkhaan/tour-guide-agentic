@@ -3,15 +3,66 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
 from fastapi import HTTPException
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.agentic.model.config import AgentModelConfig
 from src.agentic.tools.shared.contract import ToolError
 from src.models.agent_sessions import AgentSessionModel
 from src.modules.assistant_chat.assistant_chat_dto import SendAssistantChatMessageRequest
-from src.modules.assistant_chat.assistant_chat_service import AssistantChatService
+from src.modules.assistant_chat.assistant_chat_service import AssistantChatService, _prompt
 
 MODULE = "src.modules.assistant_chat.assistant_chat_service"
+
+
+class AssistantChatPromptTests(unittest.TestCase):
+    def test_uses_default_budget_without_context_window(self) -> None:
+        config = AgentModelConfig(
+            "openai",
+            "test-model",
+            "synthetic-test-only",
+            1000,
+            0,
+            0,
+            100,
+            context_window_tokens=None,
+        )
+        history: list[BaseMessage] = [HumanMessage(content="What can we talk about?")]
+
+        with patch(f"{MODULE}.agent_model_config", return_value=config):
+            messages = _prompt(history, "Tell me more")
+
+        system, *conversation = messages
+        self.assertIsInstance(system, SystemMessage)
+        self.assertEqual(
+            system.content,
+            "You are a friendly, helpful travel assistant. "
+            "Have natural, clear conversations with the user and reply in the same language they use.",
+        )
+        self.assertEqual(conversation, [*history, HumanMessage(content="Tell me more")])
+
+    def test_evicts_oldest_turn_with_explicit_context_window(self) -> None:
+        config = AgentModelConfig(
+            "openai",
+            "test-model",
+            "synthetic-test-only",
+            1000,
+            0,
+            0,
+            100,
+            context_window_tokens=1024,
+        )
+        recent = [HumanMessage(content="Recent question"), AIMessage(content="Recent reply")]
+        history: list[BaseMessage] = [
+            HumanMessage(content="Old question " * 100),
+            AIMessage(content="Old reply " * 150),
+            *recent,
+        ]
+
+        with patch(f"{MODULE}.agent_model_config", return_value=config):
+            messages = _prompt(history, "Follow-up")
+
+        self.assertEqual(messages[1:], [*recent, HumanMessage(content="Follow-up")])
 
 
 class AssistantChatServiceTests(unittest.IsolatedAsyncioTestCase):
