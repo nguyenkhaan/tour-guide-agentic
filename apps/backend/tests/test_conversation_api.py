@@ -29,7 +29,7 @@ from src.modules.conversation.conversation_dto import (
     MessageResponse,
     UpdateAgentSessionRequest,
 )
-from src.modules.conversation.conversation_service import ConversationService
+from src.modules.conversation.conversation_service import ConversationService, redact_sensitive_text
 from tests.auth_helpers import make_access_token, use_synthetic_auth
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
@@ -234,6 +234,34 @@ class _InMemoryConversationAsyncSession:
     async def close(self) -> None:
         self.working_sessions = None
         self.working_messages = None
+
+
+class ConversationRedactionTests(unittest.TestCase):
+    def test_labeled_exact_coordinates_are_redacted(self) -> None:
+        cases = (
+            ("lat=10.123456 lon=100.654321", ("10.123456", "100.654321")),
+            ("lat 10.223456 lon 100.754321", ("10.223456", "100.754321")),
+            ("latitude: 10.323456, longitude: 100.854321", ("10.323456", "100.854321")),
+            ("latitude: 10.423456", ("10.423456",)),
+            ("lat 10.523456", ("10.523456",)),
+            ("lon=100.954321", ("100.954321",)),
+            ("lng: 101.054321", ("101.054321",)),
+            ("long 101.154321", ("101.154321",)),
+            ("longitude=101.254321", ("101.254321",)),
+            ("geo:10.623456,101.354321", ("10.623456", "101.354321")),
+        )
+
+        for content, coordinates in cases:
+            with self.subTest(content=content):
+                redacted = redact_sensitive_text(content)
+                self.assertIn("[REDACTED]", redacted)
+                for coordinate in coordinates:
+                    self.assertNotIn(coordinate, redacted)
+
+    def test_non_coordinate_numbers_and_prose_are_preserved(self) -> None:
+        content = "We drove 12.5 km using v1.2, paid 250000 VND on 2026-12-14 at 10:30."
+
+        self.assertEqual(redact_sensitive_text(content), content)
 
 
 class ConversationDtoAndOpenApiTests(unittest.TestCase):

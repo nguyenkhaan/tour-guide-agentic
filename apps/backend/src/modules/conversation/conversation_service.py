@@ -66,6 +66,11 @@ from src.shared.trip_profile_dto import get_enabled_destination_ids
 from src.shared.trip_state_dto import TripState
 
 _REDACTED = "[REDACTED]"
+_COORDINATE_LATITUDE = r"[+-]?(?:90(?:\.0+)?|[0-8]?\d(?:\.\d+)?)"
+_COORDINATE_LONGITUDE = r"[+-]?(?:180(?:\.0+)?|(?:1[0-7]\d|[0-9]?\d)(?:\.\d+)?)"
+_COORDINATE_LABEL_SEPARATOR = r"(?:\s*[:=]\s*|\s+)"
+_LATITUDE_LABEL = r"lat(?:itude)?"
+_LONGITUDE_LABEL = r"lon(?:gitude)?|lng|long"
 _SENSITIVE_KEY_EXACT = frozenset({"lat", "lon", "lng", "auth"})
 _SENSITIVE_KEY_FRAGMENTS = (
     "authorization",
@@ -115,6 +120,35 @@ _TEXT_REDACTION_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}", re.IGNORECASE), _REDACTED),
     (re.compile(r"(?<!\d)(?:\+?84|0)(?:[ .-]?\d){9}(?!\d)"), _REDACTED),
     (re.compile(r"(?<!\d)0\d{11}(?!\d)"), _REDACTED),
+    (
+        re.compile(rf"(?i)\bgeo:{_COORDINATE_LATITUDE},{_COORDINATE_LONGITUDE}(?=$|[;?\s])"),
+        f"geo:{_REDACTED},{_REDACTED}",
+    ),
+    (
+        re.compile(
+            rf"(?i)\b({_LATITUDE_LABEL})({_COORDINATE_LABEL_SEPARATOR})"
+            rf"({_COORDINATE_LATITUDE})(\s*[,;&]\s*)"
+            rf"({_LONGITUDE_LABEL})({_COORDINATE_LABEL_SEPARATOR})"
+            rf"({_COORDINATE_LONGITUDE})(?![\d.])"
+        ),
+        rf"\1\2{_REDACTED}\4\5\6{_REDACTED}",
+    ),
+    (
+        re.compile(
+            rf"(?i)\b({_LATITUDE_LABEL})"
+            rf"({_COORDINATE_LABEL_SEPARATOR})"
+            rf"({_COORDINATE_LATITUDE})(?![\d.])"
+        ),
+        rf"\1\2{_REDACTED}",
+    ),
+    (
+        re.compile(
+            rf"(?i)\b({_LONGITUDE_LABEL})"
+            rf"({_COORDINATE_LABEL_SEPARATOR})"
+            rf"({_COORDINATE_LONGITUDE})(?![\d.])"
+        ),
+        rf"\1\2{_REDACTED}",
+    ),
     (
         re.compile(r"(?<!\d)[+-]?\d{1,2}\.\d{4,}\s*,\s*[+-]?\d{1,3}\.\d{4,}(?!\d)"),
         _REDACTED,
