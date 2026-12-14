@@ -154,6 +154,12 @@ export type AssistantRunResponse = components["schemas"]["AssistantRunResponse"]
 export type AssistantStepResponse = components["schemas"]["AssistantStepResponse"];
 export type AssistantStage = AssistantStepResponse["stage"];
 export type AssistantCitation = components["schemas"]["AssistantCitation"];
+export type TripChoice = components["schemas"]["TripChoice"];
+export type TripChoicePage = components["schemas"]["TripChoicePage"];
+export type SelectTripRequest = components["schemas"]["SelectTripRequest"];
+export type ListAssistantChatTripChoicesQuery = NonNullable<
+  paths["/api/assistant-chat/sessions/{session_id}/trip-choices"]["get"]["parameters"]["query"]
+>;
 
 export type TourGuideApi = {
   getTraceSummary?: (query: TraceSummaryQuery) => Promise<TraceSummaryResponse>;
@@ -239,6 +245,11 @@ export type TourGuideApi = {
   startAssistantChatRun?: (sessionId: string, body: AssistantRunRequest) => Promise<AssistantRunResponse>;
   getAssistantChatRun?: (sessionId: string, runId: string) => Promise<AssistantRunResponse>;
   cancelAssistantChatRun?: (sessionId: string, runId: string) => Promise<AssistantRunResponse>;
+  listAssistantChatTripChoices?: (
+    sessionId: string,
+    query?: ListAssistantChatTripChoicesQuery
+  ) => Promise<TripChoicePage>;
+  selectAssistantChatTrip?: (sessionId: string, body: SelectTripRequest) => Promise<AgentSession>;
 };
 
 export type StatusApi = Pick<TourGuideApi, "getLiveness" | "getSession">;
@@ -817,6 +828,24 @@ export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideAp
       });
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
       return response.data as AssistantRunResponse;
+    },
+    async listAssistantChatTripChoices(
+      sessionId: string,
+      query?: ListAssistantChatTripChoicesQuery
+    ): Promise<TripChoicePage> {
+      const response = await client.GET("/api/assistant-chat/sessions/{session_id}/trip-choices", {
+        params: { path: { session_id: sessionId }, query }
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as TripChoicePage;
+    },
+    async selectAssistantChatTrip(sessionId: string, body: SelectTripRequest): Promise<AgentSession> {
+      const response = await client.POST("/api/assistant-chat/sessions/{session_id}/trip-selection", {
+        params: { path: { session_id: sessionId } },
+        body
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as AgentSession;
     }
   };
 }

@@ -3,7 +3,7 @@
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 
 from src.error_models import ErrorEnvelope
 from src.middlewares.auth_middleware import CurrentUser
@@ -12,8 +12,14 @@ from src.modules.assistant_chat.assistant_chat_dto import (
     AssistantRunRequest,
     AssistantRunResponse,
     CreateAssistantChatSessionRequest,
+    SelectTripRequest,
+    TripChoicePage,
 )
-from src.modules.assistant_chat.assistant_chat_service import AssistantChatService
+from src.modules.assistant_chat.assistant_chat_service import (
+    DEFAULT_TRIP_CHOICE_LIMIT,
+    MAX_TRIP_CHOICE_LIMIT,
+    AssistantChatService,
+)
 from src.modules.conversation.agent_session_dto import AgentSessionResponse
 
 router = APIRouter(prefix="/api/assistant-chat", tags=["assistant-chat"])
@@ -84,3 +90,33 @@ async def cancel_assistant_chat_run(
     service: Service,
 ) -> AssistantRunResponse:
     return await service.cancel_run(current_user, session_id, run_id)
+
+
+@router.get(
+    "/sessions/{session_id}/trip-choices",
+    response_model=TripChoicePage,
+    responses=ERROR_RESPONSES,
+)
+async def list_assistant_chat_trip_choices(
+    session_id: UUID,
+    current_user: CurrentUser,
+    service: Service,
+    q: str = Query(default="", max_length=120),
+    cursor: str | None = Query(default=None, max_length=512),
+    limit: int = Query(default=DEFAULT_TRIP_CHOICE_LIMIT, ge=1, le=MAX_TRIP_CHOICE_LIMIT),
+) -> TripChoicePage:
+    return await service.find_trip_choices(current_user, session_id, q, cursor=cursor, limit=limit)
+
+
+@router.post(
+    "/sessions/{session_id}/trip-selection",
+    response_model=AgentSessionResponse,
+    responses=ERROR_RESPONSES,
+)
+async def select_assistant_chat_trip(
+    session_id: UUID,
+    body: SelectTripRequest,
+    current_user: CurrentUser,
+    service: Service,
+) -> AgentSessionResponse:
+    return await service.select_trip(current_user, session_id, body.selection_turn_id, body.trip_id)

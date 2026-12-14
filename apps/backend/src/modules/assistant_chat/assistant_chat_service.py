@@ -1,4 +1,4 @@
-"""Server-controlled session and async run service for general travel assistant chat (D-29).
+"""Server-controlled session, trip selection, and async run service for general travel chat (D-29).
 
 Ownership comes strictly from the validated JWT subject. Privacy redaction runs via
 `prepare_memory_input` + `redact_sensitive_text` before any model call, history persistence,
@@ -8,12 +8,15 @@ request transaction stays open across model/tool execution.
 
 import asyncio
 import hashlib
+import inspect
+import json
 import logging
 import re
+import unicodedata
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from time import monotonic
 from typing import Any, Literal, Protocol
 from uuid import UUID, uuid4
@@ -21,12 +24,14 @@ from uuid import UUID, uuid4
 from fastapi import HTTPException
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 from pydantic import TypeAdapter, ValidationError
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.agentic.runtime.context import AuthenticatedRunContext
 from src.agentic.runtime.dependencies import AgentRuntime, create_agent_runtime
+from src.agentic.tools.get_trip_context.tool import GetTripContextTool
+from src.agentic.tools.shared.contract import ToolError
 from src.agentic.trace.database_sink import DatabaseTraceSink, write_trace_events
 from src.agentic.trace.events import TraceEvent
 from src.agentic.workflows.assistant_chat.contract import (
@@ -35,11 +40,14 @@ from src.agentic.workflows.assistant_chat.contract import (
     AssistantRunRequest,
     AssistantStage,
     AssistantTurnResult,
+    TripChoice,
+    TripChoicePage,
 )
 from src.db import get_sessionmaker
 from src.middlewares.auth_middleware import AuthenticatedUser
 from src.models.agent_sessions import AgentSessionModel
 from src.models.messages import MessageModel
+from src.models.trip_states import TripStateModel
 from src.modules.assistant_chat.assistant_chat_dto import (
     AssistantErrorCode,
     AssistantRunError,
@@ -55,6 +63,7 @@ from src.modules.memory_proposal.memory_proposal_service import (
     PRIVATE_INPUT_PLACEHOLDER,
     prepare_memory_input,
 )
+from src.modules.trip.trip_service import TripChoiceSummary, TripService
 from src.services.destination_registry import DestinationRegistry
 
 logger = logging.getLogger(__name__)
@@ -68,6 +77,9 @@ MAX_STEPS = 12
 STORED_TURN_LOOKBACK = 20
 RUN_TIMEOUT_SECONDS = 150.0
 HISTORY_MESSAGE_LIMIT = 12
+PENDING_SELECTION_TTL = timedelta(minutes=30)
+DEFAULT_TRIP_CHOICE_LIMIT = 5
+MAX_TRIP_CHOICE_LIMIT = 20
 
 _VI_CHARS = re.compile(
     r"[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]",
@@ -156,6 +168,60 @@ def _is_fully_redacted(safe_text: str) -> bool:
     return not stripped or bool(_ONLY_REDACTED.fullmatch(stripped))
 
 
+def _fold(text: str) -> str:
+    decomposed = unicodedata.normalize("NFD", text.replace("đ", "d").replace("Đ", "D"))
+    return "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn").lower().strip()
+
+
+def _matching_destination_ids(registry: DestinationRegistry, query: str) -> list[str]:
+    needle = _fold(query)
+    if not needle:
+        return []
+    matched: list[str] = []
+    for city in registry.catalog():
+        candidates = (_fold(city.destination_id), _fold(city.name_vi), _fold(city.name_en))
+        if any(needle in cand or cand in needle for cand in candidates if cand):
+            matched.append(city.destination_id)
+    return matched
+
+
+def _load_session_state(raw_summary: str | None) -> dict[str, Any]:
+    if not raw_summary:
+        return {"v": 1}
+    try:
+        parsed = json.loads(raw_summary)
+    except ValueError:
+        return {"v": 1}
+    if not isinstance(parsed, dict):
+        return {"v": 1}
+    return dict(parsed)
+
+
+def _dump_session_state(state: dict[str, Any]) -> str:
+    payload = {**state, "v": 1}
+    return json.dumps(payload, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+
+
+def _to_trip_choice(summary: TripChoiceSummary) -> TripChoice:
+    return TripChoice(
+        trip_id=summary.trip_id,
+        title=summary.title,
+        destination_id=summary.destination_id,
+        start_date=summary.start_date,
+        end_date=summary.end_date,
+    )
+
+
+def _trip_choice_from_row(row: TripStateModel) -> TripChoice:
+    return TripChoice(
+        trip_id=row.trip_id,
+        title=row.title,
+        destination_id=str(row.destination_id),
+        start_date=row.start_date,
+        end_date=row.end_date,
+    )
+
+
 class AssistantGraphLike(Protocol):
     async def run(
         self,
@@ -174,12 +240,49 @@ GraphFactory = Callable[
 ]
 RuntimeFactory = Callable[..., AgentRuntime]
 TraceSinkFactory = Callable[[AsyncSession, str], Callable[[TraceEvent], Awaitable[None]]]
+TripSearcher = Callable[..., Awaitable[tuple[list[TripChoiceSummary], str | None]]]
+TripVerifier = Callable[[AsyncSession, str, UUID], Awaitable[TripStateModel | None]]
+TripContextLoader = Callable[[AsyncSession, str, UUID, str], Awaitable[dict[str, Any] | None]]
 
 
 @asynccontextmanager
 async def _default_session() -> AsyncIterator[AsyncSession]:
     async with get_sessionmaker()() as session:
         yield session
+
+
+async def _default_verify_trip(
+    db: AsyncSession, user_id: str, trip_id: UUID
+) -> TripStateModel | None:
+    enabled = tuple(item.destination_id for item in DestinationRegistry().catalog())
+    if not enabled:
+        return None
+    stmt = select(TripStateModel).where(
+        TripStateModel.trip_id == trip_id,
+        TripStateModel.user_id == user_id,
+        TripStateModel.deleted_at.is_(None),
+        TripStateModel.expires_at > func.now(),
+        TripStateModel.destination_id.in_(enabled),
+    )
+    return (await db.execute(stmt)).scalar_one_or_none()
+
+
+async def _default_load_trip_context(
+    db: AsyncSession, user_id: str, trip_id: UUID, destination_id: str
+) -> dict[str, Any] | None:
+    context = AuthenticatedRunContext(
+        user_id=user_id,
+        trip_id=trip_id,
+        destination_id=destination_id,
+        agent_session_id=None,
+        run_id=uuid4(),
+        actor="assistant_chat",
+    )
+    try:
+        output = await GetTripContextTool(db)(context)
+    except ToolError:
+        return None
+    return output.model_dump(mode="json")
 
 
 class AssistantChatService:
@@ -191,6 +294,9 @@ class AssistantChatService:
         graph_factory: GraphFactory | None = None,
         runtime_factory: RuntimeFactory | None = None,
         trace_sink_factory: TraceSinkFactory | None = None,
+        trip_searcher: TripSearcher | None = None,
+        trip_verifier: TripVerifier | None = None,
+        trip_context_loader: TripContextLoader | None = None,
         run_timeout_seconds: float = RUN_TIMEOUT_SECONDS,
     ) -> None:
         self.db = db
@@ -198,6 +304,9 @@ class AssistantChatService:
         self._graph_factory = graph_factory
         self._runtime_factory = runtime_factory or create_agent_runtime
         self._trace_sink_factory: TraceSinkFactory = trace_sink_factory or DatabaseTraceSink
+        self._trip_searcher = trip_searcher
+        self._trip_verifier = trip_verifier or _default_verify_trip
+        self._trip_context_loader = trip_context_loader or _default_load_trip_context
         self._run_timeout = run_timeout_seconds
 
     async def create_session(
@@ -238,6 +347,190 @@ class AssistantChatService:
             raise
         return ConversationService._to_session_response(row)
 
+    # ---- owner-scoped trip search & selection (Task 8) ---------------------------------
+
+    async def _search_choices(
+        self,
+        db: AsyncSession,
+        user_id: str,
+        *,
+        query: str,
+        cursor: str | None,
+        limit: int,
+        registry: DestinationRegistry,
+    ) -> tuple[list[TripChoiceSummary], str | None]:
+        enabled_ids = tuple(item.destination_id for item in registry.catalog())
+        if self._trip_searcher is not None:
+            return await self._trip_searcher(
+                user_id,
+                enabled_destination_ids=enabled_ids,
+                query=query,
+                cursor=cursor,
+                limit=limit,
+            )
+        matched_dests = _matching_destination_ids(registry, query)
+        return await TripService(db).search_trip_choices(
+            user_id,
+            enabled_destination_ids=enabled_ids,
+            query=query,
+            cursor=cursor,
+            limit=limit,
+            matching_destination_ids=matched_dests,
+        )
+
+    async def find_trip_choices(
+        self,
+        user: AuthenticatedUser,
+        session_id: UUID,
+        query: str = "",
+        *,
+        cursor: str | None = None,
+        limit: int = DEFAULT_TRIP_CHOICE_LIMIT,
+    ) -> TripChoicePage:
+        """Paginated owner + enabled-destination trip summary search (never loads trip details)."""
+        bounded_limit = max(1, min(limit, MAX_TRIP_CHOICE_LIMIT))
+        registry = DestinationRegistry()
+        now = datetime.now(UTC)
+        try:
+            session = await self._require_session(self.db, user.user_id, session_id, lock=True)
+            summaries, next_cursor = await self._search_choices(
+                self.db,
+                user.user_id,
+                query=query,
+                cursor=cursor,
+                limit=bounded_limit,
+                registry=registry,
+            )
+            enabled_set = frozenset(item.destination_id for item in registry.catalog())
+            items = [
+                _to_trip_choice(summary)
+                for summary in summaries
+                if summary.destination_id in enabled_set
+            ]
+
+            state = _load_session_state(session.summary)
+            existing_pending = state.get("pending_selection")
+            reuse_turn_id: UUID | None = None
+            accumulated_ids: list[str] = []
+            if (
+                cursor is not None
+                and isinstance(existing_pending, dict)
+                and isinstance(existing_pending.get("selection_turn_id"), str)
+                and isinstance(existing_pending.get("expires_at"), str)
+            ):
+                try:
+                    expires = datetime.fromisoformat(existing_pending["expires_at"])
+                    if expires > now:
+                        reuse_turn_id = UUID(existing_pending["selection_turn_id"])
+                        accumulated_ids = [
+                            str(tid) for tid in existing_pending.get("trip_ids", []) if tid
+                        ]
+                except ValueError:
+                    reuse_turn_id = None
+
+            selection_turn_id = reuse_turn_id or uuid4()
+            merged_ids = list(
+                dict.fromkeys([*accumulated_ids, *(str(item.trip_id) for item in items)])
+            )
+            state["pending_selection"] = {
+                "selection_turn_id": str(selection_turn_id),
+                "query": query.strip()[:120],
+                "trip_ids": merged_ids,
+                "issued_at": now.isoformat(),
+                "expires_at": (now + PENDING_SELECTION_TTL).isoformat(),
+            }
+            session.summary = _dump_session_state(state)
+            session.updated_at = now
+            await self.db.flush()
+            await self.db.commit()
+        except Exception:
+            await self.db.rollback()
+            raise
+
+        return TripChoicePage(
+            items=items,
+            cursor=next_cursor,
+            selection_turn_id=selection_turn_id,
+        )
+
+    async def select_trip(
+        self,
+        user: AuthenticatedUser,
+        session_id: UUID,
+        selection_turn_id: UUID,
+        trip_id: UUID,
+    ) -> AgentSessionResponse:
+        """Bind a server-verified trip selection in session metadata without pinning trip_id."""
+        now = datetime.now(UTC)
+        enabled_set = frozenset(item.destination_id for item in DestinationRegistry().catalog())
+        try:
+            session = await self._require_session(self.db, user.user_id, session_id, lock=True)
+            state = _load_session_state(session.summary)
+            pending = state.get("pending_selection")
+            if not isinstance(pending, dict):
+                raise HTTPException(
+                    409, "Trip selection is stale or expired. Please search and select again."
+                )
+
+            pending_turn = pending.get("selection_turn_id")
+            pending_expires = pending.get("expires_at")
+            pending_ids = pending.get("trip_ids")
+            expired = True
+            if isinstance(pending_expires, str):
+                try:
+                    expired = datetime.fromisoformat(pending_expires) <= now
+                except ValueError:
+                    expired = True
+            if (
+                expired
+                or pending_turn != str(selection_turn_id)
+                or not isinstance(pending_ids, list)
+                or str(trip_id) not in pending_ids
+            ):
+                raise HTTPException(
+                    409, "Trip selection is stale or invalid. Please search and select again."
+                )
+
+            # Re-verify owner, active status, expiry, and enabled destination against DB.
+            trip_row = await self._trip_verifier(self.db, user.user_id, trip_id)
+            if (
+                trip_row is None
+                or trip_row.user_id != user.user_id
+                or trip_row.deleted_at is not None
+                or (trip_row.expires_at is not None and trip_row.expires_at <= now)
+                or trip_row.destination_id not in enabled_set
+            ):
+                state.pop("pending_selection", None)
+                session.summary = _dump_session_state(state)
+                await self.db.commit()
+                raise HTTPException(
+                    409, "Selected trip is no longer available. Please choose another trip."
+                )
+
+            choice = _trip_choice_from_row(trip_row)
+            state["selected_trip"] = {
+                **choice.model_dump(mode="json"),
+                "version": trip_row.version,
+                "selected_at": now.isoformat(),
+            }
+            state.pop("pending_selection", None)
+            session.summary = _dump_session_state(state)
+            # Invariant: assistant_chat session row stays unpinned (trip_id=None, destination_id=None).
+            session.trip_id = None
+            session.destination_id = None
+            session.updated_at = now
+            await self.db.flush()
+            await self.db.commit()
+        except HTTPException:
+            raise
+        except Exception:
+            await self.db.rollback()
+            raise
+
+        return ConversationService._to_session_response(session)
+
+    # ---- runs --------------------------------------------------------------------------
+
     async def get_run(
         self, user: AuthenticatedUser, session_id: UUID, run_id: UUID
     ) -> AssistantRunResponse:
@@ -269,7 +562,6 @@ class AssistantChatService:
         if RESERVED.get(key) == body.client_turn_id:
             raise HTTPException(409, "A reply is already running in this conversation")
 
-        # Worker restart or TTL eviction: deduplicate against persisted user messages.
         stored = await self._stored_turn(owner, session_id, body, fingerprint)
         if stored is not None:
             live = _find_turn(owner, session_id, body.client_turn_id)
@@ -279,7 +571,6 @@ class AssistantChatService:
                 raise HTTPException(409, "A reply is already running in this conversation")
             return stored
 
-        # Synchronous reservation checks (no await between checks and RESERVED[key]).
         active = _active_for(owner)
         if key in RESERVED or any(record.session_id == session_id for record in active):
             raise HTTPException(409, "A reply is already running in this conversation")
@@ -323,6 +614,11 @@ class AssistantChatService:
 
         try:
             session = await self._require_session(self.db, owner, session_id, lock=True)
+            session_state = _load_session_state(session.summary)
+            selected_meta = session_state.get("selected_trip")
+            if isinstance(selected_meta, dict) and isinstance(selected_meta.get("trip_id"), str):
+                user_metadata["context_trip_id"] = selected_meta["trip_id"]
+
             session.updated_at = now
             user_row = MessageModel(
                 message_id=uuid4(),
@@ -337,8 +633,6 @@ class AssistantChatService:
             )
             self.db.add(user_row)
 
-            # Entire input redacted (pure health/private data): return safe acknowledgement
-            # immediately without invoking any model or storing raw text.
             if fully_redacted:
                 ack_text = _SAFE_PRIVACY_ACK_EN if language == "en" else _SAFE_PRIVACY_ACK_VI
                 ack_steps = [
@@ -500,8 +794,76 @@ class AssistantChatService:
             self._settle(record, status="failed", error=("provider_unavailable", False))
             return
 
-        history = await self._history(db, record)
+        registry = DestinationRegistry()
+        enabled_set = frozenset(item.destination_id for item in registry.catalog())
+        session_row = await self._find_session(db, record.owner, record.session_id)
+        session_state = _load_session_state(session_row.summary if session_row else None)
+
+        active_trip_id: str | None = None
+        selected_trip_context: dict[str, Any] | None = None
+        selected_trip_cleared = False
+        selected_meta = session_state.get("selected_trip")
+        if isinstance(selected_meta, dict) and isinstance(selected_meta.get("trip_id"), str):
+            try:
+                candidate_trip_id = UUID(selected_meta["trip_id"])
+            except ValueError:
+                candidate_trip_id = None
+            if candidate_trip_id is not None:
+                verified_trip = await self._trip_verifier(db, record.owner, candidate_trip_id)
+                now = datetime.now(UTC)
+                if (
+                    verified_trip is not None
+                    and verified_trip.user_id == record.owner
+                    and verified_trip.deleted_at is None
+                    and (verified_trip.expires_at is None or verified_trip.expires_at > now)
+                    and verified_trip.destination_id in enabled_set
+                ):
+                    active_trip_id = str(verified_trip.trip_id)
+                    selected_trip_context = await self._trip_context_loader(
+                        db,
+                        record.owner,
+                        verified_trip.trip_id,
+                        str(verified_trip.destination_id),
+                    )
+                else:
+                    selected_trip_cleared = True
+
+        history = await self._history(db, record, current_trip_id=active_trip_id)
         await db.rollback()
+
+        pending_selection_update: dict[str, Any] | None = None
+
+        async def graph_trip_finder(query: str) -> TripChoicePage:
+            nonlocal pending_selection_update
+            summaries, next_cursor = await self._search_choices(
+                db,
+                record.owner,
+                query=query,
+                cursor=None,
+                limit=DEFAULT_TRIP_CHOICE_LIMIT,
+                registry=registry,
+            )
+            items = [
+                _to_trip_choice(summary)
+                for summary in summaries
+                if summary.destination_id in enabled_set
+            ]
+            turn_id = uuid4()
+            now = datetime.now(UTC)
+            if len(items) > 1 or next_cursor is not None:
+                pending_selection_update = {
+                    "selection_turn_id": str(turn_id),
+                    "query": query.strip()[:120],
+                    "trip_ids": [str(item.trip_id) for item in items],
+                    "issued_at": now.isoformat(),
+                    "expires_at": (now + PENDING_SELECTION_TTL).isoformat(),
+                }
+            return TripChoicePage(items=items, cursor=next_cursor, selection_turn_id=turn_id)
+
+        async def graph_trip_loader(trip_id: UUID, destination_id: str) -> dict[str, Any] | None:
+            if destination_id not in enabled_set:
+                return None
+            return await self._trip_context_loader(db, record.owner, trip_id, destination_id)
 
         context = AuthenticatedRunContext(
             user_id=record.owner,
@@ -522,14 +884,20 @@ class AssistantChatService:
             self._settle(record, status="failed", error=("provider_unavailable", False))
             return
 
-        registry = DestinationRegistry()
         async with self._graph_factory(runtime, registry, db) as graph:
-            output = await graph.run(
-                safe_request,
-                history=history,
-                on_stage=on_stage,
-                language=language,
-            )
+            run_kwargs: dict[str, Any] = {
+                "history": history,
+                "on_stage": on_stage,
+                "language": language,
+            }
+            params = inspect.signature(graph.run).parameters
+            if "selected_trip_context" in params:
+                run_kwargs["selected_trip_context"] = selected_trip_context
+            if "trip_finder" in params:
+                run_kwargs["trip_finder"] = graph_trip_finder
+            if "trip_context_loader" in params:
+                run_kwargs["trip_context_loader"] = graph_trip_loader
+            output = await graph.run(safe_request, **run_kwargs)
 
         duration_ms = int((monotonic() - started) * 1000)
         steps = [step.model_dump(mode="json") for step in record.response.steps]
@@ -542,7 +910,44 @@ class AssistantChatService:
                 await self._flush_trace(record, events)
                 self._settle(record, status="failed", error=("interrupted", False))
                 return
+
+            updated_state = _load_session_state(session.summary)
+            state_changed = False
+            if selected_trip_cleared:
+                updated_state.pop("selected_trip", None)
+                state_changed = True
+            if pending_selection_update is not None and output.trip_choices is not None:
+                updated_state["pending_selection"] = pending_selection_update
+                state_changed = True
+            if output.selected_trip is not None:
+                updated_state["selected_trip"] = {
+                    **output.selected_trip.model_dump(mode="json"),
+                    "selected_at": datetime.now(UTC).isoformat(),
+                }
+                updated_state.pop("pending_selection", None)
+                active_trip_id = str(output.selected_trip.trip_id)
+                state_changed = True
+            if state_changed:
+                session.summary = _dump_session_state(updated_state)
+                session.trip_id = None
+                session.destination_id = None
+
             if output.status == "completed" and output.answer:
+                assistant_meta: dict[str, Any] = {
+                    "run_id": str(record.response.run_id),
+                    "outcome": output.outcome,
+                    "destination_id": output.destination_id,
+                    "steps": steps,
+                    "duration_ms": duration_ms,
+                    "status": "completed",
+                }
+                if active_trip_id is not None:
+                    assistant_meta["context_trip_id"] = active_trip_id
+                if output.trip_choices is not None:
+                    assistant_meta["trip_choices"] = output.trip_choices.model_dump(mode="json")
+                if output.selected_trip is not None:
+                    assistant_meta["selected_trip"] = output.selected_trip.model_dump(mode="json")
+
                 assistant_row = MessageModel(
                     message_id=uuid4(),
                     agent_session_id=record.session_id,
@@ -550,14 +955,7 @@ class AssistantChatService:
                     role="assistant",
                     content=output.answer,
                     citations_json=[item.model_dump(mode="json") for item in output.citations],
-                    metadata_json={
-                        "run_id": str(record.response.run_id),
-                        "outcome": output.outcome,
-                        "destination_id": output.destination_id,
-                        "steps": steps,
-                        "duration_ms": duration_ms,
-                        "status": "completed",
-                    },
+                    metadata_json=assistant_meta,
                     run_id=str(record.response.run_id),
                     created_at=datetime.now(UTC),
                 )
@@ -582,6 +980,8 @@ class AssistantChatService:
                 destination_id=output.destination_id,
                 assistant=ConversationService._to_message_response(assistant_row),
                 citations=list(output.citations),
+                trip_choices=output.trip_choices,
+                selected_trip=output.selected_trip,
             )
         else:
             code: AssistantErrorCode = output.error_code or "generation_failed"
@@ -732,6 +1132,19 @@ class AssistantChatService:
             except ValidationError:
                 citations = []
 
+        trip_choices: TripChoicePage | None = None
+        if assistant_meta.get("trip_choices") is not None:
+            try:
+                trip_choices = TripChoicePage.model_validate(assistant_meta["trip_choices"])
+            except ValidationError:
+                trip_choices = None
+        selected_trip: TripChoice | None = None
+        if assistant_meta.get("selected_trip") is not None:
+            try:
+                selected_trip = TripChoice.model_validate(assistant_meta["selected_trip"])
+            except ValidationError:
+                selected_trip = None
+
         return AssistantRunResponse(
             run_id=UUID(user_row.run_id),
             agent_session_id=session_id,
@@ -744,12 +1157,18 @@ class AssistantChatService:
             if assistant_row is not None
             else None,
             citations=citations,
+            trip_choices=trip_choices,
+            selected_trip=selected_trip,
             error=error,
             memory_suggestion=None,
         )
 
     async def _history(
-        self, db: AsyncSession, record: AssistantRunRecord
+        self,
+        db: AsyncSession,
+        record: AssistantRunRecord,
+        *,
+        current_trip_id: str | None = None,
     ) -> tuple[BaseMessage, ...]:
         rows = list(
             (
@@ -769,6 +1188,14 @@ class AssistantChatService:
         messages: list[BaseMessage] = []
         for row in rows:
             if row.message_id == current_id:
+                continue
+            row_trip_id = (row.metadata_json or {}).get("context_trip_id")
+            # Switching trips drops previous trip's messages from active prompt while preserving DB history.
+            if (
+                isinstance(row_trip_id, str)
+                and current_trip_id is not None
+                and row_trip_id != current_trip_id
+            ):
                 continue
             safe_content = redact_sensitive_text(row.content)
             if row.role == "user":
@@ -810,6 +1237,8 @@ class AssistantChatService:
         destination_id: str | None = None,
         assistant: Any = None,
         citations: list[AssistantCitation] | None = None,
+        trip_choices: TripChoicePage | None = None,
+        selected_trip: TripChoice | None = None,
         error: tuple[AssistantErrorCode, bool] | None = None,
     ) -> None:
         user_message = record.response.user_message
@@ -824,6 +1253,8 @@ class AssistantChatService:
                 "destination_id": destination_id,
                 "assistant_message": assistant,
                 "citations": citations or [],
+                "trip_choices": trip_choices,
+                "selected_trip": selected_trip,
                 "user_message": user_message,
                 "error": AssistantRunError(code=error[0], retryable=error[1]) if error else None,
                 "memory_suggestion": None,

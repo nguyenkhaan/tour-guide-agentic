@@ -571,6 +571,7 @@
                   "thanks",
                   "general_travel_advice",
                   "destination_facts",
+                  "trip_qa",
                   "clarification",
                   "out_of_scope",
                   "unsupported_destination"
@@ -587,6 +588,16 @@
             "format": "uuid",
             "title": "Run Id",
             "type": "string"
+          },
+          "selected_trip": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TripChoice"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "status": {
             "enum": [
@@ -605,6 +616,16 @@
             "maxItems": 12,
             "title": "Steps",
             "type": "array"
+          },
+          "trip_choices": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TripChoicePage"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "user_message": {
             "$ref": "#/components/schemas/MessageResponse"
@@ -9282,6 +9303,28 @@
         "title": "SearchAvailabilityResponse",
         "type": "object"
       },
+      "SelectTripRequest": {
+        "additionalProperties": false,
+        "description": "Structured trip selection action bound to a server-issued selection_turn_id (D-29).",
+        "properties": {
+          "selection_turn_id": {
+            "format": "uuid",
+            "title": "Selection Turn Id",
+            "type": "string"
+          },
+          "trip_id": {
+            "format": "uuid",
+            "title": "Trip Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "selection_turn_id",
+          "trip_id"
+        ],
+        "title": "SelectTripRequest",
+        "type": "object"
+      },
       "SessionCreatedPlansItem": {
         "additionalProperties": false,
         "properties": {
@@ -10602,6 +10645,96 @@
           "status"
         ],
         "title": "TripAssistantMessageResponse",
+        "type": "object"
+      },
+      "TripChoice": {
+        "additionalProperties": false,
+        "description": "Minimal summary item for owner trip selection (never includes itinerary details).",
+        "properties": {
+          "destination_id": {
+            "title": "Destination Id",
+            "type": "string"
+          },
+          "end_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "trip_id": {
+            "format": "uuid",
+            "title": "Trip Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "trip_id",
+          "destination_id"
+        ],
+        "title": "TripChoice",
+        "type": "object"
+      },
+      "TripChoicePage": {
+        "additionalProperties": false,
+        "description": "Paginated owner trip choices bound to a single server-issued selection turn.",
+        "properties": {
+          "cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cursor"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TripChoice"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "selection_turn_id": {
+            "format": "uuid",
+            "title": "Selection Turn Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "selection_turn_id"
+        ],
+        "title": "TripChoicePage",
         "type": "object"
       },
       "TripCompanionResponse": {
@@ -14604,6 +14737,232 @@
           }
         ],
         "summary": "Cancel Assistant Chat Run",
+        "tags": [
+          "assistant-chat"
+        ]
+      }
+    },
+    "/api/assistant-chat/sessions/{session_id}/trip-choices": {
+      "get": {
+        "operationId": "list_assistant_chat_trip_choices_api_assistant_chat_sessions__session_id__trip_choices_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 120,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 512,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 5,
+              "maximum": 20,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripChoicePage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Assistant Chat Trip Choices",
+        "tags": [
+          "assistant-chat"
+        ]
+      }
+    },
+    "/api/assistant-chat/sessions/{session_id}/trip-selection": {
+      "post": {
+        "operationId": "select_assistant_chat_trip_api_assistant_chat_sessions__session_id__trip_selection_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SelectTripRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentSessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Select Assistant Chat Trip",
         "tags": [
           "assistant-chat"
         ]

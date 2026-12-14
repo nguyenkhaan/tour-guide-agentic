@@ -82,6 +82,20 @@ function makeApi(overrides: Record<string, jest.Mock> = {}) {
         })
       })
     ),
+    listAssistantChatTripChoices: jest.fn().mockResolvedValue({
+      selection_turn_id: "turn-default",
+      cursor: null,
+      items: []
+    }),
+    selectAssistantChatTrip: jest.fn().mockResolvedValue({
+      agent_session_id: "s-ac-1",
+      trip_id: null,
+      destination_id: null,
+      kind: "assistant_chat",
+      status: "active",
+      created_at: NOW,
+      updated_at: NOW
+    }),
     logout: jest.fn().mockResolvedValue(undefined),
     ...overrides
   };
@@ -279,4 +293,128 @@ it("cancels an active run cleanly and never auto-replays POST on cancel or resta
   expect(await screen.findByText(/Lượt trả lời bị gián đoạn/i)).toBeTruthy();
   // Critical invariant: startAssistantChatRun must NOT be re-invoked automatically after 404!
   expect(apiRestart.startAssistantChatRun).toHaveBeenCalledTimes(1);
+});
+
+it("renders trip choices with destination/dates to disambiguate duplicates and sends structured selection without showing details first", async () => {
+  const tripChoices = {
+    selection_turn_id: "turn-sel-001",
+    cursor: "cursor-page-2",
+    items: [
+      {
+        trip_id: "trip-1",
+        title: "Chuyến Đà Lạt",
+        destination_id: "da-lat",
+        start_date: "2026-12-20",
+        end_date: "2026-12-22"
+      },
+      {
+        trip_id: "trip-2",
+        title: "Chuyến Đà Lạt",
+        destination_id: "da-lat",
+        start_date: "2027-01-10",
+        end_date: "2027-01-12"
+      }
+    ]
+  };
+  const api = makeApi({
+    listSessionMessages: jest.fn().mockResolvedValue({
+      items: [
+        msg("a-sel", "assistant", "Mình tìm thấy nhiều chuyến đi phù hợp.", {
+          metadata_json: { trip_choices: tripChoices }
+        })
+      ],
+      has_more: false,
+      next_cursor: null
+    }),
+    listAssistantChatTripChoices: jest.fn().mockResolvedValue({
+      selection_turn_id: "turn-sel-001",
+      cursor: null,
+      items: [
+        {
+          trip_id: "trip-3",
+          title: "Chuyến Nha Trang",
+          destination_id: "nha-trang",
+          start_date: "2027-02-01",
+          end_date: "2027-02-03"
+        }
+      ]
+    }),
+    selectAssistantChatTrip: jest.fn().mockResolvedValue({
+      agent_session_id: "s-ac-1",
+      trip_id: null,
+      destination_id: null,
+      kind: "assistant_chat",
+      status: "active",
+      created_at: NOW,
+      updated_at: NOW
+    })
+  });
+
+  show(api, { agentSessionId: "s-ac-1" });
+
+  expect(await screen.findByTestId("assistant-trip-choices")).toBeTruthy();
+  // Both duplicate-title trips are disambiguated by their dates + destination.
+  expect(screen.getByText(/2026-12-20 → 2026-12-22/)).toBeTruthy();
+  expect(screen.getByText(/2027-01-10 → 2027-01-12/)).toBeTruthy();
+  // No trip detail banner is rendered before selection.
+  expect(screen.queryByTestId("assistant-selected-trip-banner")).toBeNull();
+
+  // Load page 2 via cursor pagination.
+  fireEvent.press(screen.getByTestId("assistant-trip-choices-more"));
+  await waitFor(() =>
+    expect(api.listAssistantChatTripChoices).toHaveBeenCalledWith("s-ac-1", {
+      cursor: "cursor-page-2"
+    })
+  );
+  expect(await screen.findByText("Chuyến Nha Trang")).toBeTruthy();
+
+  // Selecting sends structured action ONLY — never fakes a chat message via startAssistantChatRun!
+  fireEvent.press(screen.getByTestId("assistant-trip-choice-trip-3"));
+  await waitFor(() =>
+    expect(api.selectAssistantChatTrip).toHaveBeenCalledWith("s-ac-1", {
+      selection_turn_id: "turn-sel-001",
+      trip_id: "trip-3"
+    })
+  );
+  expect(api.startAssistantChatRun).not.toHaveBeenCalled();
+  expect(await screen.findByTestId("assistant-selected-trip-banner")).toBeTruthy();
+  expect(screen.getByText(/Đang xem: Chuyến Nha Trang/)).toBeTruthy();
+});
+
+it("shows stale selection notice on 409 conflict when trip choice expires", async () => {
+  const api = makeApi({
+    listSessionMessages: jest.fn().mockResolvedValue({
+      items: [
+        msg("a-stale", "assistant", "Hãy chọn chuyến đi:", {
+          metadata_json: {
+            trip_choices: {
+              selection_turn_id: "turn-stale-001",
+              cursor: null,
+              items: [
+                {
+                  trip_id: "trip-1",
+                  title: "Đà Lạt cuối tuần",
+                  destination_id: "da-lat",
+                  start_date: "2026-12-20",
+                  end_date: "2026-12-22"
+                }
+              ]
+            }
+          }
+        })
+      ],
+      has_more: false,
+      next_cursor: null
+    }),
+    selectAssistantChatTrip: jest
+      .fn()
+      .mockRejectedValue(new ApiClientError("conflict", "Selection stale", 409))
+  });
+
+  show(api, { agentSessionId: "s-ac-1" });
+  const card = await screen.findByTestId("assistant-trip-choice-trip-1");
+  fireEvent.press(card);
+
+  expect(await screen.findByText(/Danh sách chuyến đã hết hạn hoặc thay đổi/i)).toBeTruthy();
+  expect(screen.queryByTestId("assistant-selected-trip-banner")).toBeNull();
 });

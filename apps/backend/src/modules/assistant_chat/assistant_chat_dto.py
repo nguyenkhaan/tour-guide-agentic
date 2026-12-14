@@ -1,4 +1,4 @@
-"""Request/response DTOs for general travel assistant sessions and runs (D-29)."""
+"""Request/response DTOs for general travel assistant sessions, runs, and trip selection (D-29)."""
 
 from datetime import datetime
 from typing import Literal
@@ -11,6 +11,8 @@ from src.agentic.workflows.assistant_chat.contract import (
     AssistantOutcome,
     AssistantRunRequest,
     AssistantStage,
+    TripChoice,
+    TripChoicePage,
 )
 from src.modules.conversation.message_dto import MessageResponse
 from src.shared.memory_dto import MemoryProposalResultResponse
@@ -31,6 +33,15 @@ class CreateAssistantChatSessionRequest(BaseModel):
         if value is not None:
             validate_non_blank(value, "title")
         return value
+
+
+class SelectTripRequest(BaseModel):
+    """Structured trip selection action bound to a server-issued selection_turn_id (D-29)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    selection_turn_id: UUID
+    trip_id: UUID
 
 
 class AssistantStepResponse(BaseModel):
@@ -60,6 +71,8 @@ class AssistantRunResponse(BaseModel):
     user_message: MessageResponse
     assistant_message: MessageResponse | None = None
     citations: list[AssistantCitation] = Field(default_factory=list)
+    trip_choices: TripChoicePage | None = None
+    selected_trip: TripChoice | None = None
     error: AssistantRunError | None = None
     memory_suggestion: MemoryProposalResultResponse | None = None
 
@@ -75,4 +88,7 @@ __all__ = [
     "AssistantStage",
     "AssistantStepResponse",
     "CreateAssistantChatSessionRequest",
+    "SelectTripRequest",
+    "TripChoice",
+    "TripChoicePage",
 ]

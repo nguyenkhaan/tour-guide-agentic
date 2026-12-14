@@ -1,13 +1,33 @@
 import { expect, test } from "@playwright/test";
 
-test.describe("AssistantChatScreen route contract (pre-cutover)", () => {
-  test("verifies assistant-chat session and run endpoints are reachable over API", async ({ request }) => {
+test.describe("AssistantChatScreen route & trip selection contracts (pre-cutover)", () => {
+  test("verifies assistant-chat session, run, trip-choices, and trip-selection endpoints enforce auth", async ({
+    request
+  }) => {
     const apiBase = process.env.EXPO_PUBLIC_API_URL ?? "http://127.0.0.1:4000";
-    const unauth = await request.post(`${apiBase}/api/assistant-chat/sessions`, {
+    const fakeSession = "00000000-0000-4000-8000-000000000033";
+
+    const unauthCreate = await request.post(`${apiBase}/api/assistant-chat/sessions`, {
       data: { title: "E2E Smoke" }
     });
-    expect(unauth.status()).toBe(401);
-    const body = (await unauth.json()) as Record<string, unknown>;
+    expect(unauthCreate.status()).toBe(401);
+    const body = (await unauthCreate.json()) as Record<string, unknown>;
     expect(Object.keys(body).sort()).toEqual(["detail", "path", "timestamp"]);
+
+    const unauthChoices = await request.get(
+      `${apiBase}/api/assistant-chat/sessions/${fakeSession}/trip-choices`
+    );
+    expect(unauthChoices.status()).toBe(401);
+
+    const unauthSelect = await request.post(
+      `${apiBase}/api/assistant-chat/sessions/${fakeSession}/trip-selection`,
+      {
+        data: {
+          selection_turn_id: "00000000-0000-4000-8000-000000000055",
+          trip_id: "00000000-0000-4000-8000-000000000066"
+        }
+      }
+    );
+    expect(unauthSelect.status()).toBe(401);
   });
 });

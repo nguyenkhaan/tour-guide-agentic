@@ -315,6 +315,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/assistant-chat/sessions/{session_id}/trip-choices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Assistant Chat Trip Choices */
+        get: operations["list_assistant_chat_trip_choices_api_assistant_chat_sessions__session_id__trip_choices_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assistant-chat/sessions/{session_id}/trip-selection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Select Assistant Chat Trip */
+        post: operations["select_assistant_chat_trip_api_assistant_chat_sessions__session_id__trip_selection_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/login": {
         parameters: {
             query?: never;
@@ -1927,12 +1961,13 @@ export interface components {
             error?: components["schemas"]["AssistantRunError"] | null;
             memory_suggestion?: components["schemas"]["MemoryProposalResultResponse"] | null;
             /** Outcome */
-            outcome?: ("greeting" | "thanks" | "general_travel_advice" | "destination_facts" | "clarification" | "out_of_scope" | "unsupported_destination") | null;
+            outcome?: ("greeting" | "thanks" | "general_travel_advice" | "destination_facts" | "trip_qa" | "clarification" | "out_of_scope" | "unsupported_destination") | null;
             /**
              * Run Id
              * Format: uuid
              */
             run_id: string;
+            selected_trip?: components["schemas"]["TripChoice"] | null;
             /**
              * Status
              * @enum {string}
@@ -1940,6 +1975,7 @@ export interface components {
             status: "running" | "completed" | "cancelled" | "failed";
             /** Steps */
             steps?: components["schemas"]["AssistantStepResponse"][];
+            trip_choices?: components["schemas"]["TripChoicePage"] | null;
             user_message: components["schemas"]["MessageResponse"];
         };
         /** AssistantStepResponse */
@@ -4922,6 +4958,22 @@ export interface components {
              */
             trip_id: string;
         };
+        /**
+         * SelectTripRequest
+         * @description Structured trip selection action bound to a server-issued selection_turn_id (D-29).
+         */
+        SelectTripRequest: {
+            /**
+             * Selection Turn Id
+             * Format: uuid
+             */
+            selection_turn_id: string;
+            /**
+             * Trip Id
+             * Format: uuid
+             */
+            trip_id: string;
+        };
         /** SessionCreatedPlansItem */
         SessionCreatedPlansItem: {
             /** Created Plans */
@@ -5300,6 +5352,40 @@ export interface components {
              */
             status: "completed" | "insufficient_evidence" | "provider_unavailable";
             user_message: components["schemas"]["MessageResponse"];
+        };
+        /**
+         * TripChoice
+         * @description Minimal summary item for owner trip selection (never includes itinerary details).
+         */
+        TripChoice: {
+            /** Destination Id */
+            destination_id: string;
+            /** End Date */
+            end_date?: string | null;
+            /** Start Date */
+            start_date?: string | null;
+            /** Title */
+            title?: string | null;
+            /**
+             * Trip Id
+             * Format: uuid
+             */
+            trip_id: string;
+        };
+        /**
+         * TripChoicePage
+         * @description Paginated owner trip choices bound to a single server-issued selection turn.
+         */
+        TripChoicePage: {
+            /** Cursor */
+            cursor?: string | null;
+            /** Items */
+            items?: components["schemas"]["TripChoice"][];
+            /**
+             * Selection Turn Id
+             * Format: uuid
+             */
+            selection_turn_id: string;
         };
         /** TripCompanionResponse */
         TripCompanionResponse: {
@@ -7407,6 +7493,148 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AssistantRunResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    list_assistant_chat_trip_choices_api_assistant_chat_sessions__session_id__trip_choices_get: {
+        parameters: {
+            query?: {
+                q?: string;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripChoicePage"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    select_assistant_chat_trip_api_assistant_chat_sessions__session_id__trip_selection_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SelectTripRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentSessionResponse"];
                 };
             };
             /** @description Unauthorized */

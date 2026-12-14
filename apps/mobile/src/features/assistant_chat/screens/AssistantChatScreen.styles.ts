@@ -216,5 +216,54 @@ export const styles = StyleSheet.create({
     alignSelf: "flex-end",
     paddingVertical: tokens.spacing.xs,
     paddingHorizontal: tokens.spacing.sm
+  },
+  selectedTripBanner: {
+    marginHorizontal: tokens.spacing.md,
+    marginTop: tokens.spacing.xs,
+    paddingHorizontal: tokens.spacing.md,
+    paddingVertical: tokens.spacing.xs,
+    borderRadius: tokens.radius.md,
+    backgroundColor: tokens.color.roamBlueWash,
+    borderWidth: 1,
+    borderColor: tokens.color.roamBlueTint,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6
+  },
+  selectedTripText: {
+    flex: 1,
+    fontSize: tokens.type.supporting,
+    fontWeight: "600",
+    color: tokens.color.roamBlueDeep
+  },
+  choiceList: {
+    gap: tokens.spacing.xs,
+    marginTop: tokens.spacing.xs
+  },
+  choiceCard: {
+    paddingHorizontal: tokens.spacing.md,
+    paddingVertical: tokens.spacing.sm,
+    borderRadius: tokens.radius.md,
+    backgroundColor: tokens.color.skyGround,
+    borderWidth: 1,
+    borderColor: tokens.color.line,
+    gap: 2
+  },
+  choiceCardSelected: {
+    borderColor: tokens.color.primary,
+    backgroundColor: tokens.color.roamBlueWash
+  },
+  choiceTitle: {
+    fontSize: tokens.type.body,
+    fontWeight: "700",
+    color: tokens.color.ink
+  },
+  choiceMeta: {
+    fontSize: tokens.type.caption,
+    color: tokens.color.muted
+  },
+  loadMoreButton: {
+    alignSelf: "flex-start",
+    paddingVertical: tokens.spacing.xs
   }
 });

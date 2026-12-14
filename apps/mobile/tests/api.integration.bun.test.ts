@@ -407,6 +407,19 @@ test("assistant chat generated wrappers enforce auth and validation envelopes", 
     kind: "unauthorized",
     status: 401
   });
+  await expect(unauthApi.listAssistantChatTripChoices!(sessionId)).rejects.toMatchObject({
+    kind: "unauthorized",
+    status: 401
+  });
+  await expect(
+    unauthApi.selectAssistantChatTrip!(sessionId, {
+      selection_turn_id: "00000000-0000-4000-8000-000000000055",
+      trip_id: "00000000-0000-4000-8000-000000000066"
+    })
+  ).rejects.toMatchObject({
+    kind: "unauthorized",
+    status: 401
+  });
 
   // Synthetic JWT exercises real FastAPI 422 validation envelope on blank content / short client_turn_id.
   const now = Math.floor(Date.now() / 1000);

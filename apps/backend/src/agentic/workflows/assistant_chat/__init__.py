@@ -11,6 +11,8 @@ from src.agentic.workflows.assistant_chat.contract import (
     AssistantStageSink,
     AssistantToolName,
     AssistantTurnResult,
+    TripChoice,
+    TripChoicePage,
 )
 from src.agentic.workflows.assistant_chat.graph import MAX_TOOL_ROUNDS, AssistantChatGraph
 
@@ -27,4 +29,6 @@ __all__ = [
     "AssistantTurnResult",
     "MAX_TOOL_ROUNDS",
     "TOOL_STAGE",
+    "TripChoice",
+    "TripChoicePage",
 ]

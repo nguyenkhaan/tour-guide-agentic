@@ -3,8 +3,9 @@
 import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import httpx
 from langchain_core.messages import BaseMessage
@@ -360,3 +361,204 @@ class AssistantChatApiIntegrationTests(IsolatedSupabaseIntegrationTestCase):
             all_db_text = " ".join(f"{m.content} {m.metadata_json}" for m in msgs)
             for forbidden in ("dị ứng hải sản", "huyết áp cao", "tiểu đường", "secret@example.com"):
                 self.assertNotIn(forbidden, all_db_text)
+
+    async def test_trip_choices_owner_filter_stable_pagination_and_selection_in_postgresql(
+        self,
+    ) -> None:
+        now = datetime.now(UTC)
+        t1_id, t2_id, t3_id = uuid4(), uuid4(), uuid4()
+        other_trip_id, deleted_trip_id, expired_trip_id = uuid4(), uuid4(), uuid4()
+
+        async with self.test_sessionmaker() as db:
+            db.add_all(
+                [
+                    TripStateModel(
+                        trip_id=t1_id,
+                        user_id="assistant-owner",
+                        destination_id="da-lat",
+                        title="Đà Lạt 01",
+                        start_date=date(2026, 12, 20),
+                        end_date=date(2026, 12, 22),
+                        status="planned",
+                        version=1,
+                        state_json={},
+                        created_at=now - timedelta(hours=3),
+                        updated_at=now - timedelta(minutes=10),
+                        expires_at=now + timedelta(days=30),
+                    ),
+                    TripStateModel(
+                        trip_id=t2_id,
+                        user_id="assistant-owner",
+                        destination_id="nha-trang",
+                        title="Nha Trang 02",
+                        start_date=date(2026, 12, 25),
+                        end_date=date(2026, 12, 27),
+                        status="planned",
+                        version=1,
+                        state_json={},
+                        created_at=now - timedelta(hours=4),
+                        updated_at=now - timedelta(minutes=20),
+                        expires_at=now + timedelta(days=30),
+                    ),
+                    TripStateModel(
+                        trip_id=t3_id,
+                        user_id="assistant-owner",
+                        destination_id="da-lat",
+                        title="Đà Lạt 03",
+                        start_date=date(2027, 1, 5),
+                        end_date=date(2027, 1, 7),
+                        status="planned",
+                        version=1,
+                        state_json={},
+                        created_at=now - timedelta(hours=5),
+                        updated_at=now - timedelta(minutes=30),
+                        expires_at=now + timedelta(days=30),
+                    ),
+                    TripStateModel(
+                        trip_id=other_trip_id,
+                        user_id="assistant-other",
+                        destination_id="da-lat",
+                        title="Chuyến của user khác",
+                        start_date=date(2026, 12, 20),
+                        end_date=date(2026, 12, 22),
+                        status="planned",
+                        version=1,
+                        state_json={},
+                        created_at=now,
+                        updated_at=now,
+                        expires_at=now + timedelta(days=30),
+                    ),
+                    TripStateModel(
+                        trip_id=deleted_trip_id,
+                        user_id="assistant-owner",
+                        destination_id="da-lat",
+                        title="Chuyến đã xóa",
+                        status="planned",
+                        version=1,
+                        state_json={},
+                        created_at=now,
+                        updated_at=now,
+                        deleted_at=now,
+                        expires_at=now + timedelta(days=30),
+                    ),
+                    TripStateModel(
+                        trip_id=expired_trip_id,
+                        user_id="assistant-owner",
+                        destination_id="da-lat",
+                        title="Chuyến hết hạn",
+                        status="planned",
+                        version=1,
+                        state_json={},
+                        created_at=now - timedelta(days=40),
+                        updated_at=now - timedelta(days=40),
+                        expires_at=now - timedelta(days=1),
+                    ),
+                ]
+            )
+            await db.commit()
+
+        session_id = (await self.client.post("/api/assistant-chat/sessions", json={})).json()[
+            "agent_session_id"
+        ]
+
+        # Page 1 returns newest 2 active owned trips with cursor + selection_turn_id.
+        p1_resp = await self.client.get(
+            f"/api/assistant-chat/sessions/{session_id}/trip-choices",
+            params={"limit": 2},
+        )
+        self.assertEqual(p1_resp.status_code, 200, p1_resp.text)
+        p1 = p1_resp.json()
+        self.assertEqual([item["trip_id"] for item in p1["items"]], [str(t1_id), str(t2_id)])
+        self.assertIsNotNone(p1["cursor"])
+        turn_id = p1["selection_turn_id"]
+
+        # Insert a brand-new trip BEFORE requesting page 2 -> keyset pagination MUST stay stable!
+        new_trip_id = uuid4()
+        async with self.test_sessionmaker() as db:
+            db.add(
+                TripStateModel(
+                    trip_id=new_trip_id,
+                    user_id="assistant-owner",
+                    destination_id="da-lat",
+                    title="Đà Lạt mới chèn",
+                    start_date=date(2027, 2, 1),
+                    end_date=date(2027, 2, 3),
+                    status="planned",
+                    version=1,
+                    state_json={},
+                    created_at=now + timedelta(seconds=10),
+                    updated_at=now + timedelta(seconds=10),
+                    expires_at=now + timedelta(days=30),
+                )
+            )
+            await db.commit()
+
+        p2_resp = await self.client.get(
+            f"/api/assistant-chat/sessions/{session_id}/trip-choices",
+            params={"limit": 2, "cursor": p1["cursor"]},
+        )
+        self.assertEqual(p2_resp.status_code, 200, p2_resp.text)
+        p2 = p2_resp.json()
+        self.assertEqual([item["trip_id"] for item in p2["items"]], [str(t3_id)])
+        self.assertIsNone(p2["cursor"])
+        # Same selection turn continues across pages so user can pick from page 1 or page 2.
+        self.assertEqual(p2["selection_turn_id"], turn_id)
+
+        # Foreign owner cannot search or select on this session -> 404.
+        self.subject = "assistant-other"
+        self.assertEqual(
+            (
+                await self.client.get(f"/api/assistant-chat/sessions/{session_id}/trip-choices")
+            ).status_code,
+            404,
+        )
+        self.assertEqual(
+            (
+                await self.client.post(
+                    f"/api/assistant-chat/sessions/{session_id}/trip-selection",
+                    json={"selection_turn_id": turn_id, "trip_id": str(t3_id)},
+                )
+            ).status_code,
+            404,
+        )
+        self.subject = "assistant-owner"
+
+        # Owner cannot select foreign user's trip -> 409.
+        foreign_pick = await self.client.post(
+            f"/api/assistant-chat/sessions/{session_id}/trip-selection",
+            json={"selection_turn_id": turn_id, "trip_id": str(other_trip_id)},
+        )
+        self.assertEqual(foreign_pick.status_code, 409)
+
+        # Owner selects valid trip from page 2 -> 200, session row stays unpinned!
+        selected = await self.client.post(
+            f"/api/assistant-chat/sessions/{session_id}/trip-selection",
+            json={"selection_turn_id": turn_id, "trip_id": str(t3_id)},
+        )
+        self.assertEqual(selected.status_code, 200, selected.text)
+        sel_body = selected.json()
+        self.assertEqual(sel_body["kind"], "assistant_chat")
+        self.assertIsNone(sel_body["trip_id"])
+        self.assertIsNone(sel_body["destination_id"])
+        self.assertIsNone(sel_body["summary"])
+
+        # Re-using consumed selection_turn_id -> 409.
+        reused = await self.client.post(
+            f"/api/assistant-chat/sessions/{session_id}/trip-selection",
+            json={"selection_turn_id": turn_id, "trip_id": str(t1_id)},
+        )
+        self.assertEqual(reused.status_code, 409)
+
+        # Verify DB row directly: trip_id and destination_id remain NULL!
+        async with self.test_sessionmaker() as db:
+            row = (
+                await db.execute(
+                    select(AgentSessionModel).where(
+                        AgentSessionModel.agent_session_id == UUID(session_id)
+                    )
+                )
+            ).scalar_one()
+            self.assertIsNone(row.trip_id)
+            self.assertIsNone(row.destination_id)
+            self.assertIsNotNone(row.summary)
+            self.assertIn(str(t3_id), row.summary or "")

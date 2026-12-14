@@ -3,6 +3,7 @@ import binascii
 import json
 import uuid
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from time import perf_counter
 from typing import Any
@@ -67,6 +68,18 @@ MAX_TRACE_EVENTS = 500
 # Always reload rows from the database: the session may already hold an older
 # copy of the same trip, and a stale version would defeat compare-and-swap.
 FRESH_ROWS = {"populate_existing": True}
+
+
+@dataclass(frozen=True, slots=True)
+class TripChoiceSummary:
+    """Minimal summary projection for assistant_chat trip selection (never loads state_json)."""
+
+    trip_id: uuid.UUID
+    title: str | None
+    destination_id: str
+    start_date: date | None
+    end_date: date | None
+    updated_at: datetime
 
 
 def _ensure_supported_destination(destination_id: str | None) -> None:
@@ -837,6 +850,91 @@ class TripService:
             encode_trip_cursor(page[-1].updated_at, page[-1].trip_id) if len(rows) > limit else None
         )
         return page, next_cursor
+
+    async def search_trip_choices(
+        self,
+        user_id: str,
+        *,
+        enabled_destination_ids: Sequence[str],
+        query: str = "",
+        destination_id: str | None = None,
+        cursor: str | None = None,
+        limit: int = 5,
+        matching_destination_ids: Sequence[str] = (),
+    ) -> tuple[list[TripChoiceSummary], str | None]:
+        """Paginated owner + enabled-destination summary search for assistant_chat (D-29).
+
+        Never modifies `list_trips` semantics and never selects `state_json` (trip details).
+        """
+        enabled = tuple(dict.fromkeys(enabled_destination_ids))
+        if not enabled:
+            return [], None
+        if destination_id is not None and destination_id not in enabled:
+            return [], None
+
+        conditions: list[ColumnElement[bool]] = [
+            TripStateModel.user_id == user_id,
+            TripStateModel.deleted_at.is_(None),
+            TripStateModel.expires_at > func.now(),
+            TripStateModel.destination_id.in_(enabled),
+        ]
+        if destination_id is not None:
+            conditions.append(TripStateModel.destination_id == destination_id)
+
+        needle = query.strip().lower()
+        if needle:
+            match_clauses: list[ColumnElement[bool]] = [
+                func.lower(func.coalesce(TripStateModel.title, "")).contains(needle),
+                func.lower(func.coalesce(TripStateModel.destination_id, "")).contains(needle),
+            ]
+            matched_dests = tuple(d for d in matching_destination_ids if d in enabled)
+            if matched_dests:
+                match_clauses.append(TripStateModel.destination_id.in_(matched_dests))
+            conditions.append(or_(*match_clauses))
+
+        if cursor is not None:
+            cursor_ts, cursor_id = decode_trip_cursor(cursor, kind="trip_choices")
+            conditions.append(
+                or_(
+                    TripStateModel.updated_at < cursor_ts,
+                    (TripStateModel.updated_at == cursor_ts) & (TripStateModel.trip_id > cursor_id),
+                )
+            )
+
+        stmt = (
+            select(
+                TripStateModel.trip_id,
+                TripStateModel.title,
+                TripStateModel.destination_id,
+                TripStateModel.start_date,
+                TripStateModel.end_date,
+                TripStateModel.updated_at,
+            )
+            .where(*conditions)
+            .order_by(TripStateModel.updated_at.desc(), TripStateModel.trip_id.asc())
+            .limit(limit + 1)
+            .execution_options(**FRESH_ROWS)
+        )
+        rows = (await self._session.execute(stmt)).all()
+        page_rows = rows[:limit]
+        items = [
+            TripChoiceSummary(
+                trip_id=row.trip_id,
+                title=row.title,
+                destination_id=str(row.destination_id),
+                start_date=row.start_date,
+                end_date=row.end_date,
+                updated_at=row.updated_at,
+            )
+            for row in page_rows
+            if row.destination_id is not None
+        ]
+        next_cursor = (
+            encode_trip_cursor(items[-1].updated_at, items[-1].trip_id, kind="trip_choices")
+            if len(rows) > limit and items
+            else None
+        )
+        return items, next_cursor
 
     async def update_trip_state(
         self,

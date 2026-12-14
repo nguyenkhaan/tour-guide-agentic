@@ -19,7 +19,9 @@ import type {
   AssistantCitation,
   AssistantRunResponse,
   AssistantStage,
-  Message
+  Message,
+  TripChoice,
+  TripChoicePage
 } from "../../../api/client/tourGuideApi";
 import { AppButton } from "../../../components/AppButton";
 import { AppScreen } from "../../../components/AppScreen";
@@ -28,6 +30,7 @@ import { ScreenHeader } from "../../../components/ScreenHeader";
 import type { RootStackParamList } from "../../../navigation/types";
 import { tokens } from "../../../theme/tokens";
 import { useAuth } from "../../auth/AuthContext";
+import { destinationLabel } from "../../guide/guideCatalog";
 import { isPrivateInputPlaceholder, PRIVATE_INPUT_LABEL } from "../../profile/privateInput";
 import { CompanionComposer } from "../../trip_companion/components/CompanionComposer";
 import { useAssistantChatRun, type AssistantChatRunError } from "../useAssistantChatRun";
@@ -119,6 +122,41 @@ function readCitations(value: unknown): AssistantCitation[] {
   );
 }
 
+function readTripChoice(value: unknown): TripChoice | null {
+  if (!isRecord(value)) return null;
+  if (typeof value.trip_id !== "string" || typeof value.destination_id !== "string") return null;
+  return {
+    trip_id: value.trip_id,
+    title: typeof value.title === "string" ? value.title : null,
+    destination_id: value.destination_id,
+    start_date: typeof value.start_date === "string" ? value.start_date : null,
+    end_date: typeof value.end_date === "string" ? value.end_date : null
+  };
+}
+
+function readTripChoices(value: unknown): TripChoicePage | null {
+  if (!isRecord(value) || typeof value.selection_turn_id !== "string") return null;
+  if (!Array.isArray(value.items)) return null;
+  const items = value.items.map(readTripChoice).filter((item): item is TripChoice => item !== null);
+  if (!items.length) return null;
+  return {
+    selection_turn_id: value.selection_turn_id,
+    cursor: typeof value.cursor === "string" ? value.cursor : null,
+    items
+  };
+}
+
+function formatTripDates(start: string | null | undefined, end: string | null | undefined): string | null {
+  if (start && end) return `${start} → ${end}`;
+  return start || end || null;
+}
+
+function tripChoiceSubtitle(choice: TripChoice): string {
+  const city = destinationLabel(choice.destination_id);
+  const dates = formatTripDates(choice.start_date, choice.end_date);
+  return dates ? `${city} · ${dates}` : city;
+}
+
 function AssistantSources({ citations }: { citations: AssistantCitation[] }) {
   const [open, setOpen] = useState(false);
   if (!citations.length) return null;
@@ -188,12 +226,84 @@ function AssistantSources({ citations }: { citations: AssistantCitation[] }) {
   );
 }
 
+function TripChoiceSelector({
+  page,
+  selectedTripId,
+  selecting,
+  loadingMore,
+  onSelect,
+  onLoadMore
+}: {
+  page: TripChoicePage;
+  selectedTripId: string | null;
+  selecting: boolean;
+  loadingMore: boolean;
+  onSelect: (selectionTurnId: string, choice: TripChoice) => void;
+  onLoadMore?: (selectionTurnId: string, cursor: string) => void;
+}) {
+  return (
+    <View style={styles.choiceList} testID="assistant-trip-choices">
+      {(page.items ?? []).map((choice) => {
+        const isSelected = selectedTripId === choice.trip_id;
+        const heading = choice.title?.trim() || destinationLabel(choice.destination_id);
+        const subtitle = tripChoiceSubtitle(choice);
+        return (
+          <Pressable
+            accessibilityLabel={`Chọn chuyến ${heading}, ${subtitle}`}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: selecting, selected: isSelected }}
+            disabled={selecting}
+            key={choice.trip_id}
+            onPress={() => onSelect(page.selection_turn_id, choice)}
+            style={({ pressed }) => [
+              styles.choiceCard,
+              isSelected && styles.choiceCardSelected,
+              pressed && styles.chipPressed
+            ]}
+            testID={`assistant-trip-choice-${choice.trip_id}`}
+          >
+            <Text style={styles.choiceTitle}>{heading}</Text>
+            <Text style={styles.choiceMeta}>{subtitle}</Text>
+          </Pressable>
+        );
+      })}
+      {page.cursor && onLoadMore ? (
+        <Pressable
+          accessibilityLabel="Xem thêm chuyến đi"
+          accessibilityRole="button"
+          accessibilityState={{ disabled: loadingMore || selecting }}
+          disabled={loadingMore || selecting}
+          onPress={() => onLoadMore(page.selection_turn_id, page.cursor!)}
+          style={styles.loadMoreButton}
+          testID="assistant-trip-choices-more"
+        >
+          <Text style={styles.link}>
+            {loadingMore ? "Đang tải thêm chuyến…" : "Xem thêm chuyến ›"}
+          </Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
 function AssistantMessageRow({
   message,
-  pending = false
+  pending = false,
+  tripChoicesOverride,
+  selectedTripId,
+  selectingTrip,
+  loadingMoreChoices,
+  onSelectTrip,
+  onLoadMoreChoices
 }: {
   message: Message;
   pending?: boolean;
+  tripChoicesOverride?: TripChoicePage | null;
+  selectedTripId: string | null;
+  selectingTrip: boolean;
+  loadingMoreChoices: boolean;
+  onSelectTrip: (selectionTurnId: string, choice: TripChoice) => void;
+  onLoadMoreChoices: (selectionTurnId: string, cursor: string) => void;
 }) {
   const metadata = isRecord(message.metadata_json) ? message.metadata_json : {};
   if (message.role === "user") {
@@ -227,6 +337,12 @@ function AssistantMessageRow({
     );
   }
   const citations = readCitations(message.citations_json);
+  const rawChoices = readTripChoices(metadata.trip_choices);
+  const choices =
+    tripChoicesOverride && rawChoices && tripChoicesOverride.selection_turn_id === rawChoices.selection_turn_id
+      ? tripChoicesOverride
+      : rawChoices;
+
   return (
     <View style={styles.assistantWrap}>
       <View style={styles.assistantHead}>
@@ -239,6 +355,16 @@ function AssistantMessageRow({
         <Text selectable style={styles.answerText}>
           {message.content}
         </Text>
+        {choices ? (
+          <TripChoiceSelector
+            loadingMore={loadingMoreChoices}
+            onLoadMore={onLoadMoreChoices}
+            onSelect={onSelectTrip}
+            page={choices}
+            selectedTripId={selectedTripId}
+            selecting={selectingTrip}
+          />
+        ) : null}
         <AssistantSources citations={citations} />
       </View>
     </View>
@@ -259,6 +385,10 @@ export function AssistantChatScreen({ route, navigation }: Props) {
   const [pending, setPending] = useState<Message | null>(null);
   const [draft, setDraft] = useState("");
   const [notice, setNotice] = useState<{ text: string; login?: boolean } | null>(null);
+  const [selectedTrip, setSelectedTrip] = useState<TripChoice | null>(null);
+  const [choicePages, setChoicePages] = useState<Record<string, TripChoicePage>>({});
+  const [selectingTrip, setSelectingTrip] = useState(false);
+  const [loadingMoreChoices, setLoadingMoreChoices] = useState(false);
   const sending = useRef<{ text: string; fromDraft: boolean } | null>(null);
 
   const reloadMessages = useCallback(
@@ -276,6 +406,13 @@ export function AssistantChatScreen({ route, navigation }: Props) {
       ...(settled.assistant_message ? [settled.assistant_message] : [])
     ];
     setMessages((current) => upsert(current, incoming));
+    if (settled.trip_choices) {
+      const page = settled.trip_choices;
+      setChoicePages((current) => ({ ...current, [page.selection_turn_id]: page }));
+    }
+    if (settled.selected_trip) {
+      setSelectedTrip(settled.selected_trip);
+    }
     if (settled.status === "failed") {
       setNotice({ text: failureCopy(settled.error?.code) });
     }
@@ -333,6 +470,66 @@ export function AssistantChatScreen({ route, navigation }: Props) {
       unsubscribeBlur?.();
     };
   }, [navigation]);
+
+  const handleSelectTrip = useCallback(
+    async (selectionTurnId: string, choice: TripChoice) => {
+      if (!sessionId || !api.selectAssistantChatTrip || selectingTrip) return;
+      setNotice(null);
+      setSelectingTrip(true);
+      try {
+        await api.selectAssistantChatTrip(sessionId, {
+          selection_turn_id: selectionTurnId,
+          trip_id: choice.trip_id
+        });
+        setSelectedTrip(choice);
+      } catch (error) {
+        const failure = asApiClientError(error);
+        if (failure.kind === "conflict") {
+          setNotice({
+            text: "Danh sách chuyến đã hết hạn hoặc thay đổi. Hãy yêu cầu tìm lại chuyến."
+          });
+        } else {
+          setNotice({ text: errorCopy(failure.kind), login: failure.kind === "unauthorized" });
+        }
+      } finally {
+        setSelectingTrip(false);
+      }
+    },
+    [api, selectingTrip, sessionId]
+  );
+
+  const handleLoadMoreChoices = useCallback(
+    async (selectionTurnId: string, cursor: string) => {
+      if (!sessionId || !api.listAssistantChatTripChoices || loadingMoreChoices) return;
+      setNotice(null);
+      setLoadingMoreChoices(true);
+      try {
+        const nextPage = await api.listAssistantChatTripChoices(sessionId, { cursor });
+        setChoicePages((current) => {
+          const existing = current[selectionTurnId];
+          const seen = new Set((existing?.items ?? []).map((item) => item.trip_id));
+          const merged = [
+            ...(existing?.items ?? []),
+            ...(nextPage.items ?? []).filter((item) => !seen.has(item.trip_id))
+          ];
+          return {
+            ...current,
+            [selectionTurnId]: {
+              selection_turn_id: nextPage.selection_turn_id,
+              cursor: nextPage.cursor ?? null,
+              items: merged
+            }
+          };
+        });
+      } catch (error) {
+        const failure = asApiClientError(error);
+        setNotice({ text: errorCopy(failure.kind), login: failure.kind === "unauthorized" });
+      } finally {
+        setLoadingMoreChoices(false);
+      }
+    },
+    [api, loadingMoreChoices, sessionId]
+  );
 
   const send = async (explicit?: string) => {
     const fromDraft = explicit === undefined;
@@ -414,6 +611,15 @@ export function AssistantChatScreen({ route, navigation }: Props) {
         onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined}
         title={title}
       />
+      {selectedTrip ? (
+        <View style={styles.selectedTripBanner} testID="assistant-selected-trip-banner">
+          <MaterialIcons color={tokens.color.roamBlueDeep} name="luggage" size={16} />
+          <Text numberOfLines={1} style={styles.selectedTripText}>
+            Đang xem: {selectedTrip.title?.trim() || destinationLabel(selectedTrip.destination_id)} ·{" "}
+            {tripChoiceSubtitle(selectedTrip)}
+          </Text>
+        </View>
+      ) : null}
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         style={styles.body}
@@ -445,12 +651,25 @@ export function AssistantChatScreen({ route, navigation }: Props) {
             data={displayedMessages}
             inverted
             keyExtractor={(item) => item.message_id}
-            renderItem={({ item }) => (
-              <AssistantMessageRow
-                message={item}
-                pending={pending?.message_id === item.message_id}
-              />
-            )}
+            renderItem={({ item }) => {
+              const meta = isRecord(item.metadata_json) ? item.metadata_json : {};
+              const turnId =
+                isRecord(meta.trip_choices) && typeof meta.trip_choices.selection_turn_id === "string"
+                  ? meta.trip_choices.selection_turn_id
+                  : null;
+              return (
+                <AssistantMessageRow
+                  loadingMoreChoices={loadingMoreChoices}
+                  message={item}
+                  onLoadMoreChoices={(tid, cur) => void handleLoadMoreChoices(tid, cur)}
+                  onSelectTrip={(tid, choice) => void handleSelectTrip(tid, choice)}
+                  pending={pending?.message_id === item.message_id}
+                  selectedTripId={selectedTrip?.trip_id ?? null}
+                  selectingTrip={selectingTrip}
+                  tripChoicesOverride={turnId ? choicePages[turnId] ?? null : null}
+                />
+              );
+            }}
             testID="assistant-chat-list"
           />
         )}

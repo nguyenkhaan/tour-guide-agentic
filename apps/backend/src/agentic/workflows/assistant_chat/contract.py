@@ -1,7 +1,9 @@
 """Contracts for the general travel assistant workflow (D-29)."""
 
 from collections.abc import Awaitable, Callable
+from datetime import date
 from typing import Literal
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator
 
@@ -10,6 +12,7 @@ AssistantOutcome = Literal[
     "thanks",
     "general_travel_advice",
     "destination_facts",
+    "trip_qa",
     "clarification",
     "out_of_scope",
     "unsupported_destination",
@@ -64,6 +67,28 @@ NON_TOOL_OUTCOMES: frozenset[AssistantOutcome] = frozenset(
 )
 
 
+class TripChoice(BaseModel):
+    """Minimal summary item for owner trip selection (never includes itinerary details)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    trip_id: UUID
+    title: str | None = None
+    destination_id: str
+    start_date: date | None = None
+    end_date: date | None = None
+
+
+class TripChoicePage(BaseModel):
+    """Paginated owner trip choices bound to a single server-issued selection turn."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    items: list[TripChoice] = Field(default_factory=list)
+    cursor: str | None = None
+    selection_turn_id: UUID
+
+
 class AssistantRunRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -95,15 +120,16 @@ class AssistantCitation(BaseModel):
 
 
 class AssistantDecision(BaseModel):
-    """One bounded structured model step: call one read-only tool, or produce the final answer."""
+    """One bounded structured model step: call one read-only tool, search trips, or answer."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    action: Literal["call_tool", "answer"]
+    action: Literal["call_tool", "find_trips", "answer"]
     outcome: AssistantOutcome
     destination_id: str | None = Field(default=None, max_length=64)
     tool: str | None = Field(default=None, max_length=64)
     args_json: str = Field(default="{}", max_length=1000)
+    trip_query: str | None = Field(default=None, max_length=120)
     answer: str | None = Field(default=None, max_length=2500)
     evidence_ids: list[str] = Field(default_factory=list, max_length=8)
 
@@ -116,5 +142,7 @@ class AssistantTurnResult(BaseModel):
     answer: str | None = None
     citations: tuple[AssistantCitation, ...] = ()
     destination_id: str | None = None
+    trip_choices: TripChoicePage | None = None
+    selected_trip: TripChoice | None = None
     error_code: Literal["provider_unavailable", "generation_failed"] | None = None
     insufficient_evidence: bool = False

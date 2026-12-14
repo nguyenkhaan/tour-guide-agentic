@@ -223,6 +223,8 @@ _SAFE_MESSAGE_METADATA_KEYS: frozenset[str] = frozenset(
         "clarification_reason",
         "background_plan_delivery",
         "plan_job_id",
+        "trip_choices",
+        "selected_trip",
     }
 )
 
