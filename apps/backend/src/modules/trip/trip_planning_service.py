@@ -46,16 +46,28 @@ from src.agentic.workflows.planning_review.graph import (
 from src.agentic.workflows.trip.contract import TripWorkflowDeps
 from src.agentic.workflows.trip.graph import create_trip_workflow
 from src.db import get_sessionmaker
+from src.middlewares.auth_middleware import AuthenticatedUser
 from src.models.trip_states import TripStateModel
 from src.modules.booking.booking_service import BookingService
 from src.modules.memory_proposal.memory_proposal_service import (
     PENDING_MEMORY_PROPOSALS,
     MemoryProposalStore,
+    trip_profile_digest,
 )
-from src.modules.trip.trip_dto import ReplanItineraryRequest, TripResponse
+from src.modules.trip.trip_dto import (
+    CandidateDependency,
+    CandidatePreparationResult,
+    CandidateReviewSummary,
+    ItineraryCandidate,
+    PrepareItineraryRequest,
+    ReplanItineraryRequest,
+    TripResponse,
+    compute_itinerary_diff,
+)
 from src.modules.trip.trip_service import TripService
 from src.services.destination_registry import DestinationRegistry
 from src.shared.itinerary_dto import (
+    LODGING_ROLES,
     CreateItineraryRequest,
     DayPlanDTO,
     DayWeatherDTO,
@@ -612,6 +624,7 @@ class TripPlanningService:
         session_constraint_ids: tuple[uuid.UUID, ...] = (),
         profile: TripProfile | None = None,
         excluded_memory_ids: tuple[uuid.UUID, ...] = (),
+        session_jti: str | None = None,
     ) -> UserPreferenceSnapshot | None:
         snapshot: UserPreferenceSnapshot | None = None
         try:
@@ -628,13 +641,14 @@ class TripPlanningService:
                 raise HTTPException(409, "Planning memories changed; refresh the selection")
             snapshot = exclude_saved_memories(snapshot, excluded, context.destination_id)
         if session_constraint_ids:
-            if self._session_jti is None:
+            effective_jti = session_jti if session_jti is not None else self._session_jti
+            if effective_jti is None:
                 raise HTTPException(401, "Authenticated session is required")
             if context.trip_id is None or profile is None:
                 raise HTTPException(409, "Trip profile is not ready")
             snapshot = self._constraint_store.resolve_constraints(
                 context.user_id,
-                self._session_jti,
+                effective_jti,
                 context.trip_id,
                 profile,
                 session_constraint_ids,
@@ -688,11 +702,40 @@ class TripPlanningService:
         )
         return planning.model_copy(update={"itinerary": restored_itinerary})
 
+    @staticmethod
+    def _protected_slot_ids(state: TripState, saved: ItineraryDTO) -> set[str]:
+        """Protect both completed slots and slots backed by confirmed bookings (UC-04/D-29)."""
+        protected = set(state.completed_slot_ids)
+        confirmed = [booking for booking in state.bookings if booking.get("status") == "confirmed"]
+        if not confirmed:
+            return protected
+        all_slots = [slot for day in saved.days for slot in day.slots]
+        catalog = {
+            poi["poi_id"]: poi for poi in DestinationRegistry().list_pois(saved.destination_id)
+        }
+        for booking in confirmed:
+            slot_id = booking.get("slot_id")
+            poi_id = booking.get("poi_id")
+            if isinstance(slot_id, str):
+                protected.add(slot_id)
+            if isinstance(poi_id, str):
+                protected.update(slot.slot_id for slot in all_slots if slot.poi_id == poi_id)
+            if not slot_id and not poi_id:
+                protected.update(
+                    slot.slot_id
+                    for slot in all_slots
+                    if slot.slot_role in LODGING_ROLES
+                    or catalog.get(slot.poi_id, {}).get("category") == "accommodation"
+                )
+        return protected
+
     async def _prepare_replan_context(
         self,
         destination_id: str,
         trip_state: TripState,
         body: ReplanItineraryRequest,
+        *,
+        lock_confirmed_bookings: bool = False,
     ) -> _PreparedReplanContext:
         assert trip_state.profile is not None
         try:
@@ -731,7 +774,11 @@ class TripPlanningService:
         sanitized_locked_slots: dict[int, tuple[SlotDTO, ...]] = {}
         target_days: tuple[int, ...] = ()
 
-        completed_set = set(trip_state.completed_slot_ids)
+        completed_set = (
+            self._protected_slot_ids(trip_state, saved)
+            if lock_confirmed_bookings
+            else set(trip_state.completed_slot_ids)
+        )
         if body.target_days:
             target_days = tuple(sorted(body.target_days))
             target_day_set = set(target_days)
@@ -835,6 +882,490 @@ class TripPlanningService:
             must_exclude_poi_ids=tuple(body.must_exclude_poi_ids),
             replan_feedback=sanitize_replan_feedback(body.preferences, body.instruction),
         )
+
+    @staticmethod
+    def _build_review_summary(review: PlanningReviewResult | None) -> CandidateReviewSummary:
+        latest_review = review.review_results[-1] if review and review.review_results else None
+        reports = tuple(latest_review.reports) if latest_review else ()
+        missing = tuple(latest_review.missing_reviewers) if latest_review else tuple(REVIEWER_NAMES)
+        review_complete = bool(
+            latest_review
+            and not latest_review.missing_reviewers
+            and set(REVIEWER_NAMES).issubset(report.reviewer for report in latest_review.reports)
+        )
+        return CandidateReviewSummary(
+            review_round=review.review_rounds_completed if review else 0,
+            review_complete=review_complete,
+            requires_user_attention=review.requires_user_attention if review else True,
+            has_high_findings=review.unresolved_high_findings if review else False,
+            reports=reports,
+            missing_reviewers=missing,
+        )
+
+    @staticmethod
+    def _collect_candidate_dependencies(
+        *,
+        profile: TripProfile,
+        destination_id: str,
+        user_preferences: UserPreferenceSnapshot | None,
+        target_trip_id: uuid.UUID | None,
+        session_constraint_ids: tuple[uuid.UUID, ...],
+    ) -> tuple[CandidateDependency, ...]:
+        """Extract opaque server-only dependency refs; never includes raw memory values or JWT."""
+        if user_preferences is None:
+            return ()
+        policy = PlannerMemoryPolicy(profile, user_preferences)
+        session_ids = set(session_constraint_ids)
+        deps: list[CandidateDependency] = []
+        seen_mem: set[uuid.UUID] = set()
+        for item in policy.dependency_items():
+            if item.memory_id in session_ids:
+                continue
+            if item.memory_id in seen_mem or item.updated_at is None:
+                continue
+            seen_mem.add(item.memory_id)
+            deps.append(
+                CandidateDependency(
+                    kind="memory",
+                    ref_id=item.memory_id,
+                    revision=item.updated_at.isoformat(),
+                    expires_at=None,
+                    destination_id=item.destination_id,
+                )
+            )
+        if session_constraint_ids and target_trip_id is not None:
+            digest = trip_profile_digest(profile)
+            for constraint_id in dict.fromkeys(session_constraint_ids):
+                deps.append(
+                    CandidateDependency(
+                        kind="trip_only_constraint",
+                        ref_id=constraint_id,
+                        binding_digest=digest,
+                        expires_at=user_preferences.session_expires_at,
+                        trip_id=target_trip_id,
+                        destination_id=destination_id,
+                    )
+                )
+        return tuple(deps)
+
+    async def prepare_candidate(
+        self,
+        user: AuthenticatedUser,
+        body: PrepareItineraryRequest,
+        *,
+        session_id: uuid.UUID,
+    ) -> CandidatePreparationResult:
+        """Compute a validated & reviewed itinerary candidate without writing trip_states or bookings."""
+        if body.operation == "create":
+            return await self._prepare_create_candidate(user, body, session_id=session_id)
+        return await self._prepare_update_candidate(user, body, session_id=session_id)
+
+    async def _prepare_create_candidate(
+        self,
+        user: AuthenticatedUser,
+        body: PrepareItineraryRequest,
+        *,
+        session_id: uuid.UUID,
+    ) -> CandidatePreparationResult:
+        # Never create a stub trip to bind trip-only constraints; require consent/clarification.
+        if body.session_constraint_ids or body.has_unresolved_sensitive_input:
+            return CandidatePreparationResult(
+                status="needs_clarification",
+                reason="sensitive_input_requires_consent",
+                message=(
+                    "Thông tin nhạy cảm hoặc lưu ý tạm cho chuyến đi cần được xác nhận đồng thuận "
+                    "trước khi tạo bản xem trước lịch trình mới."
+                ),
+            )
+        assert body.profile is not None
+        raw_dest = body.profile.destination_id
+        if raw_dest is None:
+            return CandidatePreparationResult(
+                status="needs_clarification",
+                reason="profile_incomplete",
+                message="Cần chọn một điểm đến được hỗ trợ trước khi lập bản xem trước lịch trình.",
+            )
+        try:
+            DestinationRegistry().get(raw_dest)
+        except ValueError:
+            return CandidatePreparationResult(
+                status="needs_clarification",
+                reason="unsupported_destination",
+                message="Điểm đến chưa được hỗ trợ trong danh mục hiện hành.",
+            )
+        try:
+            profile, _ = profile_from_client(body.profile)
+        except ValueError:
+            return CandidatePreparationResult(
+                status="needs_clarification",
+                reason="profile_incomplete",
+                message="Hồ sơ chuyến đi có địa điểm ưu tiên hoặc chỗ ở chưa hợp lệ.",
+            )
+        if profile.route != "plan" or profile.destination_id is None:
+            return CandidatePreparationResult(
+                status="needs_clarification",
+                reason="profile_incomplete",
+                message="Hồ sơ chuyến đi chưa đủ thông tin bắt buộc để lập lịch trình.",
+            )
+
+        destination_id = profile.destination_id
+        candidate_id = uuid.uuid4()
+        # Keep context.trip_id=None for create previews so trace never references an unpersisted FK.
+        context = AuthenticatedRunContext(
+            user_id=user.user_id,
+            agent_session_id=session_id,
+            trip_id=None,
+            destination_id=destination_id,
+            actor="planner",
+        )
+        user_preferences = await self._read_user_preferences(
+            context,
+            profile=profile,
+            excluded_memory_ids=body.excluded_memory_ids,
+            session_jti=user.jti,
+        )
+        planning, review, events = await self._run_candidate_pipeline(
+            context=context,
+            local_itinerary_trip_id=candidate_id,
+            profile=profile,
+            user_preferences=user_preferences,
+            feedback=sanitize_replan_feedback(body.preferences, body.instruction),
+            must_include_poi_ids=body.must_include_poi_ids,
+            must_exclude_poi_ids=body.must_exclude_poi_ids,
+        )
+        await self._persist_trace(events, user.user_id)
+        if not planning.validation.is_valid or planning.validation.status == "invalid":
+            return CandidatePreparationResult(
+                status="needs_clarification",
+                reason="invalid_candidate",
+                message=(
+                    "Bản xem trước lịch trình chưa đạt điều kiện hợp lệ. "
+                    "Hãy điều chỉnh lại yêu cầu hoặc khung thời gian để lập lại."
+                ),
+            )
+
+        diff = compute_itinerary_diff(None, planning.itinerary, planning.validation)
+        if not diff.has_changes:
+            return CandidatePreparationResult(
+                status="no_change",
+                reason="no_change",
+                message="Không có điểm dừng nào được tạo trong bản xem trước lịch trình.",
+            )
+        dependencies = self._collect_candidate_dependencies(
+            profile=profile,
+            destination_id=destination_id,
+            user_preferences=user_preferences,
+            target_trip_id=None,
+            session_constraint_ids=(),
+        )
+        candidate = ItineraryCandidate(
+            candidate_id=candidate_id,
+            run_id=context.run_id,
+            session_id=session_id,
+            destination_id=destination_id,
+            operation="create",
+            title=body.title,
+            profile=_planning_profile(profile, planning.memory_context),
+            itinerary=planning.itinerary,
+            diff=diff,
+            validation=planning.validation,
+            review=self._build_review_summary(review),
+            planner_rounds=planning.planner_rounds,
+            weather_status=dict(planning.weather_status),
+            daily_weather=_daily_weather_for_planning(planning),
+            memory_context=planning.memory_context,
+            target_trip_id=None,
+            base_version=None,
+            dependencies=dependencies,
+        )
+        return CandidatePreparationResult(status="ready", candidate=candidate)
+
+    async def _prepare_update_candidate(
+        self,
+        user: AuthenticatedUser,
+        body: PrepareItineraryRequest,
+        *,
+        session_id: uuid.UUID,
+    ) -> CandidatePreparationResult:
+        assert body.target_trip_id is not None and body.base_version is not None
+        trip = await self._trips.get_trip(user.user_id, body.target_trip_id)
+        if trip.version != body.base_version:
+            await self.db.rollback()
+            raise HTTPException(http_status.HTTP_409_CONFLICT, "Trip version conflict")
+        destination_id = trip.destination_id
+        try:
+            trip_state = TripState.model_validate(dict(trip.state_json or {}))
+        except ValidationError:
+            await self.db.rollback()
+            raise HTTPException(
+                http_status.HTTP_409_CONFLICT, "Trip state is incompatible"
+            ) from None
+        if trip_state.pending_decision is not None:
+            await self.db.rollback()
+            raise HTTPException(
+                http_status.HTTP_409_CONFLICT,
+                "Trip has a pending incident decision; resolve it before editing the itinerary",
+            )
+        if (
+            trip_state.profile is None
+            or trip_state.profile.route != "plan"
+            or destination_id is None
+            or trip_state.profile.destination_id != destination_id
+        ):
+            await self.db.rollback()
+            raise HTTPException(
+                http_status.HTTP_409_CONFLICT, "Trip profile is not ready for planning"
+            )
+        try:
+            saved_itinerary = ItineraryDTO.model_validate((trip_state.itinerary or {})["itinerary"])
+            if saved_itinerary.destination_id != destination_id:
+                raise ValueError("Destination mismatch")
+        except (KeyError, ValueError):
+            await self.db.rollback()
+            raise HTTPException(
+                http_status.HTTP_409_CONFLICT, "Trip has no compatible itinerary"
+            ) from None
+
+        saved_days = (
+            (trip_state.profile.end_date - trip_state.profile.start_date).days + 1
+            if trip_state.profile.start_date is not None and trip_state.profile.end_date is not None
+            else len(saved_itinerary.days)
+        )
+        duration_changed = (
+            body.requested_duration_days is not None and body.requested_duration_days != saved_days
+        ) or (
+            body.profile is not None
+            and (body.profile.start_date, body.profile.end_date)
+            != (trip_state.profile.start_date, trip_state.profile.end_date)
+        )
+        if duration_changed:
+            await self.db.rollback()
+            return CandidatePreparationResult(
+                status="needs_clarification",
+                reason="unsupported_duration_change",
+                message=(
+                    "Chỉnh sửa ngày hoặc thời lượng chuyến đi hiện chưa được hỗ trợ trong bản xem "
+                    "trước sửa lịch trình; hãy chỉnh sửa trong khung ngày hiện tại hoặc tạo chuyến mới."
+                ),
+            )
+        if body.has_unresolved_sensitive_input:
+            await self.db.rollback()
+            return CandidatePreparationResult(
+                status="needs_clarification",
+                reason="sensitive_input_requires_consent",
+                message=(
+                    "Thông tin nhạy cảm cần được xác nhận dùng cho chuyến hoặc lưu có đồng thuận "
+                    "trước khi lập bản xem trước sửa lịch trình."
+                ),
+            )
+        await self.db.rollback()
+
+        if body.target_days:
+            max_days = max(saved_days, len(saved_itinerary.days))
+            if any(day < 1 or day > max_days for day in body.target_days):
+                return CandidatePreparationResult(
+                    status="needs_clarification",
+                    reason="invalid_target_days",
+                    message=f"Ngày cần sửa phải nằm trong phạm vi chuyến đi (từ ngày 1 đến ngày {max_days}).",
+                )
+
+        replan_request = ReplanItineraryRequest(
+            expected_version=body.base_version,
+            session_constraint_ids=body.session_constraint_ids,
+            instruction=body.instruction or "Adjust itinerary within selected constraints",
+            preferences=body.preferences,
+            target_days=body.target_days,
+            must_include_poi_ids=body.must_include_poi_ids,
+            must_exclude_poi_ids=body.must_exclude_poi_ids,
+            lodging_mode=body.lodging_mode,
+            accommodation_poi_id=body.accommodation_poi_id,
+            drop_off_or_checkin_before_sightseeing=body.drop_off_or_checkin_before_sightseeing,
+        )
+        try:
+            replan_ctx = await self._prepare_replan_context(
+                destination_id,
+                trip_state,
+                replan_request,
+                lock_confirmed_bookings=True,
+            )
+        except HTTPException as exc:
+            if exc.status_code == http_status.HTTP_409_CONFLICT:
+                return CandidatePreparationResult(
+                    status="needs_clarification",
+                    reason="completed_or_booked_slot_conflict",
+                    message=(
+                        "Không thể bỏ hoặc thay đổi điểm dừng đã hoàn thành hoặc có đặt chỗ đã xác nhận."
+                    ),
+                )
+            raise
+
+        context = AuthenticatedRunContext(
+            user_id=user.user_id,
+            agent_session_id=session_id,
+            trip_id=body.target_trip_id,
+            destination_id=destination_id,
+            actor="planner",
+        )
+        user_preferences = await self._read_user_preferences(
+            context,
+            session_constraint_ids=body.session_constraint_ids,
+            profile=replan_ctx.profile,
+            excluded_memory_ids=body.excluded_memory_ids,
+            session_jti=user.jti,
+        )
+        planning, review, events = await self._run_candidate_pipeline(
+            context=context,
+            local_itinerary_trip_id=body.target_trip_id,
+            profile=replan_ctx.profile,
+            user_preferences=user_preferences,
+            feedback=replan_ctx.replan_feedback,
+            previous_draft=replan_ctx.previous_draft,
+            target_days=replan_ctx.target_days,
+            must_include_poi_ids=replan_ctx.must_include_poi_ids,
+            must_exclude_poi_ids=replan_ctx.must_exclude_poi_ids,
+            sanitized_preserved_days=replan_ctx.sanitized_preserved_days,
+            sanitized_locked_slots=replan_ctx.sanitized_locked_slots,
+            full_preserved_days=replan_ctx.full_preserved_days,
+            full_locked_slots=replan_ctx.full_locked_slots,
+        )
+        self._check_session_constraints(user_preferences)
+        await self._persist_trace(events, user.user_id)
+
+        if not planning.validation.is_valid or planning.validation.status == "invalid":
+            return CandidatePreparationResult(
+                status="needs_clarification",
+                reason="invalid_candidate",
+                message=(
+                    "Bản xem trước chỉnh sửa chưa vượt qua kiểm tra hợp lệ. "
+                    "Hãy điều chỉnh lại yêu cầu sửa lịch trình."
+                ),
+            )
+        diff = compute_itinerary_diff(saved_itinerary, planning.itinerary, planning.validation)
+        if not diff.has_changes:
+            return CandidatePreparationResult(
+                status="no_change",
+                reason="no_change",
+                message="Yêu cầu hiện tại không tạo ra thay đổi nào so với lịch trình đã lưu.",
+            )
+        dependencies = self._collect_candidate_dependencies(
+            profile=replan_ctx.profile,
+            destination_id=destination_id,
+            user_preferences=user_preferences,
+            target_trip_id=body.target_trip_id,
+            session_constraint_ids=body.session_constraint_ids,
+        )
+        candidate = ItineraryCandidate(
+            candidate_id=uuid.uuid4(),
+            run_id=context.run_id,
+            session_id=session_id,
+            destination_id=destination_id,
+            operation="update",
+            title=body.title or trip.title,
+            profile=_planning_profile(replan_ctx.profile, planning.memory_context),
+            itinerary=planning.itinerary,
+            diff=diff,
+            validation=planning.validation,
+            review=self._build_review_summary(review),
+            planner_rounds=planning.planner_rounds,
+            weather_status=dict(planning.weather_status),
+            daily_weather=_daily_weather_for_planning(planning),
+            memory_context=planning.memory_context,
+            target_trip_id=body.target_trip_id,
+            base_version=body.base_version,
+            dependencies=dependencies,
+        )
+        return CandidatePreparationResult(status="ready", candidate=candidate)
+
+    async def _run_candidate_pipeline(
+        self,
+        *,
+        context: AuthenticatedRunContext,
+        local_itinerary_trip_id: uuid.UUID,
+        profile: TripProfile,
+        user_preferences: UserPreferenceSnapshot | None,
+        feedback: list[str],
+        previous_draft: PlannerDraft | None = None,
+        target_days: tuple[int, ...] = (),
+        must_include_poi_ids: tuple[str, ...] = (),
+        must_exclude_poi_ids: tuple[str, ...] = (),
+        sanitized_preserved_days: dict[int, DayPlanDTO] | None = None,
+        sanitized_locked_slots: dict[int, tuple[SlotDTO, ...]] | None = None,
+        full_preserved_days: dict[int, DayPlanDTO] | None = None,
+        full_locked_slots: dict[str, SlotDTO] | None = None,
+    ) -> tuple[PlanningResult, PlanningReviewResult, list[TraceEvent]]:
+        """Shared planner + 3-reviewer execution path with zero trip_states or booking writes."""
+        events: list[TraceEvent] = []
+
+        async def buffer(event: TraceEvent) -> None:
+            events.append(event)
+
+        try:
+            runtime = create_agent_runtime(
+                context=context, session=self.db, trace_sink=buffer, purpose="planning"
+            )
+        except ValueError:
+            raise HTTPException(
+                http_status.HTTP_503_SERVICE_UNAVAILABLE, "Agent model is not configured"
+            ) from None
+        trace = TraceRecorder(context, buffer)
+        # Prepare never passes BookingService so preview cannot mutate bookings.
+        planner_agent = create_planner_agent(runtime, booking_service=None)
+        started = perf_counter()
+        try:
+            planning = await planner_agent.plan(
+                profile,
+                trip_id=local_itinerary_trip_id,
+                feedback=feedback,
+                previous_draft=previous_draft,
+                user_preferences=user_preferences,
+                target_days=target_days,
+                must_include_poi_ids=must_include_poi_ids,
+                must_exclude_poi_ids=must_exclude_poi_ids,
+                preserved_days=sanitized_preserved_days or None,
+                locked_slots=sanitized_locked_slots or None,
+            )
+            review_adapter = PlannerReviewAdapter(
+                planner_agent,
+                profile,
+                local_itinerary_trip_id,
+                user_preferences=user_preferences,
+                target_days=target_days,
+                must_include_poi_ids=must_include_poi_ids,
+                must_exclude_poi_ids=must_exclude_poi_ids,
+                preserved_days=sanitized_preserved_days or None,
+                locked_slots=sanitized_locked_slots or None,
+            )
+            review = await create_planning_review_agent(runtime, review_adapter).coordinate(
+                review_adapter.initial(planning, preference_feedback=feedback)
+            )
+            planning = self._restore_preserved_state(
+                review_adapter.latest_result or planning,
+                full_preserved_days=full_preserved_days or {},
+                full_locked_slots=full_locked_slots or {},
+            )
+            await trace.record(
+                node="planning_review",
+                event_type="workflow_step",
+                started=started,
+                status="success",
+                metadata={
+                    "operation": "prepare_candidate",
+                    "decision": "requires_attention"
+                    if review.requires_user_attention
+                    else "reviewed",
+                    "round": review.review_rounds_completed,
+                },
+            )
+        except ToolError as error:
+            await self._persist_trace_after_failure(events, context.user_id)
+            status_code, detail = _PLANNER_ERROR_STATUS.get(
+                error.code, (503, "Itinerary planner is unavailable")
+            )
+            raise HTTPException(status_code, detail) from None
+        except (asyncio.CancelledError, Exception):
+            await self._persist_trace_after_failure(events, context.user_id)
+            raise
+        return planning, review, events
 
     async def replan_itinerary(
         self, user_id: str, trip_id: uuid.UUID, body: ReplanItineraryRequest

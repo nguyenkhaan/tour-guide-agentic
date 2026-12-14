@@ -145,6 +145,10 @@ class PlannerMemoryPolicy:
         )
         self._refresh_summary()
 
+    def dependency_items(self) -> tuple[UserPreferenceMemoryItem, ...]:
+        """Return scope-matching memory items evaluated locally (opaque ID/revision extracted by caller)."""
+        return self._items
+
     def preview_status(self, item: UserPreferenceMemoryItem) -> PlanningMemoryStatus:
         if item.kind == "pace":
             if item.sensitivity != "normal" or item.value.get("preferred_pace") not in (
