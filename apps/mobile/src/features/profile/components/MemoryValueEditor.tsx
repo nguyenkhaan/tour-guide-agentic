@@ -66,8 +66,6 @@ export function MemoryValueEditor({ kind, value, disabled, onChange }: Props) {
         onSelect={(preference) => onChange({ ...value, preference })} />
       <Field label="Món ăn hoặc loại ẩm thực" value={value.cuisine_or_dish} disabled={disabled}
         onChange={(cuisine_or_dish) => onChange({ ...value, cuisine_or_dish })} />
-      <Field label="Ghi chú (không bắt buộc)" value={value.note ?? ""} disabled={disabled}
-        onChange={(note) => onChange({ ...value, note })} />
     </>;
   }
   if ("label_vi" in value) {
