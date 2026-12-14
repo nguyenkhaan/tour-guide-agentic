@@ -26,11 +26,12 @@ from src.agentic.tools.create_itinerary.tool import (
 from src.agentic.tools.shared.contract import ToolError
 from src.modules.trip.trip_dto import ReplanItineraryRequest
 from src.services.destination_registry import DestinationRegistry
-from src.shared.itinerary_dto import ItineraryResponse
+from src.shared.itinerary_dto import ItineraryDTO, ItineraryResponse
 from src.shared.trip_state_dto import TripState
 
 NAME = "adjust_itinerary"
 DURATION_CHANGE_ISSUE = "duration_change_unsupported"
+NO_ITINERARY_CHANGES = "no_itinerary_changes_persisted"
 CONFLICT_ISSUES = {
     "Trip version conflict": "stale_trip_version",
     "Trip state has changed; reload it and try again": "stale_trip_version",
@@ -52,7 +53,7 @@ _TRIP = r"(?:trip|itinerary|plan|draft|chuyen di|lich trinh|ke hoach|ban nhap)"
 _GAP = r"[^.!?\n]{0,60}"
 _SHORTEN = (
     r"(?:shorten(?:ed|ing)?|reduce(?:d|ing)?|cut|trim(?:med|ming)?|"
-    r"compress(?:ed|ing)?|condense(?:d|ing)?|rut ngan)"
+    r"compress(?:ed|ing)?|condense(?:d|ing)?|rut ngan|rut gon)"
 )
 _EXTEND = (
     r"(?:extend(?:ed|ing)?|lengthen(?:ed|ing)?|expand(?:ed|ing)?|"
@@ -61,6 +62,22 @@ _EXTEND = (
 _CHANGE = (
     r"(?:change(?:d|ing)?|set|make|made|turn(?:ed|ing)?|convert(?:ed|ing)?|"
     r"adjust(?:ed|ing)?|alter(?:ed|ing)?|doi)"
+)
+_NEGATED_DURATION_PATTERNS = tuple(
+    re.compile(pattern)
+    for pattern in (
+        r"\bkhong\s+(?:thay\s+)?doi\s+(?:so\s+)?ngay\b",
+        r"\bkhong\s+(?:thay\s+)?doi\s+(?:so\s+)?thoi\s+luong"
+        r"(?:\s+(?:chuyen\s+di|lich\s+trinh|trip))?\b",
+        r"\bgiu\s+nguyen\s+(?:so\s+)?ngay\b",
+        r"\bgiu\s+nguyen\s+(?:so\s+)?thoi\s+luong\b",
+        r"\b(?:without|no)\s+chang(?:e|ing)\s+(?:the\s+)?(?:trip\s+)?"
+        r"(?:length|duration|number\s+of\s+days|day\s+count)\b",
+        r"\b(?:do\s+not|don't|dont)\s+change\s+(?:the\s+)?(?:trip\s+)?"
+        r"(?:length|duration|number\s+of\s+days|day\s+count)\b",
+        r"\bkeep\s+(?:the\s+)?(?:same\s+)?"
+        r"(?:number\s+of\s+days|day\s+count|trip\s+length|trip\s+duration)\b",
+    )
 )
 _DURATION_CHANGE_PATTERNS = tuple(
     re.compile(pattern)
@@ -73,7 +90,9 @@ _DURATION_CHANGE_PATTERNS = tuple(
         rf"\b{_EXTEND}\b{_GAP}\bby\b{_GAP}{_NUMBER}[\s-]*{_DAY}\b",
         rf"\b(?:add|remove|drop|delete|insert)\s+(?:an?\s+|one\s+|another\s+|extra\s+|more\s+|fewer\s+|less\s+|\d+\s+)?{_DAY}\b",
         rf"\b(?:remove|drop|delete|cut|add|insert)\b{_GAP}\b(?:first|second|third|fourth|fifth|last|final|extra|another)\s+{_DAY}\b",
-        rf"\b(?:them|bot|giam|tang|xoa|bo)\b{_GAP}\b{_DAY}\b",
+        rf"\b(?:them|bot|giam|tang)\s+(?:them\s+|bot\s+|giam\s+|tang\s+)?"
+        rf"(?:so\s+)?(?:{_NUMBER}\s*)?{_DAY}\b",
+        rf"\b(?:xoa|bo)\s+(?:bot\s+)?(?:{_NUMBER}\s*)?{_DAY}\b",
         rf"\b(?:fewer|more|less|extra)\b\s+{_DAY}\b",
         rf"\b{_DAY}\b\s+(?:fewer|more|less)\b",
         rf"\b{_CHANGE}\b{_GAP}\b(?:to|into|thanh|con)\b{_GAP}(?:an?\s+)?{_NUMBER}[\s-]*{_DAY}\b",
@@ -92,7 +111,36 @@ def feedback_requests_duration_change(feedback: tuple[str, ...]) -> bool:
         for character in unicodedata.normalize("NFD", folded)
         if not unicodedata.combining(character)
     )
+    for pattern in _NEGATED_DURATION_PATTERNS:
+        text = pattern.sub(" ", text)
     return any(pattern.search(text) for pattern in _DURATION_CHANGE_PATTERNS)
+
+
+SlotSnapshot = tuple[str, str | None, str | None, str, str]
+DaySnapshot = tuple[int, tuple[SlotSnapshot, ...]]
+
+
+def _snapshot_days(
+    itinerary: ItineraryDTO, target_days: tuple[int, ...]
+) -> tuple[DaySnapshot, ...]:
+    selected = frozenset(target_days)
+    return tuple(
+        (
+            day.day_number,
+            tuple(
+                (
+                    slot.poi_id,
+                    slot.poi_name,
+                    slot.slot_role,
+                    slot.start_time.isoformat(),
+                    slot.end_time.isoformat(),
+                )
+                for slot in day.slots
+            ),
+        )
+        for day in itinerary.days
+        if not selected or day.day_number in selected
+    )
 
 
 class AdjustItineraryTool:
@@ -253,6 +301,7 @@ class AdjustItineraryTool:
             version = (
                 args.expected_version if args.expected_version is not None else resolved_version
             )
+            before_snapshot: tuple[DaySnapshot, ...] | None = None
             if self._session is not None and self._runner is None:
                 from src.modules.trip.trip_service import TripService
 
@@ -261,10 +310,16 @@ class AdjustItineraryTool:
                         context.user_id, trip_id, destination_id=destination
                     )
                     version = active.version if version is None else version
+                    active_state = TripState.model_validate(active.state_json)
                     if not completed:
-                        completed = frozenset(
-                            TripState.model_validate(active.state_json).completed_slot_ids
-                        )
+                        completed = frozenset(active_state.completed_slot_ids)
+                    if active_state.itinerary is not None:
+                        try:
+                            saved = ItineraryDTO.model_validate(active_state.itinerary["itinerary"])
+                        except (KeyError, ValidationError):
+                            before_snapshot = None
+                        else:
+                            before_snapshot = _snapshot_days(saved, args.target_days)
                 finally:
                     await self._session.rollback()
             if version is None and self._version_resolver is not None:
@@ -322,6 +377,12 @@ class AdjustItineraryTool:
                 destination_id=destination,
                 issues=("itinerary_validation_failed",),
             )
+        warnings: tuple[str, ...] = ()
+        if (
+            before_snapshot is not None
+            and _snapshot_days(draft.itinerary, args.target_days) == before_snapshot
+        ):
+            warnings = (NO_ITINERARY_CHANGES,)
         return AdjustItineraryToolOutput(
             status="draft_adjusted",
             destination_id=destination,
@@ -329,5 +390,6 @@ class AdjustItineraryTool:
             version=draft.version,
             trip_status="draft",
             preserved_completed_slots=True,
+            warnings=warnings,
             days=summarize_days(draft, completed_slot_ids=completed),
         )

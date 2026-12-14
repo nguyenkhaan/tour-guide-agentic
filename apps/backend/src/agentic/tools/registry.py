@@ -565,7 +565,9 @@ class AgentToolRegistry:
                         "This tool cannot shorten, extend, add, or remove trip days, and cannot change start_date or end_date. "
                         "If the traveler wants a different number of days or dates, explain that truthfully or use create_itinerary for a new draft. "
                         "Omit lodging fields unless the traveler asks to change lodging. Omit expected_version unless already known; never guess it. "
-                        "Do not repeat a conflict. Report only the exact dates, day count, stops, and version returned by the latest tool output.",
+                        "Do not repeat a conflict. Report only the exact dates, day count, stops, and version returned by the latest tool output. "
+                        "If warnings contains no_itinerary_changes_persisted, never claim any stop was added, removed, or changed; "
+                        "tell the user the stops remained unchanged and ask which specific place or exclusion they want.",
                         AdjustItineraryChatbotToolInput if unpinned else AdjustItineraryToolInput,
                         workflows.adjust_itinerary.execute,
                     ),
