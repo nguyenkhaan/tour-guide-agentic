@@ -3,11 +3,13 @@ import unittest
 from datetime import timedelta
 from importlib import import_module, util
 from inspect import signature
-from unittest.mock import AsyncMock, Mock
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock, patch
 from uuid import uuid4
 
 from fastapi import HTTPException
 from pydantic import ValidationError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.agentic.runtime.context import AuthenticatedRunContext
 from src.agentic.runtime.dependencies import AgentRuntime
@@ -365,6 +367,42 @@ class ChatbotBoundWorkflowTests(unittest.IsolatedAsyncioTestCase):
         self.narrate.return_value = _narration(context, grounded=True)
         return self._bundle(context)
 
+    def _unpinned_bundle(self, *, session: AsyncSession | None = None):
+        module = self._bundle_module()
+        context = self._context(trip_id=None, destination=None)
+        self.create.reset_mock(side_effect=True)
+        self.adjust.reset_mock(side_effect=True)
+        self.narrate.reset_mock(side_effect=True)
+        self.resolve_version.reset_mock()
+        self.events.clear()
+        runtime = AgentRuntime(
+            context=context,
+            model=_StructuredOnlyProvider(),
+            trace=TraceRecorder(context, self._sink),
+            model_provider="fake",
+            model_name="synthetic-offline-model",
+        )
+        return module.build_chatbot_capabilities(
+            runtime,
+            destinations=self.destinations,
+            poi=self.poi,
+            weather=self.weather,
+            travel=self.travel,
+            session=session,
+            create_itinerary_runner=self.create,
+            adjust_itinerary_runner=self.adjust,
+            location_knowledge_runner=self.narrate,
+            version_resolver=self.resolve_version,
+        )
+
+    def _scoped(self, destination: str, *, trip_id=None) -> AuthenticatedRunContext:
+        return AuthenticatedRunContext(
+            user_id="synthetic-user",
+            trip_id=trip_id,
+            destination_id=destination,
+            actor="chatbot",
+        )
+
     async def _invoke(self, bundle, name: str, arguments: dict):
         tool = bundle.tool_registry.require(name, bundle.context)
         return await bundle.tool_registry.invoke_bound(
@@ -410,14 +448,169 @@ class ChatbotBoundWorkflowTests(unittest.IsolatedAsyncioTestCase):
                     fields.isdisjoint(FORBIDDEN_FIELDS), fields & FORBIDDEN_FIELDS.keys()
                 )
 
-    def test_chatbot_registry_rejects_unpinned_destination(self) -> None:
-        bundle = self._fixture()
-        context = self._context(destination=None)
-        with self.assertRaises(ToolError) as raised:
-            bundle.tool_registry.for_context(context)
-        self.assertEqual(
-            (raised.exception.code, raised.exception.source), ("invalid_data", "tool_registry")
+    def test_unpinned_chatbot_bundle_exposes_scoped_destination_and_trip_fields(self) -> None:
+        try:
+            bundle = self._unpinned_bundle()
+        except ToolError as error:
+            self.fail(
+                f"Unpinned chatbot capabilities must be bindable: {error.code} from {error.source}"
+            )
+        tools = {tool.name: tool for tool in bundle.tools}
+        self.assertEqual(set(tools), WORKFLOW_TOOLS | LOOKUP_TOOLS)
+        destination_scoped = {"create_itinerary", "query_location_knowledge", *LOOKUP_TOOLS}
+        for name in sorted(destination_scoped):
+            with self.subTest(tool=name):
+                fields = _schema_fields(tools[name].get_input_schema().model_json_schema())
+                self.assertIn("destination_id", fields)
+                self.assertNotIn("trip_id", fields)
+        adjust_fields = _schema_fields(
+            tools["adjust_itinerary"].get_input_schema().model_json_schema()
         )
+        self.assertIn("trip_id", adjust_fields)
+        self.assertNotIn("destination_id", adjust_fields)
+        for name, tool in tools.items():
+            with self.subTest(tool=name):
+                fields = _schema_fields(tool.get_input_schema().model_json_schema())
+                self.assertTrue(fields.isdisjoint({"user_id", "actor", "approval_id"}))
+
+    async def test_unpinned_chatbot_rejects_a_missing_destination_before_planning(self) -> None:
+        bundle = self._unpinned_bundle()
+        with self.assertRaises(ToolError) as raised:
+            await self._invoke(bundle, "create_itinerary", CREATE_ARGS)
+        self.assertEqual(raised.exception.code, "invalid_data")
+        self.create.assert_not_awaited()
+
+    async def test_unpinned_chatbot_rejects_an_unknown_destination_before_planning(self) -> None:
+        bundle = self._unpinned_bundle()
+        with self.assertRaises(ToolError) as raised:
+            await self._invoke(
+                bundle, "create_itinerary", CREATE_ARGS | {"destination_id": "synthetic-unknown"}
+            )
+        self.assertEqual(raised.exception.code, "invalid_data")
+        self.create.assert_not_awaited()
+
+    async def test_unpinned_chatbot_scopes_create_and_trace_to_the_requested_destination(
+        self,
+    ) -> None:
+        bundle = self._unpinned_bundle()
+        self.create.return_value = _itinerary(self._scoped("nha-trang"), version=1)
+        result = await self._invoke(
+            bundle, "create_itinerary", CREATE_ARGS | {"destination_id": "nha-trang"}
+        )
+        self.create.assert_awaited_once()
+        context, profile, _input_dto = self.create.await_args.args
+        self.assertEqual(
+            (context.user_id, context.destination_id, context.trip_id, context.actor),
+            ("synthetic-user", "nha-trang", None, "chatbot"),
+        )
+        self.assertEqual(profile.destination_id, "nha-trang")
+        self.assertEqual(result.destination_id, "nha-trang")
+        tool_events = [
+            event
+            for event in self.events
+            if event.event_type == "tool_call" and event.payload.tool_name == "create_itinerary"
+        ]
+        self.assertEqual(tool_events[0].destination_id, "nha-trang")
+        skill_events = [
+            event
+            for event in self.events
+            if event.event_type == "skill_call" and event.payload.skill_name == "itinerary-planning"
+        ]
+        self.assertEqual(skill_events[0].destination_id, "nha-trang")
+
+    async def test_pinned_chatbot_rejects_a_mismatched_destination(self) -> None:
+        bundle = self._fixture(trip_id=None)
+        with self.assertRaises(ToolError) as raised:
+            await self._invoke(
+                bundle, "create_itinerary", CREATE_ARGS | {"destination_id": "nha-trang"}
+            )
+        self.assertEqual(raised.exception.code, "invalid_data")
+        self.create.assert_not_awaited()
+
+    async def test_unpinned_chatbot_resolves_the_owned_trip_and_scopes_adjustment(self) -> None:
+        trip_id = uuid4()
+        calls: list[tuple[str, object]] = []
+        trip = SimpleNamespace(
+            trip_id=trip_id, destination_id="nha-trang", version=2, state_json={}
+        )
+
+        class FakeTripService:
+            def __init__(self, session) -> None:
+                self._session = session
+
+            async def get_trip(self, user_id: str, target_trip_id, **kwargs):
+                calls.append((user_id, target_trip_id))
+                return trip
+
+        with patch("src.modules.trip.trip_service.TripService", FakeTripService):
+            bundle = self._unpinned_bundle(session=AsyncMock(spec=AsyncSession))
+            self.adjust.return_value = _itinerary(
+                self._scoped("nha-trang", trip_id=trip_id), version=3
+            )
+            result = await self._invoke(
+                bundle, "adjust_itinerary", ADJUST_ARGS | {"trip_id": str(trip_id)}
+            )
+
+        self.assertEqual(calls, [("synthetic-user", trip_id)])
+        self.adjust.assert_awaited_once()
+        context, request = self.adjust.await_args.args
+        self.assertEqual(
+            (context.user_id, context.destination_id, context.trip_id, context.actor),
+            ("synthetic-user", "nha-trang", trip_id, "chatbot"),
+        )
+        self.assertEqual(request.expected_version, 2)
+        self.assertEqual((result.status, result.destination_id), ("draft_adjusted", "nha-trang"))
+        self.assertEqual(result.trip_id, str(trip_id))
+
+    async def test_unpinned_chatbot_reports_no_active_trip_without_leaking_a_destination(
+        self,
+    ) -> None:
+        class FakeTripService:
+            def __init__(self, session) -> None:
+                self._session = session
+
+            async def get_trip(self, user_id: str, target_trip_id, **kwargs):
+                raise HTTPException(404, "Trip not found")
+
+        with patch("src.modules.trip.trip_service.TripService", FakeTripService):
+            bundle = self._unpinned_bundle(session=AsyncMock(spec=AsyncSession))
+            result = await self._invoke(
+                bundle, "adjust_itinerary", ADJUST_ARGS | {"trip_id": str(uuid4())}
+            )
+
+        self.assertEqual(result.status, "needs_clarification")
+        self.assertIsNone(result.destination_id)
+        self.assertIsNone(result.trip_id)
+        self.assertIn("no_active_trip", result.issues)
+        self.adjust.assert_not_awaited()
+
+    def test_non_chatbot_actors_still_reject_unpinned_contexts(self) -> None:
+        bundle = self._fixture()
+        for actor in (
+            "planner",
+            "trip_companion",
+            "local_reviewer",
+            "budget_reviewer",
+            "safety_reviewer",
+        ):
+            with self.subTest(actor=actor):
+                with self.assertRaises(ToolError) as raised:
+                    bundle.tool_registry.for_context(self._context(destination=None, actor=actor))
+                self.assertEqual(raised.exception.code, "invalid_data")
+
+    async def test_unpinned_lookup_tools_scope_each_call_and_trace(self) -> None:
+        bundle = self._unpinned_bundle()
+        result = await self._invoke(
+            bundle, "search_poi", {"destination_id": "nha-trang", "query": "", "limit": 5}
+        )
+        self.assertEqual(self.poi.request.destination_id, "nha-trang")
+        self.assertEqual(result.destination_id, "nha-trang")
+        tool_events = [
+            event
+            for event in self.events
+            if event.event_type == "tool_call" and event.payload.tool_name == "search_poi"
+        ]
+        self.assertEqual(tool_events[0].destination_id, "nha-trang")
 
     def test_other_actors_keep_their_original_toolsets_with_chatbot_workflows_enabled(self) -> None:
         bundle = self._fixture()

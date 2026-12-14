@@ -7,6 +7,9 @@ import { createTourGuideApi, type AgentSession, type AssistantChatTurnResponse }
 import { AssistantChatScreen } from "../src/features/assistant_chat/screens/AssistantChatScreen";
 import { AuthProvider } from "../src/features/auth/AuthContext";
 import type { RootStackParamList } from "../src/navigation/types";
+import { openTripFromAnyTab } from "../src/navigation/tripRouting";
+
+jest.mock("../src/navigation/tripRouting", () => ({ openTripFromAnyTab: jest.fn() }));
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const timestamp = "2026-12-14T09:00:00Z";
@@ -26,7 +29,9 @@ function setup(savedId?: string) {
     createAssistantChatSession: jest.fn().mockResolvedValue(session),
     sendAssistantChatMessage: jest.fn().mockResolvedValue(turn),
     listSessionMessages: jest.fn().mockResolvedValue({ items: [] }),
-    updateAgentSession: jest.fn().mockResolvedValue(session)
+    updateAgentSession: jest.fn().mockResolvedValue(session),
+    getDestinations: jest.fn().mockResolvedValue({ items: [] }),
+    getDestinationPois: jest.fn().mockResolvedValue({ items: [] })
   };
   const mount = () => render(<AuthProvider api={api}>
     <NavigationContainer>
@@ -90,4 +95,50 @@ it("loads an archived transcript and restores the same session before sending", 
   expect(await screen.findByTestId("assistant-chat-composer")).toBeTruthy();
   expect(api.updateAgentSession).toHaveBeenCalledWith(session.agent_session_id, { status: "active" });
   expect(api.createAssistantChatSession).not.toHaveBeenCalled();
+});
+
+it("renders grounded citation badges on the assistant bubble", async () => {
+  const { api, mount } = setup();
+  api.sendAssistantChatMessage.mockResolvedValueOnce({
+    ...turn,
+    assistant_message: {
+      ...turn.assistant_message,
+      citations_json: [{ section: "Lịch sử ga", quote: "Ga hoàn thành năm 1938." }]
+    }
+  });
+  mount();
+  submit("Ga Đà Lạt hoàn thành năm nào?");
+  expect(await screen.findByText("[1] Lịch sử ga")).toBeTruthy();
+});
+
+it("renders clickable draft plan cards and opens the owned trip", async () => {
+  const { api, mount } = setup();
+  const plan = {
+    trip_id: "40e7c239-6a92-4d66-9acb-6d1cbff0ed9a",
+    title: "Kế hoạch Nha Trang",
+    destination_id: "nha-trang",
+    status: "draft" as const,
+    itinerary_confirmation: "draft" as const,
+    created_at: timestamp,
+    start_date: "2026-12-20",
+    end_date: "2026-12-21",
+    budget_total_vnd: 5_000_000,
+    day_count: 2,
+    stop_count: 3,
+    is_deleted: false,
+    preview_stops: []
+  };
+  api.sendAssistantChatMessage.mockResolvedValueOnce({
+    ...turn,
+    assistant_message: { ...turn.assistant_message, created_plans: [plan] }
+  });
+  const openTrip = openTripFromAnyTab as jest.Mock;
+  openTrip.mockClear();
+  mount();
+  submit("Lập kế hoạch đi Nha Trang");
+  expect(await screen.findByTestId("assistant-chat-created-plans")).toBeTruthy();
+  const card = await screen.findByTestId(`chat-plan-card-${plan.trip_id}`);
+  expect(card).toHaveAccessibleName(/Mở kế hoạch/);
+  fireEvent.press(card);
+  expect(openTrip).toHaveBeenCalledWith(expect.anything(), plan.trip_id);
 });
