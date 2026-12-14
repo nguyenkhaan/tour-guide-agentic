@@ -194,7 +194,8 @@
             "default": "place_qa",
             "enum": [
               "place_qa",
-              "trip_companion"
+              "trip_companion",
+              "assistant_chat"
             ],
             "title": "Kind",
             "type": "string"
@@ -1537,6 +1538,25 @@
           }
         },
         "title": "CreateAgentSessionRequest",
+        "type": "object"
+      },
+      "CreateAssistantChatSessionRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "CreateAssistantChatSessionRequest",
         "type": "object"
       },
       "CreateItineraryRequest": {
@@ -7209,8 +7229,8 @@
             "anyOf": [
               {
                 "enum": [
-                  "none",
                   "auto",
+                  "none",
                   "selected"
                 ],
                 "type": "string"
@@ -13027,6 +13047,92 @@
         "summary": "Get Session Plan State",
         "tags": [
           "conversations"
+        ]
+      }
+    },
+    "/api/assistant-chat/sessions": {
+      "post": {
+        "operationId": "create_assistant_chat_session_api_assistant_chat_sessions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAssistantChatSessionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentSessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Assistant Chat Session",
+        "tags": [
+          "assistant-chat"
         ]
       }
     },

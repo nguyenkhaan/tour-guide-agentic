@@ -229,6 +229,7 @@ class ConversationService:
             agent_session_id=uuid4(),
             user_id=subject,
             destination_id=body.destination_id,
+            kind="place_qa",
             title=title,
             summary=None,
             status="active",
@@ -372,6 +373,12 @@ class ConversationService:
                 raise HTTPException(
                     status_code=422,
                     detail="Trip companion summary is managed by the server",
+                )
+            if row.kind == "assistant_chat":
+                # The general assistant summary is server-owned compaction state (D-29).
+                raise HTTPException(
+                    status_code=422,
+                    detail="Assistant chat summary is managed by the server",
                 )
             row.summary = redact_sensitive_text(body.summary) if body.summary is not None else None
         if body.status is not None:
@@ -888,8 +895,10 @@ class ConversationService:
                 "destination_id": row.destination_id,
                 "kind": row.kind or "place_qa",
                 "title": row.title,
-                # The companion summary is private compaction state, not a display field.
-                "summary": None if row.kind == "trip_companion" else row.summary,
+                # Companion and assistant_chat summaries are server-owned compaction state.
+                "summary": None
+                if row.kind in ("trip_companion", "assistant_chat")
+                else row.summary,
                 "status": row.status,
                 "created_at": row.created_at,
                 "updated_at": row.updated_at,

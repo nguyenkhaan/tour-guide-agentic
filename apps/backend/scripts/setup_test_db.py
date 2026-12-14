@@ -37,6 +37,7 @@ TEST_SCHEMA_MIGRATIONS: tuple[str, ...] = (
     "0009_trip_scoped_agent_sessions",
     "0010_agent_session_kind",
     "0011_password_reset",
+    "0013_assistant_chat_session_kind",
 )
 
 P1_TABLES: tuple[str, ...] = ("trace_events", "approval_records", "memory_items", "trip_states")

@@ -11,6 +11,7 @@ from sqlalchemy.exc import InterfaceError, OperationalError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from src.core.setting import get_settings
+from src.modules.assistant_chat.assistant_chat_router import router as assistant_chat_router
 from src.modules.auth.auth_router import router as auth_router
 from src.modules.booking.booking_router import router as booking_router
 from src.modules.community.community_router import router as community_router
@@ -119,6 +120,7 @@ app.include_router(profile_router)
 app.include_router(memory_proposal_router)
 app.include_router(memory_router)
 app.include_router(conversation_router)
+app.include_router(assistant_chat_router)
 app.include_router(trip_assistant_router)
 app.include_router(trip_companion_router)
 app.include_router(media_router)

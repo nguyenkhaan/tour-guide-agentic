@@ -34,12 +34,15 @@ schema with FK/owner/destination/role/retention integration tests before shared 
 | `0009_trip_scoped_agent_sessions` | `0009_trip_scoped_agent_sessions.sql` | `0009_trip_scoped_agent_sessions.down.sql` | Optional trip link with composite owner/destination FK and lookup index on agent sessions | Any PostgreSQL 15+ |
 | `0010_agent_session_kind` | `0010_agent_session_kind.sql` | `0010_agent_session_kind.down.sql` | D-27 session kind, companion requires a trip, one active companion per owner/trip | Any PostgreSQL 15+ |
 | `0011_password_reset` | `0011_password_reset.sql` | `0011_password_reset.down.sql` | D-28 reset challenge and user revocation marker; RLS and Data API revocations. Down refuses when a used reset marker would be lost | Any PostgreSQL 15+; shared deployment requires team review |
+| `0013_assistant_chat_session_kind` | `0013_assistant_chat_session_kind.sql` | `0013_assistant_chat_session_kind.down.sql` | D-29 adds `assistant_chat` to `agent_sessions.kind` with `ck_agent_sessions_assistant_no_trip` (`trip_id IS NULL AND destination_id IS NULL`). Keeps `ck_agent_sessions_companion_trip` and `uq_agent_sessions_trip_companion_active`. Down refuses while any `assistant_chat` rows exist | Any PostgreSQL 15+; shared deployment requires team review |
 
 `0002_supabase_rls_cron` policies use `auth.uid()` and are superseded by `0005` (D-18): FastAPI is the only database client and owner filters are enforced in service code. The `pg_cron` schedule from `0002` stays valid and calls the `purge_expired_records()` defined by `0006`.
 
 `0007` aborts with a readable error when an `approval_records`, `trip_alerts` or `trip_summaries` row does not match the `user_id`/`destination_id` of its trip. After `0007`, a draft trip with `destination_id IS NULL` cannot own approvals, alerts or summaries, and a trip's `user_id`/`destination_id` cannot change while child rows exist.
 
 `0006` aborts with a readable error when `trip_states`, `memory_items`, `approval_records` or `trace_events` contain a `user_id` that does not exist in `users` (for example, rows written with a development JWT before the auth tables existed). Remove or reassign those rows first; the migration never deletes them itself.
+
+`0013` rollback (`0013_assistant_chat_session_kind.down.sql`) aborts with `RAISE EXCEPTION` if any `agent_sessions` rows have `kind = 'assistant_chat'` instead of silently deleting user conversations. Manual remediation before downgrading: export/archive any needed sessions and explicitly delete `messages` and `agent_sessions` rows where `kind = 'assistant_chat'` in a reviewed maintenance window, then re-run downgrade.
 
 ## Migration CLI Runner (`scripts/migrate.py`)
 
