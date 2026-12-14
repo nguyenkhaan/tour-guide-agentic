@@ -22,6 +22,7 @@ CREATE = "/api/assistant-chat/sessions"
 SESSIONS = "/api/agent-sessions"
 TURN = {"content": "Help me think through my travel preferences.", "client_turn_id": "turn-0001"}
 CONTEXT_WINDOW = 2048
+SYNTHETIC_MODEL_CREDENTIAL = "synthetic-provider-test-material"
 
 
 class AssistantChatApiTests(IsolatedSupabaseIntegrationTestCase):
@@ -41,7 +42,7 @@ class AssistantChatApiTests(IsolatedSupabaseIntegrationTestCase):
                 model_config,
                 AGENT_MODEL_PROVIDER="openai",
                 AGENT_MODEL="gpt-4o-mini",
-                AGENT_API_KEY="synthetic-provider-test-material",
+                AGENT_API_KEY=SYNTHETIC_MODEL_CREDENTIAL,
                 AGENT_TIMEOUT_MS=1200,
                 AGENT_MAX_RETRIES=0,
                 AGENT_MAX_OUTPUT_TOKENS=80,
