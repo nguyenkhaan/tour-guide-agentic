@@ -12,6 +12,7 @@ from src.agentic.workflows.intake.nodes.validate_profile import (
 
 def merge_extraction(state: IntakeState) -> TripProfileExtraction:
     extraction = state["extraction"]
+    assert extraction is not None
     previous = state.get("previous_profile")
     selected = state.get("selected_destination_id")
     requested = state.get("requested_destination")
@@ -83,9 +84,9 @@ def merge_extraction(state: IntakeState) -> TripProfileExtraction:
 
 
 def next_after_extract(state: IntakeState) -> str:
-    if "result" in state:
+    if state.get("result") is not None:
         return END
-    if "extraction" in state:
+    if state.get("extraction") is not None:
         return "route_profile"
     if state["repair_attempts"] <= MAX_SCHEMA_REPAIRS:
         return "extract_profile"
@@ -93,7 +94,7 @@ def next_after_extract(state: IntakeState) -> str:
 
 
 async def route_profile(state: IntakeState) -> dict[str, IntakeResult]:
-    if "extraction" not in state:
+    if state.get("extraction") is None:
         return {"result": IntakeResult(profile=None, error=state["error"])}
     profile, questions = build_trip_profile(merge_extraction(state))
     return {"result": IntakeResult(profile=profile, questions=questions)}

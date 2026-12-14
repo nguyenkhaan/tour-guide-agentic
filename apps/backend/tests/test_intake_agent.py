@@ -343,3 +343,29 @@ if __name__ == "__main__":
 
 
 ## Kết quả: chứng minh intake định tuyến, sửa schema và che PII bằng generator giả provider-neutral.
+
+
+class IntakeInterruptTests(unittest.IsolatedAsyncioTestCase):
+    async def test_ask_user_pauses_and_resume_completes_profile(self) -> None:
+        from langgraph.checkpoint.memory import InMemorySaver
+
+        generator = FakeTripProfileGenerator(
+            [
+                complete_extraction(budget_vnd={"total": None}),
+                complete_extraction(budget_vnd={"total": 5_000_000}),
+            ]
+        )
+        agent = IntakeAgent(generator, checkpointer=InMemorySaver())
+        first = await agent.collect("Đi Đà Lạt 3 ngày", thread_id="t1")
+        self.assertEqual(first.profile.route, "ask_user")
+        self.assertEqual(len(generator.inputs), 1)
+        final = await agent.resume("t1", "Ngân sách 5 triệu")
+        self.assertEqual(final.profile.route, "plan")
+        self.assertIn("Ngân sách 5 triệu", generator.inputs[1].redacted_user_message)
+        self.assertIn("Đi Đà Lạt 3 ngày", generator.inputs[1].redacted_user_message)
+
+    async def test_without_checkpointer_ask_user_returns_immediately(self) -> None:
+        generator = FakeTripProfileGenerator([complete_extraction(budget_vnd={"total": None})])
+        result = await IntakeAgent(generator).collect("Đi Đà Lạt")
+        self.assertEqual(result.profile.route, "ask_user")
+        self.assertEqual(len(generator.inputs), 1)
