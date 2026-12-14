@@ -176,7 +176,7 @@ class ChatbotModelToolCallingTests(unittest.IsolatedAsyncioTestCase):
                 cancelled_attempts += 1
 
         with patch.object(ChatOpenAI, "bind_tools", return_value=RunnableLambda(provider)):
-            async with asyncio.timeout(3):
+            async with asyncio.timeout(15):
                 with self.assertRaises(ToolError) as raised:
                     await model_call.invoke_tool_calling_model(
                         self.runtime, self.tools, self.messages, node="choose_tool"

@@ -501,7 +501,8 @@ class ChatbotBoundWorkflowTests(unittest.IsolatedAsyncioTestCase):
             ("six days", {"end_date": (START + timedelta(days=5)).isoformat()}),
             ("zero adults", {"adults": 0}),
             ("negative children", {"children": -1}),
-            ("seven travelers", {"children": 5}),
+            ("seven travelers", {"children": 5, "child_ages": [6, 7, 8, 9, 10]}),
+            ("missing child age", {"children": 1}),
             ("missing budget", {"budget_total_vnd": None}),
             ("zero budget", {"budget_total_vnd": 0}),
             ("selected lodging without POI", {"lodging_mode": "selected"}),
@@ -528,6 +529,16 @@ class ChatbotBoundWorkflowTests(unittest.IsolatedAsyncioTestCase):
                 result = await self._invoke(bundle, "create_itinerary", CREATE_ARGS | fault)
                 self._assert_clarification(result)
                 self.create.assert_not_awaited()
+
+    async def test_create_accepts_six_travelers_when_all_child_ages_are_supplied(self) -> None:
+        bundle = self._fixture(trip_id=None)
+        arguments = CREATE_ARGS | {"adults": 1, "children": 5, "child_ages": [6, 7, 8, 9, 10]}
+        result = await self._invoke(bundle, "create_itinerary", arguments)
+        self.assertEqual(result.status, "draft_created")
+        self.create.assert_awaited_once()
+        profile = self.create.await_args.args[1]
+        self.assertEqual(profile.travelers.adults, 1)
+        self.assertEqual(profile.travelers.children, [6, 7, 8, 9, 10])
 
     async def test_create_accepts_valid_selected_lodging_and_disjoint_pois(self) -> None:
         bundle = self._fixture(trip_id=None)
