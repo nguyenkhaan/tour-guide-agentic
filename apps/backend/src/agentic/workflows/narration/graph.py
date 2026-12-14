@@ -11,7 +11,7 @@ import yaml
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.tools import StructuredTool
 from langgraph.graph import END, START, StateGraph
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict, HttpUrl, ValidationError
 
 from src.agentic.model.factory import LangChainModelFactory
 from src.agentic.runtime.dependencies import AgentRuntime
@@ -75,7 +75,28 @@ class TripEvidence(BaseModel):
     source_url: None = None
 
 
-EvidenceHit = KnowledgeHit | TripEvidence
+class CatalogEvidenceHit(BaseModel):
+    """Server-projected POI catalog fact with verified field-level provenance."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    chunk_id: str
+    evidence_id: str
+    destination_id: str
+    poi_id: str
+    doc_id: str
+    section: str
+    title: str
+    text: str
+    field: str
+    source_id: str
+    source_url: HttpUrl
+    source_label: str
+    verified_at: str | None = None
+    source_type: Literal["poi_catalog"] = "poi_catalog"
+
+
+EvidenceHit = KnowledgeHit | TripEvidence | CatalogEvidenceHit
 CONTACT = re.compile(r"\b(?:\+?\d[\d .()-]{5,}\d|11[2-5])\b")
 LINK = re.compile(r"https?://|www\.|\]\(|<[^>]+>|\[[^\]]*§", re.IGNORECASE)
 
@@ -110,6 +131,7 @@ class NarrationState(TypedDict, total=False):
     hits: tuple[EvidenceHit, ...]
     poi_ids: tuple[str, ...]
     trip_evidence: TripEvidence | None
+    catalog_evidence: tuple[CatalogEvidenceHit, ...]
     knowledge_enabled: bool
     draft: NarrationDraft
     answer: str
@@ -190,13 +212,21 @@ class NarrationGraph:
         *,
         poi_ids: tuple[str, ...] = (),
         trip_evidence: TripEvidence | None = None,
+        catalog_evidence: tuple[CatalogEvidenceHit, ...] = (),
         knowledge_enabled: bool = True,
         on_progress: ProgressSink | None = None,
     ) -> NarrationResponse:
         token = PROGRESS_SINK.set(on_progress)
         try:
             return await self._run(
-                question, poi_id, language, mode, poi_ids, trip_evidence, knowledge_enabled
+                question,
+                poi_id,
+                language,
+                mode,
+                poi_ids,
+                trip_evidence,
+                catalog_evidence,
+                knowledge_enabled,
             )
         finally:
             PROGRESS_SINK.reset(token)
@@ -209,6 +239,7 @@ class NarrationGraph:
         mode: NarrationMode,
         poi_ids: tuple[str, ...],
         trip_evidence: TripEvidence | None,
+        catalog_evidence: tuple[CatalogEvidenceHit, ...],
         knowledge_enabled: bool,
     ) -> NarrationResponse:
         state = await self._graph.ainvoke(
@@ -217,6 +248,7 @@ class NarrationGraph:
                 "poi_id": poi_id,
                 "poi_ids": poi_ids,
                 "trip_evidence": trip_evidence,
+                "catalog_evidence": catalog_evidence,
                 "knowledge_enabled": knowledge_enabled,
                 "language": language,
                 "mode": mode,
@@ -225,6 +257,38 @@ class NarrationGraph:
             }
         )
         return NarrationResponse.model_validate(state["result"])
+
+    async def _scoped_catalog_hits(
+        self,
+        raw_catalog: tuple[CatalogEvidenceHit, ...],
+        *,
+        destination: str | None,
+        allowed_poi_ids: tuple[str, ...],
+        emergency: bool,
+        started: float,
+    ) -> tuple[CatalogEvidenceHit, ...]:
+        if not raw_catalog or emergency or not destination:
+            return ()
+        scoped = tuple(
+            item
+            for item in raw_catalog
+            if item.destination_id == destination
+            and item.poi_id.startswith(f"{destination}:poi:")
+            and (not allowed_poi_ids or item.poi_id in allowed_poi_ids)
+        )
+        safe = tuple(item for item in scoped if not INJECTED_DIRECTIVE.search(item.text))
+        if len(safe) < len(scoped):
+            await self._runtime.trace.record(
+                node="narration_retrieve",
+                event_type="guardrail",
+                started=started,
+                status="error",
+                metadata={
+                    "rule": "untrusted_document_injection",
+                    "code": "permission_denied",
+                },
+            )
+        return safe
 
     async def _retrieve(self, state: NarrationState) -> NarrationState:
         await notify_progress("retrieving")
@@ -240,7 +304,13 @@ class NarrationGraph:
             retryable_error: ToolError | None = None
             for poi_id in state["poi_ids"]:
                 part = await self._retrieve(
-                    {**state, "poi_ids": (), "poi_id": poi_id, "trip_evidence": None}
+                    {
+                        **state,
+                        "poi_ids": (),
+                        "poi_id": poi_id,
+                        "trip_evidence": None,
+                        "catalog_evidence": (),
+                    }
                 )
                 if part.get("status") == "provider_unavailable":
                     retryable_error = ToolError(
@@ -254,6 +324,15 @@ class NarrationGraph:
                     "status": "provider_unavailable",
                     "retryable": retryable_error.retryable,
                 }
+            catalog_hits = await self._scoped_catalog_hits(
+                state.get("catalog_evidence", ()),
+                destination=self._runtime.context.destination_id,
+                allowed_poi_ids=state["poi_ids"],
+                emergency=state["emergency"],
+                started=started,
+            )
+            for item in catalog_hits:
+                collected[item.chunk_id] = item
             trip = state.get("trip_evidence")
             if trip is not None and not state["emergency"]:
                 collected[trip.chunk_id] = trip
@@ -336,10 +415,17 @@ class NarrationGraph:
                 "data_status": "hits" if hits else "no_evidence",
             },
         )
-        trip = state.get("trip_evidence")
-        combined: tuple[EvidenceHit, ...] = (
-            (*hits, trip) if trip is not None and not state["emergency"] else hits
+        catalog_hits = await self._scoped_catalog_hits(
+            state.get("catalog_evidence", ()),
+            destination=destination,
+            allowed_poi_ids=(state["poi_id"],) if state["poi_id"] else (),
+            emergency=state["emergency"],
+            started=started,
         )
+        trip = state.get("trip_evidence")
+        combined: tuple[EvidenceHit, ...] = (*hits, *catalog_hits)
+        if trip is not None and not state["emergency"]:
+            combined = (*combined, trip)
         return {"hits": combined, "progress": ("retrieving",)}
 
     async def _generate(self, state: NarrationState) -> NarrationState:
@@ -477,14 +563,31 @@ class NarrationGraph:
             references: dict[str, None] = {}
             for chunk_id in claim.chunk_ids:
                 hit = hits_by_id[chunk_id]
-                citations[chunk_id] = CitationResponse(
-                    chunk_id=chunk_id,
-                    doc_id=hit.doc_id,
-                    section=hit.section,
-                    source_url=hit.source_url,
-                    quote=hit.text,
-                    source_type="trip_context" if isinstance(hit, TripEvidence) else "knowledge",
-                )
+                if isinstance(hit, CatalogEvidenceHit):
+                    citations[chunk_id] = CitationResponse(
+                        chunk_id=chunk_id,
+                        doc_id=hit.doc_id,
+                        section=hit.section,
+                        source_url=hit.source_url,
+                        quote=hit.text,
+                        source_type="poi_catalog",
+                        evidence_id=hit.evidence_id,
+                        field=hit.field,
+                        source_id=hit.source_id,
+                        source_label=hit.source_label,
+                        verified_at=hit.verified_at,
+                    )
+                elif isinstance(hit, KnowledgeHit):
+                    citations[chunk_id] = CitationResponse(
+                        chunk_id=chunk_id,
+                        doc_id=hit.doc_id,
+                        section=hit.section,
+                        source_url=hit.source_url,
+                        quote=hit.text,
+                        source_type="knowledge",
+                    )
+                else:
+                    continue
                 references[f"[{hit.doc_id} §{hit.section}]"] = None
             paragraphs.append(f"{claim.text} {' '.join(references)}")
         await self._runtime.trace.record(
@@ -525,7 +628,7 @@ class NarrationGraph:
             covered = {
                 hit.poi_id
                 for hit in state["hits"]
-                if isinstance(hit, KnowledgeHit) and hit.chunk_id in cited_ids
+                if isinstance(hit, (KnowledgeHit, CatalogEvidenceHit)) and hit.chunk_id in cited_ids
             }
             if not set(state["poi_ids"]).issubset(covered):
                 answer += "\n\n" + (

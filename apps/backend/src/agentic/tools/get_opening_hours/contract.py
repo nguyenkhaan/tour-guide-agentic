@@ -24,3 +24,5 @@ class OpeningHoursOutput(ToolPayload):
     status: Literal["verified", "unverified"]
     source_url: HttpUrl
     verified_at: Date | None
+    source_id: str | None = None
+    field_provenance_verified: bool = False

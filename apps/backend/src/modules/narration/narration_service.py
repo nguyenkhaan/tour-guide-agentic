@@ -859,11 +859,16 @@ class NarrationService:
 
         try:
             async with narration_graph(runtime, destinations) as graph:
-                result = await graph.run(
-                    resolution.question,
-                    None,
-                    resolution.language,
-                    body.mode,
+                place_qa = PlaceQaGraph(
+                    runtime,
+                    destinations=destinations,
+                    narration_graph=graph,
+                )
+                result = await place_qa.answer(
+                    decision,
+                    question=resolution.question,
+                    language=resolution.language,
+                    mode=body.mode,
                     poi_ids=resolution.poi_ids,
                     on_progress=on_progress,
                 )

@@ -1,6 +1,7 @@
-"""PlaceQaGraph: thin structured scope classifier in front of NarrationGraph (D-29)."""
+"""PlaceQaGraph: thin scope classifier and RAG/catalog-provenance answer dispatcher (D-29)."""
 
 import json
+from inspect import Parameter, signature
 from typing import TypedDict
 
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -8,7 +9,26 @@ from langgraph.graph import END, START, StateGraph
 
 from src.agentic.runtime.dependencies import AgentRuntime
 from src.agentic.runtime.model_call import invoke_structured_model
-from src.agentic.workflows.place_qa.contract import PlaceQaDecision
+from src.agentic.workflows.narration.graph import (
+    INJECTED_DIRECTIVE,
+    CatalogEvidenceHit,
+    NarrationGraph,
+    ProgressSink,
+)
+from src.agentic.workflows.place_qa.contract import (
+    PLACE_QA_CLARIFICATION_DEFAULT_EN,
+    PLACE_QA_CLARIFICATION_DEFAULT_VI,
+    PlaceQaDecision,
+    place_qa_notice_for,
+    project_poi_fact_evidence,
+)
+from src.modules.narration.narration_dto import (
+    Language,
+    NarrationMode,
+    NarrationProgress,
+    NarrationResponse,
+)
+from src.services.destination_registry import DestinationRegistry
 from src.services.narration_context import NarrationTurn
 
 _MAX_HISTORY_TURNS = 3
@@ -75,10 +95,18 @@ def _knowledge_history_questions(history: tuple[NarrationTurn, ...]) -> tuple[st
 
 
 class PlaceQaGraph:
-    """Bounded 1-node scope classifier executed before POI resolution and RAG retrieval."""
+    """Bounded scope classifier and grounded RAG/catalog-provenance answerer for Place Q&A."""
 
-    def __init__(self, runtime: AgentRuntime) -> None:
+    def __init__(
+        self,
+        runtime: AgentRuntime,
+        *,
+        destinations: DestinationRegistry | None = None,
+        narration_graph: NarrationGraph | None = None,
+    ) -> None:
         self._runtime = runtime
+        self._destinations = destinations
+        self._narration_graph = narration_graph
         graph = StateGraph(_PlaceQaScopeState)
         graph.add_node("classify", self._classify_node)
         graph.add_edge(START, "classify")
@@ -101,8 +129,93 @@ class PlaceQaGraph:
                 "recent_knowledge_questions": recent,
             }
         )
-        decision = state["decision"]
-        return decision
+        return state["decision"]
+
+    async def answer(
+        self,
+        decision: PlaceQaDecision,
+        *,
+        question: str = "",
+        language: Language = "vi",
+        mode: NarrationMode = "short",
+        poi_ids: tuple[str, ...] = (),
+        on_progress: ProgressSink | None = None,
+    ) -> NarrationResponse:
+        """Dispatch a classified PlaceQaDecision to scope notice, clarification, or RAG + verified catalog."""
+        context = self._runtime.context
+        destination_id = context.destination_id or ""
+        if decision.route == "out_of_scope":
+            return NarrationResponse(
+                run_id=context.run_id,
+                destination_id=destination_id,
+                language=language,
+                status="completed",
+                outcome="out_of_scope",
+                answer=place_qa_notice_for(decision, language=language),
+                citations=(),
+                insufficient_evidence=False,
+                retryable=False,
+                progress=(NarrationProgress(stage="responding"),),
+                poi_ids=(),
+            )
+        if decision.route == "clarification":
+            clarify_answer = decision.clarification_message or (
+                PLACE_QA_CLARIFICATION_DEFAULT_EN
+                if language == "en"
+                else PLACE_QA_CLARIFICATION_DEFAULT_VI
+            )
+            return NarrationResponse(
+                run_id=context.run_id,
+                destination_id=destination_id,
+                language=language,
+                status="needs_clarification",
+                outcome="clarification",
+                answer=clarify_answer,
+                citations=(),
+                insufficient_evidence=False,
+                retryable=False,
+                progress=(),
+                poi_ids=(),
+            )
+
+        if self._narration_graph is None:
+            raise RuntimeError("PlaceQaGraph.answer(knowledge) requires narration_graph")
+
+        catalog_hits: list[CatalogEvidenceHit] = []
+        if self._destinations is not None and destination_id and poi_ids:
+            for poi_id in poi_ids:
+                if not poi_id.startswith(f"{destination_id}:poi:"):
+                    continue
+                for fact in project_poi_fact_evidence(self._destinations, destination_id, poi_id):
+                    if (
+                        fact.status == "verified"
+                        and fact.source_url is not None
+                        and not INJECTED_DIRECTIVE.search(fact.quote)
+                    ):
+                        catalog_hits.append(fact.to_evidence_hit())
+
+        effective_question = question or decision.extracted_question or ""
+        run_kwargs: dict[str, object] = {
+            "poi_ids": poi_ids,
+            "on_progress": on_progress,
+        }
+        if catalog_hits:
+            params = signature(self._narration_graph.run).parameters
+            if "catalog_evidence" in params or any(
+                p.kind == Parameter.VAR_KEYWORD for p in params.values()
+            ):
+                run_kwargs["catalog_evidence"] = tuple(catalog_hits)
+
+        result = await self._narration_graph.run(
+            effective_question,
+            None,
+            language,
+            mode,
+            **run_kwargs,  # type: ignore[arg-type]
+        )
+        if result.status in {"completed", "insufficient_evidence"}:
+            result = result.model_copy(update={"outcome": "knowledge"})
+        return result
 
     async def _classify_node(self, state: _PlaceQaScopeState) -> _PlaceQaScopeState:
         # Never prepend selected POI names to the raw question and never pass itinerary or memory data.

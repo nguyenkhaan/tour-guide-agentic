@@ -132,6 +132,20 @@ class DestinationRegistry:
             self._poi_cache[destination_id] = (signature, self._load_pois(destination_id))
         return deepcopy(self._poi_cache[destination_id][1])
 
+    def get_source_inventory(self, destination_id: str) -> dict[str, dict[str, Any]]:
+        """Load source inventory entries scoped strictly to ``destination_id`` or ``general``."""
+        source_document = _read_catalog_yaml(self.data_path(destination_id, "sources_path"))
+        source_rows = source_document.get("sources") if isinstance(source_document, dict) else None
+        if not isinstance(source_rows, list):
+            raise ValueError("Invalid source inventory")
+        return {
+            row["source_id"]: row
+            for row in source_rows
+            if isinstance(row, dict)
+            and isinstance(row.get("source_id"), str)
+            and row.get("destination_id") in {destination_id, "general"}
+        }
+
     def _load_pois(self, destination_id: str) -> list[dict[str, Any]]:
         """Load and validate POI entries strictly belonging to ``destination_id``."""
         records: list[object] = []

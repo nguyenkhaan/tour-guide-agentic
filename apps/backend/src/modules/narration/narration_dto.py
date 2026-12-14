@@ -203,15 +203,21 @@ class NarrationPoiOption(BaseModel):
     title: str
 
 
+CitationSourceType = Literal["knowledge", "poi_catalog"]
+
+
 class CitationResponse(BaseModel):
     chunk_id: str
     doc_id: str
     section: str
     source_url: HttpUrl | None
     quote: str
-    source_type: Annotated[str, StringConstraints(pattern=r"^knowledge$")] = Field(
-        default="knowledge", json_schema_extra={"enum": ["knowledge"]}
-    )
+    source_type: CitationSourceType = "knowledge"
+    evidence_id: str | None = None
+    field: str | None = None
+    source_id: str | None = None
+    source_label: str | None = None
+    verified_at: str | None = None
 
 
 class NarrationProgress(BaseModel):

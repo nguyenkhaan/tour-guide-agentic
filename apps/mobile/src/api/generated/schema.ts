@@ -2098,18 +2098,28 @@ export interface components {
             chunk_id: string;
             /** Doc Id */
             doc_id: string;
+            /** Evidence Id */
+            evidence_id?: string | null;
+            /** Field */
+            field?: string | null;
             /** Quote */
             quote: string;
             /** Section */
             section: string;
+            /** Source Id */
+            source_id?: string | null;
+            /** Source Label */
+            source_label?: string | null;
             /**
              * Source Type
              * @default knowledge
              * @enum {string}
              */
-            source_type: "knowledge";
+            source_type: "knowledge" | "poi_catalog";
             /** Source Url */
             source_url: string | null;
+            /** Verified At */
+            verified_at?: string | null;
         };
         /** ClarificationAnswer */
         ClarificationAnswer: {

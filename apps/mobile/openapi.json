@@ -1026,6 +1026,28 @@
             "title": "Doc Id",
             "type": "string"
           },
+          "evidence_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Id"
+          },
+          "field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field"
+          },
           "quote": {
             "title": "Quote",
             "type": "string"
@@ -1034,12 +1056,34 @@
             "title": "Section",
             "type": "string"
           },
+          "source_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Id"
+          },
+          "source_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Label"
+          },
           "source_type": {
             "default": "knowledge",
             "enum": [
-              "knowledge"
+              "knowledge",
+              "poi_catalog"
             ],
-            "pattern": "^knowledge$",
             "title": "Source Type",
             "type": "string"
           },
@@ -1056,6 +1100,17 @@
               }
             ],
             "title": "Source Url"
+          },
+          "verified_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified At"
           }
         },
         "required": [

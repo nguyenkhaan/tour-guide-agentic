@@ -712,3 +712,35 @@ it("handles Hello -> scope notice -> POI answer -> Thanks -> scope notice -> fol
   expect(await screen.findByText(/Dịch vụ trả lời tạm thời gián đoạn/)).toBeTruthy();
   expect(screen.queryByText(/Chưa đủ bằng chứng/)).toBeNull();
 });
+
+it("accepts verified poi_catalog citations with attribution, keeps legacy citations, and rejects generic Backend labels or non-HTTP URLs", () => {
+  const open = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
+  const catalogCitation = {
+    chunk_id: "da-lat:fact:da-lat:poi:001:ticket_price:src:da-lat:poi:001:operator",
+    doc_id: "da-lat:poi:001:ticket_price",
+    section: "Thác Datanla · Giá vé",
+    quote: "Thác Datanla: Giá vé tham khảo xác minh — Người lớn: 80.000 VND.",
+    source_url: "https://dalattourist.com.vn/diem-den/khu-du-lich-datanla",
+    source_type: "poi_catalog" as const,
+    evidence_id: "da-lat:fact:da-lat:poi:001:ticket_price:src:da-lat:poi:001:operator",
+    field: "ticket_price",
+    source_id: "src:da-lat:poi:001:operator",
+    source_label: "dalattourist.com.vn",
+    verified_at: "2026-11-14"
+  };
+  const fakeBackendLabel = { ...catalogCitation, chunk_id: "fake-backend", source_label: "Backend" };
+  const fakeScheme = { ...catalogCitation, chunk_id: "fake-scheme", section: "Liên kết không hợp lệ", source_url: "javascript:alert(1)" };
+  const legacyTrip = { ...source, chunk_id: "trip", source_type: "trip_context" };
+
+  const filtered = narrationCitations([source, catalogCitation, fakeBackendLabel, fakeScheme, legacyTrip]);
+  expect(filtered.map((item) => item.chunk_id)).toEqual([source.chunk_id, catalogCitation.chunk_id, fakeScheme.chunk_id]);
+
+  render(<NarrationSources citations={filtered} />);
+  expect(screen.getByText("Thác Datanla · Giá vé")).toBeTruthy();
+  expect(screen.getAllByText("Nguồn: dalattourist.com.vn · Xác minh 2026-11-14").length).toBeGreaterThanOrEqual(1);
+  fireEvent.press(screen.getByLabelText("Mở nguồn 2: Thác Datanla · Giá vé"));
+  expect(open).toHaveBeenCalledWith("https://dalattourist.com.vn/diem-den/khu-du-lich-datanla");
+  fireEvent.press(screen.getByLabelText("Mở nguồn 3: Liên kết không hợp lệ"));
+  expect(open).toHaveBeenCalledTimes(1);
+  open.mockRestore();
+});
