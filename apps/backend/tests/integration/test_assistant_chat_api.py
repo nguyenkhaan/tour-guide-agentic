@@ -23,6 +23,18 @@ SESSIONS = "/api/agent-sessions"
 TURN = {"content": "Help me think through my travel preferences.", "client_turn_id": "turn-0001"}
 CONTEXT_WINDOW = 2048
 SYNTHETIC_MODEL_CREDENTIAL = "synthetic-provider-test-material"
+CHATBOT_TOOL_NAMES = frozenset(
+    {
+        "create_itinerary",
+        "adjust_itinerary",
+        "query_location_knowledge",
+        "search_poi",
+        "get_poi",
+        "get_opening_hours",
+        "get_weather_forecast",
+        "get_travel_time",
+    }
+)
 
 
 class AssistantChatApiTests(IsolatedSupabaseIntegrationTestCase):
@@ -210,7 +222,7 @@ class AssistantChatApiTests(IsolatedSupabaseIntegrationTestCase):
         self.client.headers.pop("Authorization")
         self._assert_error(await self._send(session_id), 401)
 
-    async def test_two_turns_send_only_plain_chronological_messages_and_record_trace(self) -> None:
+    async def test_two_turns_send_chronological_messages_with_tool_catalog_and_trace(self) -> None:
         session_id = (await self._create())["agent_session_id"]
         question = "How do I pick the right time of year?"
         first = await self._send(session_id)
@@ -218,8 +230,13 @@ class AssistantChatApiTests(IsolatedSupabaseIntegrationTestCase):
         self.assertEqual([first.status_code, second.status_code], [201, 201])
         self.assertEqual(len(self.provider.requests), 2)
         for request in self.provider.requests:
-            for field in ("tools", "tool_choice", "functions", "response_format"):
+            for field in ("tool_choice", "functions", "response_format"):
                 self.assertNotIn(field, request)
+            tools = request["tools"]
+            self.assertEqual({tool["function"]["name"] for tool in tools}, CHATBOT_TOOL_NAMES)
+            schema = json.dumps(tools)
+            for field in ('"user_id"', '"actor"', '"approval_id"'):
+                self.assertNotIn(field, schema)
             self.assertEqual(request["messages"][0]["role"], "system")
             self.assertTrue(request["messages"][0]["content"].strip())
         self.assertEqual(
@@ -266,6 +283,47 @@ class AssistantChatApiTests(IsolatedSupabaseIntegrationTestCase):
         listing = await self.client.get(f"{SESSIONS}/{session_id}/messages")
         self.assertEqual(listing.status_code, 200)
         self.assertEqual({row["message_id"] for row in listing.json()["items"]}, returned_ids)
+
+    async def test_unpinned_lookup_tool_uses_the_declared_destination_and_trace(self) -> None:
+        session_id = (await self._create())["agent_session_id"]
+        self.provider.tool_calls.append(
+            [
+                {
+                    "id": "call-search-da-lat",
+                    "type": "function",
+                    "function": {
+                        "name": "search_poi",
+                        "arguments": json.dumps({"destination_id": "da-lat", "limit": 3}),
+                    },
+                }
+            ]
+        )
+
+        response = await self._send(
+            session_id,
+            {"content": "Find a few places in Da Lat.", "client_turn_id": "turn-0002"},
+        )
+
+        self.assertEqual(response.status_code, 201, response.text)
+        self.assertEqual(len(self.provider.requests), 2)
+        tool_messages = [
+            message
+            for message in self.provider.requests[1]["messages"]
+            if message["role"] == "tool"
+        ]
+        self.assertEqual(len(tool_messages), 1)
+        self.assertIn('"destination_id":"da-lat"', tool_messages[0]["content"].replace(" ", ""))
+        trace = await self._rows(
+            "SELECT user_id, trip_id, destination_id, node, event_type "
+            "FROM trace_events WHERE run_id = :run_id AND event_type = 'tool_call'",
+            run_id=UUID(response.json()["run_id"]),
+        )
+        self.assertEqual(len(trace), 1)
+        self.assertEqual(trace[0]["node"], "assistant_chat_tools")
+        self.assertEqual(
+            (trace[0]["user_id"], trace[0]["trip_id"], trace[0]["destination_id"]),
+            (OWNER, None, "da-lat"),
+        )
 
     async def test_history_uses_at_most_twenty_prior_messages_in_chronological_order(self) -> None:
         session_id = (await self._create())["agent_session_id"]

@@ -44,6 +44,9 @@ class _NullTrace:
     async def record(self, **event: Any) -> None:
         self.events.append(event)
 
+    def with_context(self, _context: AuthenticatedRunContext) -> "_NullTrace":
+        return self
+
 
 @dataclass
 class FakeRuntime:

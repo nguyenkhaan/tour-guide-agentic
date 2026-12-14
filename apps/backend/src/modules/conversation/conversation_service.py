@@ -948,6 +948,7 @@ class ConversationService:
         metadata.pop(PLAN_APPROVAL_INTERRUPTED, None)
         raw_state = metadata.pop("plan_chat_state", None)
         raw_cards = metadata.pop("created_plans", ())
+        metadata.pop("created_plan_versions", None)
         raw_proposal = metadata.pop("plan_proposal", None)
         proposal = None
         cards: tuple[PlanBoardCardDTO, ...] = ()

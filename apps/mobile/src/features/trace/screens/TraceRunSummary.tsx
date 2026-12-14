@@ -54,6 +54,7 @@ const nameLabels: Record<string, string> = {
   compaction: "Rút gọn ngữ cảnh", trip_companion_compact: "Rút gọn hội thoại", trip_companion_agent: "Trợ lý chuyến đi",
   trip_companion_tool: "Tra cứu cho chuyến đi", trip_assistant_generate: "Soạn câu trả lời",
   assistant_chat_respond: "Soạn câu trả lời của trợ lý",
+  assistant_chat_tools: "Gọi công cụ của trợ lý",
   narration_retrieve: "Tra cứu nguồn thuyết minh", narration_generate: "Soạn thuyết minh", narration_check: "Kiểm tra trích dẫn",
   weather: "Tra cứu thời tiết", get_weather_forecast: "Tra cứu thời tiết", get_travel_time: "Tính thời gian di chuyển",
   search_poi: "Tìm địa điểm", get_poi: "Xem thông tin địa điểm", get_opening_hours: "Tra cứu giờ mở cửa",

@@ -1,4 +1,5 @@
 from typing import Literal
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
 
@@ -19,11 +20,17 @@ class AdjustItineraryToolInput(BaseModel):
     accommodation_poi_id: str | None = None
 
 
+class AdjustItineraryChatbotToolInput(AdjustItineraryToolInput):
+    """Unpinned Chat tong input; the model must name the owned trip to revise."""
+
+    trip_id: UUID
+
+
 class AdjustItineraryToolOutput(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     status: Literal["draft_adjusted", "needs_clarification", "conflict", "validation_failed"]
-    destination_id: DestinationId
+    destination_id: DestinationId | None
     trip_id: str | None = None
     version: int | None = None
     trip_status: Literal["draft"] | None = None

@@ -1,6 +1,6 @@
 # Hybrid Chatbot Bottom-Layer Skills, Tools, and Tool-Calling Model Provider
 
-- **Status:** `Accepted`
+- **Status:** `Superseded` by [20261214-unpinned-chatbot-tools-and-assistant-integration.md](20261214-unpinned-chatbot-tools-and-assistant-integration.md)
 - **Date:** `2026-12-14`
 - **Related Spec / PR:** `.pipeline/hybrid-chatbot-skills-tools/spec.md`
 - **Supersedes:** `NONE`

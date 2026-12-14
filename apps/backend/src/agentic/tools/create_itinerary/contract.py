@@ -55,6 +55,12 @@ class CreateItineraryToolInput(BaseModel):
     accommodation_poi_id: str | None = None
 
 
+class CreateItineraryChatbotToolInput(CreateItineraryToolInput):
+    """Unpinned Chat tong input; the model must name an enabled destination."""
+
+    destination_id: DestinationId
+
+
 class CreateItineraryToolOutput(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 

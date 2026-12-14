@@ -1,4 +1,6 @@
 # Kiểm quyền dùng skill đã duyệt, chạy callback deterministic và ghi trace skill_call/guardrail.
+from __future__ import annotations
+
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from time import perf_counter
@@ -29,6 +31,12 @@ class SkillRunner:
     @property
     def context(self) -> AuthenticatedRunContext:
         return self._context
+
+    def with_context(self, context: AuthenticatedRunContext) -> SkillRunner:
+        """Return a per-call runner whose skill traces carry the resolved destination."""
+        if context.actor != self._context.actor or context.user_id != self._context.user_id:
+            raise ToolError("permission_denied", "skill_registry")
+        return SkillRunner(context, self._registry, self._trace.with_context(context))
 
     async def require(self, name: str, *, node: str) -> SkillContract:
         """Load an allowlisted skill for this actor; every denial is recorded as a guardrail."""

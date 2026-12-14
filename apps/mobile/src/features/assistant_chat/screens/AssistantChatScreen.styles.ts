@@ -7,6 +7,8 @@ export const styles = StyleSheet.create({
   newChat: { alignItems: "center", justifyContent: "center", height: 44, width: 44, borderRadius: 22, backgroundColor: tokens.color.roamBlueWash },
   transcript: { flex: 1, minHeight: 0 },
   transcriptContent: { gap: 12, paddingVertical: 16 },
+  message: { gap: 8 },
+  createdPlans: { gap: 8 },
   pending: { gap: 12 },
   welcome: { alignItems: "center", gap: 10, paddingTop: 32, paddingHorizontal: 20 },
   iconTile: { alignItems: "center", justifyContent: "center", width: 60, height: 60, borderRadius: 18, backgroundColor: tokens.color.roamBlueWash },
