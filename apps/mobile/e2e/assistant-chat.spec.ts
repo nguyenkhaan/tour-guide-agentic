@@ -127,7 +127,7 @@ test("Home and Sessions drive durable multi-turn assistant chat, archive, restor
   await expect(transcript.getByText(answer, { exact: true })).toHaveCount(2);
   await expect(page.getByRole("button", { name: /Xem nguồn|Chọn địa điểm|Tạo kế hoạch/ })).toHaveCount(0);
   await assertLayout(page);
-  await capture(page, info, info.project.name === "tablet" ? "03-conversation" : "02-conversation");
+  await capture(page, info, "03-conversation");
 
   await page.reload();
   await loginThroughUi(page, email);
@@ -184,6 +184,48 @@ test("Home and Sessions drive durable multi-turn assistant chat, archive, restor
   await assertLayout(page);
   const expectedBrowserError = /^Failed to load resource: the server responded with a status of 503\b/;
   expect(errors.filter(({ text, url }) => !(url === failed.url() && expectedBrowserError.test(text)))).toEqual([]);
+});
+
+test("Assistant chat renders grounded citations and opens a clickable draft plan card", async ({ page, request }, info) => {
+  test.setTimeout(90_000);
+  const errors = diagnostics(page);
+  await login(page, request);
+  await page.getByTestId("home-quick-assistant").tap();
+  const input = page.getByTestId("assistant-chat-input");
+  const send = page.getByTestId("assistant-chat-send");
+  const transcript = page.getByTestId("assistant-chat-transcript");
+  await expect(page.getByText("Chào bạn!", { exact: true })).toBeVisible();
+
+  await input.fill("Ga Đà Lạt hoàn thành năm nào?");
+  const citationTurn = waitForTurn(page);
+  await send.tap();
+  const citationResponse = await citationTurn;
+  expect(citationResponse.status()).toBe(201);
+  const citationBody = await citationResponse.json();
+  expect(citationBody.assistant_message.citations_json.length).toBeGreaterThan(0);
+  await expect(transcript.getByText(/\[1\]/).first()).toBeVisible();
+
+  await input.fill("Lập kế hoạch đi Nha Trang 2 ngày");
+  const planTurn = waitForTurn(page);
+  await send.tap();
+  const planResponse = await planTurn;
+  expect(planResponse.status()).toBe(201);
+  const planBody = await planResponse.json();
+  expect(planBody.assistant_message.created_plans).toHaveLength(1);
+  const plan = planBody.assistant_message.created_plans[0];
+  const card = page.getByTestId(`chat-plan-card-${plan.trip_id}`);
+  await expect(page.getByTestId("assistant-chat-created-plans")).toBeVisible();
+  await expect(card).toBeVisible();
+  await expect(card).toHaveAccessibleName(/Mở kế hoạch/);
+  await card.scrollIntoViewIfNeeded();
+  await assertLayout(page);
+  await capture(page, info, "02-conversation-citations-and-plan-card");
+
+  await card.tap();
+  await expect(page.getByTestId("itinerary-result-screen")).toBeVisible();
+  await expect(page.getByTestId("itinerary-back-to-plans")).toBeVisible();
+  await assertLayout(page);
+  expect(errors).toEqual([]);
 });
 
 test("Guide still opens the separate POI NarrationChat screen", async ({ page, request }, info) => {

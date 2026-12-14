@@ -11,10 +11,24 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 from src.agentic.model import config as model_config
+from src.agentic.runtime.context import AuthenticatedRunContext
+from src.agentic.runtime.dependencies import AgentRuntime
+from src.agentic.tools.chatbot_bundle import ChatbotCapabilities, build_chatbot_capabilities
+from src.agentic.tools.retrieve_knowledge.tool import RetrieveKnowledgeTool
+from src.agentic.tools.shared.contract import ToolError
 from src.app import app
+from src.modules.assistant_chat.assistant_chat_dependency import get_assistant_chat_service
+from src.modules.assistant_chat.assistant_chat_service import AssistantChatService
+from src.modules.narration.narration_dto import CitationResponse, NarrationResponse
+from src.modules.trip.trip_dto import ReplanItineraryRequest
+from src.services.destination_registry import DestinationRegistry
+from src.shared.itinerary_dto import ItineraryResponse
+from src.shared.trip_profile_dto import TripProfile
 from tests.assistant_chat_provider import AssistantChatProvider
 from tests.auth_helpers import make_access_token, use_synthetic_auth
 from tests.integration.base import IsolatedSupabaseIntegrationTestCase
+from tests.test_agentic_tool_registry import _PoiHandler, _WeatherHandler
+from tests.test_planner_graph import START, _Travel
 
 OWNER = "assistant-owner"
 OTHER = "assistant-other"
@@ -23,6 +37,17 @@ SESSIONS = "/api/agent-sessions"
 TURN = {"content": "Help me think through my travel preferences.", "client_turn_id": "turn-0001"}
 CONTEXT_WINDOW = 2048
 SYNTHETIC_MODEL_CREDENTIAL = "synthetic-provider-test-material"
+DA_LAT_POI = "da-lat:poi:002"
+NHA_TRANG_POI = "nha-trang:poi:002"
+PLAN_TITLE = "Synthetic Nha Trang draft"
+CREATE_ARGS = {
+    "start_date": START.isoformat(),
+    "end_date": (START + timedelta(days=1)).isoformat(),
+    "adults": 2,
+    "children": 0,
+    "budget_total_vnd": 4_000_000,
+    "lodging_mode": "none",
+}
 CHATBOT_TOOL_NAMES = frozenset(
     {
         "create_itinerary",
@@ -35,6 +60,16 @@ CHATBOT_TOOL_NAMES = frozenset(
         "get_travel_time",
     }
 )
+
+
+def _tool_call(name: str, arguments: dict[str, object], call_id: str) -> list[dict[str, object]]:
+    return [
+        {
+            "id": call_id,
+            "type": "function",
+            "function": {"name": name, "arguments": json.dumps(arguments)},
+        }
+    ]
 
 
 class AssistantChatApiTests(IsolatedSupabaseIntegrationTestCase):
@@ -316,7 +351,7 @@ class AssistantChatApiTests(IsolatedSupabaseIntegrationTestCase):
         trace = await self._rows(
             "SELECT user_id, trip_id, destination_id, node, event_type "
             "FROM trace_events WHERE run_id = :run_id AND event_type = 'tool_call'",
-            run_id=UUID(response.json()["run_id"]),
+            run_id=str(UUID(response.json()["run_id"])),
         )
         self.assertEqual(len(trace), 1)
         self.assertEqual(trace[0]["node"], "assistant_chat_tools")
@@ -498,3 +533,413 @@ class AssistantChatApiTests(IsolatedSupabaseIntegrationTestCase):
                     self.provider.release.set()
                 self.assertEqual((await self._send(session_id)).status_code, 201)
                 self.assertEqual(len(await self._messages(session_id)), 2)
+
+    async def asyncTearDown(self) -> None:
+        app.dependency_overrides.pop(get_assistant_chat_service, None)
+        await super().asyncTearDown()
+
+    def _install_controlled_capabilities(self) -> None:
+        self.destinations = DestinationRegistry()
+        sessions = self.test_sessionmaker
+        assert sessions is not None
+
+        async def resolve_version(context: AuthenticatedRunContext) -> int:
+            if context.trip_id is None:
+                return 1
+            async with sessions() as database:
+                version = await database.scalar(
+                    text(
+                        "SELECT version FROM trip_states "
+                        "WHERE trip_id = :trip_id AND user_id = :user_id"
+                    ),
+                    {"trip_id": context.trip_id, "user_id": context.user_id},
+                )
+            return int(version or 1)
+
+        async def create_draft(
+            context: AuthenticatedRunContext,
+            profile: TripProfile,
+            _input: object,
+        ) -> ItineraryResponse:
+            destination = context.destination_id or "nha-trang"
+            trip_id = uuid4()
+            itinerary = self._itinerary_response(
+                context, trip_id=trip_id, destination=destination, version=1, day_count=2
+            )
+            state_json = self._trip_state_json(profile, itinerary)
+            async with sessions() as database:
+                await database.execute(
+                    text(
+                        "INSERT INTO trip_states "
+                        "(trip_id, user_id, destination_id, requested_destination, title, "
+                        "start_date, end_date, status, version, state_json, created_at, "
+                        "updated_at, expires_at) "
+                        "VALUES (:trip_id, :user_id, :destination_id, :requested_destination, "
+                        ":title, :start_date, :end_date, 'draft', 1, CAST(:state_json AS JSONB), "
+                        "NOW(), NOW(), NOW() + INTERVAL '1 day')"
+                    ),
+                    {
+                        "trip_id": trip_id,
+                        "user_id": context.user_id,
+                        "destination_id": destination,
+                        "requested_destination": "Nha Trang",
+                        "title": PLAN_TITLE,
+                        "start_date": START,
+                        "end_date": START + timedelta(days=1),
+                        "state_json": json.dumps(state_json),
+                    },
+                )
+                await database.commit()
+            return itinerary
+
+        async def adjust_draft(
+            context: AuthenticatedRunContext,
+            _request: ReplanItineraryRequest,
+        ) -> ItineraryResponse:
+            if context.trip_id is None:
+                raise ToolError("invalid_data", "adjust_itinerary")
+            async with sessions() as database:
+                row = (
+                    (
+                        await database.execute(
+                            text(
+                                "SELECT destination_id, version, state_json FROM trip_states "
+                                "WHERE trip_id = :trip_id AND user_id = :user_id"
+                            ),
+                            {"trip_id": context.trip_id, "user_id": context.user_id},
+                        )
+                    )
+                    .mappings()
+                    .first()
+                )
+                if row is None or row["destination_id"] is None:
+                    raise ToolError("invalid_data", "adjust_itinerary")
+                destination = str(row["destination_id"])
+                version = int(row["version"]) + 1
+                itinerary = self._itinerary_response(
+                    context,
+                    trip_id=context.trip_id,
+                    destination=destination,
+                    version=version,
+                    day_count=1,
+                )
+                state = dict(row["state_json"] or {})
+                state["itinerary_confirmation"] = "draft"
+                state["itinerary"] = self._state_itinerary(itinerary)
+                await database.execute(
+                    text(
+                        "UPDATE trip_states SET version = :version, "
+                        "state_json = CAST(:state_json AS JSONB), updated_at = NOW() "
+                        "WHERE trip_id = :trip_id AND user_id = :user_id"
+                    ),
+                    {
+                        "version": version,
+                        "state_json": json.dumps(state),
+                        "trip_id": context.trip_id,
+                        "user_id": context.user_id,
+                    },
+                )
+                await database.commit()
+            return itinerary
+
+        async def location_answer(
+            context: AuthenticatedRunContext,
+            _question: str,
+            _poi_id: str | None,
+            language: str,
+            _mode: str,
+        ) -> NarrationResponse:
+            destination = context.destination_id
+            if destination is None:
+                raise ToolError("invalid_data", "query_location_knowledge")
+            citation = CitationResponse(
+                chunk_id=f"{destination}:chunk:station",
+                doc_id=f"{destination}:doc:station",
+                section="Lịch sử",
+                source_url="https://example.test/reviewed-guide",
+                quote="A reviewed public fact about the station.",
+            )
+            return NarrationResponse(
+                run_id=context.run_id,
+                destination_id=destination,
+                language=language,
+                status="completed",
+                answer=f"Grounded answer for {destination}.",
+                citations=(citation,),
+                insufficient_evidence=False,
+                retryable=False,
+                progress=(),
+            )
+
+        async def service_dependency():
+            async with sessions() as database:
+
+                def capabilities(
+                    runtime: AgentRuntime, _knowledge: RetrieveKnowledgeTool | None
+                ) -> ChatbotCapabilities:
+                    return build_chatbot_capabilities(
+                        runtime,
+                        destinations=self.destinations,
+                        poi=_PoiHandler(),
+                        weather=_WeatherHandler(),
+                        travel=_Travel(),
+                        session=database,
+                        create_itinerary_runner=create_draft,
+                        adjust_itinerary_runner=adjust_draft,
+                        location_knowledge_runner=location_answer,
+                        version_resolver=resolve_version,
+                    )
+
+                yield AssistantChatService(
+                    database,
+                    destinations=self.destinations,
+                    capabilities_factory=capabilities,
+                )
+
+        app.dependency_overrides[get_assistant_chat_service] = service_dependency
+
+    @staticmethod
+    def _state_itinerary(itinerary: ItineraryResponse) -> dict[str, object]:
+        return {
+            "itinerary": itinerary.itinerary.model_dump(mode="json"),
+            "validation": itinerary.validation.model_dump(mode="json"),
+            "planner_rounds": itinerary.planner_rounds,
+            "weather_status": {},
+        }
+
+    @classmethod
+    def _trip_state_json(
+        cls, profile: TripProfile, itinerary: ItineraryResponse
+    ) -> dict[str, object]:
+        return {
+            "schema_version": "1.0",
+            "profile": profile.model_dump(mode="json"),
+            "itinerary_confirmation": "draft",
+            "itinerary": cls._state_itinerary(itinerary),
+        }
+
+    @staticmethod
+    def _itinerary_response(
+        context: AuthenticatedRunContext,
+        *,
+        trip_id: UUID,
+        destination: str,
+        version: int,
+        day_count: int,
+    ) -> ItineraryResponse:
+        poi_id = DA_LAT_POI if destination == "da-lat" else NHA_TRANG_POI
+        days = tuple(
+            {
+                "day_number": day_number,
+                "date": START + timedelta(days=day_number - 1),
+                "slots": (
+                    {
+                        "slot_id": f"day-{day_number}-slot-1",
+                        "poi_id": poi_id,
+                        "poi_name": f"Reviewed public fixture {day_number}",
+                        "destination_id": destination,
+                        "start_time": "08:30:00",
+                        "end_time": "10:00:00",
+                        "slot_role": "activity",
+                    },
+                ),
+            }
+            for day_number in range(1, day_count + 1)
+        )
+        return ItineraryResponse.model_validate(
+            {
+                "trip_id": trip_id,
+                "run_id": context.run_id,
+                "destination_id": destination,
+                "version": version,
+                "status": "draft",
+                "validation_status": "valid",
+                "planner_rounds": 1,
+                "weather_status": {},
+                "itinerary": {
+                    "trip_id": str(trip_id),
+                    "destination_id": destination,
+                    "days": days,
+                },
+                "validation": {
+                    "is_valid": True,
+                    "status": "valid",
+                    "violations": (),
+                    "summary": {
+                        "total_cost_vnd": 0,
+                        "has_incomplete_budget": True,
+                        "total_activity_minutes": {},
+                        "total_walking_distance_m": {},
+                        "unverified_walking_legs": 0,
+                    },
+                },
+                "review_round": 1,
+                "review_complete": True,
+                "requires_user_attention": False,
+            }
+        )
+
+    async def test_multi_destination_location_answers_persist_grounded_citations(self) -> None:
+        self._install_controlled_capabilities()
+        session_id = (await self._create())["agent_session_id"]
+
+        self.provider.tool_calls.append(
+            _tool_call(
+                "query_location_knowledge",
+                {
+                    "destination_id": "da-lat",
+                    "question": "What does the guide document about the station?",
+                    "language": "en",
+                },
+                "call-location-da-lat",
+            )
+        )
+        first = await self._send(
+            session_id,
+            {
+                "content": "Tell me about Da Lat station.",
+                "client_turn_id": "citations-0001",
+            },
+        )
+        self.assertEqual(first.status_code, 201, first.text)
+        first_citations = first.json()["assistant_message"]["citations_json"]
+        self.assertEqual(
+            [citation["doc_id"] for citation in first_citations], ["da-lat:doc:station"]
+        )
+
+        self.provider.tool_calls.append(
+            _tool_call(
+                "query_location_knowledge",
+                {
+                    "destination_id": "nha-trang",
+                    "question": "What does the guide document about the beach?",
+                    "language": "en",
+                },
+                "call-location-nha-trang",
+            )
+        )
+        second = await self._send(
+            session_id,
+            {
+                "content": "Now answer the same kind of question for Nha Trang.",
+                "client_turn_id": "citations-0002",
+            },
+        )
+        self.assertEqual(second.status_code, 201, second.text)
+        second_citations = second.json()["assistant_message"]["citations_json"]
+        self.assertEqual(
+            [citation["doc_id"] for citation in second_citations], ["nha-trang:doc:station"]
+        )
+
+        for response, destination in ((first, "da-lat"), (second, "nha-trang")):
+            trace = await self._rows(
+                "SELECT destination_id, node FROM trace_events "
+                "WHERE run_id = :run_id AND event_type = 'tool_call'",
+                run_id=str(UUID(response.json()["run_id"])),
+            )
+            self.assertEqual(
+                [(row["destination_id"], row["node"]) for row in trace],
+                [(destination, "assistant_chat_tools")],
+            )
+
+        listing = await self.client.get(f"{SESSIONS}/{session_id}/messages")
+        self.assertEqual(listing.status_code, 200)
+        persisted = [
+            item["citations_json"]
+            for item in listing.json()["items"]
+            if item["role"] == "assistant"
+        ]
+        self.assertEqual(
+            [[citation["doc_id"] for citation in citations] for citations in persisted],
+            [["da-lat:doc:station"], ["nha-trang:doc:station"]],
+        )
+
+    async def test_create_itinerary_and_follow_up_adjustment_persist_created_plan_cards(
+        self,
+    ) -> None:
+        self._install_controlled_capabilities()
+        session_id = (await self._create())["agent_session_id"]
+
+        self.provider.tool_calls.append(
+            _tool_call(
+                "create_itinerary",
+                CREATE_ARGS | {"destination_id": "nha-trang"},
+                "call-create-nha-trang",
+            )
+        )
+        first = await self._send(
+            session_id,
+            {
+                "content": "Plan a two-day draft trip to Nha Trang.",
+                "client_turn_id": "plans-0001",
+            },
+        )
+        self.assertEqual(first.status_code, 201, first.text)
+        created = first.json()["assistant_message"]["created_plans"]
+        self.assertEqual(len(created), 1)
+        card = created[0]
+        self.assertEqual((card["destination_id"], card["status"]), ("nha-trang", "draft"))
+        self.assertEqual((card["day_count"], card["stop_count"]), (2, 2))
+        trip_id = card["trip_id"]
+        rows = await self._rows(
+            "SELECT user_id, destination_id, status, version FROM trip_states "
+            "WHERE trip_id = :trip_id",
+            trip_id=UUID(trip_id),
+        )
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(
+            (rows[0]["user_id"], rows[0]["destination_id"], rows[0]["status"], rows[0]["version"]),
+            (OWNER, "nha-trang", "draft", 1),
+        )
+
+        self.provider.tool_calls.append(
+            _tool_call(
+                "adjust_itinerary",
+                {"trip_id": trip_id, "target_days": [1], "expected_version": 1},
+                "call-adjust-nha-trang",
+            )
+        )
+        second = await self._send(
+            session_id,
+            {
+                "content": "Shorten that draft to one day.",
+                "client_turn_id": "plans-0002",
+            },
+        )
+        self.assertEqual(second.status_code, 201, second.text)
+        adjusted = second.json()["assistant_message"]["created_plans"]
+        self.assertEqual(len(adjusted), 1)
+        self.assertEqual(adjusted[0]["trip_id"], trip_id)
+        self.assertEqual((adjusted[0]["status"], adjusted[0]["day_count"]), ("draft", 1))
+
+        system_prompt = self.provider.requests[2]["messages"][0]["content"]
+        self.assertIn(trip_id, system_prompt)
+        self.assertIn("nha-trang", system_prompt)
+
+        rows = await self._rows(
+            "SELECT version FROM trip_states WHERE trip_id = :trip_id AND user_id = :user_id",
+            trip_id=UUID(trip_id),
+            user_id=OWNER,
+        )
+        self.assertEqual(rows[0]["version"], 2)
+        trace = await self._rows(
+            "SELECT trip_id, destination_id, node FROM trace_events "
+            "WHERE run_id = :run_id AND event_type = 'tool_call'",
+            run_id=str(UUID(second.json()["run_id"])),
+        )
+        self.assertEqual(
+            [(str(row["trip_id"]), row["destination_id"], row["node"]) for row in trace],
+            [(trip_id, "nha-trang", "assistant_chat_tools")],
+        )
+
+        listing = await self.client.get(f"{SESSIONS}/{session_id}/messages")
+        self.assertEqual(listing.status_code, 200)
+        persisted = [
+            item["created_plans"] for item in listing.json()["items"] if item["role"] == "assistant"
+        ]
+        self.assertEqual(len(persisted), 2)
+        self.assertEqual(
+            [[plan["trip_id"] for plan in plans] for plans in persisted],
+            [[trip_id], [trip_id]],
+        )
+        self.assertEqual(persisted[-1][0]["day_count"], 1)
