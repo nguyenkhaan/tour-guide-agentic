@@ -379,3 +379,76 @@ test("itinerary proposal generated wrappers map 401, 422, and 409 D-17 envelopes
     conflictServer.stop(true);
   }
 });
+
+test("assistant chat generated wrappers enforce auth and validation envelopes", async () => {
+  const sessionId = "00000000-0000-4000-8000-000000000033";
+  const runId = "00000000-0000-4000-8000-000000000044";
+  const unauthApi = createTourGuideApi({ baseUrl, timeoutMs: 2_000, agentTimeoutMs: 2_000 });
+
+  await expect(unauthApi.createAssistantChatSession!({ title: "Chat du lịch" })).rejects.toMatchObject({
+    kind: "unauthorized",
+    status: 401
+  });
+  await expect(
+    unauthApi.startAssistantChatRun!(sessionId, {
+      content: "Hello",
+      language: "auto",
+      client_turn_id: "mobile-ac-turn-001"
+    })
+  ).rejects.toMatchObject({
+    kind: "unauthorized",
+    status: 401
+  });
+  await expect(unauthApi.getAssistantChatRun!(sessionId, runId)).rejects.toMatchObject({
+    kind: "unauthorized",
+    status: 401
+  });
+  await expect(unauthApi.cancelAssistantChatRun!(sessionId, runId)).rejects.toMatchObject({
+    kind: "unauthorized",
+    status: 401
+  });
+
+  // Synthetic JWT exercises real FastAPI 422 validation envelope on blank content / short client_turn_id.
+  const now = Math.floor(Date.now() / 1000);
+  const header = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url");
+  const claims = Buffer.from(
+    JSON.stringify({
+      sub: "00000000-0000-4000-8000-000000000001",
+      role: "user",
+      jti: "synthetic-ac-validation",
+      type: "access",
+      iat: now,
+      exp: now + 60
+    })
+  ).toString("base64url");
+  const signature = createHmac("sha256", integrationAccessKey)
+    .update(`${header}.${claims}`)
+    .digest("base64url");
+  const authed = createTourGuideApi({
+    baseUrl,
+    timeoutMs: 2_000,
+    agentTimeoutMs: 2_000,
+    getAccessToken: () => `${header}.${claims}.${signature}`
+  });
+
+  await expect(
+    authed.startAssistantChatRun!(sessionId, {
+      content: "   ",
+      language: "auto",
+      client_turn_id: "mobile-ac-turn-001"
+    })
+  ).rejects.toMatchObject({
+    kind: "validation_error",
+    status: 422
+  });
+  await expect(
+    authed.startAssistantChatRun!(sessionId, {
+      content: "Hello",
+      language: "auto",
+      client_turn_id: "short"
+    })
+  ).rejects.toMatchObject({
+    kind: "validation_error",
+    status: 422
+  });
+});

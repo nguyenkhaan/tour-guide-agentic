@@ -1,8 +1,23 @@
-"""Request/response DTOs for general travel assistant sessions (D-29)."""
+"""Request/response DTOs for general travel assistant sessions and runs (D-29)."""
+
+from datetime import datetime
+from typing import Literal
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from src.agentic.workflows.assistant_chat.contract import (
+    AssistantCitation,
+    AssistantOutcome,
+    AssistantRunRequest,
+    AssistantStage,
+)
+from src.modules.conversation.message_dto import MessageResponse
+from src.shared.memory_dto import MemoryProposalResultResponse
 from src.shared.trip_profile_dto import validate_non_blank
+
+AssistantRunStatus = Literal["running", "completed", "cancelled", "failed"]
+AssistantErrorCode = Literal["provider_unavailable", "generation_failed", "interrupted"]
 
 
 class CreateAssistantChatSessionRequest(BaseModel):
@@ -16,3 +31,48 @@ class CreateAssistantChatSessionRequest(BaseModel):
         if value is not None:
             validate_non_blank(value, "title")
         return value
+
+
+class AssistantStepResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    stage: AssistantStage
+    label: str | None = Field(default=None, max_length=120)
+    started_at: datetime
+
+
+class AssistantRunError(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    code: AssistantErrorCode
+    retryable: bool
+
+
+class AssistantRunResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    run_id: UUID
+    agent_session_id: UUID
+    status: AssistantRunStatus
+    outcome: AssistantOutcome | None = None
+    destination_id: str | None = None
+    steps: list[AssistantStepResponse] = Field(default_factory=list, max_length=12)
+    user_message: MessageResponse
+    assistant_message: MessageResponse | None = None
+    citations: list[AssistantCitation] = Field(default_factory=list)
+    error: AssistantRunError | None = None
+    memory_suggestion: MemoryProposalResultResponse | None = None
+
+
+__all__ = [
+    "AssistantCitation",
+    "AssistantErrorCode",
+    "AssistantOutcome",
+    "AssistantRunError",
+    "AssistantRunRequest",
+    "AssistantRunResponse",
+    "AssistantRunStatus",
+    "AssistantStage",
+    "AssistantStepResponse",
+    "CreateAssistantChatSessionRequest",
+]

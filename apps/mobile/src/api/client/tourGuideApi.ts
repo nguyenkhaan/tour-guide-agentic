@@ -148,6 +148,12 @@ export type CompanionStep = components["schemas"]["CompanionStepResponse"];
 export type CompanionStage = CompanionStep["stage"];
 export type CompanionAction = NonNullable<CompanionRun["actions"]>[number];
 export type ListCompanionMessagesQuery = NonNullable<paths["/api/trips/{trip_id}/companion/messages"]["get"]["parameters"]["query"]>;
+export type CreateAssistantChatSessionRequest = components["schemas"]["CreateAssistantChatSessionRequest"];
+export type AssistantRunRequest = components["schemas"]["AssistantRunRequest"];
+export type AssistantRunResponse = components["schemas"]["AssistantRunResponse"];
+export type AssistantStepResponse = components["schemas"]["AssistantStepResponse"];
+export type AssistantStage = AssistantStepResponse["stage"];
+export type AssistantCitation = components["schemas"]["AssistantCitation"];
 
 export type TourGuideApi = {
   getTraceSummary?: (query: TraceSummaryQuery) => Promise<TraceSummaryResponse>;
@@ -229,6 +235,10 @@ export type TourGuideApi = {
   startCompanionRun?: (tripId: string, body: CompanionRunRequest) => Promise<CompanionRun>;
   getCompanionRun?: (tripId: string, runId: string) => Promise<CompanionRun>;
   cancelCompanionRun?: (tripId: string, runId: string) => Promise<CompanionRun>;
+  createAssistantChatSession?: (body?: CreateAssistantChatSessionRequest) => Promise<AgentSession>;
+  startAssistantChatRun?: (sessionId: string, body: AssistantRunRequest) => Promise<AssistantRunResponse>;
+  getAssistantChatRun?: (sessionId: string, runId: string) => Promise<AssistantRunResponse>;
+  cancelAssistantChatRun?: (sessionId: string, runId: string) => Promise<AssistantRunResponse>;
 };
 
 export type StatusApi = Pick<TourGuideApi, "getLiveness" | "getSession">;
@@ -780,6 +790,33 @@ export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideAp
       });
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
       return response.data as CompanionRun;
+    },
+    async createAssistantChatSession(body: CreateAssistantChatSessionRequest = {}): Promise<AgentSession> {
+      const response = await client.POST("/api/assistant-chat/sessions", { body });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as AgentSession;
+    },
+    async startAssistantChatRun(sessionId: string, body: AssistantRunRequest): Promise<AssistantRunResponse> {
+      const response = await agentClient.POST("/api/assistant-chat/sessions/{session_id}/runs", {
+        params: { path: { session_id: sessionId } },
+        body
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as AssistantRunResponse;
+    },
+    async getAssistantChatRun(sessionId: string, runId: string): Promise<AssistantRunResponse> {
+      const response = await client.GET("/api/assistant-chat/sessions/{session_id}/runs/{run_id}", {
+        params: { path: { session_id: sessionId, run_id: runId } }
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as AssistantRunResponse;
+    },
+    async cancelAssistantChatRun(sessionId: string, runId: string): Promise<AssistantRunResponse> {
+      const response = await client.POST("/api/assistant-chat/sessions/{session_id}/runs/{run_id}/cancel", {
+        params: { path: { session_id: sessionId, run_id: runId } }
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as AssistantRunResponse;
     }
   };
 }

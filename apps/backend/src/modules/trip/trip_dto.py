@@ -206,6 +206,8 @@ PUBLIC_TRACE_NODES = frozenset(
         "trip_companion_agent",
         "trip_companion_tool",
         "trip_companion_compact",
+        "assistant_chat_agent",
+        "assistant_chat_tool",
         "approval",
         "compaction",
         "incident",
