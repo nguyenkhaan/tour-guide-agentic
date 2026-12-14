@@ -152,12 +152,15 @@ export const tokens = {
     white: "#FFFFFF"
   },
   font: {
-    regular: "BeVietnamPro_400Regular",
-    medium: "BeVietnamPro_500Medium",
-    mediumItalic: "BeVietnamPro_500Medium_Italic",
-    semibold: "BeVietnamPro_600SemiBold",
-    bold: "BeVietnamPro_700Bold",
-    extrabold: "BeVietnamPro_800ExtraBold",
+    display: "PlayfairDisplay_600SemiBold",
+    displayItalic: "PlayfairDisplay_600SemiBold_Italic",
+    displayBold: "PlayfairDisplay_700Bold",
+    regular: "Inter_400Regular",
+    medium: "Inter_500Medium",
+    mediumItalic: "Inter_500Medium_Italic",
+    semibold: "Inter_600SemiBold",
+    bold: "Inter_700Bold",
+    extrabold: "Inter_800ExtraBold",
     monoMedium: "JetBrainsMono_500Medium",
     monoSemibold: "JetBrainsMono_600SemiBold"
   },

@@ -1,24 +1,32 @@
 import {
-  BeVietnamPro_400Regular,
-  BeVietnamPro_500Medium,
-  BeVietnamPro_500Medium_Italic,
-  BeVietnamPro_600SemiBold,
-  BeVietnamPro_700Bold,
-  BeVietnamPro_800ExtraBold
-} from "@expo-google-fonts/be-vietnam-pro";
+  Inter_400Regular,
+  Inter_500Medium,
+  Inter_500Medium_Italic,
+  Inter_600SemiBold,
+  Inter_700Bold,
+  Inter_800ExtraBold
+} from "@expo-google-fonts/inter";
 import {
   JetBrainsMono_500Medium,
   JetBrainsMono_600SemiBold
 } from "@expo-google-fonts/jetbrains-mono";
+import {
+  PlayfairDisplay_600SemiBold,
+  PlayfairDisplay_600SemiBold_Italic,
+  PlayfairDisplay_700Bold
+} from "@expo-google-fonts/playfair-display";
 import { useFonts } from "expo-font";
 
 export const appFonts = {
-  BeVietnamPro_400Regular,
-  BeVietnamPro_500Medium,
-  BeVietnamPro_500Medium_Italic,
-  BeVietnamPro_600SemiBold,
-  BeVietnamPro_700Bold,
-  BeVietnamPro_800ExtraBold,
+  PlayfairDisplay_600SemiBold,
+  PlayfairDisplay_600SemiBold_Italic,
+  PlayfairDisplay_700Bold,
+  Inter_400Regular,
+  Inter_500Medium,
+  Inter_500Medium_Italic,
+  Inter_600SemiBold,
+  Inter_700Bold,
+  Inter_800ExtraBold,
   JetBrainsMono_500Medium,
   JetBrainsMono_600SemiBold
 };
@@ -26,4 +34,3 @@ export const appFonts = {
 export function useAppFonts() {
   return useFonts(appFonts);
 }
-
