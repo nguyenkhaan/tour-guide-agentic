@@ -292,5 +292,35 @@
     "expected": {
       "findings": []
     }
+  },
+  "uc06-verified-travel-da-lat-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "findings": [],
+      "required_reviewers": [
+        "local_expert",
+        "budget_checker",
+        "safety_reviewer"
+      ],
+      "blocked": false
+    }
+  },
+  "uc06-restriction-inside-da-lat-v1": {
+    "version": "1.0.0",
+    "synthetic": true,
+    "expected": {
+      "findings": [
+        {
+          "reviewer": "safety_reviewer",
+          "slot_ref": "day1-slot1",
+          "rule": "active_restriction",
+          "severity": "high"
+        }
+      ],
+      "verdicts": {
+        "safety_reviewer": "request_changes"
+      }
+    }
   }
 }

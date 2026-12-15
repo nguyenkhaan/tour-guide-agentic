@@ -863,6 +863,128 @@
           "effective_until": "2026-12-15T10:00:00+07:00"
         }
       }
+    },
+    {
+      "case_id": "uc06-verified-travel-da-lat-v1",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "version": "1.0.0",
+      "case_type": "verified_travel",
+      "input": {
+        "review_round": 1,
+        "travel_scenario": "verified",
+        "itinerary": {
+          "trip_id": null,
+          "destination_id": "da-lat",
+          "days": [
+            {
+              "day_number": 1,
+              "date": "2026-12-15",
+              "slots": [
+                {
+                  "slot_id": "day1-slot1",
+                  "poi_id": "da-lat:poi:002",
+                  "poi_name": null,
+                  "destination_id": "da-lat",
+                  "start_time": "09:00",
+                  "end_time": "10:00",
+                  "travel_minutes_from_prev": 0,
+                  "travel_status": "verified",
+                  "travel_mode": "driving-car",
+                  "cost_vnd": 0,
+                  "price_status": "verified",
+                  "is_outdoor": false,
+                  "opening_hours": "Mo-Su 07:00-17:30",
+                  "opening_hours_status": "verified"
+                },
+                {
+                  "slot_id": "day1-slot2",
+                  "poi_id": "da-lat:poi:003",
+                  "poi_name": null,
+                  "destination_id": "da-lat",
+                  "start_time": "10:30",
+                  "end_time": "11:30",
+                  "travel_minutes_from_prev": 15,
+                  "travel_status": "verified",
+                  "travel_mode": "driving-car",
+                  "cost_vnd": 50000,
+                  "price_status": "verified",
+                  "is_outdoor": false,
+                  "opening_hours": "Mo-Su 07:00-17:30",
+                  "opening_hours_status": "verified"
+                }
+              ]
+            }
+          ]
+        },
+        "verified_facts": {
+          "budget": {
+            "total": 5000000
+          },
+          "travelers": {
+            "adults": 2,
+            "children": []
+          },
+          "mobility": {
+            "requires_confirmation": false
+          }
+        }
+      }
+    },
+    {
+      "case_id": "uc06-restriction-inside-da-lat-v1",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "version": "1.0.0",
+      "case_type": "restricted_area",
+      "input": {
+        "review_round": 1,
+        "itinerary": {
+          "trip_id": null,
+          "destination_id": "da-lat",
+          "days": [
+            {
+              "day_number": 1,
+              "date": "2026-12-15",
+              "slots": [
+                {
+                  "slot_id": "day1-slot1",
+                  "poi_id": "da-lat:poi:003",
+                  "poi_name": null,
+                  "destination_id": "da-lat",
+                  "start_time": "10:00",
+                  "end_time": "11:00",
+                  "travel_minutes_from_prev": 0,
+                  "travel_status": "verified",
+                  "travel_mode": "driving-car",
+                  "cost_vnd": 50000,
+                  "price_status": "verified",
+                  "is_outdoor": false,
+                  "opening_hours": "Mo-Su 07:00-17:30",
+                  "opening_hours_status": "verified"
+                }
+              ]
+            }
+          ]
+        },
+        "verified_facts": {
+          "budget": {
+            "total": 5000000
+          },
+          "travelers": {
+            "adults": 2,
+            "children": []
+          },
+          "mobility": {
+            "requires_confirmation": false
+          }
+        },
+        "restriction_scenario": {
+          "center_poi_id": "da-lat:poi:003",
+          "checked_at": "2026-12-15T10:00:00+07:00",
+          "effective_until": "2026-12-16T00:00:00+07:00"
+        }
+      }
     }
   ]
 }

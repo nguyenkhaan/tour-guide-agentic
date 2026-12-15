@@ -295,6 +295,39 @@ class FactGuardTests(unittest.TestCase):
             ],
             [("elderly_safety", "s1")],
         )
+        aged_65_facts = {
+            "travelers": {"adults": 2, "children": [], "adults_aged_65_plus": 1},
+            "slots": [{"slot_id": "s1", "poi": {"tags": ["nature", "rocks", "photography"]}}],
+        }
+        self.assertEqual(
+            [
+                (item.rule, item.slot_ref)
+                for item in required_fact_findings("safety_reviewer", schedule, aged_65_facts)
+            ],
+            [("elderly_safety", "s1")],
+        )
+
+    def test_safety_review_report_schema_preserves_child_and_elderly_rules(self):
+        from src.agentic.workflows.review.contract import SafetyReviewReport
+
+        for rule in ("child_safety", "elderly_safety"):
+            parsed = SafetyReviewReport.model_validate(
+                {
+                    "reviewer": "safety_reviewer",
+                    "verdict": "request_changes",
+                    "findings": [
+                        {
+                            "slot_ref": "s1",
+                            "severity": "medium",
+                            "category": rule,
+                            "rule": rule,
+                            "message": "Age safety concern",
+                            "suggestion": "Choose an alternative stop",
+                        }
+                    ],
+                }
+            )
+            self.assertEqual(parsed.public_report().findings[0].rule, rule)
 
 
 class ConfirmationGuardTests(unittest.IsolatedAsyncioTestCase):

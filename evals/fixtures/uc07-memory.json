@@ -75,6 +75,46 @@
       "destination_id": "nha-trang",
       "synthetic": true,
       "input": {"scenario": "coordinate_scan"}
+    },
+    {
+      "case_id": "uc07-trip-only-ram-constraint-v1",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "input": {
+        "scenario": "trip_only_ram",
+        "statement": "Tôi cần lối đi không có bậc thang"
+      }
+    },
+    {
+      "case_id": "uc07-allergy-and-food-policy-v1",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "input": {
+        "scenario": "allergy_and_food_policy",
+        "statement": "I am allergic to seafood",
+        "interests": ["food", "beach"]
+      }
+    },
+    {
+      "case_id": "uc07-visited-poi-deprioritized-v1",
+      "destination_id": "da-lat",
+      "synthetic": true,
+      "input": {
+        "scenario": "visited_poi_deprioritized",
+        "statement": "Tôi đã ghé da-lat:poi:002 ngày 2026-10-01",
+        "interests": ["history"],
+        "scripted_poi_id": "da-lat:poi:003"
+      }
+    },
+    {
+      "case_id": "uc07-health-vs-logistics-split-v1",
+      "destination_id": "nha-trang",
+      "synthetic": true,
+      "input": {
+        "scenario": "health_vs_logistics_split",
+        "logistics_statement": "Gia đình tôi có 4 người, ngân sách 5 triệu đi Nha Trang",
+        "health_statement": "Con tôi 5 tuổi bị hen suyễn"
+      }
     }
   ]
 }
