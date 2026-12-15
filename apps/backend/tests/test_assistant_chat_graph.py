@@ -230,6 +230,7 @@ class AssistantChatToolGraphTests(unittest.IsolatedAsyncioTestCase):
                 "get_opening_hours",
                 "get_weather_forecast",
                 "get_travel_time",
+                "get_current_datetime",
             },
         )
         self.assertEqual(
@@ -327,6 +328,31 @@ class AssistantChatToolGraphTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result.answer, "I used the available lookup results.")
         self.assertEqual(len(model.calls), 5)
         self.assertEqual(len(self._events_of("tool_call")), 4)
+
+    async def test_clock_tool_returns_timezone_aware_time_without_destination(self) -> None:
+        model = _ScriptedToolModel(
+            [
+                _tool_call("get_current_datetime", {}, "call-clock"),
+                AIMessage(content="The current time is available from the app clock."),
+            ]
+        )
+        runtime = self._runtime(model)
+        capabilities = self._capabilities(runtime)
+        graph = AssistantChatGraph(runtime, capabilities)
+        result = await graph.run([HumanMessage(content="What time is it now?")])
+
+        self.assertEqual(result.answer, "The current time is available from the app clock.")
+        tool_message = self._tool_messages(model.calls[-1][1])[-1]
+        self.assertIn('"timezone":"Asia/Ho_Chi_Minh"', str(tool_message.content))
+        self.assertIn('"current_datetime":"', str(tool_message.content))
+        clock_events = [
+            event
+            for event in self._events_of("tool_call")
+            if event.payload.tool_name == "get_current_datetime"
+        ]
+        self.assertEqual(len(clock_events), 1)
+        self.assertEqual(clock_events[0].payload.permission, "read")
+        self.assertIsNone(clock_events[0].destination_id)
 
     async def test_second_write_tool_is_rejected_before_execution(self) -> None:
         model = _ScriptedToolModel(

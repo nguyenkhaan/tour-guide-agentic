@@ -398,3 +398,10 @@ Người dùng duyệt sửa evaluator và tài liệu, chưa thay pipeline RAG 
 ### UC-03 — Chọn đoạn bằng ID, scorer 2.5.0 (08/12/2026)
 
 Người dùng duyệt thay cơ chế model chép excerpt bằng ID đoạn nguyên văn, giữ nguyên nội dung rubric 2.4.0 và pipeline production. Model completeness chọn ID các dòng answer; code cắt từ offsets gốc, không sinh hay bổ sung fact. Boolean hợp lệ giữ nguyên khi sửa ID; tối đa một lượt sửa lựa chọn không hợp lệ, không retry False để tìm True. Giữ fixture/gold/ngưỡng và source reports. Chấm lại đầy đủ ba report có thực thi hoàn chỉnh bằng cùng scorer, ghi provenance và phân biệt frozen regrade với live run. Không thay generation để sửa thiếu ý, không kết luận 36/36 nếu còn case fail/error.
+
+### Chat tổng - Thời điểm hiện tại và cache prompt (16/12/2026)
+
+Chat tổng giữ system prompt và khai báo tool ổn định giữa các lượt để không làm thay đổi phần prefix có thể được cache.
+Khi ngày hoặc giờ hiện tại liên quan, model gọi tool chỉ đọc `get_current_datetime`; FastAPI trả thời điểm timezone-aware theo `Asia/Ho_Chi_Minh` trong tool result.
+Tool không nhận thời điểm, múi giờ, người dùng hay điểm đến từ model và không cần chọn điểm đến.
+Cách này thay cho chèn timestamp vào prompt mỗi lượt và không tự phân tích ngày tương đối ở backend.

@@ -1,6 +1,6 @@
 import re
 import unittest
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from importlib import import_module, util
 from inspect import signature
 from types import SimpleNamespace
@@ -51,6 +51,7 @@ LOOKUP_TOOLS = {
     "get_weather_forecast",
     "get_travel_time",
 }
+CHATBOT_LOOKUP_TOOLS = LOOKUP_TOOLS | {"get_current_datetime"}
 FORBIDDEN_FIELDS = {
     "user_id": "synthetic-other-user",
     "trip_id": str(uuid4()),
@@ -433,13 +434,15 @@ class ChatbotBoundWorkflowTests(unittest.IsolatedAsyncioTestCase):
             {event.payload.skill_name for event in self.events if event.event_type == "skill_call"},
         )
 
-    def test_bundle_wires_chatbot_skills_registry_and_all_eight_scoped_tools(self) -> None:
+    def test_bundle_wires_chatbot_skills_registry_and_scoped_tools(self) -> None:
         bundle = self._fixture()
         self.assertEqual({skill.name for skill in bundle.skills}, set(SKILL_NAMES))
         self.assertEqual(bundle.skill_prompt_catalog, SkillRegistry().render_prompt_catalog())
         self.assertEqual(bundle.context.actor, "chatbot")
         bound = bundle.tool_registry.for_context(bundle.context)
-        self.assertEqual({tool.name for tool in bundle.tools}, WORKFLOW_TOOLS | LOOKUP_TOOLS)
+        self.assertEqual(
+            {tool.name for tool in bundle.tools}, WORKFLOW_TOOLS | CHATBOT_LOOKUP_TOOLS
+        )
         self.assertEqual({tool.name for tool in bound}, {tool.name for tool in bundle.tools})
         for tool in bound:
             with self.subTest(tool=tool.name):
@@ -447,6 +450,43 @@ class ChatbotBoundWorkflowTests(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(
                     fields.isdisjoint(FORBIDDEN_FIELDS), fields & FORBIDDEN_FIELDS.keys()
                 )
+
+    async def test_current_datetime_is_available_without_a_destination(self) -> None:
+        bundle = self._unpinned_bundle()
+        output = await self._invoke(bundle, "get_current_datetime", {})
+        self.assertEqual(output.timezone, "Asia/Ho_Chi_Minh")
+        self.assertIsNotNone(output.current_datetime.tzinfo)
+        self._assert_tool_trace("get_current_datetime", "read")
+        self.assertIsNone(self.events[-1].destination_id)
+
+    async def test_current_datetime_reads_fresh_clock_across_vietnam_year_boundary(self) -> None:
+        bundle = self._unpinned_bundle()
+        instants = iter(
+            (
+                datetime(2026, 12, 31, 16, 59, tzinfo=UTC),
+                datetime(2026, 12, 31, 17, 1, tzinfo=UTC),
+            )
+        )
+        with patch("src.agentic.tools.get_current_datetime.tool.datetime") as clock:
+            clock.now.side_effect = lambda timezone: next(instants).astimezone(timezone)
+            before = await self._invoke(bundle, "get_current_datetime", {})
+            after = await self._invoke(bundle, "get_current_datetime", {})
+        self.assertEqual(before.current_datetime.isoformat(), "2026-12-31T23:59:00+07:00")
+        self.assertEqual(after.current_datetime.isoformat(), "2027-01-01T00:01:00+07:00")
+        self.assertEqual(clock.now.call_count, 2)
+
+    async def test_current_datetime_rejects_model_supplied_clock_and_context_values(self) -> None:
+        bundle = self._unpinned_bundle()
+        for field, value in (
+            ("current_datetime", "2024-06-02T00:00:00+07:00"),
+            ("timezone", "UTC"),
+            ("destination_id", "da-lat"),
+            ("user_id", "synthetic-other-user"),
+        ):
+            with self.subTest(field=field):
+                with self.assertRaises(ToolError) as error:
+                    await self._invoke(bundle, "get_current_datetime", {field: value})
+                self.assertEqual(error.exception.code, "invalid_data")
 
     def test_unpinned_chatbot_bundle_exposes_scoped_destination_and_trip_fields(self) -> None:
         try:
@@ -456,7 +496,7 @@ class ChatbotBoundWorkflowTests(unittest.IsolatedAsyncioTestCase):
                 f"Unpinned chatbot capabilities must be bindable: {error.code} from {error.source}"
             )
         tools = {tool.name: tool for tool in bundle.tools}
-        self.assertEqual(set(tools), WORKFLOW_TOOLS | LOOKUP_TOOLS)
+        self.assertEqual(set(tools), WORKFLOW_TOOLS | CHATBOT_LOOKUP_TOOLS)
         destination_scoped = {"create_itinerary", "query_location_knowledge", *LOOKUP_TOOLS}
         for name in sorted(destination_scoped):
             with self.subTest(tool=name):
@@ -647,7 +687,7 @@ class ChatbotBoundWorkflowTests(unittest.IsolatedAsyncioTestCase):
             with self.subTest(port=port):
                 self.assertEqual(
                     {tool.name for tool in clone().for_context(bundle.context)},
-                    WORKFLOW_TOOLS | LOOKUP_TOOLS,
+                    WORKFLOW_TOOLS | CHATBOT_LOOKUP_TOOLS,
                 )
 
     def test_attach_workflows_without_mutating_original_registry(self) -> None:
@@ -659,10 +699,12 @@ class ChatbotBoundWorkflowTests(unittest.IsolatedAsyncioTestCase):
         attached = registry.with_chatbot_workflows(
             module.ChatbotWorkflowTools(create_itinerary=workflow)
         )
-        self.assertEqual({tool.name for tool in registry.for_context(bundle.context)}, LOOKUP_TOOLS)
+        self.assertEqual(
+            {tool.name for tool in registry.for_context(bundle.context)}, CHATBOT_LOOKUP_TOOLS
+        )
         self.assertEqual(
             {tool.name for tool in attached.for_context(bundle.context)},
-            LOOKUP_TOOLS | {"create_itinerary"},
+            CHATBOT_LOOKUP_TOOLS | {"create_itinerary"},
         )
 
     async def test_create_delegates_a_pinned_profile_and_projects_the_reviewed_draft(self) -> None:

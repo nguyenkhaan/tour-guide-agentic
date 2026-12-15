@@ -66,6 +66,7 @@ CHATBOT_TOOL_NAMES = frozenset(
         "get_travel_time",
         "list_user_trips",
         "get_user_trip_detail",
+        "get_current_datetime",
     }
 )
 
@@ -327,6 +328,53 @@ class AssistantChatApiTests(IsolatedSupabaseIntegrationTestCase):
         listing = await self.client.get(f"{SESSIONS}/{session_id}/messages")
         self.assertEqual(listing.status_code, 200)
         self.assertEqual({row["message_id"] for row in listing.json()["items"]}, returned_ids)
+
+    async def test_clock_tool_uses_fresh_local_time_without_changing_cached_prompt_prefix(
+        self,
+    ) -> None:
+        session_id = (await self._create())["agent_session_id"]
+        snapshots = (
+            (datetime(2026, 12, 31, 16, 59, tzinfo=UTC), "2026-12-31T23:59:00+07:00"),
+            (datetime(2026, 12, 31, 17, 1, tzinfo=UTC), "2027-01-01T00:01:00+07:00"),
+        )
+        for instant, expected in snapshots:
+            self.provider.tool_calls.append(_tool_call("get_current_datetime", {}, "call-clock"))
+            with patch("src.agentic.tools.get_current_datetime.tool.datetime") as clock:
+                clock.now.side_effect = lambda timezone: instant.astimezone(timezone)
+                response = await self._send(
+                    session_id, {"content": "Bây giờ là ngày mấy, mấy giờ?"}
+                )
+            self.assertEqual(response.status_code, 201, response.text)
+            clock.now.assert_called_once()
+            tool_message = next(
+                message
+                for message in self.provider.requests[-1]["messages"]
+                if message["role"] == "tool"
+            )
+            self.assertEqual(
+                json.loads(tool_message["content"]),
+                {"current_datetime": expected, "timezone": "Asia/Ho_Chi_Minh"},
+            )
+            trace = await self._rows(
+                "SELECT destination_id, trip_id, payload FROM trace_events "
+                "WHERE run_id = :run_id AND event_type = 'tool_call'",
+                run_id=str(UUID(response.json()["run_id"])),
+            )
+            self.assertEqual(len(trace), 1)
+            self.assertEqual(trace[0]["payload"]["tool_name"], "get_current_datetime")
+            self.assertEqual(trace[0]["payload"]["permission"], "read")
+            self.assertEqual(trace[0]["payload"]["status"], "success")
+            self.assertIsNone(trace[0]["destination_id"])
+            self.assertIsNone(trace[0]["trip_id"])
+        self.assertEqual(len(self.provider.requests), 4)
+        first = self.provider.requests[0]
+        for request in self.provider.requests:
+            self.assertEqual(request["messages"][0], first["messages"][0])
+            self.assertEqual(request["tools"], first["tools"])
+        system_prompt = first["messages"][0]["content"]
+        self.assertNotIn("2026-12-31", system_prompt)
+        self.assertNotIn("2027-01-01", system_prompt)
+        self.assertEqual(len(await self._messages(session_id)), 4)
 
     async def test_unpinned_lookup_tool_uses_the_declared_destination_and_trace(self) -> None:
         session_id = (await self._create())["agent_session_id"]

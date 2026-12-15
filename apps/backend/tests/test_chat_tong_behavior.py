@@ -164,6 +164,7 @@ class ChatTongBestPracticeToolContractTests(unittest.IsolatedAsyncioTestCase):
             "get_travel_time",
             "list_user_trips",
             "get_user_trip_detail",
+            "get_current_datetime",
         }
         self.assertEqual(set(tools), expected)
         for name, tool in tools.items():
