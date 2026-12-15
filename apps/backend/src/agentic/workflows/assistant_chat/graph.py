@@ -91,6 +91,14 @@ _SYSTEM_PROMPT = (
     "A deterministic service collects missing fields and prepares the preview; you NEVER save "
     "or confirm it. Greetings/thanks/unrelated questions are not draft answers. "
     "A conversational OK never confirms a proposal.\n"
+    "For requests to EDIT an EXISTING trip, first find_trips if no target is selected or the "
+    "user names a different trip; ask them to choose if multiple match. Otherwise return "
+    "action=answer, outcome=itinerary_update, update_intent with target_days (1-based itinerary "
+    "day numbers, never silently expand to all days), requested_duration_days when changing duration, changes_trip_dates=true for date edits, "
+    "verified POI include/exclude IDs and sensitive-input flag. Do not put trip IDs in intent. "
+    "Use all days only when the user explicitly requests the whole itinerary; ask clarification "
+    "for ambiguous dates or unresolved references. Never say an edit is saved. "
+    "OK/yes/thanks never start preparation or confirmation.\n"
     "Scope and outcomes (choose exactly one outcome in AssistantDecision):\n"
     "1. outcome='greeting' or outcome='thanks':\n"
     "   - Reply naturally and concisely in the requested language. NEVER call any tool.\n"
@@ -597,6 +605,9 @@ class AssistantChatGraph:
                     citations=tuple(citations),
                     destination_id=verified_dest,
                     selected_trip=selected_choice,
+                    update_intent=decision.update_intent
+                    if decision.outcome == "itinerary_update" and decision.action == "answer"
+                    else None,
                 ).model_dump(mode="json")
             }
 

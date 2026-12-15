@@ -5,6 +5,7 @@ import { ApiClientError } from "../src/api/client/errors";
 import type { CompanionRun, Message, TripCompanion } from "../src/api/client/tourGuideApi";
 import { AuthProvider } from "../src/features/auth/AuthContext";
 import { TripCompanionScreen } from "../src/features/trip_companion/screens/TripCompanionScreen";
+import proposalFixture from "./fixtures/itineraryProposal.json";
 import { memoryProposal, memorySuggestion } from "./fixtures/memorySuggestion";
 
 jest.mock("react-native-safe-area-context", () => {
@@ -331,4 +332,25 @@ it("failing to load older messages shows a retry", async () => {
   expect(await screen.findByText("Không tải được tin nhắn cũ hơn.")).toBeTruthy();
   await act(async () => { fireEvent.press(screen.getByRole("button", { name: "Thử lại" })); });
   expect(api.listCompanionMessages).toHaveBeenCalledTimes(2);
+});
+
+
+it("restores a pending itinerary edit from history and saves only on its button", async () => {
+  const proposal = { ...proposalFixture, operation: "update", status: "awaiting_confirmation",
+    base_version: 1, target_trip_id: "t1", expires_at: new Date(Date.now() + 60_000).toISOString() };
+  const reply = { ...msg("proposal-message", "assistant", "Xem phần thay đổi bên dưới."), itinerary_proposal: proposal };
+  const confirm = jest.fn().mockResolvedValue({ proposal: { ...proposal, status: "applied", result_trip_id: "t1" } });
+  const api = makeApi({
+    getTripCompanion: jest.fn().mockResolvedValue({ ...empty,
+      messages: { items: [reply], has_more: false, next_cursor: null } }),
+    getItineraryProposal: jest.fn().mockResolvedValue(proposal),
+    confirmItineraryProposal: confirm
+  });
+  show(api);
+  expect(await screen.findByTestId("itinerary-update-diff")).toBeTruthy();
+  expect(confirm).not.toHaveBeenCalled();
+  await act(async () => fireEvent.press(screen.getByRole("button", { name: "Lưu thay đổi lịch trình" })));
+  expect(confirm).toHaveBeenCalledWith(proposal.session_id, proposal.proposal_id,
+    expect.objectContaining({ revision: proposal.revision, digest: proposal.digest }));
+  expect(api.startCompanionRun).not.toHaveBeenCalled();
 });

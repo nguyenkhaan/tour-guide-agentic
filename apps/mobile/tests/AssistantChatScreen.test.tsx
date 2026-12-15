@@ -4,6 +4,7 @@ import { ApiClientError } from "../src/api/client/errors";
 import type { AssistantRunResponse, Message } from "../src/api/client/tourGuideApi";
 import { AuthProvider } from "../src/features/auth/AuthContext";
 import { AssistantChatScreen } from "../src/features/assistant_chat/screens/AssistantChatScreen";
+import proposalFixture from "./fixtures/itineraryProposal.json";
 import { PRIVATE_INPUT_LABEL, PRIVATE_INPUT_PLACEHOLDER } from "../src/features/profile/privateInput";
 
 jest.mock("react-native-safe-area-context", () => {
@@ -417,4 +418,47 @@ it("shows stale selection notice on 409 conflict when trip choice expires", asyn
 
   expect(await screen.findByText(/Danh sách chuyến đã hết hạn hoặc thay đổi/i)).toBeTruthy();
   expect(screen.queryByTestId("assistant-selected-trip-banner")).toBeNull();
+});
+
+it("renders an update itinerary proposal card in assistant chat and confirms only via explicit button", async () => {
+  const proposal = {
+    ...proposalFixture,
+    operation: "update",
+    status: "awaiting_confirmation",
+    base_version: 2,
+    target_trip_id: "trip-edit-1",
+    expires_at: new Date(Date.now() + 60_000).toISOString()
+  };
+  const confirm = jest.fn().mockResolvedValue({
+    proposal: { ...proposal, status: "applied", result_trip_id: "trip-edit-1", result_trip_version: 3 }
+  });
+  const api = makeApi({
+    listSessionMessages: jest.fn().mockResolvedValue({
+      items: [
+        msg("a-upd", "assistant", "Hãy xem phần thay đổi lịch trình bên dưới.", {
+          itinerary_proposal: proposal
+        } as Partial<Message>)
+      ],
+      has_more: false,
+      next_cursor: null
+    }),
+    getItineraryProposal: jest.fn().mockResolvedValue(proposal),
+    confirmItineraryProposal: confirm
+  });
+
+  show(api, { agentSessionId: "s-ac-1" });
+  expect(await screen.findByTestId("itinerary-update-diff")).toBeTruthy();
+  expect(screen.getByText("Thay đổi lịch trình · phiên bản gốc 2")).toBeTruthy();
+  expect(confirm).not.toHaveBeenCalled();
+
+  await act(async () => {
+    fireEvent.press(screen.getByRole("button", { name: "Lưu thay đổi lịch trình" }));
+  });
+  expect(confirm).toHaveBeenCalledWith(
+    proposal.session_id,
+    proposal.proposal_id,
+    expect.objectContaining({ revision: proposal.revision, digest: proposal.digest })
+  );
+  expect(api.startAssistantChatRun).not.toHaveBeenCalled();
+  expect(await screen.findByText("Đã lưu thay đổi lịch trình.")).toBeTruthy();
 });

@@ -1961,7 +1961,7 @@ export interface components {
             error?: components["schemas"]["AssistantRunError"] | null;
             memory_suggestion?: components["schemas"]["MemoryProposalResultResponse"] | null;
             /** Outcome */
-            outcome?: ("planning" | "greeting" | "thanks" | "general_travel_advice" | "destination_facts" | "trip_qa" | "clarification" | "out_of_scope" | "unsupported_destination") | null;
+            outcome?: ("planning" | "itinerary_update" | "greeting" | "thanks" | "general_travel_advice" | "destination_facts" | "trip_qa" | "clarification" | "out_of_scope" | "unsupported_destination") | null;
             /**
              * Run Id
              * Format: uuid
@@ -2424,7 +2424,7 @@ export interface components {
              * Stage
              * @enum {string}
              */
-            stage: "retrieving_knowledge" | "queued" | "compacting" | "reading_trip" | "checking_weather" | "checking_route" | "looking_up_place" | "searching_places" | "writing";
+            stage: "preparing_preview" | "retrieving_knowledge" | "queued" | "compacting" | "reading_trip" | "checking_weather" | "checking_route" | "looking_up_place" | "searching_places" | "writing";
             /**
              * Started At
              * Format: date-time

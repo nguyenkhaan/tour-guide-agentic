@@ -843,6 +843,7 @@ class AssistantChatService:
         history = await self._history(db, record, current_trip_id=active_trip_id)
         await db.rollback()
 
+        loaded_trip_snapshots: dict[UUID, dict[str, Any]] = {}
         pending_selection_update: dict[str, Any] | None = None
 
         async def graph_trip_finder(query: str) -> TripChoicePage:
@@ -875,7 +876,10 @@ class AssistantChatService:
         async def graph_trip_loader(trip_id: UUID, destination_id: str) -> dict[str, Any] | None:
             if destination_id not in enabled_set:
                 return None
-            return await self._trip_context_loader(db, record.owner, trip_id, destination_id)
+            loaded = await self._trip_context_loader(db, record.owner, trip_id, destination_id)
+            if loaded is not None:
+                loaded_trip_snapshots[trip_id] = loaded
+            return loaded
 
         context = AuthenticatedRunContext(
             user_id=record.owner,
@@ -931,6 +935,38 @@ class AssistantChatService:
                 history,
                 session_state.get("create_intake"),
             )
+
+        if output.outcome == "itinerary_update":
+            await on_stage("preparing_preview", None)
+            target_id = (
+                output.selected_trip.trip_id
+                if output.selected_trip
+                else (UUID(active_trip_id) if active_trip_id else None)
+            )
+            snapshot = selected_trip_context
+            if output.selected_trip is not None:
+                snapshot = loaded_trip_snapshots.get(output.selected_trip.trip_id)
+            if record.user is None or output.update_intent is None:
+                output = output.model_copy(
+                    update={
+                        "answer": "Vui lòng mô tả rõ phần lịch trình cần sửa.",
+                        "itinerary_proposal": None,
+                    }
+                )
+            else:
+                answer, proposal = await ItineraryProposalService(db).prepare_chat_update(
+                    record.user,
+                    record.session_id,
+                    trip_id=target_id,
+                    base_version=snapshot.get("version") if snapshot else None,
+                    destination_id=snapshot.get("destination_id") if snapshot else None,
+                    content=safe_request.content,
+                    intent=output.update_intent,
+                    language=language,
+                )
+                output = output.model_copy(
+                    update={"answer": answer, "itinerary_proposal": proposal}
+                )
 
         duration_ms = int((monotonic() - started) * 1000)
         steps = [step.model_dump(mode="json") for step in record.response.steps]

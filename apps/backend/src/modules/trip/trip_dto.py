@@ -726,6 +726,26 @@ class CandidateDependency(BaseModel):
     destination_id: DestinationId | None = None
 
 
+class ItineraryUpdateIntent(BaseModel):
+    """Model-extracted edit constraints; ownership and version are server-only."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    target_days: tuple[int, ...] = Field(default=(), max_length=5)
+    requested_duration_days: int | None = Field(default=None, ge=1, le=365)
+    changes_trip_dates: bool = False
+    must_include_poi_ids: tuple[str, ...] = Field(default=(), max_length=10)
+    must_exclude_poi_ids: tuple[str, ...] = Field(default=(), max_length=20)
+    has_unresolved_sensitive_input: bool = False
+
+    @field_validator("target_days")
+    @classmethod
+    def valid_days(cls, value: tuple[int, ...]) -> tuple[int, ...]:
+        if len(set(value)) != len(value) or any(day < 1 or day > 5 for day in value):
+            raise ValueError("target_days must contain unique days 1..5")
+        return value
+
+
 class ItineraryDiffSlotChange(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 

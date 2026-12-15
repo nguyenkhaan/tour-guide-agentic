@@ -40,7 +40,9 @@ from src.agentic.workflows.trip_companion.contract import (
     CompanionToolName,
     StageSink,
 )
+from src.modules.itinerary_proposal.itinerary_proposal_dto import ItineraryProposalResponse
 from src.modules.narration.narration_dto import NarrationResponse
+from src.modules.trip.trip_dto import ItineraryUpdateIntent
 from src.services.destination_registry import DestinationRegistry
 
 KnowledgeRunner = Callable[[str, str, Literal["vi", "en"]], Awaitable[NarrationResponse]]
@@ -77,7 +79,14 @@ _SYSTEM_PROMPT = (
     "Use server time/day/current/next slots. Every "
     "price/hour/weather/route/warning requires trip context or tool evidence; missing/unavailable "
     "means unverified, never zero. You cannot write itinerary, bookings or memory; offer valid "
-    "navigation actions for changes. Call exactly one tool with args_json or answer briefly in "
+    "navigation actions. For explicit itinerary edits of THIS trip, return action=prepare_update, "
+    "scope=trip_qa, update_intent containing target_days (1-based days), requested_duration_days "
+    "for duration changes, changes_trip_dates=true for date edits and verified POI include/exclude IDs. Mark unresolved sensitive input. "
+    "Never take target trip/user/destination/version from user text. Requests for another trip "
+    "are out_of_scope, never prepare_update. Ask clarification for ambiguous days/references. "
+    "Greetings/thanks/OK never prepare an edit and never confirm. The service prepares a preview "
+    "without saving; only its explicit confirmation button can save it. "
+    "Call exactly one tool with args_json or answer briefly in "
     "the requested language. evidence_ids must reference exact trip_evidence_ids/tool results. "
     "When force_answer is true, answer now and explain missing data."
 )
@@ -101,6 +110,8 @@ class CompanionOutput(BaseModel):
     actions: tuple[CompanionAction, ...] = ()
     error_code: Literal["provider_unavailable", "generation_failed"] | None = None
     new_summary: CompanionSummary | None = None
+    update_intent: ItineraryUpdateIntent | None = None
+    itinerary_proposal: ItineraryProposalResponse | None = None
 
 
 @dataclass(frozen=True)
@@ -339,6 +350,17 @@ class TripCompanionGraph:
                 return {"output": self._scope_notice(data.language)}
             if decision.scope in {"place_knowledge", "replacement_knowledge"}:
                 return {"output": self._scope_notice(data.language)}
+            if decision.action == "prepare_update":
+                if decision.scope != "trip_qa" or decision.update_intent is None:
+                    return {"output": self._scope_notice(data.language)}
+                return {
+                    "output": CompanionOutput(
+                        status="completed",
+                        answer="Preparing itinerary preview.",
+                        update_intent=decision.update_intent,
+                        new_summary=state.get("new_summary"),
+                    )
+                }
             answer = (decision.answer or "").strip()
             if not answer:
                 return {"output": CompanionOutput(status="failed", error_code="generation_failed")}

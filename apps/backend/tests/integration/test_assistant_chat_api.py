@@ -111,10 +111,25 @@ class AssistantChatApiIntegrationTests(IsolatedSupabaseIntegrationTestCase):
             transport=httpx.ASGITransport(app=app),
             base_url="http://test",
         )
+        self.addAsyncCleanup(self._cleanup_background_runs)
         self.addAsyncCleanup(self.client.aclose)
 
+    async def _cleanup_background_runs(self) -> None:
+        tasks = [
+            record.task
+            for record in ac_mod.ASSISTANT_RUNS.values()
+            if record.task is not None and not record.task.done()
+        ]
+        for task in tasks:
+            task.cancel()
+        if tasks:
+            await asyncio.gather(*tasks, return_exceptions=True)
+
     async def _poll_settled(self, session_id: str, run_id: str) -> dict[str, Any]:
-        deadline = asyncio.get_running_loop().time() + 5.0
+        record = ac_mod.ASSISTANT_RUNS.get(UUID(run_id))
+        if record is not None and record.task is not None and not record.task.done():
+            await asyncio.wait_for(asyncio.shield(record.task), timeout=25.0)
+        deadline = asyncio.get_running_loop().time() + 20.0
         while True:
             resp = await self.client.get(f"/api/assistant-chat/sessions/{session_id}/runs/{run_id}")
             self.assertEqual(resp.status_code, 200, resp.text)
@@ -123,7 +138,7 @@ class AssistantChatApiIntegrationTests(IsolatedSupabaseIntegrationTestCase):
                 return payload
             if asyncio.get_running_loop().time() >= deadline:
                 raise AssertionError(f"Run {run_id} did not settle in time")
-            await asyncio.sleep(0.02)
+            await asyncio.sleep(0.2)
 
     async def test_create_session_and_hello_run_persists_without_destination(self) -> None:
         created = await self.client.post(
@@ -662,3 +677,129 @@ class AssistantChatApiIntegrationTests(IsolatedSupabaseIntegrationTestCase):
                     candidate.itinerary.model_dump(mode="json"),
                 )
             planner.return_value.prepare_candidate.assert_awaited_once()
+
+    async def test_update_preview_uses_selected_trip_snapshot_and_requires_confirm(self):
+        from datetime import time
+        from unittest.mock import AsyncMock, patch
+
+        from src.modules.assistant_chat.assistant_chat_service import _dump_session_state
+        from src.modules.trip.trip_dto import CandidatePreparationResult, ItineraryUpdateIntent
+        from src.shared.trip_state_dto import TripState
+        from tests.integration.test_itinerary_proposal_api import (
+            _candidate,
+            _itinerary,
+            _profile,
+            _slot,
+        )
+
+        session_id = (await self.client.post("/api/assistant-chat/sessions", json={})).json()[
+            "agent_session_id"
+        ]
+        trip_id = uuid4()
+        before = _itinerary(trip_id)
+        now = datetime.now(UTC)
+        async with self.test_sessionmaker() as db:
+            db.add(
+                TripStateModel(
+                    trip_id=trip_id,
+                    user_id=self.subject,
+                    destination_id="da-lat",
+                    version=1,
+                    status="planned",
+                    title="Chuyến cần sửa",
+                    created_at=now,
+                    updated_at=now,
+                    expires_at=now + timedelta(days=10),
+                    state_json=TripState(
+                        profile=_profile(), itinerary={"itinerary": before.model_dump(mode="json")}
+                    ).model_dump(mode="json"),
+                )
+            )
+            session = await db.get(AgentSessionModel, UUID(session_id))
+            session.summary = _dump_session_state({"selected_trip": {"trip_id": str(trip_id)}})
+            await db.commit()
+        candidate = _candidate(
+            session_id=UUID(session_id),
+            operation="update",
+            target_trip_id=trip_id,
+            base_version=1,
+            before_itinerary=before,
+            slots=(
+                _slot(),
+                _slot(
+                    slot_id="new-slot",
+                    poi_id="da-lat:poi:thung-lung-tinh-yeu",
+                    start_time=time(11),
+                    end_time=time(12),
+                ),
+            ),
+        )
+        self.stub_graph.result = AssistantTurnResult(
+            status="completed",
+            outcome="itinerary_update",
+            answer="Preparing",
+            update_intent=ItineraryUpdateIntent(target_days=(1,)),
+        )
+        with patch("src.modules.trip.trip_planning_service.TripPlanningService") as planner:
+            planner.return_value.prepare_candidate = AsyncMock(
+                return_value=CandidatePreparationResult(status="ready", candidate=candidate)
+            )
+            start = await self.client.post(
+                f"/api/assistant-chat/sessions/{session_id}/runs",
+                json={"content": "Thêm điểm ngày 1", "client_turn_id": "update-selected-001"},
+            )
+            self.assertEqual(start.status_code, 202, start.text)
+            await asyncio.wait_for(
+                ac_mod.ASSISTANT_RUNS[UUID(start.json()["run_id"])].task, timeout=30
+            )
+            settled = await self._poll_settled(session_id, start.json()["run_id"])
+            self.assertEqual(settled["status"], "completed", settled)
+            proposal = settled["assistant_message"]["itinerary_proposal"]
+            self.assertEqual(proposal["target_trip_id"], str(trip_id))
+            self.assertEqual(proposal["base_version"], 1)
+            request = planner.return_value.prepare_candidate.call_args.args[1]
+            self.assertEqual((request.target_trip_id, request.target_days), (trip_id, (1,)))
+            async with self.test_sessionmaker() as db:
+                row = await db.get(TripStateModel, trip_id)
+                self.assertEqual(row.version, 1)
+                self.assertEqual(
+                    row.state_json["itinerary"]["itinerary"], before.model_dump(mode="json")
+                )
+            # OK is still a separate answer, never a confirmation or a supersede.
+            self.stub_graph.result = AssistantTurnResult(
+                status="completed", outcome="thanks", answer="Dùng nút để xác nhận."
+            )
+            ok = await self.client.post(
+                f"/api/assistant-chat/sessions/{session_id}/runs",
+                json={"content": "OK", "client_turn_id": "update-social-001"},
+            )
+            await asyncio.wait_for(
+                ac_mod.ASSISTANT_RUNS[UUID(ok.json()["run_id"])].task, timeout=30
+            )
+            await self._poll_settled(session_id, ok.json()["run_id"])
+            current = await self.client.get(
+                f"/api/agent-sessions/{session_id}/itinerary-proposals/{proposal['proposal_id']}"
+            )
+            self.assertEqual(current.json()["status"], "awaiting_confirmation")
+            planner.return_value.prepare_candidate.assert_awaited_once()
+            ac_mod.ASSISTANT_RUNS.clear()
+            replay = await self.client.post(
+                f"/api/assistant-chat/sessions/{session_id}/runs",
+                json={"content": "Thêm điểm ngày 1", "client_turn_id": "update-selected-001"},
+            )
+            self.assertEqual(
+                replay.json()["assistant_message"]["itinerary_proposal"]["proposal_id"],
+                proposal["proposal_id"],
+            )
+            body = {
+                "revision": proposal["revision"],
+                "digest": proposal["digest"],
+                "idempotency_key": "update-save-once-001",
+            }
+            url = f"/api/agent-sessions/{session_id}/itinerary-proposals/{proposal['proposal_id']}/confirm"
+            saved = await self.client.post(url, json=body)
+            self.assertEqual(saved.status_code, 200, saved.text)
+            self.assertEqual(saved.json()["version"], 2)
+            replayed = await self.client.post(url, json=body)
+            self.assertEqual(replayed.status_code, 200, replayed.text)
+            self.assertEqual(replayed.json()["version"], 2)

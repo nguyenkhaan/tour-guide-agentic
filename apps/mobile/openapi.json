@@ -568,6 +568,7 @@
               {
                 "enum": [
                   "planning",
+                  "itinerary_update",
                   "greeting",
                   "thanks",
                   "general_travel_advice",
@@ -1841,6 +1842,7 @@
           },
           "stage": {
             "enum": [
+              "preparing_preview",
               "retrieving_knowledge",
               "queued",
               "compacting",

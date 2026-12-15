@@ -21,6 +21,7 @@ import { useAuth } from "../../auth/AuthContext";
 import { useMemoryDecisionMessages } from "../../profile/components/useMemoryDecisionMessages";
 import { useMemorySuggestion } from "../../profile/components/MemorySuggestionDialog";
 import { CompanionComposer } from "../components/CompanionComposer";
+import { ItineraryProposalCard } from "../../../components/conversation/ItineraryProposalCard";
 import { CompanionMessage } from "../components/CompanionMessage";
 import { ThinkingSteps } from "../components/ThinkingSteps";
 import { useCompanionRun, type CompanionRunError } from "../useCompanionRun";
@@ -323,7 +324,7 @@ export function TripCompanionScreen({ route, navigation }: Props) {
       onEndReachedThreshold={0.3}
       onScroll={(event) => { nearBottom.current = event.nativeEvent.contentOffset.y <= NEAR_BOTTOM; }}
       ref={list}
-      renderItem={({ item }) => <CompanionMessage
+      renderItem={({ item }) => <View><CompanionMessage
         language={LANGUAGE}
         message={item}
         onAction={onAction}
@@ -331,7 +332,7 @@ export function TripCompanionScreen({ route, navigation }: Props) {
         canResend={!running && item.message_id === newest?.message_id}
         interrupted={item.message_id === interruptedId}
         pending={item === pending}
-      />}
+      />{item.itinerary_proposal ? <ItineraryProposalCard proposal={item.itinerary_proposal} api={api} onOpen={(savedTripId) => navigation.navigate("ItineraryResult", { tripId: savedTripId })} /> : null}</View>}
       scrollEventThrottle={100}
       style={styles.fill}
       testID="companion-transcript"

@@ -1,7 +1,9 @@
 """Service managing itinerary proposal storage, fixed-order locking, and atomic confirmation."""
 
+import re
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from typing import Literal
 from uuid import UUID, uuid4
 
 from fastapi import HTTPException
@@ -29,8 +31,14 @@ from src.modules.itinerary_proposal.itinerary_proposal_dto import (
 )
 from src.modules.memory.memory_service import MemoryService
 from src.modules.memory_proposal.memory_proposal_service import MemoryProposalService
-from src.modules.trip.trip_dto import ItineraryCandidate, TripResponse
+from src.modules.trip.trip_dto import (
+    ItineraryCandidate,
+    ItineraryUpdateIntent,
+    PrepareItineraryRequest,
+    TripResponse,
+)
 from src.modules.trip.trip_service import FRESH_ROWS, TripService, _owned_active_trip
+from src.services.destination_registry import DestinationRegistry
 from src.shared.trip_profile_dto import TripProfile
 from src.shared.trip_state_dto import TripState
 
@@ -55,6 +63,117 @@ class ItineraryProposalService:
         self._trips = trip_service or TripService(db)
         self._memory_proposals = memory_proposals or MemoryProposalService(MemoryService(db))
         self._now = now_fn or (lambda: datetime.now(UTC))
+
+    async def prepare_chat_update(
+        self,
+        user: AuthenticatedUser,
+        session_id: UUID,
+        *,
+        trip_id: UUID | None,
+        base_version: int | None,
+        destination_id: str | None,
+        content: str,
+        intent: ItineraryUpdateIntent,
+        language: Literal["vi", "en"],
+    ) -> tuple[str, ItineraryProposalResponse | None]:
+        """Prepare only. This path cannot confirm a proposal or mutate a trip."""
+        from src.modules.trip.trip_planning_service import TripPlanningService
+
+        english = language == "en"
+        normalized = re.sub(r"[^\w\s]", "", content.casefold()).strip()
+        if normalized in {
+            "ok",
+            "okay",
+            "yes",
+            "đồng ý",
+            "xác nhận",
+            "confirm",
+            "hello",
+            "hi",
+            "chào",
+            "xin chào",
+            "cảm ơn",
+            "thanks",
+            "thank you",
+        }:
+            return (
+                "Use the preview's confirmation button to save changes."
+                if english
+                else "Hãy dùng nút xác nhận trên bản xem trước để lưu thay đổi.",
+                None,
+            )
+        if trip_id is None or base_version is None or destination_id is None:
+            return (
+                "Please select the trip to edit first."
+                if english
+                else "Vui lòng chọn chuyến cần sửa trước khi lập bản xem trước.",
+                None,
+            )
+        # Reject malformed/cross-destination model constraints before any planner call.
+        registry = DestinationRegistry()
+        allowed = {str(poi["poi_id"]) for poi in registry.list_pois(destination_id)}
+        if any(
+            poi not in allowed
+            for poi in (*intent.must_include_poi_ids, *intent.must_exclude_poi_ids)
+        ):
+            return (
+                "Please choose a verified place in this trip's destination."
+                if english
+                else "Hãy chọn địa điểm có dữ liệu trong điểm đến của chuyến đang mở.",
+                None,
+            )
+        if intent.changes_trip_dates or (intent.requested_duration_days or 0) > 5:
+            return (
+                "Changing trip dates or duration is not supported. Please create a new trip."
+                if english
+                else "Chưa hỗ trợ sửa ngày hoặc thời lượng này; hãy tạo chuyến mới.",
+                None,
+            )
+        await self.supersede_pending(user, session_id)
+        request = PrepareItineraryRequest(
+            operation="update",
+            target_trip_id=trip_id,
+            base_version=base_version,
+            instruction=content,
+            **intent.model_dump(exclude={"changes_trip_dates"}),
+        )
+        try:
+            prepared = await TripPlanningService(self._db, session_jti=user.jti).prepare_candidate(
+                user,
+                request,
+                session_id=session_id,
+            )
+        except HTTPException as exc:
+            if exc.status_code not in {404, 409}:
+                raise
+            await self._db.rollback()
+            return (
+                "The trip changed or has a pending incident. Reopen it and resolve pending decisions before requesting a new preview."
+                if english
+                else "Chuyến đi đã thay đổi hoặc có sự cố đang chờ xử lý. Hãy mở lại lịch trình, xử lý quyết định đang chờ rồi yêu cầu bản xem trước mới.",
+                None,
+            )
+        if prepared.status != "ready" or prepared.candidate is None:
+            return (
+                prepared.message
+                or ("No changes were saved." if english else "Chưa lưu thay đổi nào."),
+                None,
+            )
+        candidate = prepared.candidate
+        if (
+            candidate.operation != "update"
+            or candidate.target_trip_id != trip_id
+            or candidate.base_version != base_version
+            or candidate.destination_id != destination_id
+        ):
+            raise HTTPException(409, "Candidate binding mismatch")
+        answer = (
+            "Review the itinerary changes below. Nothing has been saved; booking approvals remain separate."
+            if english
+            else "Hãy xem phần thay đổi lịch trình bên dưới. Chưa lưu thay đổi; booking vẫn cần xác nhận riêng."
+        )
+        proposal = await self.issue(user, session_id, candidate, content=answer)
+        return answer, proposal
 
     async def supersede_pending(self, user: AuthenticatedUser, session_id: UUID) -> None:
         """Invalidate previous previews before preparing a changed draft."""

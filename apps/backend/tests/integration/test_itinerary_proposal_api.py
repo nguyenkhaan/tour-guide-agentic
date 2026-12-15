@@ -515,6 +515,218 @@ class ItineraryProposalIntegrationTests(IsolatedSupabaseIntegrationTestCase):
             self.assertIsNone(storage["result_trip_id"])
             self.assertIsNone(storage["confirm_receipt"])
 
+    async def test_chat_update_preview_supersedes_old_content_without_trip_write(self):
+        from unittest.mock import AsyncMock
+
+        from src.modules.trip.trip_dto import CandidatePreparationResult, ItineraryUpdateIntent
+
+        session_id = await self._create_assistant_session(self.user_a)
+        trip_id = uuid4()
+        before = _itinerary(trip_id)
+        now = datetime.now(UTC)
+        async with self.test_sessionmaker() as db:
+            db.add(
+                TripStateModel(
+                    trip_id=trip_id,
+                    user_id=self.user_a,
+                    destination_id="da-lat",
+                    status="planned",
+                    version=1,
+                    state_json=TripState(
+                        profile=_profile(), itinerary={"itinerary": before.model_dump(mode="json")}
+                    ).model_dump(mode="json"),
+                    created_at=now,
+                    updated_at=now,
+                    expires_at=now + timedelta(days=10),
+                )
+            )
+            await db.commit()
+        candidate = _candidate(
+            session_id=session_id,
+            operation="update",
+            target_trip_id=trip_id,
+            base_version=1,
+            before_itinerary=before,
+            slots=(_slot(start_time=time(10), end_time=time(11)),),
+        )
+        first = await self._issue_proposal(self.user_a, session_id, candidate)
+        with patch("src.modules.trip.trip_planning_service.TripPlanningService") as planner:
+            planner.return_value.prepare_candidate = AsyncMock(
+                return_value=CandidatePreparationResult(status="ready", candidate=candidate)
+            )
+            async with self.test_sessionmaker() as db:
+                _, second = await ItineraryProposalService(db).prepare_chat_update(
+                    self.auth_user(self.user_a),
+                    session_id,
+                    trip_id=trip_id,
+                    base_version=1,
+                    destination_id="da-lat",
+                    content="Đổi giờ ngày 1",
+                    intent=ItineraryUpdateIntent(target_days=(1,)),
+                    language="vi",
+                )
+            self.assertEqual(second.revision, first["revision"] + 1)
+            async with self.test_sessionmaker() as db:
+                row = await TripService(db).get_trip(self.user_a, trip_id)
+                self.assertEqual(row.version, 1)
+                self.assertEqual(
+                    row.state_json["itinerary"]["itinerary"], before.model_dump(mode="json")
+                )
+        old = await self.client.post(
+            f"/api/agent-sessions/{session_id}/itinerary-proposals/{first['proposal_id']}/confirm",
+            headers=self.headers(self.user_a),
+            json={
+                "revision": first["revision"],
+                "digest": first["digest"],
+                "idempotency_key": "old-preview-denied-001",
+            },
+        )
+        self.assertEqual(old.status_code, 409, old.text)
+
+    async def test_companion_update_preview_is_bound_to_route_and_survives_history(self):
+        from contextlib import asynccontextmanager
+        from typing import Annotated
+        from unittest.mock import AsyncMock
+
+        from fastapi import Depends
+        from sqlalchemy.ext.asyncio import AsyncSession
+
+        from src.agentic.workflows.trip_companion.graph import CompanionOutput
+        from src.db import get_db
+        from src.middlewares.auth_middleware import CurrentUser
+        from src.modules.trip.trip_dto import CandidatePreparationResult, ItineraryUpdateIntent
+        from src.modules.trip_companion import companion_runs
+        from src.modules.trip_companion.companion_router import get_trip_companion_service
+        from src.modules.trip_companion.companion_service import TripCompanionService
+
+        self.addCleanup(companion_runs.COMPANION_RUNS.clear)
+        self.addCleanup(companion_runs.RESERVED.clear)
+        trip_id = uuid4()
+        before = _itinerary(trip_id)
+        now = datetime.now(UTC)
+        async with self.test_sessionmaker() as db:
+            db.add(
+                TripStateModel(
+                    trip_id=trip_id,
+                    user_id=self.user_a,
+                    destination_id="da-lat",
+                    status="planned",
+                    version=1,
+                    created_at=now,
+                    updated_at=now,
+                    expires_at=now + timedelta(days=10),
+                    state_json=TripState(
+                        profile=_profile(), itinerary={"itinerary": before.model_dump(mode="json")}
+                    ).model_dump(mode="json"),
+                )
+            )
+            await db.commit()
+
+        class Graph:
+            async def run(self, data, on_stage):
+                return CompanionOutput(
+                    status="completed",
+                    answer="Preparing",
+                    update_intent=ItineraryUpdateIntent(target_days=(1,)),
+                )
+
+        @asynccontextmanager
+        async def graph_factory(*args):
+            yield Graph()
+
+        @asynccontextmanager
+        async def sessions():
+            async with self.test_sessionmaker() as db:
+                yield db
+
+        async def override(db: Annotated[AsyncSession, Depends(get_db)], user: CurrentUser):
+            return TripCompanionService(
+                db,
+                user=user,
+                session_factory=sessions,
+                graph_factory=graph_factory,
+                runtime_factory=lambda **kwargs: object(),
+            )
+
+        app.dependency_overrides[get_trip_companion_service] = override
+        self.addCleanup(app.dependency_overrides.pop, get_trip_companion_service, None)
+        prepared_candidates = []
+
+        async def prepare(user, request, *, session_id):
+            self.assertEqual(user.user_id, self.user_a)
+            self.assertEqual(
+                (request.target_trip_id, request.base_version, request.target_days),
+                (trip_id, 1, (1,)),
+            )
+            candidate = _candidate(
+                session_id=session_id,
+                operation="update",
+                target_trip_id=trip_id,
+                base_version=1,
+                before_itinerary=before,
+                slots=(_slot(start_time=time(10), end_time=time(11)),),
+            )
+            prepared_candidates.append(candidate)
+            return CandidatePreparationResult(status="ready", candidate=candidate)
+
+        base = f"/api/trips/{trip_id}/companion"
+        with patch("src.modules.trip.trip_planning_service.TripPlanningService") as planner:
+            planner.return_value.prepare_candidate = AsyncMock(side_effect=prepare)
+            start = await self.client.post(
+                base + "/runs",
+                headers=self.headers(self.user_a),
+                json={"content": "Dời giờ ngày 1", "client_turn_id": "companion-update-001"},
+            )
+            self.assertEqual(start.status_code, 202, start.text)
+            run_id = UUID(start.json()["run_id"])
+            await asyncio.wait_for(companion_runs.COMPANION_RUNS[run_id].task, timeout=30)
+            poll = await self.client.get(
+                base + f"/runs/{run_id}", headers=self.headers(self.user_a)
+            )
+            self.assertEqual(poll.json()["status"], "completed", poll.text)
+            proposal = poll.json()["assistant_message"]["itinerary_proposal"]
+            self.assertEqual(proposal["target_trip_id"], str(trip_id))
+            self.assertEqual(proposal["operation"], "update")
+            async with self.test_sessionmaker() as db:
+                row = await TripService(db).get_trip(self.user_a, trip_id)
+                self.assertEqual(row.version, 1)
+                self.assertEqual(
+                    row.state_json["itinerary"]["itinerary"], before.model_dump(mode="json")
+                )
+            history = await self.client.get(base + "/messages", headers=self.headers(self.user_a))
+            replies = [m for m in history.json()["items"] if m["role"] == "assistant"]
+            self.assertEqual(len(replies), 1)
+            self.assertEqual(
+                replies[0]["itinerary_proposal"]["proposal_id"], proposal["proposal_id"]
+            )
+            self.assertNotIn(ITINERARY_PROPOSAL_STORAGE_KEY, history.text)
+            denied = await self.client.get(
+                base + f"/runs/{run_id}", headers=self.headers(self.user_b)
+            )
+            self.assertEqual(denied.status_code, 404)
+            companion_runs.COMPANION_RUNS.clear()
+            replay = await self.client.post(
+                base + "/runs",
+                headers=self.headers(self.user_a),
+                json={"content": "Dời giờ ngày 1", "client_turn_id": "companion-update-001"},
+            )
+            self.assertEqual(
+                replay.json()["assistant_message"]["itinerary_proposal"]["proposal_id"],
+                proposal["proposal_id"],
+            )
+            planner.return_value.prepare_candidate.assert_awaited_once()
+            saved = await self.client.post(
+                f"/api/agent-sessions/{proposal['session_id']}/itinerary-proposals/{proposal['proposal_id']}/confirm",
+                headers=self.headers(self.user_a),
+                json={
+                    "revision": proposal["revision"],
+                    "digest": proposal["digest"],
+                    "idempotency_key": "companion-save-001",
+                },
+            )
+            self.assertEqual(saved.status_code, 200, saved.text)
+            self.assertEqual(saved.json()["version"], 2)
+
 
 if __name__ == "__main__":
     unittest.main()

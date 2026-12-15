@@ -49,6 +49,7 @@ from src.modules.conversation.conversation_service import (
     redact_sensitive_text,
 )
 from src.modules.conversation.message_dto import MessagePageResponse
+from src.modules.itinerary_proposal.itinerary_proposal_service import ItineraryProposalService
 from src.modules.memory.memory_service import MemoryService
 from src.modules.memory_proposal.memory_proposal_service import (
     PRIVATE_INPUT_PLACEHOLDER,
@@ -459,6 +460,20 @@ class TripCompanionService:
                 on_stage,
             )
 
+        if output.update_intent is not None:
+            await on_stage("preparing_preview", None)
+            answer, proposal = await ItineraryProposalService(db).prepare_chat_update(
+                self._user,
+                record.session_id,
+                trip_id=record.trip_id,
+                base_version=trip.version,
+                destination_id=record.destination_id,
+                content=text,
+                intent=output.update_intent,
+                language=language,
+            )
+            output = output.model_copy(update={"answer": answer, "itinerary_proposal": proposal})
+
         duration_ms = int((monotonic() - started) * 1000)
         steps = [step.model_dump(mode="json") for step in record.response.steps]
         assistant_row: MessageModel | None = None
@@ -491,7 +506,15 @@ class TripCompanionService:
                     run_id=str(record.response.run_id),
                     created_at=datetime.now(UTC),
                 )
-                db.add(assistant_row)
+                if output.itinerary_proposal is not None:
+                    issued = await db.get(MessageModel, output.itinerary_proposal.proposal_id)
+                    if issued is None:
+                        raise ValueError("Issued proposal message missing")
+                    issued.run_id = str(record.response.run_id)
+                    issued.metadata_json = {**issued.metadata_json, **assistant_row.metadata_json}
+                    assistant_row = issued
+                else:
+                    db.add(assistant_row)
             else:
                 await self._set_user_metadata(db, record, "failed")
             if output.new_summary is not None:

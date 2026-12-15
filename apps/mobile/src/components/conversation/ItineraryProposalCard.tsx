@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import type { ItineraryProposal, TourGuideApi, TripResponse } from "../../api/client/tourGuideApi";
+import { ApiClientError } from "../../api/client/errors";
 import { PlanBoardCard } from "../../features/trip/components/PlanBoardCard";
 import { AppButton } from "../AppButton";
 
@@ -10,6 +11,7 @@ export function ItineraryProposalCard({ proposal, api, onOpen }: Props) {
   const [current, setCurrent] = useState(proposal);
   const [savedTrip, setSavedTrip] = useState<TripResponse | null>(null);
   const [busy, setBusy] = useState(false);
+  const [conflicted, setConflicted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [acknowledged, setAcknowledged] = useState(false);
   const key = useRef(`preview-${proposal.proposal_id}-${proposal.revision}`);
@@ -32,7 +34,7 @@ export function ItineraryProposalCard({ proposal, api, onOpen }: Props) {
     return () => { active = false; };
   }, [api, current.status, current.result_trip_id]);
   const expired = Date.parse(current.expires_at) <= now;
-  const pending = current.status === "awaiting_confirmation" && !expired;
+  const pending = current.status === "awaiting_confirmation" && !expired && !conflicted;
   const act = async (confirm: boolean) => {
     if (busy || !pending) return;
     setBusy(true); setError(null);
@@ -49,11 +51,14 @@ export function ItineraryProposalCard({ proposal, api, onOpen }: Props) {
         if (!api.cancelItineraryProposal) throw new Error("unavailable");
         setCurrent(await api.cancelItineraryProposal(current.session_id, current.proposal_id));
       }
-    } catch {
+    } catch (failure) {
+      const conflict = failure instanceof ApiClientError && failure.kind === "conflict";
+      if (conflict) setConflicted(true);
       try {
         const latest = await api.getItineraryProposal?.(current.session_id, current.proposal_id);
         if (latest) setCurrent(latest);
-        if (!latest || latest.status === "awaiting_confirmation") setError("Chưa xác nhận được kết quả. Hãy kiểm tra kết nối và đề xuất trước khi thử lại.");
+        if (conflict && latest?.status !== "applied") setError("Lịch trình hoặc dữ liệu đề xuất đã thay đổi. Hãy mở lại lịch trình và yêu cầu bản xem trước mới trước khi lưu.");
+        else if (!latest || latest.status === "awaiting_confirmation") setError("Chưa xác nhận được kết quả. Hãy kiểm tra kết nối và đề xuất trước khi thử lại.");
       } catch { setError("Chưa đối soát được kết quả. Hãy mở lại hội thoại để kiểm tra."); }
     } finally { setBusy(false); }
   };
@@ -68,6 +73,18 @@ export function ItineraryProposalCard({ proposal, api, onOpen }: Props) {
     {current.profile.hard_constraints?.map((note, index) => <Text key={`constraint-${index}`}>{note}</Text>)}
     <Text>Chi phí đã xác minh: {current.validation.summary.total_cost_vnd} VND{current.validation.summary.has_incomplete_budget ? " — chưa đầy đủ, còn khoản chưa xác minh" : ""}</Text>
     <Text>Hết hạn: {current.expires_at}</Text>
+    {current.operation === "update" ? <View testID="itinerary-update-diff" style={{ gap: 6 }}>
+      <Text accessibilityRole="header">Thay đổi lịch trình · phiên bản gốc {current.base_version}</Text>
+      <Text>Ngày thay đổi: {current.diff.changed_days.join(", ")}</Text>
+      <Text>Thêm: {current.diff.added_count} · Bỏ: {current.diff.removed_count} · Sửa: {current.diff.modified_count}</Text>
+      {current.diff.changes.map((change, index) => <View key={`${change.slot_id}-${index}`}>
+        <Text>Ngày {change.day_number} · {{ added: "Thêm", removed: "Bỏ", modified: "Sửa" }[change.change_type]} · {change.before_poi_id ?? "Không có"} → {change.after_poi_id ?? "Không có"}</Text>
+        <Text>Giờ: {change.before_start_time ?? "Không có"}–{change.before_end_time ?? "Không có"} → {change.after_start_time ?? "Không có"}–{change.after_end_time ?? "Không có"}</Text>
+        <Text>Chi phí: {change.before_cost_vnd == null ? "Chưa xác minh" : `${change.before_cost_vnd} VND`} → {change.after_cost_vnd == null ? "Chưa xác minh" : `${change.after_cost_vnd} VND`}</Text>
+      </View>)}
+      <Text>Chênh lệch chi phí: {current.diff.cost_delta_status === "verified" && current.diff.cost_delta_vnd != null ? `${current.diff.cost_delta_vnd > 0 ? "+" : ""}${current.diff.cost_delta_vnd} VND` : "Chưa xác minh"}</Text>
+      <Text>Booking tiếp tục dùng xác nhận riêng.</Text>
+    </View> : null}
     {current.itinerary.days.map((day) => <View key={day.day_number}>
       <Text>Ngày {day.day_number} · {day.date}</Text>
       {day.slots.map((slot) => <View key={slot.slot_id}>
@@ -83,7 +100,7 @@ export function ItineraryProposalCard({ proposal, api, onOpen }: Props) {
     {current.review.reports.flatMap((report) => report.findings.map((item, index) => <Text key={`${report.reviewer}-${index}`}>{item.message} — {item.suggestion}</Text>))}
     {current.review.has_high_findings && pending ? <AppButton label={acknowledged ? "Đã đọc cảnh báo quan trọng" : "Xác nhận đã đọc cảnh báo quan trọng"} onPress={() => setAcknowledged(!acknowledged)} /> : null}
     {error ? <Text accessibilityRole="alert">{error}</Text> : null}
-    {current.status === "applied" ? <Text>Đã lưu chuyến đi.</Text> : <Text>{expired ? "Đề xuất đã hết hạn" : {
+    {current.status === "applied" ? <Text>{current.operation === "update" ? "Đã lưu thay đổi lịch trình." : "Đã lưu chuyến đi."}</Text> : <Text>{expired ? "Đề xuất đã hết hạn" : {
       preparing: "Đang chuẩn bị", awaiting_confirmation: "Chưa lưu — đang chờ bạn xác nhận",
       cancelled: "Đã hủy đề xuất", superseded: "Đã có đề xuất mới", expired: "Đề xuất đã hết hạn"
     }[current.status]}</Text>}
@@ -95,7 +112,7 @@ export function ItineraryProposalCard({ proposal, api, onOpen }: Props) {
       day_count: savedTrip.itinerary?.days.length,
       created_at: savedTrip.created_at
     }} onOpen={() => onOpen(savedTrip.trip_id)} /> : null}
-    <AppButton label="Xác nhận lưu chuyến đi" disabled={!pending || busy || (current.review.has_high_findings && !acknowledged)} onPress={() => void act(true)} />
+    <AppButton label={current.operation === "update" ? "Lưu thay đổi lịch trình" : "Xác nhận lưu chuyến đi"} disabled={!pending || busy || (current.review.has_high_findings && !acknowledged)} onPress={() => void act(true)} />
     <AppButton label="Hủy đề xuất lịch trình" disabled={!pending || busy} onPress={() => void act(false)} />
   </View>;
 }

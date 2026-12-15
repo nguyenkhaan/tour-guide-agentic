@@ -6,7 +6,10 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl
 
+from src.modules.trip.trip_dto import ItineraryUpdateIntent
+
 CompanionStage = Literal[
+    "preparing_preview",
     "retrieving_knowledge",
     "queued",
     "compacting",
@@ -105,7 +108,8 @@ class CompanionDecision(BaseModel):
         "clarification",
         "out_of_scope",
     ] = "trip_qa"
-    action: Literal["call_tool", "answer"]
+    update_intent: ItineraryUpdateIntent | None = None
+    action: Literal["call_tool", "answer", "prepare_update"]
     tool: CompanionToolName | None = None
     args_json: str = Field(default="{}", max_length=1000)
     answer: str | None = Field(default=None, max_length=2000)
