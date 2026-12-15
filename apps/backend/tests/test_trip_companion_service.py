@@ -278,8 +278,10 @@ class TripCompanionServiceTests(unittest.IsolatedAsyncioTestCase):
 
         run = await service.start_run(self.trip.trip_id, _request("Tôi thích ăn chay"))
 
-        self.assertEqual(run.memory_suggestion, suggestion)
+        self.assertIsNone(run.memory_suggestion)
         await self._settle(run.run_id)
+        completed = await service.get_run(self.trip.trip_id, run.run_id)
+        self.assertEqual(completed.memory_suggestion, suggestion)
 
     async def test_new_summary_written_to_session(self) -> None:
         summary = CompanionSummary(
@@ -562,8 +564,12 @@ class TripCompanionServiceTests(unittest.IsolatedAsyncioTestCase):
         suggestion = MemoryProposalResultResponse.model_construct(
             status="proposed", proposals=(proposal,), message="Lưu sở thích?"
         )
-        service = self._service(_Graph(_answer(), gate=asyncio.Event()), memory=_Memory(suggestion))
+        gate = asyncio.Event()
+        service = self._service(_Graph(_answer(), gate=gate), memory=_Memory(suggestion))
         run = await service.start_run(self.trip.trip_id, _request("Tôi thích ăn chay"))
+        self.assertIsNone(run.memory_suggestion)
+        gate.set()
+        await self._settle(run.run_id)
 
         same_login = await service.get_run(self.trip.trip_id, run.run_id)
         service._user = AuthenticatedUser(user_id=OWNER, role="user", jti="other-jti")
@@ -579,8 +585,11 @@ class TripCompanionServiceTests(unittest.IsolatedAsyncioTestCase):
         suggestion = MemoryProposalResultResponse.model_construct(
             status="proposed", proposals=(proposal,), message="Lưu sở thích?"
         )
-        service = self._service(_Graph(_answer(), gate=asyncio.Event()), memory=_Memory(suggestion))
+        gate = asyncio.Event()
+        service = self._service(_Graph(_answer(), gate=gate), memory=_Memory(suggestion))
         run = await service.start_run(self.trip.trip_id, _request("Tôi thích ăn chay"))
+        gate.set()
+        await self._settle(run.run_id)
 
         polled = await service.get_run(self.trip.trip_id, run.run_id)
 

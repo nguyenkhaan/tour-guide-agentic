@@ -15,6 +15,7 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { asApiClientError, type ApiErrorKind } from "../../../api/client/errors";
+import type { MemoryProposalResult } from "../../../api/client/memoryApi";
 import type {
   AssistantCitation,
   AssistantRunResponse,
@@ -24,6 +25,7 @@ import type {
   TripChoicePage
 } from "../../../api/client/tourGuideApi";
 import { ItineraryProposalCard } from "../../../components/conversation/ItineraryProposalCard";
+import { MemorySuggestionRow } from "../../../components/conversation/MemorySuggestionRow";
 import { AppButton } from "../../../components/AppButton";
 import { AppScreen } from "../../../components/AppScreen";
 import { RetryState, ScreenLoader } from "../../../components/AsyncState";
@@ -32,6 +34,7 @@ import type { RootStackParamList } from "../../../navigation/types";
 import { tokens } from "../../../theme/tokens";
 import { useAuth } from "../../auth/AuthContext";
 import { destinationLabel } from "../../guide/guideCatalog";
+import { useMemorySuggestion } from "../../profile/components/MemorySuggestionDialog";
 import { isPrivateInputPlaceholder, PRIVATE_INPUT_LABEL } from "../../profile/privateInput";
 import { CompanionComposer } from "../../trip_companion/components/CompanionComposer";
 import { useAssistantChatRun, type AssistantChatRunError } from "../useAssistantChatRun";
@@ -376,7 +379,8 @@ function AssistantMessageRow({
 export function AssistantChatScreen({ route, navigation }: Props) {
   const initialSessionId = route.params?.agentSessionId ?? null;
   const title = route.params?.title?.trim() || DEFAULT_TITLE;
-  const { api, logout } = useAuth();
+  const { api, memoryApi, logout } = useAuth();
+  const { offer, dialog, reset: resetSuggestion } = useMemorySuggestion();
   const insets = useSafeAreaInsets();
 
   const [sessionId, setSessionId] = useState<string | null>(initialSessionId);
@@ -391,6 +395,8 @@ export function AssistantChatScreen({ route, navigation }: Props) {
   const [choicePages, setChoicePages] = useState<Record<string, TripChoicePage>>({});
   const [selectingTrip, setSelectingTrip] = useState(false);
   const [loadingMoreChoices, setLoadingMoreChoices] = useState(false);
+  const [memorySuggestions, setMemorySuggestions] = useState<Record<string, MemoryProposalResult>>({});
+  const seenSuggestionRuns = useRef<Set<string>>(new Set());
   const sending = useRef<{ text: string; fromDraft: boolean } | null>(null);
 
   const reloadMessages = useCallback(
@@ -414,6 +420,17 @@ export function AssistantChatScreen({ route, navigation }: Props) {
     }
     if (settled.selected_trip) {
       setSelectedTrip(settled.selected_trip);
+    }
+    if (
+      settled.status === "completed" &&
+      settled.assistant_message &&
+      settled.memory_suggestion &&
+      !seenSuggestionRuns.current.has(settled.run_id)
+    ) {
+      seenSuggestionRuns.current.add(settled.run_id);
+      const messageId = settled.assistant_message.message_id;
+      const suggestion = settled.memory_suggestion;
+      setMemorySuggestions((current) => ({ ...current, [messageId]: suggestion }));
     }
     if (settled.status === "failed") {
       setNotice({ text: failureCopy(settled.error?.code) });
@@ -463,6 +480,12 @@ export function AssistantChatScreen({ route, navigation }: Props) {
       alive = false;
     };
   }, [initialSessionId, reloadMessages, attempt]);
+
+  useEffect(() => {
+    seenSuggestionRuns.current.clear();
+    setMemorySuggestions({});
+    resetSuggestion();
+  }, [initialSessionId, resetSuggestion]);
 
   useEffect(() => {
     const unsubscribeFocus = navigation.addListener?.("focus", () => setFocused(true));
@@ -609,6 +632,7 @@ export function AssistantChatScreen({ route, navigation }: Props) {
 
   return (
     <AppScreen style={styles.screen}>
+      {focused ? dialog : null}
       <ScreenHeader
         onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined}
         title={title}
@@ -672,6 +696,23 @@ export function AssistantChatScreen({ route, navigation }: Props) {
                   tripChoicesOverride={turnId ? choicePages[turnId] ?? null : null}
                 />
                 {item.itinerary_proposal ? <ItineraryProposalCard proposal={item.itinerary_proposal} api={api} onOpen={(tripId) => navigation.navigate("ItineraryResult", { tripId, returnToChat: true })} /> : null}
+                {item.role === "assistant" && memorySuggestions[item.message_id] ? (
+                  <MemorySuggestionRow
+                    memoryApi={memoryApi}
+                    onNeedsDialog={(proposal, onOutcome) =>
+                      offer(
+                        {
+                          status: "proposed",
+                          message: memorySuggestions[item.message_id]?.message ?? "",
+                          proposals: [proposal]
+                        },
+                        undefined,
+                        (_proposalId, text) => onOutcome(text)
+                      )
+                    }
+                    suggestion={memorySuggestions[item.message_id]!}
+                  />
+                ) : null}
                 </View>
               );
             }}

@@ -5,6 +5,7 @@ import type { AssistantRunResponse, Message } from "../src/api/client/tourGuideA
 import { AuthProvider } from "../src/features/auth/AuthContext";
 import { AssistantChatScreen } from "../src/features/assistant_chat/screens/AssistantChatScreen";
 import proposalFixture from "./fixtures/itineraryProposal.json";
+import { memoryProposal, memorySuggestion } from "./fixtures/memorySuggestion";
 import { PRIVATE_INPUT_LABEL, PRIVATE_INPUT_PLACEHOLDER } from "../src/features/profile/privateInput";
 
 jest.mock("react-native-safe-area-context", () => {
@@ -461,4 +462,98 @@ it("renders an update itinerary proposal card in assistant chat and confirms onl
   );
   expect(api.startAssistantChatRun).not.toHaveBeenCalled();
   expect(await screen.findByText("Đã lưu thay đổi lịch trình.")).toBeTruthy();
+});
+
+it("shows inline memory suggestion only AFTER completed answer and keeps decline separate from itinerary confirmation", async () => {
+  const memProposal = memoryProposal({
+    value: { preference: "like", cuisine_or_dish: "ăn chay" }
+  });
+  const itinProposal = {
+    ...proposalFixture,
+    operation: "update",
+    status: "awaiting_confirmation",
+    base_version: 2,
+    target_trip_id: "trip-edit-1",
+    expires_at: new Date(Date.now() + 60_000).toISOString()
+  };
+  const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValue(new Response(null, { status: 204 }));
+  const cancelItinerary = jest.fn();
+  const api = makeApi({
+    startAssistantChatRun: jest.fn().mockResolvedValue(
+      assistantRun("running", { memory_suggestion: null })
+    ),
+    getAssistantChatRun: jest.fn().mockResolvedValue(
+      assistantRun("completed", {
+        assistant_message: msg("a-mem-1", "assistant", "Mình gợi ý các quán chay ở Đà Lạt.", {
+          itinerary_proposal: itinProposal
+        } as Partial<Message>),
+        memory_suggestion: memorySuggestion(memProposal)
+      })
+    ),
+    getItineraryProposal: jest.fn().mockResolvedValue(itinProposal),
+    cancelItineraryProposal: cancelItinerary
+  });
+
+  show(api, { agentSessionId: "s-ac-1" });
+  await waitFor(() => expect(screen.getByTestId("companion-input")).toBeTruthy());
+  fireEvent.changeText(screen.getByTestId("companion-input"), "Tôi thích ăn chay");
+  await act(async () => { fireEvent.press(screen.getByTestId("companion-send")); });
+
+  // While running, answer has not arrived -> NO memory suggestion row!
+  expect(screen.queryByTestId("memory-suggestion-row")).toBeNull();
+
+  // After polling settles, completed answer renders first and inline MemorySuggestionRow appears below it.
+  await act(async () => { jest.advanceTimersByTime(600); });
+  expect(await screen.findByText("Mình gợi ý các quán chay ở Đà Lạt.")).toBeTruthy();
+  expect(await screen.findByTestId("memory-suggestion-row")).toBeTruthy();
+  expect(screen.getByText(/Tôi thấy bạn thích ăn chay/)).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Lưu thay đổi lịch trình" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Lưu sở thích" })).toBeTruthy();
+
+  // Declining memory suggestion calls DELETE /api/memory/proposals/{id} and does NOT cancel itinerary!
+  await act(async () => {
+    fireEvent.press(screen.getByRole("button", { name: "Hủy lưu sở thích" }));
+  });
+  expect(await screen.findByText("Đã hủy lưu sở thích.")).toBeTruthy();
+  expect(cancelItinerary).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "Lưu thay đổi lịch trình" })).toBeTruthy();
+  const memoryDeletes = fetchSpy.mock.calls
+    .flatMap(([input]) => (input instanceof Request ? [input] : []))
+    .filter((req) => new URL(req.url).pathname === `/api/memory/proposals/${memProposal.proposal_id}`);
+  expect(memoryDeletes.map((req) => req.method)).toEqual(["DELETE"]);
+});
+
+it("requires separate consent dialog before saving sensitive memory suggestion in assistant chat", async () => {
+  const sensitiveProposal = memoryProposal({
+    kind: "dietary_allergy",
+    sensitivity: "sensitive",
+    requires_sensitive_consent: true,
+    retention_days: 30,
+    value: { item: "peanut", label_vi: "đậu phộng", severity: "high", note: null }
+  });
+  const fetchSpy = jest.spyOn(global, "fetch");
+  const api = makeApi({
+    startAssistantChatRun: jest.fn().mockResolvedValue(
+      assistantRun("completed", {
+        assistant_message: msg("a-sens-1", "assistant", "Tôi đã ẩn thông tin sức khỏe nhạy cảm."),
+        memory_suggestion: memorySuggestion(sensitiveProposal)
+      })
+    )
+  });
+
+  show(api, { agentSessionId: "s-ac-1" });
+  await waitFor(() => expect(screen.getByTestId("companion-input")).toBeTruthy());
+  fireEvent.changeText(screen.getByTestId("companion-input"), "Tôi bị dị ứng đậu phộng");
+  await act(async () => { fireEvent.press(screen.getByTestId("companion-send")); });
+
+  expect(await screen.findByText("Tôi đã ẩn thông tin sức khỏe nhạy cảm.")).toBeTruthy();
+  expect(await screen.findByText(/Lưu tối đa 30 ngày · cần xác nhận riêng/)).toBeTruthy();
+
+  // Pressing Save opens MemorySuggestionDialog instead of directly confirming!
+  fireEvent.press(screen.getByRole("button", { name: "Lưu sở thích" }));
+  expect(await screen.findByTestId("memory-suggestion-dialog")).toBeTruthy();
+  const confirmCalls = fetchSpy.mock.calls
+    .flatMap(([input]) => (input instanceof Request ? [input] : []))
+    .filter((req) => req.url.includes("/confirm"));
+  expect(confirmCalls).toHaveLength(0);
 });

@@ -6,6 +6,7 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { asApiClientError, type ApiErrorKind } from "../../../api/client/errors";
+import type { MemoryProposalResult } from "../../../api/client/memoryApi";
 import type { CompanionAction, CompanionRun, DestinationPoiImageSummary, Message, TripCompanion, TripResponse } from "../../../api/client/tourGuideApi";
 import { AppButton } from "../../../components/AppButton";
 import { AppScreen } from "../../../components/AppScreen";
@@ -18,10 +19,10 @@ import { tokens } from "../../../theme/tokens";
 import { destinationLabel, loadDestinationCatalog } from "../../guide/guideCatalog";
 import type { RootStackParamList } from "../../../navigation/types";
 import { useAuth } from "../../auth/AuthContext";
-import { useMemoryDecisionMessages } from "../../profile/components/useMemoryDecisionMessages";
 import { useMemorySuggestion } from "../../profile/components/MemorySuggestionDialog";
 import { CompanionComposer } from "../components/CompanionComposer";
 import { ItineraryProposalCard } from "../../../components/conversation/ItineraryProposalCard";
+import { MemorySuggestionRow } from "../../../components/conversation/MemorySuggestionRow";
 import { CompanionMessage } from "../components/CompanionMessage";
 import { ThinkingSteps } from "../components/ThinkingSteps";
 import { useCompanionRun, type CompanionRunError } from "../useCompanionRun";
@@ -97,9 +98,8 @@ function nextStopOf(trip: TripResponse): Slot | null {
 
 export function TripCompanionScreen({ route, navigation }: Props) {
   const { tripId } = route.params;
-  const { api, logout } = useAuth();
+  const { api, memoryApi, logout } = useAuth();
   const { offer, dialog, reset: resetSuggestion } = useMemorySuggestion();
-  const { messages: decisions, record } = useMemoryDecisionMessages();
   const insets = useSafeAreaInsets();
   const [focused, setFocused] = useState(true);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
@@ -110,7 +110,8 @@ export function TripCompanionScreen({ route, navigation }: Props) {
   const [pending, setPending] = useState<Message | null>(null);
   const [draft, setDraft] = useState("");
   const [notice, setNotice] = useState<{ text: string; openTrip?: boolean; login?: boolean } | null>(null);
-  const offeredRun = useRef<string | null>(null);
+  const [memorySuggestions, setMemorySuggestions] = useState<Record<string, MemoryProposalResult>>({});
+  const seenSuggestionRuns = useRef<Set<string>>(new Set());
   const [subtitle, setSubtitle] = useState<string | undefined>();
   const [nextStop, setNextStop] = useState<NextStop | null>(null);
   const list = useRef<FlatList<Message>>(null);
@@ -129,6 +130,17 @@ export function TripCompanionScreen({ route, navigation }: Props) {
   const onSettled = useCallback((run: CompanionRun) => {
     setPending(null);
     setMessages((current) => upsert(current, [run.user_message, ...(run.assistant_message ? [run.assistant_message] : [])]));
+    if (
+      run.status === "completed" &&
+      run.assistant_message &&
+      run.memory_suggestion &&
+      !seenSuggestionRuns.current.has(run.run_id)
+    ) {
+      seenSuggestionRuns.current.add(run.run_id);
+      const messageId = run.assistant_message.message_id;
+      const suggestion = run.memory_suggestion;
+      setMemorySuggestions((current) => ({ ...current, [messageId]: suggestion }));
+    }
     if (run.status === "failed") setNotice({ text: failureCopy(run.error?.code), openTrip: run.error?.code === "insufficient_context" });
   }, []);
 
@@ -231,15 +243,10 @@ export function TripCompanionScreen({ route, navigation }: Props) {
   };
 
   useEffect(() => {
-    offeredRun.current = null;
+    seenSuggestionRuns.current.clear();
+    setMemorySuggestions({});
     resetSuggestion();
   }, [tripId, resetSuggestion]);
-
-  useEffect(() => {
-    if (!focused || run?.trip_id !== tripId || !run.memory_suggestion || offeredRun.current === run.run_id) return;
-    offeredRun.current = run.run_id;
-    offer(run.memory_suggestion, undefined, record(run.user_message.agent_session_id));
-  }, [focused, offer, record, run, tripId]);
 
   const onAction = (action: CompanionAction) => {
     if (action.type === "open_itinerary_day") navigation.navigate("ItineraryEdit", { tripId, dayNumber: action.day_number, initialMode: "note" });
@@ -265,11 +272,9 @@ export function TripCompanionScreen({ route, navigation }: Props) {
   const running = phase !== "idle";
   const data = useMemo(() => {
     // Once the server accepted the turn, its stored user message replaces the optimistic one.
-    const sessionId = run?.user_message.agent_session_id ?? messages[0]?.agent_session_id;
-    const conversation = upsert(messages, decisions.filter((item) => item.agent_session_id === sessionId));
-    if (run && running) return upsert(conversation, [run.user_message]);
-    return pending ? [pending, ...conversation] : conversation;
-  }, [decisions, messages, pending, run, running]);
+    if (run && running) return upsert(messages, [run.user_message]);
+    return pending ? [pending, ...messages] : messages;
+  }, [messages, pending, run, running]);
 
   const newest = data[0];
   const interruptedId = !running && !pending && newest?.role === "user" &&
@@ -332,7 +337,24 @@ export function TripCompanionScreen({ route, navigation }: Props) {
         canResend={!running && item.message_id === newest?.message_id}
         interrupted={item.message_id === interruptedId}
         pending={item === pending}
-      />{item.itinerary_proposal ? <ItineraryProposalCard proposal={item.itinerary_proposal} api={api} onOpen={(savedTripId) => navigation.navigate("ItineraryResult", { tripId: savedTripId })} /> : null}</View>}
+      />{item.itinerary_proposal ? <ItineraryProposalCard proposal={item.itinerary_proposal} api={api} onOpen={(savedTripId) => navigation.navigate("ItineraryResult", { tripId: savedTripId })} /> : null}
+      {item.role === "assistant" && memorySuggestions[item.message_id] ? (
+        <MemorySuggestionRow
+          memoryApi={memoryApi}
+          onNeedsDialog={(proposal, onOutcome) =>
+            offer(
+              {
+                status: "proposed",
+                message: memorySuggestions[item.message_id]?.message ?? "",
+                proposals: [proposal]
+              },
+              undefined,
+              (_proposalId, text) => onOutcome(text)
+            )
+          }
+          suggestion={memorySuggestions[item.message_id]!}
+        />
+      ) : null}</View>}
       scrollEventThrottle={100}
       style={styles.fill}
       testID="companion-transcript"

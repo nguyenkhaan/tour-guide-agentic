@@ -96,7 +96,7 @@ _TRIP_LOGISTICS = (
     r"(?:have|has)\s+(?:a\s+)?(?:budget|\d+\s+(?:kids|children|people|adults|nights))\b)"
 )
 _TRIP_REQUEST = re.compile(
-    r"^(?:co\s+\d+\s+(?:ngay|nguoi)|di\b|o\s+\S|den\b|se\s+(?:di|o|den)\b|"
+    r"^(?:co\s+\d+\s+(?:ngay|nguoi)|(?:co\s+)?nen\b|should\b|di\b|o\s+\S|den\b|se\s+(?:di|o|den)\b|"
     r"(?:muon|can)\s+(?:tim|hoi|biet|lap|xem|doi|dat)\b|(?:want|need)\s+to\s+(?:visit|stay|travel|plan|book)\b|"
     r"(?:muon|can)\s+(?:(?:mot|1)\s+)?(?:chuyen(?:\s+di)?|ke hoach|lich trinh|tour)\b|"
     r"(?:want|need)\s+(?:a\s+)?(?:trip|plan|itinerary|tour)\b|"

@@ -131,6 +131,7 @@ class TripCompanionService:
         self.db = db
         self._user = user
         self._conversation = ConversationService(db)
+        self._custom_memory_proposals = memory_proposals
         self._memory_proposals = memory_proposals or MemoryProposalService(MemoryService(db))
         self._session_factory = session_factory or _default_session
         self._graph_factory: GraphFactory = graph_factory or companion_graph  # type: ignore[assignment]
@@ -284,9 +285,6 @@ class TripCompanionService:
         except Exception:
             await self.db.rollback()
             raise
-        suggestion = await self._memory_proposals.suggest_for_input(
-            self._user, prepared, trip_id=trip_id
-        )
         response = CompanionRunResponse(
             run_id=run_id,
             trip_id=trip_id,
@@ -295,7 +293,7 @@ class TripCompanionService:
             status="running",
             steps=[CompanionStepResponse(stage="queued", started_at=now)],
             user_message=ConversationService._to_message_response(user_row),
-            memory_suggestion=suggestion,
+            memory_suggestion=None,
         )
         record = runs.CompanionRun(
             owner=owner,
@@ -307,6 +305,7 @@ class TripCompanionService:
             response=response,
             touched=monotonic(),
             proposer_jti=self._user.jti,
+            prepared_memory=prepared,
         )
         runs.COMPANION_RUNS[run_id] = record
         language = body.language if body.language != "auto" else detect_language(safe_text)
@@ -529,15 +528,31 @@ class TripCompanionService:
             await db.rollback()
             raise
         if assistant_row is not None:
+            suggestion = await self._suggest_memory_after_answer(db, record)
             self._settle(
                 record,
                 status="completed",
                 assistant=ConversationService._to_message_response(assistant_row),
                 actions=list(output.actions),
+                memory_suggestion=suggestion,
             )
         else:
             code: CompanionErrorCode = output.error_code or "generation_failed"
             self._settle(record, status="failed", error=(code, True))
+
+    async def _suggest_memory_after_answer(
+        self, db: AsyncSession, record: runs.CompanionRun
+    ) -> Any:
+        prepared = record.prepared_memory
+        record.prepared_memory = None
+        if prepared is None:
+            return None
+        try:
+            service = self._custom_memory_proposals or MemoryProposalService(MemoryService(db))
+            return await service.suggest_for_input(self._user, prepared, trip_id=record.trip_id)
+        except Exception:
+            logger.warning("memory suggestion failed after companion answer", exc_info=True)
+            return None
 
     # ---- helpers -----------------------------------------------------------------------
 
@@ -581,18 +596,32 @@ class TripCompanionService:
     def _view(self, record: runs.CompanionRun) -> CompanionRunResponse:
         """The cached response, minus a memory suggestion the caller can no longer act on.
 
-        Proposals are bound to the login session (jti) that created them and expire; a later
-        poll or idempotent replay from another login must not offer a dead proposal.
+        Proposals are created only after the answer completes, bound to the login session (jti)
+        that created them, and expire or disappear once confirmed/declined.
         """
         response = record.response
         suggestion = response.memory_suggestion
+        if response.status != "completed":
+            if suggestion is not None:
+                return response.model_copy(update={"memory_suggestion": None})
+            return response
         if suggestion is None or suggestion.status != "proposed":
             return response
-        now = datetime.now(UTC)
+        now = (
+            self._memory_proposals.clock()
+            if callable(getattr(self._memory_proposals, "clock", None))
+            else datetime.now(UTC)
+        )
         if record.proposer_jti != self._user.jti or any(
             item.confirmation_expires_at <= now for item in suggestion.proposals
         ):
             return response.model_copy(update={"memory_suggestion": None})
+        if hasattr(self._memory_proposals, "filter_active_suggestion") and all(
+            isinstance(getattr(item, "proposal_id", None), UUID) for item in suggestion.proposals
+        ):
+            filtered = self._memory_proposals.filter_active_suggestion(self._user, suggestion)
+            if filtered is not suggestion:
+                return response.model_copy(update={"memory_suggestion": filtered})
         return response
 
     async def _require_run_session(self, record: runs.CompanionRun) -> None:
@@ -797,8 +826,10 @@ class TripCompanionService:
         status: Literal["completed", "cancelled", "failed"],
         assistant: Any = None,
         actions: list[Any] | None = None,
+        memory_suggestion: Any = None,
         error: tuple[CompanionErrorCode, bool] | None = None,
     ) -> None:
+        record.prepared_memory = None
         user_message = record.response.user_message
         if status != "completed":
             user_message = user_message.model_copy(
@@ -815,6 +846,7 @@ class TripCompanionService:
                 if assistant is not None
                 else [],
                 "user_message": user_message,
+                "memory_suggestion": memory_suggestion if status == "completed" else None,
                 "error": CompanionRunError(code=error[0], retryable=error[1]) if error else None,
             }
         )

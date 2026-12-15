@@ -177,8 +177,13 @@ def extract_memory_contents(
     if _PRIVATE.search(_plain(body.statement)):
         raise HTTPException(422, "Private identifiers or precise location must not be stored")
     found: list[MemoryContent] = []
-    for source in re.split(r"[;\n]|[.!?]+(?=\s|$)", body.statement):
-        source = source.strip()
+    for raw_source in re.split(r"[;\n]|(?<=[.!?])(?=\s|$)", body.statement):
+        raw_source = raw_source.strip()
+        if not raw_source:
+            continue
+        if raw_source.endswith("?") and not _REMEMBER.match(_plain(raw_source)):
+            continue
+        source = raw_source.rstrip(".!?").strip()
         if not source:
             continue
         if _PRIVATE.search(_plain(source)):
@@ -317,7 +322,9 @@ def prepare_memory_input(
     """Local extraction only. Raw health text never goes into a provider or durable state."""
     if not statement:
         return PreparedMemoryInput("")
-    parts = [part.strip() for part in re.split(r"[;\n]|[.!?]+(?=\s|$)", statement) if part.strip()]
+    raw_parts = [
+        part.strip() for part in re.split(r"[;\n]|(?<=[.!?])(?=\s|$)", statement) if part.strip()
+    ]
     safe: list[str] = []
     candidates: list[str] = []
     clarification = False
@@ -327,10 +334,14 @@ def prepare_memory_input(
     unsupported_destination = False
     task_text = False
     paces: set[TripPace] = set()
-    for part in parts:
+    for raw_part in raw_parts:
+        is_question = raw_part.endswith("?") and not _REMEMBER.match(_plain(raw_part))
+        part = raw_part.rstrip(".!?").strip()
+        if not part:
+            continue
         private_identifier = bool(_PRIVATE.search(_plain(part)))
         contents: tuple[MemoryContent, ...] = ()
-        if not private_identifier and len(part) <= 2000:
+        if not private_identifier and not is_question and len(part) <= 2000:
             try:
                 contents = extract_memory_contents(
                     CreateMemoryProposalRequest(statement=part), destination_id
@@ -509,6 +520,18 @@ class MemoryProposalStore:
             if entry is None or entry.owner != owner or entry.session != session:
                 raise HTTPException(404, "Memory proposal not found")
             return copy(entry)
+
+    def is_pending(self, proposal_id: UUID, owner: str, session: str, now: datetime) -> bool:
+        with self._lock:
+            self._prune(now)
+            entry = self._items.get(proposal_id)
+            return (
+                entry is not None
+                and entry.owner == owner
+                and entry.session == session
+                and entry.state == "pending"
+                and entry.expires_at > now
+            )
 
     def claim(
         self, proposal_id: UUID, owner: str, session: str, digest: str, now: datetime
@@ -770,6 +793,28 @@ class MemoryProposalService:
                 status="unavailable",
                 message="Chưa tạo được đề xuất. Hãy thử lại; thông tin riêng tư chưa được lưu.",
             )
+
+    def filter_active_suggestion(
+        self,
+        user: AuthenticatedUser,
+        suggestion: MemoryProposalResultResponse | None,
+    ) -> MemoryProposalResultResponse | None:
+        """Keep only proposals that are still pending in RAM, unexpired, and bound to this JWT."""
+        if suggestion is None or suggestion.status != "proposed":
+            return suggestion
+        now = self.clock()
+        session = self._session(user.jti)
+        active = tuple(
+            item
+            for item in suggestion.proposals
+            if item.confirmation_expires_at > now
+            and self.store.is_pending(item.proposal_id, user.user_id, session, now)
+        )
+        if not active:
+            return None
+        if len(active) == len(suggestion.proposals):
+            return suggestion
+        return suggestion.model_copy(update={"proposals": active})
 
     @staticmethod
     def _session(jti: str) -> str:

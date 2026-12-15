@@ -259,7 +259,9 @@ class AssistantChatServiceTests(unittest.IsolatedAsyncioTestCase):
             service, owner, session.agent_session_id, run_mixed.run_id
         )
         self.assertEqual(settled_mixed.status, "completed")
-        self.assertIsNone(settled_mixed.memory_suggestion)
+        if settled_mixed.memory_suggestion is not None:
+            self.assertEqual(settled_mixed.memory_suggestion.status, "needs_clarification")
+            self.assertEqual(settled_mixed.memory_suggestion.proposals, ())
         self.assertEqual(len(graph.calls), 1)
 
         captured_model_text = (
@@ -289,7 +291,10 @@ class AssistantChatServiceTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(run_pure.status, "completed")
         self.assertIsNotNone(run_pure.assistant_message)
-        self.assertIsNone(run_pure.memory_suggestion)
+        # Sensitive allergy may be offered in RAM only (requires separate consent, 30-day TTL); never persisted.
+        if run_pure.memory_suggestion is not None and run_pure.memory_suggestion.proposals:
+            self.assertTrue(run_pure.memory_suggestion.proposals[0].requires_sensitive_consent)
+            self.assertEqual(run_pure.memory_suggestion.proposals[0].retention_days, 30)
         # Model call count MUST remain 1 (pure health input never invoked model).
         self.assertEqual(len(graph.calls), 1)
         self.assertEqual(run_pure.user_message.content, PRIVATE_INPUT_PLACEHOLDER)

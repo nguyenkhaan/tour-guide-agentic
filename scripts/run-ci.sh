@@ -43,7 +43,7 @@ uv run --locked python -m unittest tests.test_plan_chat_contract tests.test_plan
 uv run --locked python -m unittest tests.test_planner_memory_context
 uv run --locked python -m unittest tests.test_memory_trip_only
 uv run --locked python -m unittest tests.test_memory_tools
-uv run --locked python -m unittest tests.test_memory_flow
+uv run --locked python -m unittest tests.test_memory_flow tests.test_chat_memory_suggestion
 uv run --locked python -m unittest tests.test_incident_service
 uv run --locked python -m unittest tests.test_required_tests
 uv run --locked python -m unittest tests.test_review_workflow_compat tests.test_trip_review_api tests.test_agentic_review_state tests.test_ps1_3_7_qa_gate

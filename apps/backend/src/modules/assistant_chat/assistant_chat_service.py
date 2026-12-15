@@ -66,8 +66,11 @@ from src.modules.conversation.conversation_service import (
     redact_sensitive_text,
 )
 from src.modules.itinerary_proposal.itinerary_proposal_service import ItineraryProposalService
+from src.modules.memory.memory_service import MemoryService
 from src.modules.memory_proposal.memory_proposal_service import (
     PRIVATE_INPUT_PLACEHOLDER,
+    MemoryProposalService,
+    PreparedMemoryInput,
     prepare_memory_input,
 )
 from src.modules.trip.trip_dto import PrepareItineraryRequest
@@ -118,6 +121,8 @@ class AssistantRunRecord:
     task: asyncio.Task[None] | None = None
     persisting: bool = False
     user: AuthenticatedUser | None = None
+    proposer_jti: str | None = None
+    prepared_memory: PreparedMemoryInput | None = None
 
 
 ASSISTANT_RUNS: dict[UUID, AssistantRunRecord] = {}
@@ -300,6 +305,7 @@ class AssistantChatService:
         self,
         db: AsyncSession,
         *,
+        memory_proposals: MemoryProposalService | None = None,
         session_factory: SessionFactory | None = None,
         graph_factory: GraphFactory | None = None,
         runtime_factory: RuntimeFactory | None = None,
@@ -310,6 +316,8 @@ class AssistantChatService:
         run_timeout_seconds: float = RUN_TIMEOUT_SECONDS,
     ) -> None:
         self.db = db
+        self._custom_memory_proposals = memory_proposals
+        self._memory_proposals = memory_proposals or MemoryProposalService(MemoryService(db))
         self._session_factory = session_factory or _default_session
         self._graph_factory = graph_factory
         self._runtime_factory = runtime_factory or create_agent_runtime
@@ -546,7 +554,7 @@ class AssistantChatService:
     ) -> AssistantRunResponse:
         record = self._owned_run(user.user_id, session_id, run_id)
         await self._require_session(self.db, user.user_id, session_id)
-        return record.response
+        return self._view(user, record)
 
     async def start_run(
         self,
@@ -566,7 +574,7 @@ class AssistantChatService:
         if previous is not None:
             if previous.fingerprint != fingerprint:
                 raise HTTPException(409, "Turn identifier already used for another message")
-            return previous.response
+            return self._view(user, previous)
 
         key = (owner, session_id)
         if RESERVED.get(key) == body.client_turn_id:
@@ -576,7 +584,7 @@ class AssistantChatService:
         if stored is not None:
             live = _find_turn(owner, session_id, body.client_turn_id)
             if live is not None:
-                return live.response
+                return self._view(user, live)
             if RESERVED.get(key) == body.client_turn_id:
                 raise HTTPException(409, "A reply is already running in this conversation")
             return stored
@@ -623,12 +631,22 @@ class AssistantChatService:
             **({"redacted": True} if redacted_flag else {}),
         }
 
+        selected_trip_uuid: UUID | None = None
         try:
             session = await self._require_session(self.db, owner, session_id, lock=True)
             session_state = _load_session_state(session.summary)
             selected_meta = session_state.get("selected_trip")
             if isinstance(selected_meta, dict) and isinstance(selected_meta.get("trip_id"), str):
                 user_metadata["context_trip_id"] = selected_meta["trip_id"]
+                try:
+                    selected_trip_uuid = UUID(selected_meta["trip_id"])
+                except ValueError:
+                    selected_trip_uuid = None
+                selected_dest = selected_meta.get("destination_id")
+                if isinstance(selected_dest, str) and selected_dest:
+                    prepared = prepare_memory_input(
+                        body.content, selected_dest, redact=redact_sensitive_text
+                    )
 
             session.updated_at = now
             user_row = MessageModel(
@@ -670,6 +688,9 @@ class AssistantChatService:
                 self.db.add(assistant_row)
                 await self.db.flush()
                 await self.db.commit()
+                suggestion = await self._suggest_memory_after_answer(
+                    self.db, user, prepared, trip_id=selected_trip_uuid
+                )
                 response = AssistantRunResponse(
                     run_id=run_id,
                     agent_session_id=session.agent_session_id,
@@ -680,7 +701,7 @@ class AssistantChatService:
                     user_message=ConversationService._to_message_response(user_row),
                     assistant_message=ConversationService._to_message_response(assistant_row),
                     citations=[],
-                    memory_suggestion=None,
+                    memory_suggestion=suggestion,
                 )
                 ASSISTANT_RUNS[run_id] = AssistantRunRecord(
                     owner=owner,
@@ -689,6 +710,8 @@ class AssistantChatService:
                     fingerprint=fingerprint,
                     response=response,
                     touched=monotonic(),
+                    user=user,
+                    proposer_jti=user.jti,
                 )
                 return response
 
@@ -719,6 +742,8 @@ class AssistantChatService:
             fingerprint=fingerprint,
             response=response,
             touched=monotonic(),
+            proposer_jti=user.jti,
+            prepared_memory=prepared,
         )
         ASSISTANT_RUNS[run_id] = record
         safe_request = AssistantRunRequest(
@@ -735,18 +760,18 @@ class AssistantChatService:
         record = self._owned_run(user.user_id, session_id, run_id)
         await self._require_session(self.db, user.user_id, session_id)
         if record.response.status != "running":
-            return record.response
+            return self._view(user, record)
         if record.persisting and record.task is not None and not record.task.done():
             await asyncio.wait({record.task}, timeout=5)
-            return record.response
+            return self._view(user, record)
         if record.task is not None and not record.task.done():
             record.task.cancel()
             await asyncio.wait({record.task}, timeout=3)
         if record.response.status != "running":
-            return record.response
+            return self._view(user, record)
         await self._mark_user_message(self.db, record, "cancelled")
         self._settle(record, status="cancelled")
-        return record.response
+        return self._view(user, record)
 
     # ---- background execution ----------------------------------------------------------
 
@@ -1056,6 +1081,21 @@ class AssistantChatService:
             raise
 
         if assistant_row is not None:
+            active_trip_uuid: UUID | None = None
+            if active_trip_id is not None:
+                try:
+                    active_trip_uuid = UUID(active_trip_id)
+                except ValueError:
+                    active_trip_uuid = None
+            prepared = record.prepared_memory
+            record.prepared_memory = None
+            suggestion = (
+                await self._suggest_memory_after_answer(
+                    db, record.user, prepared, trip_id=active_trip_uuid
+                )
+                if record.user is not None
+                else None
+            )
             self._settle(
                 record,
                 status="completed",
@@ -1065,10 +1105,54 @@ class AssistantChatService:
                 citations=list(output.citations),
                 trip_choices=output.trip_choices,
                 selected_trip=output.selected_trip,
+                memory_suggestion=suggestion,
             )
         else:
             code: AssistantErrorCode = output.error_code or "generation_failed"
             self._settle(record, status="failed", error=(code, True))
+
+    async def _suggest_memory_after_answer(
+        self,
+        db: AsyncSession,
+        user: AuthenticatedUser,
+        prepared: PreparedMemoryInput | None,
+        *,
+        trip_id: UUID | None = None,
+    ) -> Any:
+        if prepared is None:
+            return None
+        try:
+            service = self._custom_memory_proposals or MemoryProposalService(MemoryService(db))
+            return await service.suggest_for_input(user, prepared, trip_id=trip_id)
+        except Exception:
+            logger.warning("memory suggestion failed after assistant answer", exc_info=True)
+            return None
+
+    def _view(self, user: AuthenticatedUser, record: AssistantRunRecord) -> AssistantRunResponse:
+        response = record.response
+        suggestion = response.memory_suggestion
+        if response.status != "completed":
+            if suggestion is not None:
+                return response.model_copy(update={"memory_suggestion": None})
+            return response
+        if suggestion is None or suggestion.status != "proposed":
+            return response
+        now = (
+            self._memory_proposals.clock()
+            if callable(getattr(self._memory_proposals, "clock", None))
+            else datetime.now(UTC)
+        )
+        if record.proposer_jti != user.jti or any(
+            item.confirmation_expires_at <= now for item in suggestion.proposals
+        ):
+            return response.model_copy(update={"memory_suggestion": None})
+        if hasattr(self._memory_proposals, "filter_active_suggestion") and all(
+            isinstance(getattr(item, "proposal_id", None), UUID) for item in suggestion.proposals
+        ):
+            filtered = self._memory_proposals.filter_active_suggestion(user, suggestion)
+            if filtered is not suggestion:
+                return response.model_copy(update={"memory_suggestion": filtered})
+        return response
 
     async def _prepare_create_preview(
         self,
@@ -1408,8 +1492,10 @@ class AssistantChatService:
         citations: list[AssistantCitation] | None = None,
         trip_choices: TripChoicePage | None = None,
         selected_trip: TripChoice | None = None,
+        memory_suggestion: Any = None,
         error: tuple[AssistantErrorCode, bool] | None = None,
     ) -> None:
+        record.prepared_memory = None
         user_message = record.response.user_message
         if status != "completed":
             user_message = user_message.model_copy(
@@ -1426,7 +1512,7 @@ class AssistantChatService:
                 "selected_trip": selected_trip,
                 "user_message": user_message,
                 "error": AssistantRunError(code=error[0], retryable=error[1]) if error else None,
-                "memory_suggestion": None,
+                "memory_suggestion": memory_suggestion if status == "completed" else None,
             }
         )
         record.touched = monotonic()
