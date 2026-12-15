@@ -46,6 +46,9 @@ Chosen option: **"Protocol-Backed In-RAM TTL `ApprovalStageStore` + Standardized
 - All unconfirmed itinerary previews, adjustment previews, and UC-07 memory proposals in Chat tong MUST use `ApprovalRequestDTO` (`action_type` in `create_itinerary | adjust_itinerary | memory_save`) and confirm/cancel only via explicit user action on `/api/assistant-chat/sessions/{agent_session_id}/approvals/{approval_id}/confirm|cancel` with `idempotency_key` deduplication.
 - Chat messages containing acknowledgement text (such as "OK", "Đồng ý", "Lưu luôn") MUST NOT trigger writes or confirm pending approvals.
 - Pending or sensitive memory statement text MUST NOT be persisted in `messages.metadata_json` or `trace_events`.
+- Chat memory confirmation commits the memory write and card status together before finalizing either in-memory approval record.
+  A failed confirmation releases the proposal claim so the user can retry or cancel.
+- A failed or replayed chat turn discards only the backing memory proposals it issued before the turn committed.
 - `list_user_trips` and `get_user_trip_detail` MUST filter exclusively by JWT-derived `context.user_id`, omit `user_id` from tool schemas, and return `not_found` for unowned trips.
 - Confirming a stale `adjust_itinerary` preview whose live trip version, completed slots, confirmed bookings, or pending incident changed MUST return HTTP `409 Conflict` without auto-replanning or mutating `trip_states`.
 - A turn MUST commit its messages and prior card supersession metadata before publishing new stages or invalidating prior stages in RAM.

@@ -3,7 +3,7 @@ import json
 import logging
 import os
 from collections.abc import AsyncIterator, Callable
-from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from contextlib import AbstractAsyncContextManager, AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
@@ -415,27 +415,29 @@ class AssistantChatService:
             cards = await self._created_plan_cards(subject, result.created_trip_ids)
             await self._db.rollback()
 
-        if self._capabilities_factory is None:
-            stages.approvals.extend(
-                await self._memory_approvals(authenticated, content, session_id, active_trip_id)
-            )
+        async with _session_lock(session_id), AsyncExitStack() as unpublished:
+            if self._capabilities_factory is None:
+                stages.approvals.extend(
+                    await self._memory_approvals(
+                        authenticated, content, session_id, active_trip_id, unpublished
+                    )
+                )
 
-        approvals = tuple(record.request for record in stages.approvals)
-        selection = stages.selection if isinstance(stages.selection, TripSelectionDTO) else None
-        metadata_json: dict[str, object] = {}
-        if cards:
-            metadata_json["created_plans"] = [card.model_dump(mode="json") for card, _ in cards]
-            metadata_json["created_plan_versions"] = [
-                {"trip_id": str(card.trip_id), "version": version} for card, version in cards
-            ]
-        if approvals:
-            metadata_json["approval_requests"] = [
-                _persisted_approval(request).model_dump(mode="json") for request in approvals
-            ]
-        if selection is not None:
-            metadata_json["trip_selection"] = selection.model_dump(mode="json")
+            approvals = tuple(record.request for record in stages.approvals)
+            selection = stages.selection if isinstance(stages.selection, TripSelectionDTO) else None
+            metadata_json: dict[str, object] = {}
+            if cards:
+                metadata_json["created_plans"] = [card.model_dump(mode="json") for card, _ in cards]
+                metadata_json["created_plan_versions"] = [
+                    {"trip_id": str(card.trip_id), "version": version} for card, version in cards
+                ]
+            if approvals:
+                metadata_json["approval_requests"] = [
+                    _persisted_approval(request).model_dump(mode="json") for request in approvals
+                ]
+            if selection is not None:
+                metadata_json["trip_selection"] = selection.model_dump(mode="json")
 
-        async with _session_lock(session_id):
             async with self._db.begin():
                 session = await self._active_session(session_id, subject, lock=True)
                 replay = await self._replay(session_id, subject, body.client_turn_id, content)
@@ -504,6 +506,7 @@ class AssistantChatService:
                 await self._write_trace(subject, events)
                 response = self._turn_response(context.run_id, user_message, assistant_message)
 
+            unpublished.pop_all()
             for approval_id in superseded_approvals:
                 record = self._approval_stage_store.find(approval_id, subject, session_id, issued)
                 if record is not None:
@@ -589,6 +592,7 @@ class AssistantChatService:
         content: str,
         session_id: UUID,
         trip_id: UUID | None,
+        unpublished: AsyncExitStack,
     ) -> list[StagedApprovalRecord]:
         prepared = prepare_memory_input(content)
         try:
@@ -602,6 +606,12 @@ class AssistantChatService:
             return []
         if result is None or result.status != "proposed":
             return []
+        unpublished.callback(
+            self._memory_proposals.discard_unpublished,
+            user.user_id,
+            user.jti,
+            tuple(proposal.proposal_id for proposal in result.proposals),
+        )
         approvals: list[StagedApprovalRecord] = []
         now = datetime.now(UTC)
         for proposal in result.proposals:
@@ -664,24 +674,33 @@ class AssistantChatService:
                 raise HTTPException(409, "Approval is no longer pending")
             cards: tuple[tuple[PlanBoardCardDTO, int], ...] = ()
             memory_item = None
-            try:
-                if record.action_type == "memory_save":
-                    proposal_id = record.payload
-                    if not isinstance(proposal_id, UUID):
-                        raise HTTPException(409, "Approval payload is invalid")
-                    try:
-                        memory_item = await self._memory_proposals.confirm(
-                            subject,
-                            authenticated.jti,
-                            proposal_id,
-                            ConfirmMemoryProposalRequest(
-                                consent_to_sensitive_storage=body.consent_to_sensitive_storage
-                            ),
-                        )
-                    finally:
-                        await self._db.rollback()
-                async with self._db.begin():
-                    if record.action_type in _ITINERARY_ACTIONS:
+            if record.action_type == "memory_save":
+                proposal_id = record.payload
+                if not isinstance(proposal_id, UUID):
+                    raise HTTPException(409, "Approval payload is invalid")
+
+                async def sync_memory_card() -> None:
+                    await self._sync_message_card_metadata(
+                        session_id,
+                        subject,
+                        approval_updates={str(approval_id): "approved"},
+                        target_approval_id=approval_id,
+                    )
+
+                memory_item = await self._memory_proposals.confirm(
+                    subject,
+                    authenticated.jti,
+                    proposal_id,
+                    ConfirmMemoryProposalRequest(
+                        consent_to_sensitive_storage=body.consent_to_sensitive_storage
+                    ),
+                    before_commit=sync_memory_card,
+                )
+            else:
+                try:
+                    async with self._db.begin():
+                        if record.action_type not in _ITINERARY_ACTIONS:
+                            raise HTTPException(409, "Unsupported approval action")
                         preview = record.payload
                         if not isinstance(preview, StagedPlanPreview):
                             raise HTTPException(409, "Approval payload is invalid")
@@ -691,25 +710,23 @@ class AssistantChatService:
                         else:
                             committed = await planning.commit_staged_adjust(subject, preview)
                         cards = await self._created_plan_cards(subject, (committed.trip_id,))
-                    elif record.action_type != "memory_save":
-                        raise HTTPException(409, "Unsupported approval action")
-                    await self._sync_message_card_metadata(
-                        session_id,
-                        subject,
-                        approval_updates={str(approval_id): "approved"},
-                        created_cards=cards,
-                        target_approval_id=approval_id,
-                    )
-            except HTTPException as error:
-                if error.status_code == 409:
-                    async with self._db.begin():
                         await self._sync_message_card_metadata(
                             session_id,
                             subject,
-                            approval_updates={str(approval_id): "conflict"},
+                            approval_updates={str(approval_id): "approved"},
+                            created_cards=cards,
+                            target_approval_id=approval_id,
                         )
-                    self._mark_approval(record, "conflict")
-                raise
+                except HTTPException as error:
+                    if error.status_code == 409:
+                        async with self._db.begin():
+                            await self._sync_message_card_metadata(
+                                session_id,
+                                subject,
+                                approval_updates={str(approval_id): "conflict"},
+                            )
+                        self._mark_approval(record, "conflict")
+                    raise
             approved = record.request.model_copy(update={"status": "approved"})
             self._approval_stage_store.mark(approval_id, "approved", request=approved)
             decision = AssistantApprovalDecisionResponse(

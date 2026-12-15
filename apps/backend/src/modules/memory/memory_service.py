@@ -451,7 +451,7 @@ class MemoryService:
         return self._response(row)
 
     async def create(
-        self, user_id: str, body: CreateMemoryRequest, idempotency_key: str
+        self, user_id: str, body: CreateMemoryRequest, idempotency_key: str, *, commit: bool = True
     ) -> MemoryItemResponse:
         self.validate_content(body)
         fingerprint, digest = self._request_key(user_id, "create", idempotency_key, body)
@@ -459,7 +459,8 @@ class MemoryService:
             await self.lock_owner(user_id)
             replay = await self._replay(user_id, fingerprint, digest)
             if replay is not None:
-                await self.db.commit()
+                if commit:
+                    await self.db.commit()
                 return replay
             siblings = await self._siblings(user_id, body)
             expected_value = _normalized(body.value.model_dump(mode="json", exclude_none=True))
@@ -517,18 +518,27 @@ class MemoryService:
                 self.db.add(row)
             await self.db.flush()
             response = self._response(row)
-            await self.db.commit()
-            self._receipts.put(fingerprint, _Receipt(digest, row.memory_id, row.updated_at))
+            if commit:
+                await self.db.commit()
+                self._receipts.put(fingerprint, _Receipt(digest, row.memory_id, row.updated_at))
             return response
         except IntegrityError:
-            await self.db.rollback()
+            if commit:
+                await self.db.rollback()
             raise HTTPException(409, "Memory write conflicts with current data") from None
         except Exception:
-            await self.db.rollback()
+            if commit:
+                await self.db.rollback()
             raise
 
     async def update(
-        self, user_id: str, memory_id: UUID, body: UpdateMemoryRequest, idempotency_key: str
+        self,
+        user_id: str,
+        memory_id: UUID,
+        body: UpdateMemoryRequest,
+        idempotency_key: str,
+        *,
+        commit: bool = True,
     ) -> MemoryItemResponse:
         self.validate_content(body)
         fingerprint, digest = self._request_key(
@@ -538,7 +548,8 @@ class MemoryService:
             await self.lock_owner(user_id)
             replay = await self._replay(user_id, fingerprint, digest)
             if replay is not None:
-                await self.db.commit()
+                if commit:
+                    await self.db.commit()
                 return replay
             row = await self._find(user_id, memory_id, lock=True)
             if row.updated_at != body.expected_updated_at:
@@ -553,14 +564,17 @@ class MemoryService:
             self._apply(row, body, self._clock())
             await self.db.flush()
             response = self._response(row)
-            await self.db.commit()
-            self._receipts.put(fingerprint, _Receipt(digest, row.memory_id, row.updated_at))
+            if commit:
+                await self.db.commit()
+                self._receipts.put(fingerprint, _Receipt(digest, row.memory_id, row.updated_at))
             return response
         except IntegrityError:
-            await self.db.rollback()
+            if commit:
+                await self.db.rollback()
             raise HTTPException(409, "Memory write conflicts with current data") from None
         except Exception:
-            await self.db.rollback()
+            if commit:
+                await self.db.rollback()
             raise
 
     async def delete(self, user_id: str, memory_id: UUID) -> None:

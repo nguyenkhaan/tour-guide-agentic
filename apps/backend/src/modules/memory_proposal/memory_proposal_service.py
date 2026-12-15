@@ -8,7 +8,7 @@ import json
 import re
 import threading
 import unicodedata
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from copy import copy
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -556,6 +556,18 @@ class MemoryProposalStore:
                 raise HTTPException(409, "Memory proposal is already being confirmed or consumed")
             del self._items[proposal_id]
 
+    def discard_unpublished(self, proposal_ids: tuple[UUID, ...], owner: str, session: str) -> None:
+        with self._lock:
+            for proposal_id in proposal_ids:
+                entry = self._items.get(proposal_id)
+                if (
+                    entry is not None
+                    and entry.owner == owner
+                    and entry.session == session
+                    and entry.state == "pending"
+                ):
+                    del self._items[proposal_id]
+
     def apply_to_trip(
         self,
         proposal_id: UUID,
@@ -873,6 +885,9 @@ class MemoryProposalService:
     def decline(self, owner: str, jti: str, proposal_id: UUID) -> None:
         self.store.discard(proposal_id, owner, self._session(jti), self.clock())
 
+    def discard_unpublished(self, owner: str, jti: str, proposal_ids: tuple[UUID, ...]) -> None:
+        self.store.discard_unpublished(proposal_ids, owner, self._session(jti))
+
     async def apply_to_trip(
         self,
         owner: str,
@@ -905,61 +920,88 @@ class MemoryProposalService:
             await self.db.rollback()
 
     async def confirm(
-        self, owner: str, jti: str, proposal_id: UUID, body: ConfirmMemoryProposalRequest
+        self,
+        owner: str,
+        jti: str,
+        proposal_id: UUID,
+        body: ConfirmMemoryProposalRequest,
+        *,
+        before_commit: Callable[[], Awaitable[None]] | None = None,
     ) -> MemoryItemResponse:
+        """Run optional caller writes in the memory transaction before finalizing the claim."""
         digest = hashlib.sha256(body.model_dump_json().encode()).hexdigest()
         entry = self.store.claim(proposal_id, owner, self._session(jti), digest, self.clock())
-        if entry.state == "confirmed":
-            assert entry.memory_id is not None
-            current = await self.memory.get(owner, entry.memory_id)
-            if current.updated_at != entry.updated_at:
-                raise HTTPException(409, "Memory has changed; load the latest version")
-            return current
-        assert entry.proposal is not None
+        claimed = entry.state == "saving"
         try:
-            proposal = entry.proposal
-            if proposal.requires_sensitive_consent and not body.consent_to_sensitive_storage:
-                raise HTTPException(422, "Sensitive storage requires separate explicit consent")
-            if body.replace_memory_id is not None:
-                conflict = next(
-                    (
-                        item
-                        for item in proposal.conflicting_memories
-                        if item.memory_id == body.replace_memory_id
-                    ),
-                    None,
-                )
-                if conflict is None:
-                    raise HTTPException(422, "Replacement must be one of the displayed conflicts")
-                if conflict.updated_at != body.expected_updated_at:
-                    raise HTTPException(409, "Conflict changed; request a new proposal")
-            elif proposal.conflicting_memory_ids:
-                raise HTTPException(409, "Confirm which conflicting memory should be replaced")
-            await self.memory.lock_owner(owner)
-            await self._check_bindings(owner, entry, lock_trip=True)
-            if self.clock() >= entry.expires_at:
-                raise HTTPException(404, "Memory proposal not found")
-            content = proposal.model_dump(include=set(MemoryContent.model_fields))
-            content["consent_to_sensitive_storage"] = body.consent_to_sensitive_storage
-            key = f"proposal-confirm:{proposal_id}"
-            if body.replace_memory_id is None:
-                result = await self.memory.create(
-                    owner, CreateMemoryRequest.model_validate(content), key
+            if claimed:
+                result = await self._save_claimed(
+                    owner, proposal_id, body, entry, commit=before_commit is None
                 )
             else:
-                result = await self.memory.update(
-                    owner,
-                    body.replace_memory_id,
-                    UpdateMemoryRequest.model_validate(
-                        {**content, "expected_updated_at": body.expected_updated_at}
-                    ),
-                    key,
-                )
-            self.store.confirmed(proposal_id, result)
-            return result
+                assert entry.memory_id is not None
+                result = await self.memory.get(owner, entry.memory_id)
+                if result.updated_at != entry.updated_at:
+                    raise HTTPException(409, "Memory has changed; load the latest version")
+            if before_commit is not None:
+                await before_commit()
+                await self.db.commit()
         except (Exception, asyncio.CancelledError):
-            try:
-                await self.db.rollback()
-            finally:
-                self.store.release(proposal_id)
+            if claimed or before_commit is not None:
+                try:
+                    await self.db.rollback()
+                finally:
+                    if claimed:
+                        self.store.release(proposal_id)
             raise
+        if claimed:
+            self.store.confirmed(proposal_id, result)
+        return result
+
+    async def _save_claimed(
+        self,
+        owner: str,
+        proposal_id: UUID,
+        body: ConfirmMemoryProposalRequest,
+        entry: _Pending,
+        *,
+        commit: bool,
+    ) -> MemoryItemResponse:
+        proposal = entry.proposal
+        assert proposal is not None
+        if proposal.requires_sensitive_consent and not body.consent_to_sensitive_storage:
+            raise HTTPException(422, "Sensitive storage requires separate explicit consent")
+        if body.replace_memory_id is not None:
+            conflict = next(
+                (
+                    item
+                    for item in proposal.conflicting_memories
+                    if item.memory_id == body.replace_memory_id
+                ),
+                None,
+            )
+            if conflict is None:
+                raise HTTPException(422, "Replacement must be one of the displayed conflicts")
+            if conflict.updated_at != body.expected_updated_at:
+                raise HTTPException(409, "Conflict changed; request a new proposal")
+        elif proposal.conflicting_memory_ids:
+            raise HTTPException(409, "Confirm which conflicting memory should be replaced")
+        await self.memory.lock_owner(owner)
+        await self._check_bindings(owner, entry, lock_trip=True)
+        if self.clock() >= entry.expires_at:
+            raise HTTPException(404, "Memory proposal not found")
+        content = proposal.model_dump(include=set(MemoryContent.model_fields))
+        content["consent_to_sensitive_storage"] = body.consent_to_sensitive_storage
+        key = f"proposal-confirm:{proposal_id}"
+        if body.replace_memory_id is None:
+            return await self.memory.create(
+                owner, CreateMemoryRequest.model_validate(content), key, commit=commit
+            )
+        return await self.memory.update(
+            owner,
+            body.replace_memory_id,
+            UpdateMemoryRequest.model_validate(
+                {**content, "expected_updated_at": body.expected_updated_at}
+            ),
+            key,
+            commit=commit,
+        )

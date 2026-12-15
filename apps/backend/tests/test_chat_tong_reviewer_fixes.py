@@ -1,7 +1,8 @@
 """Regression tests for Chat tong reviewer findings."""
 
+import asyncio
 import unittest
-from contextlib import ExitStack, asynccontextmanager
+from contextlib import AsyncExitStack, ExitStack, asynccontextmanager
 from datetime import UTC, date, datetime, timedelta
 from types import SimpleNamespace
 from typing import Any
@@ -25,6 +26,7 @@ from src.agentic.trace.events import TraceEvent
 from src.agentic.workflows.assistant_chat.contract import AssistantChatResult
 from src.middlewares.auth_middleware import AuthenticatedUser
 from src.models.agent_sessions import AgentSessionModel
+from src.models.memory_items import MemoryItemModel
 from src.models.messages import MessageModel
 from src.models.trip_states import TripStateModel
 from src.modules.assistant_chat.approval_dto import (
@@ -49,6 +51,11 @@ from src.modules.assistant_chat.assistant_chat_service import (
     AssistantChatService,
 )
 from src.modules.conversation.conversation_service import ConversationService
+from src.modules.memory.memory_service import MemoryService
+from src.modules.memory_proposal.memory_proposal_service import (
+    MemoryProposalService,
+    MemoryProposalStore,
+)
 from src.modules.trip.trip_dto import ReplanItineraryRequest
 from src.modules.trip.trip_planning_service import TripPlanningService
 from src.modules.trip.trip_service import TripService
@@ -58,6 +65,7 @@ from src.shared.planning_preview import StagedPlanPreview
 from src.shared.trip_profile_dto import BudgetVnd, LodgingPreference, Travelers, TripProfile
 from src.shared.trip_state_dto import TripState
 from tests.test_assistant_chat_graph import _ScriptedToolModel, _tool_call
+from tests.test_memory_api import MemorySession
 
 START = date(2026, 12, 20)
 OWNER = "reviewer-fix-owner"
@@ -496,6 +504,198 @@ class TurnCommitTests(unittest.IsolatedAsyncioTestCase):
                 self.user,
             )
         self.assertEqual(error.exception.status_code, 409)
+
+
+class _MemoryAssistantSession(_InMemoryAssistantSession):
+    def __init__(self, session_row: AgentSessionModel) -> None:
+        super().__init__(session_row=session_row, trips=[])
+        self.memory = MemorySession()
+        self.fail_commit = False
+        self.saved_messages: list[tuple[MessageModel, dict[str, Any]]] = []
+        self.saved_session_updated_at = session_row.updated_at
+
+    @asynccontextmanager
+    async def begin(self):
+        try:
+            yield self
+            await self.commit()
+        except (Exception, asyncio.CancelledError):
+            await self.rollback()
+            raise
+
+    async def commit(self) -> None:
+        if self.fail_commit:
+            raise RuntimeError("turn commit failed")
+        await self.memory.commit()
+        self.saved_messages = [(message, message.metadata_json) for message in self.messages]
+        self.saved_session_updated_at = self.session_row.updated_at
+
+    async def rollback(self) -> None:
+        await self.memory.rollback()
+        self.messages = [message for message, _ in self.saved_messages]
+        for message, metadata in self.saved_messages:
+            message.metadata_json = metadata
+        self.session_row.updated_at = self.saved_session_updated_at
+
+    def add(self, row: Any) -> None:
+        if isinstance(row, MemoryItemModel):
+            self.memory.add(row)
+        else:
+            super().add(row)
+
+    async def execute(self, statement: Any, *args: Any) -> Any:
+        text = str(statement)
+        if "memory_items" in text or "pg_advisory_xact_lock" in text:
+            return await self.memory.execute(statement, *args)
+        return await super().execute(statement)
+
+
+class MemoryTurnTransactionTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self) -> None:
+        now = datetime.now(UTC)
+        self.session_id = uuid4()
+        self.user = AuthenticatedUser(user_id=OWNER, role="user", jti="memory-turn")
+        self.db = _MemoryAssistantSession(
+            AgentSessionModel(
+                agent_session_id=self.session_id,
+                user_id=OWNER,
+                kind="assistant_chat",
+                status="active",
+                created_at=now,
+                updated_at=now,
+            )
+        )
+        self.approvals = InMemoryApprovalStageStore()
+        self.proposals = MemoryProposalStore()
+        self.service = AssistantChatService(
+            self.db,
+            approval_stage_store=self.approvals,
+            trip_selection_store=InMemoryTripSelectionStore(),
+            memory_proposals=MemoryProposalService(MemoryService(self.db), store=self.proposals),
+            knowledge_factory=TurnCommitTests._no_knowledge,
+        )
+        self.request = SendAssistantChatMessageRequest(
+            content="Tôi thích lịch trình nhẹ nhàng", client_turn_id="memory-turn"
+        )
+        self.confirm = ConfirmAssistantApprovalRequest(idempotency_key="confirm-memory")
+        self.enterContext(patch.object(self.service, "_history", AsyncMock(return_value=[])))
+        self.enterContext(patch.object(self.service, "_write_trace", AsyncMock()))
+        self.enterContext(
+            patch.object(
+                self.service, "_capabilities", return_value=SimpleNamespace(skill_prompt_catalog="")
+            )
+        )
+        self.enterContext(patch(f"{MODULE}.create_agent_runtime"))
+        graph = self.enterContext(patch(f"{MODULE}.AssistantChatGraph"))
+        graph.return_value.run = AsyncMock(return_value="Đã ghi nhận sở thích của bạn.")
+
+    async def _send(self):
+        return await self.service.send_message(self.session_id, self.request, self.user)
+
+    async def _stage(self) -> ApprovalRequestDTO:
+        (approval,) = (await self._send()).assistant_message.approval_requests
+        return approval
+
+    def _assert_pending(self, approval: ApprovalRequestDTO) -> None:
+        self.assertEqual(self.db.memory.saved, [])
+        self.assertEqual(self.db.saved_messages[-1][1]["approval_requests"][0]["status"], "pending")
+        record = self.approvals.find(
+            approval.approval_id, OWNER, self.session_id, datetime.now(UTC)
+        )
+        self.assertEqual(record.status, "pending")
+        self.assertEqual(
+            self.proposals._items[approval.references.memory_proposal_id].state, "pending"
+        )
+
+    async def _fail_metadata(self, approval: ApprovalRequestDTO) -> None:
+        sync = self.service._sync_message_card_metadata
+
+        async def fail_after_sync(*args, **kwargs) -> None:
+            await sync(*args, **kwargs)
+            raise RuntimeError("card update failed")
+
+        with patch.object(self.service, "_sync_message_card_metadata", side_effect=fail_after_sync):
+            with self.assertRaisesRegex(RuntimeError, "card update failed"):
+                await self.service.confirm_approval(
+                    self.session_id, approval.approval_id, self.confirm, self.user
+                )
+        self._assert_pending(approval)
+
+    async def test_memory_metadata_failure_rolls_back_and_allows_cancel(self) -> None:
+        approval = await self._stage()
+        await self._fail_metadata(approval)
+
+        decision = await self.service.cancel_approval(
+            self.session_id, approval.approval_id, CancelAssistantApprovalRequest(), self.user
+        )
+
+        self.assertEqual(decision.approval.status, "cancelled")
+        self.assertEqual(self.db.memory.saved, [])
+        self.assertEqual(self.proposals._items, {})
+        self.assertEqual(
+            self.db.saved_messages[-1][1]["approval_requests"][0]["status"], "cancelled"
+        )
+
+    async def test_memory_metadata_failure_allows_same_key_confirm_and_replay(self) -> None:
+        approval = await self._stage()
+        await self._fail_metadata(approval)
+        proposal = self.proposals._items[approval.references.memory_proposal_id]
+        commit = self.db.commit
+
+        async def check_atomic_commit() -> None:
+            self.assertEqual(self.db.memory.saved, [])
+            self.assertEqual(len(self.db.memory.memories), 1)
+            self.assertEqual(
+                self.db.messages[-1].metadata_json["approval_requests"][0]["status"], "approved"
+            )
+            self.assertEqual(proposal.state, "saving")
+            self.assertEqual(self.approvals._entries[approval.approval_id].status, "pending")
+            await commit()
+
+        with patch.object(self.db, "commit", side_effect=check_atomic_commit) as commit_mock:
+            decision = await self.service.confirm_approval(
+                self.session_id, approval.approval_id, self.confirm, self.user
+            )
+            replay = await self.service.confirm_approval(
+                self.session_id, approval.approval_id, self.confirm, self.user
+            )
+        commit_mock.assert_awaited_once()
+        self.assertEqual(decision.approval.status, "approved")
+        self.assertEqual(decision, replay)
+        self.assertEqual(proposal.state, "confirmed")
+        self.assertEqual(
+            [row.memory_id for row in self.db.memory.saved], [decision.memory_item.memory_id]
+        )
+        self.assertEqual(
+            self.db.saved_messages[-1][1]["approval_requests"][0]["status"], "approved"
+        )
+
+    async def test_turn_commit_failure_discards_only_new_memory_proposals(self) -> None:
+        existing = await self._stage()
+        self.db.fail_commit = True
+        with self.assertRaisesRegex(RuntimeError, "turn commit failed"):
+            await self._send()
+
+        self.assertEqual(set(self.proposals._items), {existing.references.memory_proposal_id})
+        self.assertEqual(set(self.approvals._entries), {existing.approval_id})
+        self.assertEqual(len(self.db.messages), 2)
+        self._assert_pending(existing)
+
+    async def test_late_replay_discards_only_new_memory_proposals(self) -> None:
+        existing = await self._send()
+        (approval,) = existing.assistant_message.approval_requests
+
+        async def late_replay(*_args):
+            return existing if len(self.proposals._items) == 2 else None
+
+        with patch.object(self.service, "_replay", side_effect=late_replay):
+            replay = await self._send()
+
+        self.assertEqual(replay, existing)
+        self.assertEqual(set(self.proposals._items), {approval.references.memory_proposal_id})
+        self.assertEqual(set(self.approvals._entries), {approval.approval_id})
+        self.assertEqual(len(self.db.messages), 2)
+        self._assert_pending(approval)
 
 
 class TripSelectionAndSupersedeStoreTests(unittest.IsolatedAsyncioTestCase):
@@ -1174,7 +1374,10 @@ class ReloadHydrationAndServiceNitsTests(unittest.IsolatedAsyncioTestCase):
         user = AuthenticatedUser(user_id=OWNER, role="user", jti="jti-log")
 
         with self.assertLogs(MODULE, level="WARNING") as captured:
-            approvals = await service._memory_approvals(user, secret_text, session_id, None)
+            async with AsyncExitStack() as unpublished:
+                approvals = await service._memory_approvals(
+                    user, secret_text, session_id, None, unpublished
+                )
 
         self.assertEqual(approvals, [])
         joined = "\n".join(captured.output)
