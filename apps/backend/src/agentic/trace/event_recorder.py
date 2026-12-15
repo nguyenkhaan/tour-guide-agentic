@@ -11,7 +11,7 @@ from src.agentic.trace.events import (
     TraceEventType,
     TraceStatus,
 )
-from src.agentic.trace.payload_filter import build_trace_payload
+from src.agentic.trace.payload_filter import build_trace_payload, require_trace_scope
 
 
 class TraceSink(Protocol):
@@ -44,6 +44,11 @@ class TraceRecorder:
             status=status,
             duration_ms=0,
             metadata=metadata or {},
+        )
+        require_trace_scope(
+            event_type=event_type,
+            destination_id=self._context.destination_id,
+            tool_name=payload.tool_name,
         )
         payload = payload.model_copy(
             update={"duration_ms": max((perf_counter() - started) * 1000, 0.0)}

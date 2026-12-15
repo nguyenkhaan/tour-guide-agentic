@@ -5,7 +5,7 @@ from hashlib import sha256
 
 from src.agentic.tools.shared.contract import ToolError
 from src.agentic.tools.shared.poi_catalog import read_pois
-from src.agentic.trace.events import TracePayload, TraceStatus
+from src.agentic.trace.events import TraceEventType, TracePayload, TraceStatus
 from src.services.destination_registry import DestinationRegistry
 
 _RESERVED_FIELDS = frozenset({"status", "duration_ms"})
@@ -30,16 +30,33 @@ TOOL_PERMISSIONS = {
     "cancel_booking": "write",
 }
 _POI_TOOLS = frozenset({"get_poi", "get_opening_hours", "check_restricted_area"})
+DESTINATION_SCOPED_TOOLS = frozenset(
+    {
+        "search_poi",
+        "get_poi",
+        "get_opening_hours",
+        "check_restricted_area",
+        "get_weather_forecast",
+        "get_travel_time",
+        "retrieve_knowledge",
+        "get_trip_context",
+        "validate_itinerary_candidate",
+        "search_availability",
+        "hold_booking",
+        "confirm_booking",
+        "cancel_booking",
+    }
+)
 
 # Model-authored rule names are untrusted text, even when they look like identifiers.
 TRACE_RULES = frozenset(
     """
-    tool_allowlist skill_actor_permission skill_allowlist skill_contract
+    tool_allowlist tool_destination_scope non_travel_output skill_actor_permission skill_allowlist skill_contract
     memory_write_authorization routing_no_provider_no_fresh_cache mock_booking
     trip_profile_schema narration_citations untrusted_document_injection
     review_fact_evidence review_travel_evidence
     review_output_invalid structured_output_invalid invalid_json schema_validation
-    structured_parse_error structured_schema_error structured_shape_error
+    structured_parse_error structured_schema_error structured_shape_error structured_output_truncated
     destination_mismatch poi_namespace_invalid opening_hours_unverified outside_opening_hours
     weather_hazard_rain weather_hazard_thunderstorm restricted_area_active restricted_area_unknown
     invalid_time_window slot_overlap travel_time_unverified insufficient_travel_time
@@ -55,6 +72,22 @@ TRACE_RULES = frozenset(
     lodging_missing_departure lodging_missing_checkout lodging_return_after_checkout
 """.split()
 )
+
+
+def require_trace_scope(
+    *,
+    event_type: TraceEventType,
+    destination_id: str | None,
+    tool_name: object,
+) -> None:
+    """Enforce that data-query tool_call traces carry a verified destination_id (D-29)."""
+    if (
+        event_type == "tool_call"
+        and destination_id is None
+        and isinstance(tool_name, str)
+        and tool_name in DESTINATION_SCOPED_TOOLS
+    ):
+        raise ToolError("permission_denied", "trace")
 
 
 def safe_trace_rule(value: object) -> str | None:

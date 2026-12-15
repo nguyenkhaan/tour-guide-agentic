@@ -36,6 +36,8 @@ class CompanionRun:
     persisting: bool = False
     # Login session that received the memory suggestion; other logins never see it.
     proposer_jti: str | None = None
+    # RAM-only prepared memory input cleared after post-answer suggestion; never persisted.
+    prepared_memory: Any = None
 
 
 COMPANION_RUNS: dict[UUID, CompanionRun] = {}

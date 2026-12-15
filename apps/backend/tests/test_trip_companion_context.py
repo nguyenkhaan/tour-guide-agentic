@@ -82,6 +82,16 @@ class CompanionContextTests(unittest.TestCase):
         self.assertIsNone(context.current_slot_id)
         self.assertEqual(context.next_slot_id, "d2-13")
 
+    def test_catalog_names_do_not_expand_itinerary_scope(self):
+        context = build_companion_context(
+            _trip(),
+            now_local=_at(DAY2, "11:45"),
+            alerts=(),
+            poi_names={"da-lat:poi:unrelated": "Unrelated catalog entry"},
+        )
+        self.assertIn("da-lat:poi:002", context.itinerary_poi_ids)
+        self.assertNotIn("da-lat:poi:unrelated", context.itinerary_poi_ids)
+
     def test_current_slot_inside_window(self) -> None:
         context = build_companion_context(
             _trip(), now_local=_at(DAY2, "10:30"), alerts=(), poi_names={}

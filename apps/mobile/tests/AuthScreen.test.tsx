@@ -212,4 +212,24 @@ describe("Onboarding & AuthScreen (01-auth.html)", () => {
     fireEvent.press(screen.getByLabelText("Ẩn mật khẩu"));
     expect(password.props.secureTextEntry).toBe(true);
   });
+
+  it("opens Terms and Privacy Policy modals without toggling acceptance checkbox", () => {
+    const api = createApi();
+    render(<AuthProvider api={api}><AuthScreen mode="register" onSwitchMode={jest.fn()} /></AuthProvider>);
+
+    const checkbox = screen.getByTestId("terms-checkbox");
+    expect(checkbox.props.accessibilityState.checked).toBe(false);
+
+    fireEvent.press(screen.getByTestId("terms-link"));
+    expect(screen.getByTestId("legal-modal")).toBeTruthy();
+    expect(screen.getByText("Điều khoản sử dụng")).toBeTruthy();
+    expect(screen.getByTestId("terms-checkbox").props.accessibilityState.checked).toBe(false);
+
+    fireEvent.press(screen.getByTestId("legal-modal-close"));
+    expect(screen.queryByTestId("legal-modal")).toBeNull();
+
+    fireEvent.press(screen.getByTestId("privacy-link"));
+    expect(screen.getByText("Chính sách quyền riêng tư")).toBeTruthy();
+    expect(screen.getByTestId("terms-checkbox").props.accessibilityState.checked).toBe(false);
+  });
 });

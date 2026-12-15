@@ -42,7 +42,7 @@ function mount(chatIntent: "auto" | "knowledge") {
     }),
     createAgentSession: async () => ({
       agent_session_id: "87db5652-dfb6-4be5-8a30-45663ac0ebab", destination_id: "da-lat", kind: "place_qa",
-      status: "active", created_at: stamp, updated_at: stamp,
+      legacy_general_chat: false, status: "active", created_at: stamp, updated_at: stamp,
     }),
     listSessionMessages: async () => ({ items: [], has_more: false }),
     startNarrationRun: async () => response,
@@ -76,7 +76,9 @@ it("displays the server's localized proposal text alongside approval controls", 
   await waitFor(() => expect(send).toBeEnabled());
   await act(async () => { fireEvent.press(send); });
 
-  expect(await screen.findByText(summary)).toBeVisible();
+  for (const paragraph of summary.split("\n")) {
+    expect(await screen.findByText(paragraph)).toBeVisible();
+  }
   expect(screen.getByRole("button", { name: "Đồng ý tạo kế hoạch" })).toBeVisible();
   expect(screen.getByText(planningSubtitle)).toBeVisible();
 });

@@ -3,6 +3,8 @@ import type { CompanionStage } from "../../api/client/tourGuideApi";
 type Language = "vi" | "en";
 
 const COPY: Record<CompanionStage, Record<Language, string>> = {
+  preparing_preview: { vi: "Đang chuẩn bị bản xem trước…", en: "Preparing itinerary preview…" },
+  retrieving_knowledge: { vi: "Đang tra cứu nguồn cho {label}…", en: "Checking sources for {label}…" },
   queued: { vi: "Đang bắt đầu…", en: "Starting…" },
   compacting: { vi: "Đang nén ngữ cảnh…", en: "Compacting context…" },
   reading_trip: { vi: "Đang xem lịch trình…", en: "Reading your itinerary…" },

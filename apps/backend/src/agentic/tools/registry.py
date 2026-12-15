@@ -1,13 +1,14 @@
 # Bind tools to authenticated context; writes require a server-bound user decision.
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import UTC, date, datetime
 from time import perf_counter
 from typing import TYPE_CHECKING, Any, Literal
 from uuid import UUID
 
 from langchain_core.tools import StructuredTool
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.agentic.memory.contract import UserPreferenceSnapshot
@@ -72,14 +73,14 @@ if TYPE_CHECKING:
     from src.agentic.tools.retrieve_knowledge.tool import RetrieveKnowledgeTool
 
 REVIEWER_ACTORS = frozenset({"local_reviewer", "budget_reviewer", "safety_reviewer"})
-READ_ACTORS = frozenset({"planner", "trip_companion", *REVIEWER_ACTORS})
+READ_ACTORS = frozenset({"planner", "trip_companion", "assistant_chat", *REVIEWER_ACTORS})
 REVIEWER_TOOLS = {
     "local_reviewer": frozenset({"search_poi", "get_poi", "get_travel_time", "retrieve_knowledge"}),
     "budget_reviewer": frozenset({"get_poi"}),
     "safety_reviewer": frozenset({"get_poi", "check_restricted_area", "get_weather_forecast"}),
 }
 
-# D-27: the trip companion is read-only; no booking, memory, state or validator tools.
+# D-27/D-29: trip companion read allowlist; no booking, memory, state or validator tools.
 COMPANION_TOOLS = frozenset(
     {
         "get_trip_context",
@@ -92,11 +93,26 @@ COMPANION_TOOLS = frozenset(
     }
 )
 
+# D-29: general travel assistant scoped read tools; never grants commit, booking or memory_write.
+ASSISTANT_CHAT_TOOLS = frozenset(
+    {
+        "get_trip_context",
+        "get_weather_forecast",
+        "get_travel_time",
+        "get_poi",
+        "get_opening_hours",
+        "search_poi",
+        "retrieve_knowledge",
+        "check_restricted_area",
+    }
+)
+
 # Preserve the reviewer permission contract imported by existing callers/tests.
 ACTOR_TOOL_ALLOWLIST = REVIEWER_TOOLS
 _SCOPED_ACTOR_TOOLS: dict[str, frozenset[str]] = {
     **REVIEWER_TOOLS,
     "trip_companion": COMPANION_TOOLS,
+    "assistant_chat": ASSISTANT_CHAT_TOOLS,
 }
 
 
@@ -109,6 +125,20 @@ class _ZeroArgStrictTool(StructuredTool):
         if isinstance(tool_input, dict) and tool_input and self.args_schema is not None:
             self._parse_input(tool_input, tool_call_id)
         return super()._to_args_and_kwargs(tool_input, tool_call_id)
+
+
+def describe_tools(tools: Mapping[str, StructuredTool]) -> list[dict[str, Any]]:
+    """Expose only agent-visible input schemas, never bound context or credentials."""
+    definitions = []
+    for name, tool in tools.items():
+        schema = tool.get_input_schema()
+        parameters = (
+            schema.model_json_schema() if issubclass(schema, BaseModel) else schema.schema()
+        )
+        definitions.append(
+            {"name": name, "description": tool.description, "parameters": parameters}
+        )
+    return definitions
 
 
 class AgentToolRegistry:
@@ -204,6 +234,10 @@ class AgentToolRegistry:
         self._validate_context(context)
         destination_id = context.destination_id
         if destination_id is None:
+            # D-29: null destination is permitted only for unpinned assistant_chat orchestration;
+            # expose zero destination-scoped tools so any call is denied with permission_denied.
+            if context.actor == "assistant_chat":
+                return ()
             raise ToolError("invalid_data", "tool_registry")
 
         async def search_poi(
@@ -432,7 +466,7 @@ class AgentToolRegistry:
                 )
         if self._knowledge is not None:
             tools = (*tools, self._knowledge.bind(destination_id))
-        if self._booking is not None and context.actor not in REVIEWER_ACTORS:
+        if self._booking is not None and context.actor == "planner":
             try:
                 tools = (*tools, *self._booking.for_context(context))
             except ToolError:
@@ -472,6 +506,11 @@ class AgentToolRegistry:
         try:
             tool = self.require(name, context)
         except ToolError as error:
+            rule = (
+                "tool_destination_scope"
+                if context.actor == "assistant_chat" and context.destination_id is None
+                else "tool_allowlist"
+            )
             await trace.record(
                 node=node,
                 event_type="guardrail",
@@ -483,7 +522,7 @@ class AgentToolRegistry:
                     "code": error.code,
                     "retryable": error.retryable,
                     "decision": "denied",
-                    "rule": "tool_allowlist",
+                    "rule": rule,
                 },
             )
             raise
@@ -651,6 +690,8 @@ class AgentToolRegistry:
         if context.actor not in READ_ACTORS:
             raise ToolError("permission_denied", "tool_registry")
         if context.destination_id is None:
+            if context.actor == "assistant_chat":
+                return
             raise ToolError("invalid_data", "tool_registry")
         try:
             self._destinations.get(context.destination_id)

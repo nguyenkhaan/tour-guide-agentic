@@ -5,6 +5,7 @@ import { ApiClientError } from "../src/api/client/errors";
 import type { CompanionRun, Message, TripCompanion } from "../src/api/client/tourGuideApi";
 import { AuthProvider } from "../src/features/auth/AuthContext";
 import { TripCompanionScreen } from "../src/features/trip_companion/screens/TripCompanionScreen";
+import proposalFixture from "./fixtures/itineraryProposal.json";
 import { memoryProposal, memorySuggestion } from "./fixtures/memorySuggestion";
 
 jest.mock("react-native-safe-area-context", () => {
@@ -178,26 +179,59 @@ it("401 while sending offers login", async () => {
   expect(screen.getByRole("button", { name: "Đăng nhập" })).toBeTruthy();
 });
 
-it("offers the memory proposal once even when polls return it again", async () => {
-  const proposal = memoryProposal({ trip_id: "t1" });
+it("shows memory suggestion inline only after answer completes and never re-offers after decline", async () => {
+  const proposal = memoryProposal({
+    trip_id: "t1",
+    value: { preference: "like", cuisine_or_dish: "ăn chay" }
+  });
   const suggestion = memorySuggestion(proposal);
   const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValue(new Response(null, { status: 204 }));
   const api = makeApi({
-    getTripCompanion: jest.fn().mockResolvedValue({ ...empty, active_run: companionRun("running", { memory_suggestion: suggestion }) }),
+    getTripCompanion: jest.fn().mockResolvedValue({ ...empty, active_run: companionRun("running", { memory_suggestion: null }) }),
     getCompanionRun: jest.fn().mockResolvedValue(companionRun("completed", { memory_suggestion: suggestion }))
   });
 
   show(api);
-  expect(await screen.findByText("“Tôi ăn chay”")).toBeTruthy();
-  await act(async () => { fireEvent.press(screen.getByRole("button", { name: "Không lưu" })); });
+  // While running, no memory suggestion or blocking dialog appears before the answer.
+  await waitFor(() => expect(screen.getByText("Tiếp theo tôi đi đâu?")).toBeTruthy());
+  expect(screen.queryByTestId("memory-suggestion-row")).toBeNull();
   expect(screen.queryByTestId("memory-suggestion-dialog")).toBeNull();
+
+  // After answer completes, answer renders first and inline MemorySuggestionRow appears below it.
   await act(async () => { jest.advanceTimersByTime(600); });
   expect(screen.getByText("Tiếp theo là Ga Đà Lạt.")).toBeTruthy();
+  expect(await screen.findByTestId("memory-suggestion-row")).toBeTruthy();
+  expect(screen.getByText(/Tôi thấy bạn thích ăn chay/)).toBeTruthy();
+
+  await act(async () => { fireEvent.press(screen.getByRole("button", { name: "Hủy lưu sở thích" })); });
+  expect(await screen.findByText("Đã hủy lưu sở thích.")).toBeTruthy();
   expect(screen.queryByTestId("memory-suggestion-dialog")).toBeNull();
-  expect(screen.getByText("Đã bỏ qua đề xuất lưu sở thích.")).toBeTruthy();
   const decisions = fetchSpy.mock.calls.flatMap(([input]) => input instanceof Request ? [input] : [])
     .filter((request) => new URL(request.url).pathname === `/api/memory/proposals/${proposal.proposal_id}`);
   expect(decisions.map((request) => request.method)).toEqual(["DELETE"]);
+});
+
+it("opens separate consent dialog for sensitive memory suggestion in trip companion", async () => {
+  const sensitiveProposal = memoryProposal({
+    trip_id: "t1",
+    kind: "dietary_allergy",
+    sensitivity: "sensitive",
+    requires_sensitive_consent: true,
+    retention_days: 30,
+    value: { item: "peanut", label_vi: "đậu phộng", severity: "high", note: null }
+  });
+  const api = makeApi({
+    getTripCompanion: jest.fn().mockResolvedValue({ ...empty, active_run: companionRun("running", { memory_suggestion: null }) }),
+    getCompanionRun: jest.fn().mockResolvedValue(companionRun("completed", { memory_suggestion: memorySuggestion(sensitiveProposal) }))
+  });
+
+  show(api);
+  await act(async () => { jest.advanceTimersByTime(600); });
+  expect(await screen.findByText("Tiếp theo là Ga Đà Lạt.")).toBeTruthy();
+  expect(await screen.findByText(/Lưu tối đa 30 ngày · cần xác nhận riêng/)).toBeTruthy();
+
+  fireEvent.press(screen.getByRole("button", { name: "Lưu sở thích" }));
+  expect(await screen.findByTestId("memory-suggestion-dialog")).toBeTruthy();
 });
 
 it("only the newest unanswered turn offers resend", async () => {
@@ -331,4 +365,35 @@ it("failing to load older messages shows a retry", async () => {
   expect(await screen.findByText("Không tải được tin nhắn cũ hơn.")).toBeTruthy();
   await act(async () => { fireEvent.press(screen.getByRole("button", { name: "Thử lại" })); });
   expect(api.listCompanionMessages).toHaveBeenCalledTimes(2);
+});
+
+
+it("restores a pending itinerary edit from history and saves only on its button", async () => {
+  const proposal = { ...proposalFixture, operation: "update", status: "awaiting_confirmation",
+    base_version: 1, target_trip_id: "t1", expires_at: new Date(Date.now() + 60_000).toISOString() };
+  const reply = { ...msg("proposal-message", "assistant", "Xem phần thay đổi bên dưới."), itinerary_proposal: proposal };
+  const confirm = jest.fn().mockResolvedValue({ proposal: { ...proposal, status: "applied", result_trip_id: "t1" } });
+  const api = makeApi({
+    getTripCompanion: jest.fn().mockResolvedValue({ ...empty,
+      messages: { items: [reply], has_more: false, next_cursor: null } }),
+    getItineraryProposal: jest.fn().mockResolvedValue(proposal),
+    confirmItineraryProposal: confirm
+  });
+  show(api);
+  expect(await screen.findByTestId("itinerary-update-diff")).toBeTruthy();
+  expect(confirm).not.toHaveBeenCalled();
+  await act(async () => fireEvent.press(screen.getByRole("button", { name: "Lưu thay đổi lịch trình" })));
+  expect(confirm).toHaveBeenCalledWith(proposal.session_id, proposal.proposal_id,
+    expect.objectContaining({ revision: proposal.revision, digest: proposal.digest }));
+  expect(api.startCompanionRun).not.toHaveBeenCalled();
+});
+
+
+it("restores input after the server loses a previously accepted run", async () => {
+  const api = makeApi({ getCompanionRun: jest.fn().mockRejectedValue(new ApiClientError("unexpected", "Lost run", 404)) });
+  show(api);
+  await send("Chuẩn bị hành lý cho chuyến này");
+  await waitFor(() => expect(api.startCompanionRun).toHaveBeenCalledTimes(1));
+  await act(async () => { jest.advanceTimersByTime(600); });
+  expect(screen.getByLabelText("Hỏi trợ lý về chuyến đi").props.value).toBe("Chuẩn bị hành lý cho chuyến này");
 });

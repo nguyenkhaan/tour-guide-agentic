@@ -22,6 +22,15 @@ from src.agentic.trace.database_sink import DatabaseTraceSink, write_trace_event
 from src.agentic.trace.event_recorder import TraceRecorder
 from src.agentic.trace.events import TraceEvent
 from src.agentic.workflows.narration.graph import ProgressSink
+from src.agentic.workflows.place_qa.contract import (
+    PLACE_QA_CLARIFICATION_DEFAULT_EN,
+    PLACE_QA_CLARIFICATION_DEFAULT_VI,
+    PLACE_QA_OUT_OF_SCOPE_NOTICE,
+    PLACE_QA_TRIP_GUIDANCE_EN,
+    PLACE_QA_TRIP_GUIDANCE_VI,
+    place_qa_notice_for,
+)
+from src.agentic.workflows.place_qa.graph import PlaceQaGraph
 from src.agentic.workflows.plan_chat.contract import (
     PLAN_APPROVAL_INTERRUPTED,
     PROPOSAL_TTL,
@@ -237,10 +246,85 @@ def _proposal_summary(
     )
 
 
+LEGACY_CHAT_PLAN_CUTOVER: bool = True
+_LEGACY_CUTOVER_DETAIL_VI = (
+    "Luồng trò chuyện chung và xác nhận bản nháp cũ đã được thay thế. "
+    "Vui lòng mở cuộc trò chuyện Trợ lý du lịch mới để lập hoặc sửa lịch trình có xem trước."
+)
+_LEGACY_CUTOVER_DETAIL_EN = (
+    "This legacy general chat and draft approval flow has been replaced. "
+    "Please open a new Travel Assistant conversation to plan or update trips with a preview."
+)
+
+
 class NarrationService:
     def __init__(self, db: AsyncSession, *, user: AuthenticatedUser | None = None) -> None:
         self._db = db
         self._user = user
+
+    async def _is_legacy_general_session(self, session_id: UUID, subject: str) -> bool:
+        metadata = MessageModel.metadata_json
+        stmt = select(MessageModel).where(
+            MessageModel.agent_session_id == session_id,
+            MessageModel.user_id == subject,
+            or_(
+                metadata["request_intent"].astext == "auto",
+                metadata["intent"].astext == "trip",
+                metadata["plan_chat_state"].astext.is_not(None),
+            ),
+        )
+        row = await self._db.scalar(stmt.limit(1))
+        return isinstance(row, MessageModel)
+
+    async def _supersede_pending_legacy_proposal(
+        self, session_id: UUID, subject: str, destination_id: str
+    ) -> bool:
+        session = await self._session(
+            session_id,
+            subject,
+            destination_id,
+            for_update=True,
+            general_chat=True,
+        )
+        if session is None:
+            return False
+        row, state = await self._latest_plan_state(session_id, subject)
+        if (
+            row is not None
+            and state is not None
+            and state.proposal is not None
+            and state.proposal.status == "awaiting_approval"
+        ):
+            superseded = state.proposal.model_copy(update={"status": "superseded"})
+            self._resolve_proposal(row, state, superseded)
+            await self._db.commit()
+            return True
+        await self._db.rollback()
+        return False
+
+    async def _enforce_legacy_cutover(
+        self, body: NarrationRequest, subject: str, *, session: AgentSessionModel | None
+    ) -> None:
+        if not LEGACY_CHAT_PLAN_CUTOVER:
+            return
+        explicit_legacy_intent = "intent" in body.model_fields_set and body.intent == "auto"
+        is_legacy_action = body.action is not None or explicit_legacy_intent
+        is_legacy_session = (
+            body.agent_session_id is not None
+            and session is not None
+            and getattr(session, "trip_id", None) is None
+            and (getattr(session, "kind", None) or "place_qa") == "place_qa"
+            and await self._is_legacy_general_session(body.agent_session_id, subject)
+        )
+        if not is_legacy_action and not is_legacy_session:
+            return
+        if body.agent_session_id is not None:
+            await self._supersede_pending_legacy_proposal(
+                body.agent_session_id, subject, body.destination_id
+            )
+        reply_language = body.preferred_language if body.language == "auto" else body.language
+        detail = _LEGACY_CUTOVER_DETAIL_EN if reply_language == "en" else _LEGACY_CUTOVER_DETAIL_VI
+        raise HTTPException(409, detail)
 
     async def start_run(self, body: NarrationRequest, subject: str) -> NarrationRunResponse:
         try:
@@ -255,6 +339,9 @@ class NarrationService:
         session = await self._session(
             body.agent_session_id, subject, body.destination_id, general_chat=general_chat
         )
+        await self._enforce_legacy_cutover(body, subject, session=session)
+        if LEGACY_CHAT_PLAN_CUTOVER:
+            general_chat = False
         trip_id = session.trip_id if session is not None else None
         if (
             body.action is not None
@@ -335,7 +422,8 @@ class NarrationService:
         else:
             record.task = asyncio.create_task(self._execute_run(record, safe_body, self._user))
         if (
-            not record.defer_suggestion
+            body.intent != "knowledge"
+            and not record.defer_suggestion
             and self._user
             and self._user.user_id == subject
             and (prepared.candidates or prepared.needs_clarification)
@@ -519,6 +607,12 @@ class NarrationService:
         if any(not poi.startswith(f"{body.destination_id}:poi:") for poi in scope):
             raise HTTPException(422, "POI does not belong to the destination")
         general_chat = _general_chat(body)
+        if LEGACY_CHAT_PLAN_CUTOVER:
+            checked_session = await self._session(
+                body.agent_session_id, subject, body.destination_id, general_chat=general_chat
+            )
+            await self._enforce_legacy_cutover(body, subject, session=checked_session)
+            general_chat = False
         reminder: str | None = None
         plan_text = question
         if plan_text is None and prepared.only_preferences and prepared.safe_text:
@@ -546,10 +640,60 @@ class NarrationService:
                     return planning
                 reminder = planning.reminder
         if question is None:
+            reply_language = body.preferred_language if body.language == "auto" else body.language
+            if body.intent == "knowledge":
+                # Place Q&A separates safe redaction from memory proposals: never invoke
+                # MemoryProposalService or RAG for pure private/preference input.
+                result = NarrationResponse(
+                    run_id=uuid4(),
+                    destination_id=body.destination_id,
+                    language=reply_language,
+                    status="completed",
+                    outcome="out_of_scope",
+                    answer=PLACE_QA_OUT_OF_SCOPE_NOTICE,
+                    citations=(),
+                    insufficient_evidence=False,
+                    retryable=False,
+                    progress=(NarrationProgress(stage="responding"),),
+                    poi_ids=(),
+                )
+                session = await self._session(
+                    body.agent_session_id,
+                    subject,
+                    body.destination_id,
+                    for_update=True,
+                    general_chat=False,
+                )
+                if session is not None:
+                    safe_text = (
+                        PRIVATE_INPUT_PLACEHOLDER
+                        if prepared.redacted
+                        else (prepared.safe_text or PRIVATE_INPUT_PLACEHOLDER)
+                    )
+                    request_intent = await self._knowledge_request_intent(
+                        session, subject, general_chat
+                    )
+                    self._save_messages(
+                        session,
+                        subject,
+                        safe_text,
+                        result,
+                        {
+                            "intent": "out_of_scope",
+                            "outcome": "out_of_scope",
+                            "request_intent": request_intent,
+                        },
+                    )
+                    try:
+                        await self._db.commit()
+                    except Exception:
+                        await self._db.rollback()
+                        raise
+                return result
             result = NarrationResponse(
                 run_id=uuid4(),
                 destination_id=body.destination_id,
-                language=body.preferred_language if body.language == "auto" else body.language,
+                language=reply_language,
                 status="completed",
                 answer=None,
                 citations=(),
@@ -590,16 +734,6 @@ class NarrationService:
             if session
             else ()
         )
-        try:
-            resolution = resolve_narration(
-                body,
-                question,
-                destinations.list_pois(body.destination_id),
-                [item.model_dump() for item in destinations.catalog()],
-                turns,
-            )
-        except ValueError:
-            raise HTTPException(422, "Invalid narration scope") from None
         trip_id = session.trip_id if session else None
         await self._db.rollback()
 
@@ -614,15 +748,189 @@ class NarrationService:
         async def buffer(event: TraceEvent) -> None:
             events.append(event)
 
-        clarification = resolution.clarification
-        if clarification:
+        fallback_language = body.preferred_language if body.language == "auto" else body.language
+
+        async def _commit_traces_only() -> None:
+            if not events:
+                return
+            try:
+                sink = DatabaseTraceSink(self._db, subject)
+                await write_trace_events(sink, events)
+                await self._db.commit()
+            except Exception:
+                await self._db.rollback()
+                raise
+
+        try:
+            try:
+                runtime = create_agent_runtime(context=context, session=self._db, trace_sink=buffer)
+            except ValueError:
+                raise NarrationConfigurationError from None
+            decision = await PlaceQaGraph(runtime).classify(
+                question,
+                poi_ids=scope,
+                history=turns,
+            )
+        except NarrationConfigurationError:
+            await TraceRecorder(context, buffer).record(
+                node="narration_configuration",
+                event_type="error",
+                started=perf_counter(),
+                status="unavailable",
+                metadata={"code": "unavailable"},
+            )
+            await _commit_traces_only()
+            return NarrationResponse(
+                run_id=context.run_id,
+                destination_id=body.destination_id,
+                language=fallback_language,
+                status="provider_unavailable",
+                answer=None,
+                citations=(),
+                insufficient_evidence=False,
+                retryable=False,
+                progress=(),
+            )
+        except ToolError as error:
+            # Never fall back to knowledge/RAG on classifier schema or provider errors.
+            await _commit_traces_only()
+            if error.code == "invalid_data":
+                return NarrationResponse(
+                    run_id=context.run_id,
+                    destination_id=body.destination_id,
+                    language=fallback_language,
+                    status="generation_failed",
+                    answer=None,
+                    citations=(),
+                    insufficient_evidence=False,
+                    retryable=True,
+                    progress=(),
+                )
+            return NarrationResponse(
+                run_id=context.run_id,
+                destination_id=body.destination_id,
+                language=fallback_language,
+                status="provider_unavailable",
+                answer=None,
+                citations=(),
+                insufficient_evidence=False,
+                retryable=True,
+                error_code="timeout" if error.code == "timeout" else None,
+                progress=(),
+            )
+
+        if decision.route == "out_of_scope":
+            notice = place_qa_notice_for(decision, language=fallback_language)
+            result = NarrationResponse(
+                run_id=context.run_id,
+                destination_id=body.destination_id,
+                language=fallback_language,
+                status="completed",
+                outcome="out_of_scope",
+                answer=notice,
+                citations=(),
+                insufficient_evidence=False,
+                retryable=False,
+                progress=(NarrationProgress(stage="responding"),),
+                poi_ids=(),
+            )
+            try:
+                session = await self._session(
+                    body.agent_session_id,
+                    subject,
+                    body.destination_id,
+                    for_update=True,
+                    general_chat=False,
+                )
+                if session is not None:
+                    request_intent = await self._knowledge_request_intent(
+                        session, subject, general_chat
+                    )
+                    self._save_messages(
+                        session,
+                        subject,
+                        question,
+                        result,
+                        {
+                            "intent": "out_of_scope",
+                            "outcome": "out_of_scope",
+                            "request_intent": request_intent,
+                        },
+                    )
+                sink = DatabaseTraceSink(self._db, subject)
+                await write_trace_events(sink, events)
+                await self._db.commit()
+            except Exception:
+                await self._db.rollback()
+                raise
+            return result
+
+        if decision.route == "clarification":
             if body.agent_session_id is not None and trip_id is None:
                 await self._interrupt_plan_approval(body, subject)
+            await _commit_traces_only()
+            clarify_answer = decision.clarification_message or (
+                PLACE_QA_CLARIFICATION_DEFAULT_EN
+                if fallback_language == "en"
+                else PLACE_QA_CLARIFICATION_DEFAULT_VI
+            )
+            return NarrationResponse(
+                run_id=context.run_id,
+                destination_id=body.destination_id,
+                language=fallback_language,
+                status="needs_clarification",
+                outcome="clarification",
+                answer=clarify_answer,
+                citations=(),
+                insufficient_evidence=False,
+                retryable=False,
+                progress=(),
+                poi_ids=(),
+            )
+
+        # Only knowledge route reaches POI resolution and RAG.
+        effective_question = decision.extracted_question or question
+        try:
+            resolution = resolve_narration(
+                body,
+                effective_question,
+                destinations.list_pois(body.destination_id),
+                [item.model_dump() for item in destinations.catalog()],
+                turns,
+            )
+        except ValueError:
+            raise HTTPException(422, "Invalid narration scope") from None
+
+        clarification = resolution.clarification
+        if clarification:
+            if resolution.outside_scope:
+                await _commit_traces_only()
+                return NarrationResponse(
+                    run_id=context.run_id,
+                    destination_id=body.destination_id,
+                    language=resolution.language,
+                    status="completed",
+                    outcome="out_of_scope",
+                    answer=(
+                        PLACE_QA_TRIP_GUIDANCE_EN
+                        if resolution.language == "en"
+                        else PLACE_QA_TRIP_GUIDANCE_VI
+                    ),
+                    citations=(),
+                    insufficient_evidence=False,
+                    retryable=False,
+                    progress=(NarrationProgress(stage="responding"),),
+                    poi_ids=(),
+                )
+            if body.agent_session_id is not None and trip_id is None:
+                await self._interrupt_plan_approval(body, subject)
+            await _commit_traces_only()
             return NarrationResponse(
                 run_id=context.run_id,
                 destination_id=body.destination_id,
                 language=resolution.language,
                 status="needs_clarification",
+                outcome="clarification",
                 answer=clarification,
                 citations=(),
                 insufficient_evidence=False,
@@ -634,16 +942,17 @@ class NarrationService:
             )
 
         try:
-            try:
-                runtime = create_agent_runtime(context=context, session=self._db, trace_sink=buffer)
-            except ValueError:
-                raise NarrationConfigurationError from None
             async with narration_graph(runtime, destinations) as graph:
-                result = await graph.run(
-                    resolution.question,
-                    None,
-                    resolution.language,
-                    body.mode,
+                place_qa = PlaceQaGraph(
+                    runtime,
+                    destinations=destinations,
+                    narration_graph=graph,
+                )
+                result = await place_qa.answer(
+                    decision,
+                    question=resolution.question,
+                    language=resolution.language,
+                    mode=body.mode,
                     poi_ids=resolution.poi_ids,
                     on_progress=on_progress,
                 )
@@ -669,6 +978,8 @@ class NarrationService:
         except ToolError:
             raise HTTPException(503, "Narration is unavailable") from None
 
+        if result.status in {"completed", "insufficient_evidence"}:
+            result = result.model_copy(update={"outcome": "knowledge"})
         if reminder and result.answer and result.status in {"completed", "insufficient_evidence"}:
             result = result.model_copy(update={"answer": f"{result.answer}\n\n{reminder}"})
         try:
@@ -693,6 +1004,7 @@ class NarrationService:
                             "poi_ids": list(resolution.poi_ids),
                             "resolved_question": resolution.question,
                             "intent": "knowledge",
+                            "outcome": "knowledge",
                             "request_intent": request_intent,
                         },
                     )
@@ -1224,7 +1536,8 @@ class NarrationService:
             NarrationTurn(row.content, row.metadata_json or {})
             for row in rows.scalars().all()
             if not (row.metadata_json or {}).get("memory_only")
-            and (row.metadata_json or {}).get("intent") != "trip"
+            and (row.metadata_json or {}).get("intent") not in {"trip", "out_of_scope"}
+            and (row.metadata_json or {}).get("outcome") != "out_of_scope"
         )
 
     async def _session(
@@ -1303,6 +1616,7 @@ class NarrationService:
                     metadata_json={
                         "language": result.language,
                         "status": result.status,
+                        **({"outcome": result.outcome} if result.outcome is not None else {}),
                         **(context_metadata or {}),
                         **(assistant_metadata or {}),
                         **(

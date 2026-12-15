@@ -10,7 +10,10 @@ Người dùng là du khách Việt hoặc Anh đi một địa điểm được
 
 Thành công của bài nộp là sáu UC đã chọn chạy được từ ứng dụng, có contract rõ, trace theo lần chạy, eval có đáp án và báo cáo so sánh hai lần chạy. Booking giả lập là năng lực dùng chung, không là UC-05 độc lập.
 
-UC-03 dùng một giao diện **Trợ lý** theo D-26, vào thẳng từ tab, POI, bản đồ hoặc lịch trình. Người dùng gõ câu hỏi ngay, mặc định trả theo ngôn ngữ câu hỏi Việt/Anh; có chọn thủ công, gợi ý POI bằng vị trí khi đồng ý, hỏi tiếp trong cùng ngữ cảnh và so sánh tối đa ba POI. Câu trả lời có nguồn đã kiểm; làm rõ khi mơ hồ; phân biệt thiếu bằng chứng với lỗi provider/generation. Hỏi đáp có nguồn chỉ xử lý kiến thức địa điểm; companion xử lý lịch trình/thời tiết/đường đi. Không truy xuất nguồn hoặc chuyển chức năng chéo giữa hai bên. Hợp đồng và giới hạn tại [thiết kế RAG](../design/rag.md).
+Trải nghiệm hội thoại được phân tách thành ba chatbot theo [D-29](decisions.md#d-29--tách-ba-chatbot-du-lịch-xem-trước-lịch-trình-trước-khi-lưu-và-đề-nghị-bộ-nhớ-sau-câu-trả-lời) *(dự thảo ngày 15/12/2026, đang chờ review nhóm; thay thế phần cạnh tranh trong D-26/D-27)*:
+- **Cẩm nang / Hỏi đáp địa điểm (`place_qa`, UC-03):** công cụ hỏi đáp về địa điểm vào từ tab Cẩm nang, POI, bản đồ hoặc màn Thuyết minh; gõ câu hỏi ngay, mặc định trả theo ngôn ngữ câu hỏi Việt/Anh, gợi ý POI bằng vị trí khi đồng ý, hỏi tiếp trong cùng ngữ cảnh và so sánh tối đa ba POI. Bổ sung scope gate trước RAG chỉ cho chủ đề địa điểm (**không có nhánh xã giao `greeting`/`thanks`**: `Hello`/`Cảm ơn` thuần túy hoặc câu ngoài phạm vi trả `out_of_scope` kèm lời nhắc cố định, không gọi retrieval; câu có lời chào kèm câu hỏi địa điểm thì bỏ qua phần chào và chỉ trả lời câu hỏi có nguồn); mọi facts địa điểm phải có nguồn/provenance đúng field; phân biệt thiếu bằng chứng với lỗi provider/generation. Tuyệt đối không đọc chuyến đi, hồ sơ cá nhân hay bộ nhớ; câu hỏi lịch cá nhân/sửa chuyến/booking được hướng sang trợ lý chuyến đi. Hợp đồng RAG tại [thiết kế RAG](../design/rag.md).
+- **Chat tổng (`assistant_chat` — dự thảo D-29):** phiên không khóa điểm đến (`trip_id=NULL`, `destination_id=NULL`), hỗ trợ xã giao/tư vấn du lịch chung, tìm và chọn chuyến của owner trong các điểm đến đang bật, hỏi đáp có nguồn theo điểm đến xác minh, đề xuất tạo mới hoặc sửa lịch trình theo cơ chế **xem trước lịch trình thực tế rồi mới lưu**, và đề nghị lưu sở thích ngay sau câu trả lời phù hợp (**Lưu / Hủy** tách biệt).
+- **Trợ lý chuyến đi (`trip_companion` — mở rộng dự thảo D-29):** gắn chặt một chuyến đi đang mở, hỗ trợ lịch trình/thời tiết/di chuyển/chuẩn bị chuyến, truy xuất nguồn tri thức cho POI liên quan chuyến (cùng destination), đề xuất sửa chuyến (xem trước thay đổi rồi xác nhận) và đề nghị lưu sở thích sau câu trả lời; không truy cập chuyến khác.
 
 ## 2. Phạm vi và ranh giới
 
@@ -52,7 +55,7 @@ Theo D-25, booking giả lập có `POST /api/trips/{trip_id}/booking/{search,ho
 
 Các câu hỏi thiếu dữ kiện được trả về dưới dạng `ClarificationQuestion` có ID gắn với trip, kiểu input và giới hạn; mobile gửi `ClarificationAnswer` cùng `expected_version`. Chiều cao trẻ chỉ được hỏi khi POI đã chọn có rule giá đã xác minh yêu cầu ngưỡng chiều cao. POI được chọn truyền bằng `selected_poi_ids` và backend kiểm tra namespace/destination.
 
-Planner lưu itinerary hợp lệ hoặc có cảnh báo dưới dạng `draft`; trạng thái trip chỉ chuyển sang `planned` sau `POST /api/trips/{trip_id}/itinerary/confirm` với version hiện tại. Mobile có thể đọc lại itinerary đã xác nhận từ `GET /api/trips/{trip_id}` sau khi xóa cache phiên.
+Planner lưu itinerary hợp lệ hoặc có cảnh báo dưới dạng `draft`; trạng thái trip chỉ chuyển sang `planned` sau `POST /api/trips/{trip_id}/itinerary/confirm` với version hiện tại. Mobile có thể đọc lại itinerary đã xác nhận từ `GET /api/trips/{trip_id}` sau khi xóa cache phiên. Với luồng tạo hoặc sửa lịch trình qua hội thoại (Chat tổng và Trợ lý chuyến đi theo dự thảo D-29), backend tính toán candidate bằng cùng planner/validator/reviewer mà **không ghi `trip_states` trước khi người dùng xem trước lịch trình/diff thực tế và xác nhận nguyên tử** qua API proposal; các endpoint tạo/lập lịch qua biểu mẫu UC-01/UC-02 vẫn giữ nguyên ngữ nghĩa hiện có.
 
 ## 4. Công nghệ và lệnh chạy
 
@@ -115,6 +118,8 @@ Bản đồ (D-06, cập nhật CARTO Voyager): mobile dùng Leaflet 1.9.4 đón
 | `apps/backend/` | FastAPI, DTO, database model, service/workflow, tool, migration và test backend |
 | `apps/backend/src/agentic/` | Graph LangGraph (`workflows/`), state schema (`state/`), tool, skill, trace và lớp model LangChain cho các luồng agentic |
 | `apps/mobile/` | Ứng dụng React Native, generated API client và test mobile |
+
+Eval terminal và dashboard dùng chung runner cho preflight, khởi tạo adapter, execution, chấm và kiểm ngưỡng; dashboard chỉ bổ sung tiến độ/lịch sử. Case riêng là chẩn đoán, không công nhận benchmark toàn suite. Xem [quy tắc đối chiếu](../quality/eval-harness-guide.md#terminal-và-dashboard-dùng-chung-runner).
 
 ## 6. Quy ước mã và kiểm thử
 

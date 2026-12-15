@@ -2,10 +2,6 @@
 
 Ứng dụng trợ lý du lịch thông minh trên di động, giúp du khách Việt và quốc tế (nhóm 1–6 người, chuyến đi 1–5 ngày) tự động lập kế hoạch, khám phá điểm đến và ứng phó sự cố linh hoạt với dữ liệu có kiểm chứng. Phiên bản hiện tại khởi điểm hỗ trợ **Đà Lạt** và **Nha Trang** (song ngữ Việt – Anh).
 
-**Tài khoản demo số 1**: nguyenkhaan@gmail.com | password: cloudian123
-
-**Tài khoản demo số 2:** 24520059@gm.uit.edu.vn| password: cloudian123!
-
 **Lưu ý**: Chức năng Login by Facebook, Google, ... chưa được hoàn thiện. Hiện tại chỉ dùng được chức năng login bằng tài khoản + password.
 
 ---

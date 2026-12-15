@@ -194,10 +194,16 @@
             "default": "place_qa",
             "enum": [
               "place_qa",
-              "trip_companion"
+              "trip_companion",
+              "assistant_chat"
             ],
             "title": "Kind",
             "type": "string"
+          },
+          "legacy_general_chat": {
+            "default": false,
+            "title": "Legacy General Chat",
+            "type": "boolean"
           },
           "status": {
             "default": "active",
@@ -342,6 +348,382 @@
           "expires_at"
         ],
         "title": "ApprovalResponse",
+        "type": "object"
+      },
+      "AssistantCitation": {
+        "additionalProperties": false,
+        "properties": {
+          "evidence_id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Evidence Id",
+            "type": "string"
+          },
+          "field": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field"
+          },
+          "quote": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Quote",
+            "type": "string"
+          },
+          "section": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Section",
+            "type": "string"
+          },
+          "source_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Id"
+          },
+          "source_label": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Label"
+          },
+          "source_type": {
+            "enum": [
+              "knowledge",
+              "poi_catalog",
+              "weather",
+              "route",
+              "restriction"
+            ],
+            "title": "Source Type",
+            "type": "string"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "format": "uri",
+                "maxLength": 2083,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "verified_at": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified At"
+          }
+        },
+        "required": [
+          "evidence_id",
+          "source_type",
+          "section",
+          "quote"
+        ],
+        "title": "AssistantCitation",
+        "type": "object"
+      },
+      "AssistantRunError": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "enum": [
+              "provider_unavailable",
+              "generation_failed",
+              "interrupted"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "retryable": {
+            "title": "Retryable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code",
+          "retryable"
+        ],
+        "title": "AssistantRunError",
+        "type": "object"
+      },
+      "AssistantRunRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "client_turn_id": {
+            "maxLength": 64,
+            "minLength": 8,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Client Turn Id",
+            "type": "string"
+          },
+          "content": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Content",
+            "type": "string"
+          },
+          "language": {
+            "default": "auto",
+            "enum": [
+              "auto",
+              "vi",
+              "en"
+            ],
+            "title": "Language",
+            "type": "string"
+          }
+        },
+        "required": [
+          "content",
+          "client_turn_id"
+        ],
+        "title": "AssistantRunRequest",
+        "type": "object"
+      },
+      "AssistantRunResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "agent_session_id": {
+            "format": "uuid",
+            "title": "Agent Session Id",
+            "type": "string"
+          },
+          "assistant_message": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MessageResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "citations": {
+            "items": {
+              "$ref": "#/components/schemas/AssistantCitation"
+            },
+            "title": "Citations",
+            "type": "array"
+          },
+          "destination_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination Id"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AssistantRunError"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "memory_suggestion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MemoryProposalResultResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "enum": [
+                  "planning",
+                  "itinerary_update",
+                  "greeting",
+                  "thanks",
+                  "general_travel_advice",
+                  "destination_facts",
+                  "trip_qa",
+                  "clarification",
+                  "out_of_scope",
+                  "unsupported_destination"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "selected_trip": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TripChoice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "running",
+              "completed",
+              "cancelled",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/AssistantStepResponse"
+            },
+            "maxItems": 12,
+            "title": "Steps",
+            "type": "array"
+          },
+          "trip_choices": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TripChoicePage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "user_message": {
+            "$ref": "#/components/schemas/MessageResponse"
+          }
+        },
+        "required": [
+          "run_id",
+          "agent_session_id",
+          "status",
+          "user_message"
+        ],
+        "title": "AssistantRunResponse",
+        "type": "object"
+      },
+      "AssistantSessionStateResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "active_run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AssistantRunResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "agent_session_id": {
+            "format": "uuid",
+            "title": "Agent Session Id",
+            "type": "string"
+          },
+          "selected_trip": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TripChoice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "agent_session_id"
+        ],
+        "title": "AssistantSessionStateResponse",
+        "type": "object"
+      },
+      "AssistantStepResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "stage": {
+            "enum": [
+              "preparing_preview",
+              "queued",
+              "understanding",
+              "searching_places",
+              "looking_up_place",
+              "checking_weather",
+              "checking_route",
+              "retrieving_knowledge",
+              "checking_restrictions",
+              "writing"
+            ],
+            "title": "Stage",
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage",
+          "started_at"
+        ],
+        "title": "AssistantStepResponse",
         "type": "object"
       },
       "AuditAccessLogListResponse": {
@@ -750,6 +1132,56 @@
         "title": "CancelBookingRequest",
         "type": "object"
       },
+      "CandidateReviewSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "has_high_findings": {
+            "default": false,
+            "title": "Has High Findings",
+            "type": "boolean"
+          },
+          "missing_reviewers": {
+            "default": [],
+            "items": {
+              "enum": [
+                "local_expert",
+                "budget_checker",
+                "safety_reviewer"
+              ],
+              "type": "string"
+            },
+            "title": "Missing Reviewers",
+            "type": "array"
+          },
+          "reports": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ItineraryReviewReportResponse"
+            },
+            "title": "Reports",
+            "type": "array"
+          },
+          "requires_user_attention": {
+            "default": true,
+            "title": "Requires User Attention",
+            "type": "boolean"
+          },
+          "review_complete": {
+            "default": false,
+            "title": "Review Complete",
+            "type": "boolean"
+          },
+          "review_round": {
+            "default": 0,
+            "maximum": 2.0,
+            "minimum": 0.0,
+            "title": "Review Round",
+            "type": "integer"
+          }
+        },
+        "title": "CandidateReviewSummary",
+        "type": "object"
+      },
       "ChatPlanJobDTO": {
         "properties": {
           "agent_session_id": {
@@ -975,6 +1407,28 @@
             "title": "Doc Id",
             "type": "string"
           },
+          "evidence_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Id"
+          },
+          "field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field"
+          },
           "quote": {
             "title": "Quote",
             "type": "string"
@@ -983,12 +1437,34 @@
             "title": "Section",
             "type": "string"
           },
+          "source_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Id"
+          },
+          "source_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Label"
+          },
           "source_type": {
             "default": "knowledge",
             "enum": [
-              "knowledge"
+              "knowledge",
+              "poi_catalog"
             ],
-            "pattern": "^knowledge$",
             "title": "Source Type",
             "type": "string"
           },
@@ -1005,6 +1481,17 @@
               }
             ],
             "title": "Source Url"
+          },
+          "verified_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified At"
           }
         },
         "required": [
@@ -1150,6 +1637,62 @@
         "title": "ClarificationQuestion",
         "type": "object"
       },
+      "CompanionCitation": {
+        "additionalProperties": false,
+        "properties": {
+          "evidence_id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Evidence Id",
+            "type": "string"
+          },
+          "quote": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Quote",
+            "type": "string"
+          },
+          "section": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Section",
+            "type": "string"
+          },
+          "source_type": {
+            "enum": [
+              "trip_context",
+              "weather",
+              "route",
+              "poi",
+              "knowledge"
+            ],
+            "title": "Source Type",
+            "type": "string"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "format": "uri",
+                "maxLength": 2083,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          }
+        },
+        "required": [
+          "evidence_id",
+          "source_type",
+          "section",
+          "quote"
+        ],
+        "title": "CompanionCitation",
+        "type": "object"
+      },
       "CompanionRunError": {
         "additionalProperties": false,
         "properties": {
@@ -1248,6 +1791,13 @@
               }
             ]
           },
+          "citations": {
+            "items": {
+              "$ref": "#/components/schemas/CompanionCitation"
+            },
+            "title": "Citations",
+            "type": "array"
+          },
           "destination_id": {
             "title": "Destination Id",
             "type": "string"
@@ -1332,6 +1882,8 @@
           },
           "stage": {
             "enum": [
+              "preparing_preview",
+              "retrieving_knowledge",
               "queued",
               "compacting",
               "reading_trip",
@@ -1449,6 +2001,42 @@
         "title": "ConfirmBookingRequest",
         "type": "object"
       },
+      "ConfirmItineraryProposalRequest": {
+        "additionalProperties": false,
+        "description": "Explicit confirmation payload bound to revision, canonical digest, and idempotency key.",
+        "properties": {
+          "acknowledge_high_findings": {
+            "default": false,
+            "title": "Acknowledge High Findings",
+            "type": "boolean"
+          },
+          "digest": {
+            "maxLength": 64,
+            "minLength": 64,
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Digest",
+            "type": "string"
+          },
+          "idempotency_key": {
+            "maxLength": 128,
+            "minLength": 8,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "revision": {
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision",
+          "digest",
+          "idempotency_key"
+        ],
+        "title": "ConfirmItineraryProposalRequest",
+        "type": "object"
+      },
       "ConfirmItineraryRequest": {
         "additionalProperties": false,
         "properties": {
@@ -1537,6 +2125,25 @@
           }
         },
         "title": "CreateAgentSessionRequest",
+        "type": "object"
+      },
+      "CreateAssistantChatSessionRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "CreateAssistantChatSessionRequest",
         "type": "object"
       },
       "CreateItineraryRequest": {
@@ -4791,6 +5398,417 @@
         "title": "ItineraryDTO",
         "type": "object"
       },
+      "ItineraryDiff": {
+        "additionalProperties": false,
+        "description": "Server-computed preview diff between saved itinerary (if any) and candidate.",
+        "properties": {
+          "added_count": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Added Count",
+            "type": "integer"
+          },
+          "changed_days": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Changed Days",
+            "type": "array"
+          },
+          "changes": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ItineraryDiffSlotChange"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "cost_delta_status": {
+            "default": "unverified",
+            "enum": [
+              "verified",
+              "unverified"
+            ],
+            "title": "Cost Delta Status",
+            "type": "string"
+          },
+          "cost_delta_vnd": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Delta Vnd"
+          },
+          "has_changes": {
+            "title": "Has Changes",
+            "type": "boolean"
+          },
+          "modified_count": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Modified Count",
+            "type": "integer"
+          },
+          "removed_count": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Removed Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "has_changes"
+        ],
+        "title": "ItineraryDiff",
+        "type": "object"
+      },
+      "ItineraryDiffSlotChange": {
+        "additionalProperties": false,
+        "properties": {
+          "after_cost_vnd": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After Cost Vnd"
+          },
+          "after_end_time": {
+            "anyOf": [
+              {
+                "format": "time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After End Time"
+          },
+          "after_poi_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After Poi Id"
+          },
+          "after_start_time": {
+            "anyOf": [
+              {
+                "format": "time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After Start Time"
+          },
+          "before_cost_vnd": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before Cost Vnd"
+          },
+          "before_end_time": {
+            "anyOf": [
+              {
+                "format": "time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before End Time"
+          },
+          "before_poi_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before Poi Id"
+          },
+          "before_start_time": {
+            "anyOf": [
+              {
+                "format": "time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before Start Time"
+          },
+          "change_type": {
+            "enum": [
+              "added",
+              "removed",
+              "modified"
+            ],
+            "title": "Change Type",
+            "type": "string"
+          },
+          "day_number": {
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Day Number",
+            "type": "integer"
+          },
+          "slot_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Slot Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "change_type",
+          "day_number",
+          "slot_id"
+        ],
+        "title": "ItineraryDiffSlotChange",
+        "type": "object"
+      },
+      "ItineraryProposalResponse": {
+        "additionalProperties": false,
+        "description": "Public preview projection of an itinerary proposal; zero internal dependency/JWT fields.",
+        "properties": {
+          "applied_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Applied At"
+          },
+          "base_version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Version"
+          },
+          "cancelled_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancelled At"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "destination_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "title": "Destination Id",
+            "type": "string"
+          },
+          "diff": {
+            "$ref": "#/components/schemas/ItineraryDiff"
+          },
+          "digest": {
+            "maxLength": 64,
+            "minLength": 64,
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Digest",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "itinerary": {
+            "$ref": "#/components/schemas/ItineraryDTO"
+          },
+          "operation": {
+            "enum": [
+              "create",
+              "update"
+            ],
+            "title": "Operation",
+            "type": "string"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/TripProfile"
+          },
+          "proposal_id": {
+            "format": "uuid",
+            "title": "Proposal Id",
+            "type": "string"
+          },
+          "result_trip_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result Trip Id"
+          },
+          "result_trip_version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result Trip Version"
+          },
+          "review": {
+            "$ref": "#/components/schemas/CandidateReviewSummary"
+          },
+          "revision": {
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "session_id": {
+            "format": "uuid",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "preparing",
+              "awaiting_confirmation",
+              "applied",
+              "cancelled",
+              "expired",
+              "superseded"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "target_trip_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Trip Id"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "validation": {
+            "$ref": "#/components/schemas/ValidationResult"
+          }
+        },
+        "required": [
+          "proposal_id",
+          "session_id",
+          "operation",
+          "destination_id",
+          "revision",
+          "digest",
+          "status",
+          "profile",
+          "itinerary",
+          "diff",
+          "validation",
+          "review",
+          "created_at",
+          "expires_at"
+        ],
+        "title": "ItineraryProposalResponse",
+        "type": "object"
+      },
+      "ItineraryProposalResult": {
+        "additionalProperties": false,
+        "description": "Result of confirming an itinerary proposal.",
+        "properties": {
+          "proposal": {
+            "$ref": "#/components/schemas/ItineraryProposalResponse"
+          },
+          "trip": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TripResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "proposal"
+        ],
+        "title": "ItineraryProposalResult",
+        "type": "object"
+      },
       "ItineraryResponse": {
         "additionalProperties": false,
         "description": "Planner output for mobile; never carries user_id or raw trip state.",
@@ -5737,6 +6755,16 @@
             "title": "Created Plans",
             "type": "array"
           },
+          "itinerary_proposal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ItineraryProposalResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "memory_suggestion": {
             "anyOf": [
               {
@@ -6184,6 +7212,22 @@
             ],
             "title": "Language",
             "type": "string"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "enum": [
+                  "knowledge",
+                  "clarification",
+                  "out_of_scope"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
           },
           "persisted": {
             "anyOf": [
@@ -7733,6 +8777,54 @@
         "title": "RegisterRequest",
         "type": "object"
       },
+      "ReleaseHoldRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "hold_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Hold Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hold_id"
+        ],
+        "title": "ReleaseHoldRequest",
+        "type": "object"
+      },
+      "ReleaseHoldResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "destination_id": {
+            "title": "Destination Id",
+            "type": "string"
+          },
+          "hold_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Hold Id",
+            "type": "string"
+          },
+          "released": {
+            "default": true,
+            "title": "Released",
+            "type": "boolean"
+          },
+          "trip_id": {
+            "format": "uuid",
+            "title": "Trip Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "trip_id",
+          "destination_id",
+          "hold_id"
+        ],
+        "title": "ReleaseHoldResponse",
+        "type": "object"
+      },
       "RemoveSlotItineraryRequest": {
         "additionalProperties": false,
         "properties": {
@@ -8317,6 +9409,28 @@
           "items"
         ],
         "title": "SearchAvailabilityResponse",
+        "type": "object"
+      },
+      "SelectTripRequest": {
+        "additionalProperties": false,
+        "description": "Structured trip selection action bound to a server-issued selection_turn_id (D-29).",
+        "properties": {
+          "selection_turn_id": {
+            "format": "uuid",
+            "title": "Selection Turn Id",
+            "type": "string"
+          },
+          "trip_id": {
+            "format": "uuid",
+            "title": "Trip Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "selection_turn_id",
+          "trip_id"
+        ],
+        "title": "SelectTripRequest",
         "type": "object"
       },
       "SessionCreatedPlansItem": {
@@ -9639,6 +10753,96 @@
           "status"
         ],
         "title": "TripAssistantMessageResponse",
+        "type": "object"
+      },
+      "TripChoice": {
+        "additionalProperties": false,
+        "description": "Minimal summary item for owner trip selection (never includes itinerary details).",
+        "properties": {
+          "destination_id": {
+            "title": "Destination Id",
+            "type": "string"
+          },
+          "end_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "trip_id": {
+            "format": "uuid",
+            "title": "Trip Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "trip_id",
+          "destination_id"
+        ],
+        "title": "TripChoice",
+        "type": "object"
+      },
+      "TripChoicePage": {
+        "additionalProperties": false,
+        "description": "Paginated owner trip choices bound to a single server-issued selection turn.",
+        "properties": {
+          "cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cursor"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TripChoice"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "selection_turn_id": {
+            "format": "uuid",
+            "title": "Selection Turn Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "selection_turn_id"
+        ],
+        "title": "TripChoicePage",
         "type": "object"
       },
       "TripCompanionResponse": {
@@ -12979,6 +14183,984 @@
         "summary": "Get Session Plan State",
         "tags": [
           "conversations"
+        ]
+      }
+    },
+    "/api/agent-sessions/{session_id}/itinerary-proposals/{proposal_id}": {
+      "get": {
+        "operationId": "get_itinerary_proposal_api_agent_sessions__session_id__itinerary_proposals__proposal_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "proposal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Proposal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItineraryProposalResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bearer token is missing or invalid"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Session or itinerary proposal not found for this user"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Database or authentication service is unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Itinerary Proposal",
+        "tags": [
+          "itinerary-proposals"
+        ]
+      }
+    },
+    "/api/agent-sessions/{session_id}/itinerary-proposals/{proposal_id}/cancel": {
+      "post": {
+        "operationId": "cancel_itinerary_proposal_api_agent_sessions__session_id__itinerary_proposals__proposal_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "proposal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Proposal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItineraryProposalResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bearer token is missing or invalid"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Session or itinerary proposal not found for this user"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Database or authentication service is unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Cancel Itinerary Proposal",
+        "tags": [
+          "itinerary-proposals"
+        ]
+      }
+    },
+    "/api/agent-sessions/{session_id}/itinerary-proposals/{proposal_id}/confirm": {
+      "post": {
+        "operationId": "confirm_itinerary_proposal_api_agent_sessions__session_id__itinerary_proposals__proposal_id__confirm_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "proposal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Proposal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmItineraryProposalRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItineraryProposalResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bearer token is missing or invalid"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Session or itinerary proposal not found for this user"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Proposal expired, stale, already applied, or dependency/trip state conflicted"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Database or authentication service is unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Confirm Itinerary Proposal",
+        "tags": [
+          "itinerary-proposals"
+        ]
+      }
+    },
+    "/api/assistant-chat/sessions": {
+      "post": {
+        "operationId": "create_assistant_chat_session_api_assistant_chat_sessions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAssistantChatSessionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentSessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Assistant Chat Session",
+        "tags": [
+          "assistant-chat"
+        ]
+      }
+    },
+    "/api/assistant-chat/sessions/{session_id}": {
+      "get": {
+        "operationId": "get_assistant_chat_session_api_assistant_chat_sessions__session_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantSessionStateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Assistant Chat Session",
+        "tags": [
+          "assistant-chat"
+        ]
+      }
+    },
+    "/api/assistant-chat/sessions/{session_id}/runs": {
+      "post": {
+        "operationId": "start_assistant_chat_run_api_assistant_chat_sessions__session_id__runs_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssistantRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantRunResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Start Assistant Chat Run",
+        "tags": [
+          "assistant-chat"
+        ]
+      }
+    },
+    "/api/assistant-chat/sessions/{session_id}/runs/{run_id}": {
+      "get": {
+        "operationId": "get_assistant_chat_run_api_assistant_chat_sessions__session_id__runs__run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantRunResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Assistant Chat Run",
+        "tags": [
+          "assistant-chat"
+        ]
+      }
+    },
+    "/api/assistant-chat/sessions/{session_id}/runs/{run_id}/cancel": {
+      "post": {
+        "operationId": "cancel_assistant_chat_run_api_assistant_chat_sessions__session_id__runs__run_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantRunResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Cancel Assistant Chat Run",
+        "tags": [
+          "assistant-chat"
+        ]
+      }
+    },
+    "/api/assistant-chat/sessions/{session_id}/trip-choices": {
+      "get": {
+        "operationId": "list_assistant_chat_trip_choices_api_assistant_chat_sessions__session_id__trip_choices_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 120,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 512,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 5,
+              "maximum": 20,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripChoicePage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Assistant Chat Trip Choices",
+        "tags": [
+          "assistant-chat"
+        ]
+      }
+    },
+    "/api/assistant-chat/sessions/{session_id}/trip-selection": {
+      "post": {
+        "operationId": "select_assistant_chat_trip_api_assistant_chat_sessions__session_id__trip_selection_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SelectTripRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentSessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Select Assistant Chat Trip",
+        "tags": [
+          "assistant-chat"
         ]
       }
     },
@@ -19023,6 +21205,104 @@
           }
         ],
         "summary": "Refresh Hold",
+        "tags": [
+          "booking"
+        ]
+      }
+    },
+    "/api/trips/{trip_id}/booking/release-hold": {
+      "post": {
+        "operationId": "release_hold_api_trips__trip_id__booking_release_hold_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReleaseHoldRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseHoldResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bearer token is missing or invalid"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Trip or booking record not found for this user"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Hold expired, price changed, approval invalid/expired/used or version conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Database or booking service is unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Release Hold",
         "tags": [
           "booking"
         ]

@@ -8,7 +8,7 @@ from src.shared.destination_dto import DestinationId
 from src.shared.trip_profile_dto import get_enabled_destination_ids, validate_non_blank
 
 AgentSessionStatus = Literal["active", "archived"]
-AgentSessionKind = Literal["place_qa", "trip_companion"]
+AgentSessionKind = Literal["place_qa", "trip_companion", "assistant_chat"]
 
 
 class CreateAgentSessionRequest(BaseModel):
@@ -56,6 +56,7 @@ class AgentSessionResponse(BaseModel):
     trip_id: UUID | None = None
     destination_id: DestinationId | None = None
     kind: AgentSessionKind = "place_qa"
+    legacy_general_chat: bool = False
     title: str | None = None
     summary: str | None = None
     status: AgentSessionStatus = "active"

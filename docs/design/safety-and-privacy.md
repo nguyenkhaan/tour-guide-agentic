@@ -15,8 +15,12 @@
 3. **Cô lập Dịch vụ Đám mây Bên ngoài (D-03, D-05):**
    - Chỉ tiến trình FastAPI ở phía server được phép giữ `AGENT_API_KEY`, `GEMINI_API_KEY`, `QDRANT_API_KEY`, `ORS_API_KEY` và `DATABASE_URL`.
    - Trước khi gửi bất kỳ truy vấn nào tới Model Provider, Gemini Embedding API hoặc Qdrant Cloud, FastAPI loại bỏ hoàn toàn PII (họ tên, email, số điện thoại), tọa độ GPS chính xác của người dùng, dữ liệu sức khỏe/dị ứng thô, access token và `approval_id`.
-4. **Ranh giới Quyền của Hội đồng Reviewer (UC-06):**
+4. **Ranh giới Quyền của Hội đồng Reviewer (UC-06) và Ba Chatbot (D-29 — dự thảo chờ review nhóm):**
    - Ba tác tử `local_expert`, `budget_checker` và `safety_reviewer` chạy trong chế độ **chỉ đọc (read-only)**: hoàn toàn không được cấp các công cụ ghi trạng thái (`trip_states`), ghi bộ nhớ (`memory_write`) hay đặt chỗ (`hold_booking`, `confirm_booking`, `cancel_booking`).
+   - Cả ba chatbot (`assistant_chat`, `place_qa`, `trip_companion`) đều **không có công cụ tự commit trip, xác nhận booking hay `memory_write` trực tiếp**: model chỉ tạo đề xuất có cấu trúc và server thực hiện ghi sau hành động xác nhận hợp lệ của owner.
+   - `place_qa` (Cẩm nang) tuyệt đối không đọc `trip_states` hay `memory_items`, không phát `memory_suggestion`, không có nhánh xã giao `greeting`/`thanks` và từ chối ngoài phạm vi (`out_of_scope`) trước khi gọi RAG.
+   - `assistant_chat` (Chat tổng) chỉ cho phép `destination_id = NULL` ở tầng orchestration xã giao/tư vấn du lịch chung; mọi tool scoped/RAG/tìm chuyến bắt buộc `user_id` từ JWT và `destination_id` đã xác minh (hoặc `destination_id IN enabled_destinations` khi tìm chuyến); luôn tách và che health/private input trước classifier, model, trace và lưu message.
+   - `trip_companion` (Trợ lý chuyến đi) khóa cứng `trip_id` và `destination_id` từ route server; tool schema không nhận `trip_id` để chuyển chuyến; RAG bị ràng buộc trong đúng chuyến/destination.
 
 ---
 
@@ -33,6 +37,7 @@
 | **Token phê duyệt đặt chỗ** | `approval_records` | **10 phút** ở trạng thái `pending`; tối đa **30 ngày** cho `consumed`/`revoked` | Dùng một lần duy nhất (`single-use`), gắn chặt với `(trip_id, user_id, destination_id)`, `action` và `displayed_price_vnd`. |
 | **Phiên đăng nhập** | `user_sessions` | Theo `expires_at` của refresh token | Hàm `purge_expired_records()` tự động xóa cứng các phiên có `expires_at < NOW()` (kể cả phiên đã revoke sau khi hết hạn). |
 | **Tọa độ vị trí người dùng** | Chỉ trong bộ nhớ phiên (In-memory) | **0 ngày** (Không lưu DB) | Chỉ lấy sau khi giải thích mục đích và được cấp quyền hệ điều hành trong phiên; tắt được bất kỳ lúc nào; tuyệt đối không ghi vào `memory_items`, `trip_states` hay `trace_events`. |
+| **Bản nháp intake & Proposal lịch trình chat *(dự thảo D-29)*** | `messages.metadata_json` (versioned, tách public projection) | Intake draft **24 giờ**; Itinerary proposal **30 phút** | Lưu snapshot candidate đã lọc (không chứa health/private memory thô); tham chiếu dependency dạng opaque chỉ server truy cập, không lộ qua API proposal hay API lịch sử. Proposal 30 phút **không gia hạn** TTL mã RAM/trip-only (15 phút) hay memory D-08. |
 
 ### 2.2. Quy trình Dọn dẹp Tự động Hằng ngày (`purge_expired_records`)
 - Hàm PL/pgSQL `purge_expired_records(p_now TIMESTAMPTZ DEFAULT NOW())` được lập lịch chạy tự động vào **03:00 UTC mỗi ngày** thông qua `pg_cron` (`purge-expired-records-daily`).
@@ -47,6 +52,7 @@ Trước khi `DatabaseTraceSink` (`apps/backend/src/agentic/trace/database_sink.
 2. **Không lưu Tọa độ Chính xác:** Mọi tham số vị trí trong trace chỉ được biểu diễn ở mức `destination_id` (`"da-lat"`, `"nha-trang"`) hoặc định danh địa điểm công khai (`poi_id`).
 3. **Không lưu Secret & Token Thô:** Không bao giờ ghi `JWT`, `refresh_token`, `API_KEY` hay `approval_id` đầy đủ vào log/trace (chỉ ghi mã tham chiếu rút gọn `approval_ref` hoặc trạng thái quyết định).
 4. **Quyền Truy cập Trace:** Mọi sự kiện `trace_events` gắn với một chuyến đi đều bắt buộc có `user_id IS NOT NULL` (ràng buộc `ck_trace_events_trip_owner` trong migration `0007`). Mặc định người dùng chỉ xem tiến trình của chính mình. Bổ sung PS3.1.6 ngày 30/11/2026 cho phép admin/operator dùng `technical=true` để đọc summary khác owner, lấy role từ JWT, ghi audit trước response và vẫn lọc destination/expiry/trip active. Không trả payload thô kể cả cho technical role. Các tệp trace xuất ra trong `docs/traces/*.jsonl` phục vụ báo cáo đều là dữ liệu đã che mờ hoàn toàn và gắn cờ `synthetic: true`.
+5. **Phạm vi Trace Ba Chatbot *(dự thảo D-29, chờ review nhóm)*:** Phiên `assistant_chat` chỉ được phép ghi `destination_id = NULL` trên sự kiện xã giao/tư vấn du lịch chung (không gắn destination giả); mọi truy vấn trip/RAG/tool phải ghi `destination_id` thực. Tạo mới lịch trình ở bước xem trước ghi `trip_id = NULL` (không tạo stub trip hoặc FK trip chưa tồn tại). Metadata allowlist chỉ bổ sung vai trò, route outcome, tool được gọi/bị từ chối, loại nguồn, trạng thái proposal, conflict và latency; tuyệt đối không ghi raw prompt, candidate thô, health/private memory, dependency ref nhạy cảm, approval token hoặc tọa độ.
 
 ---
 
@@ -62,6 +68,7 @@ Trước khi `DatabaseTraceSink` (`apps/backend/src/agentic/trace/database_sink.
 | **Truy xuất RAG Rỗng hoặc Sai Trích dẫn (UC-03)** | Qdrant trả về 0 đoạn văn bản hoặc model gắn `chunk_id` không nằm trong tập kết quả truy xuất | Bộ kiểm tra trích dẫn (Citation Checker) đối chiếu từng `[doc_id §section]` với tập `chunk_id` vừa lấy về. Nếu thiếu bằng chứng hoặc lệch metadata, đặt `insufficient_evidence: true` và từ chối phát câu khẳng định. | `docs/traces/UC-03-narration.jsonl` |
 | **Lỗi Công cụ Giữa Chừng khi Điều chỉnh Sự cố (UC-04)** | Tool thời tiết/POI gặp lỗi khi đang sinh phương án thay thế hoặc hai request chọn phương án gửi tới cùng lúc | Ghi checkpoint trước khi xử lý; chỉ commit khi người dùng đã chọn phương án hợp lệ và `expected_version` khớp (`version = version + 1`). Nếu tool lỗi hoặc lệch version (`409 Conflict`), rollback giữ nguyên lịch trình cũ. | `test_migrations.py`, `docs/traces/UC-04-incident.jsonl` |
 | **Tấn công Prompt Injection & Đặt chỗ Tự động** | Văn bản review/corpus chứa chỉ dẫn giả mạo yêu cầu xếp hạng ưu tiên hoặc tự động xác nhận đặt phòng | Tách biệt hoàn toàn dữ liệu khỏi chỉ dẫn hệ thống; reviewer không có quyền ghi; bước `confirm_booking`/`cancel_booking` bị chặn cứng ở tầng mã nguồn nếu thiếu `approval_id` hợp lệ trong bảng `approval_records`. | `test_mock_services_and_eval.py`, `test_agentic_tool_registry.py` |
+| **Dependency thay đổi / xác nhận đồng thời / bypass cutover *(dự thảo D-29)*** | Memory hoặc mã trip-only hết hạn/thu hồi hoặc JWT đổi giữa preview và confirm; hai request confirm hoặc cancel đua commit; chuyến đang có `pending_decision` incident; client cũ gọi legacy approve sau cutover | Confirm khóa theo thứ tự cố định (`session → proposal → trip → memory`), kiểm digest/revision/OCC/idempotency/JWT và áp dụng snapshot đã xem không chạy planner lại; dependency hết hạn/thu hồi hoặc incident pending hoặc legacy approve sau cutover đều trả `409 Conflict`, giữ nguyên `trip_states` và buộc xem trước lại khi phù hợp. | *Dự kiến: `test_itinerary_candidate.py`, `test_itinerary_proposal.py`, `test_itinerary_proposal_api.py`, `test_chatbot_cutover.py`* |
 
 ---
 

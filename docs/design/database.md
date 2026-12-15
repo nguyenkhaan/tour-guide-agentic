@@ -45,7 +45,7 @@
 | `password_reset_challenges` | D-28; `0011` hiện diện trên shared, kiểm chỉ đọc 01/12/2026 | PK/FK `user_id → users` cascade; chỉ FastAPI; RLS và revoke Data API | Mỗi tài khoản một dòng, OTP/token hết hạn sau 10 phút, digest bị xóa sau khi dùng |
 | `user_sessions` | P1.3; `0005/0006`; không còn được ghi (JWT stateless, D-18) | FK `user_id → users`; chỉ owner | Xóa khi `expires_at` qua hạn |
 | `user_profiles` | P1.3; `0005` | PK/FK `user_id → users`; chỉ owner | Chưa có TTL |
-| `agent_sessions` | P1.3; `0005/0009/0010` | FK owner → users; lọc `destination_id` nếu có | Chưa có TTL |
+| `agent_sessions` | P1.3; `0005/0009/0010/0013` (`0013` D-29 chờ review nhóm trước shared deploy) | FK owner → users; `kind ∈ {place_qa, trip_companion, assistant_chat}`; `assistant_chat` bắt buộc `trip_id IS NULL AND destination_id IS NULL` (`ck_agent_sessions_assistant_no_trip`); lọc `destination_id` nếu có | Chưa có TTL |
 | `messages` | P1.3; `0005/0006` | FK owner → users và FK ghép `(agent_session_id,user_id)` → session; destination qua session | Chưa có TTL |
 | `media_files` | P1.3; `0005`, D-20 | FK owner → users, FK nullable message; destination qua message/session nếu gắn message | Chưa có TTL riêng; binary S3-compatible, URL 3600s |
 | `trip_states` | P1.1 baseline, P2.3 hardening; `0001/0006/0007` | FK owner → users; lọc destination khi đã xác định, draft có thể NULL | 30 ngày từ cập nhật/soft delete theo D-08 |

@@ -1,4 +1,4 @@
-\section{UC-03: Thuyết minh song ngữ có trích dẫn - Nhân}
+\section{UC-03: Thuyết minh song ngữ có trích dẫn}
 \label{sec:uc03}
 % Người phụ trách: Trần Hoài Nhân. Nguồn: docs/use-cases/UC-03-narration.md, docs/design/rag.md
 
@@ -27,17 +27,17 @@ Trước khi vào graph, service xác định điểm đến từ ngữ cảnh y
 
 \begin{table}[htbp]
   \centering
-  \caption{Các node trong workflow UC-03}
+  \caption{Các bước trong workflow UC-03}
   \label{tab:uc03-nodes}
   \small
   \begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{2.6cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
     \toprule
-    \textbf{Node} & \textbf{Công việc thực hiện} & \textbf{Kết quả chuyển sang bước sau} \\
+    \textbf{Bước} & \textbf{Công việc thực hiện} & \textbf{Kết quả chuyển sang bước sau} \\
     \midrule
-    \texttt{retrieve} & Gọi công cụ tìm kiếm, áp dụng phạm vi điểm đến và POI; kiểm tra lại các hit. & Bằng chứng hợp lệ cùng định danh và metadata. \\
-    \texttt{generate} & Cung cấp câu hỏi và bằng chứng cho mô hình; yêu cầu tách nội dung thành các claim. & Bản nháp có cấu trúc, mỗi claim gắn danh sách mã chunk. \\
-    \texttt{check\_}\allowbreak\texttt{citations} & Kiểm tra mã chunk bằng code, sau đó đánh giá nội dung từng claim bằng checker. & Các claim được chấp nhận hoặc trạng thái thiếu bằng chứng/lỗi sinh nội dung. \\
-    \texttt{respond} & Hoàn thiện câu trả lời và trạng thái với citation đã được dựng từ hit. & Kết quả có trạng thái để ứng dụng hiển thị. \\
+    Truy xuất & Gọi công cụ tìm kiếm, áp dụng phạm vi điểm đến và POI; kiểm tra lại các hit. & Bằng chứng hợp lệ cùng định danh và metadata. \\
+    Sinh bản nháp & Cung cấp câu hỏi và bằng chứng cho mô hình; yêu cầu tách nội dung thành các claim. & Bản nháp có cấu trúc, mỗi claim gắn danh sách mã chunk. \\
+    Kiểm tra trích dẫn & Kiểm tra mã chunk bằng code, sau đó đánh giá nội dung từng claim bằng checker. & Các claim được chấp nhận hoặc trạng thái thiếu bằng chứng/lỗi sinh nội dung. \\
+    Trả kết quả & Hoàn thiện câu trả lời và trạng thái với citation đã được dựng từ hit. & Kết quả có trạng thái để ứng dụng hiển thị. \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -68,7 +68,7 @@ Backend sử dụng DTO để kiểm tra dữ liệu trước khi chạy workflo
   \end{tabularx}
 \end{table}
 
-Bản nháp do mô hình tạo gồm ngôn ngữ trả lời, danh sách claim và cờ báo không đủ bằng chứng. Mỗi claim gồm \texttt{text} và \texttt{chunk\_ids}. Schema không cho phép trường thừa. Việc tách claim giúp checker đánh giá từng phát biểu và cho phép backend giữ lại phần được hỗ trợ khi một phần khác bị loại. Mô hình chỉ chọn mã chunk đã được cung cấp; backend dựng citation từ hit sau khi kiểm tra, còn giao diện ánh xạ các tham chiếu thành số nguồn.
+Bản nháp do mô hình tạo gồm ngôn ngữ trả lời, danh sách claim và cờ báo không đủ bằng chứng. Mỗi claim gồm nội dung phát biểu và danh sách mã đoạn (chunk) làm căn cứ. Schema không cho phép trường thừa. Việc tách claim giúp checker đánh giá từng phát biểu và cho phép backend giữ lại phần được hỗ trợ khi một phần khác bị loại. Mô hình chỉ chọn mã chunk đã được cung cấp; backend dựng citation từ hit sau khi kiểm tra, còn giao diện ánh xạ các tham chiếu thành số nguồn.
 
 \begin{table}[htbp]
   \centering
@@ -79,15 +79,15 @@ Bản nháp do mô hình tạo gồm ngôn ngữ trả lời, danh sách claim v
     \toprule
     \textbf{Trạng thái} & \textbf{Hành vi} \\
     \midrule
-    \texttt{completed} & Có claim vượt qua các bước kiểm tra; trả nội dung cùng nguồn tương ứng. \\
-    \texttt{insufficient\_}\allowbreak\texttt{evidence} & Không có bằng chứng phù hợp hoặc không còn claim được chấp nhận; hiển thị thông báo chưa đủ thông tin. \\
-    \texttt{provider\_}\allowbreak\texttt{unavailable} & Dịch vụ cần thiết không khả dụng; trả trạng thái lỗi tương ứng cho giao diện. \\
-    \texttt{generation\_failed} & Quá trình sinh hoặc kiểm tra bằng mô hình thất bại; không công bố bản nháp chưa được kiểm tra. \\
+    Hoàn tất & Có claim vượt qua các bước kiểm tra; trả nội dung cùng nguồn tương ứng. \\
+    Thiếu bằng chứng & Không có bằng chứng phù hợp hoặc không còn claim được chấp nhận; hiển thị thông báo chưa đủ thông tin. \\
+    Dịch vụ không khả dụng & Dịch vụ cần thiết không khả dụng; trả trạng thái lỗi tương ứng cho giao diện. \\
+    Lỗi sinh nội dung & Quá trình sinh hoặc kiểm tra bằng mô hình thất bại; không công bố bản nháp chưa được kiểm tra. \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
-Trạng thái nội dung được phân biệt với trạng thái chạy của tác vụ. Mobile tạo run qua API, nhận phản hồi HTTP 202 rồi truy vấn tiến độ cho đến khi hoàn tất. Cơ chế này phù hợp với RAG có nhiều bước gọi dịch vụ, nhất là ở chế độ chi tiết. Khi gửi lại một lượt hội thoại, mã lượt phía client được dùng để tránh tạo trùng tác vụ; việc đọc kết quả vẫn phải qua kiểm tra chủ sở hữu và điểm đến.
+Trạng thái nội dung được phân biệt với trạng thái chạy của tác vụ. Ứng dụng tạo một tác vụ nền qua API rồi hỏi tiến độ định kỳ cho đến khi hoàn tất. Cơ chế này phù hợp với RAG có nhiều bước gọi dịch vụ, nhất là ở chế độ chi tiết. Khi gửi lại một lượt hội thoại, mã lượt phía client được dùng để tránh tạo trùng tác vụ; việc đọc kết quả vẫn phải qua kiểm tra chủ sở hữu và điểm đến.
 
 \subsection{Thành phần harness}
 \label{sec:uc03-harness}
@@ -105,7 +105,7 @@ Harness của UC-03 bao quanh các lượt gọi mô hình bằng các kiểm tr
     \midrule
     Xác thực và cô lập & Ràng buộc yêu cầu theo người dùng; áp dụng điểm đến và POI khi truy xuất và kiểm tra hit. \\
     Tool chỉ đọc & Công cụ RAG chỉ tìm dữ liệu, không có quyền đặt chỗ, ghi memory hay thay đổi trạng thái chuyến đi. \\
-    Kiểm tra bằng chứng & Đối chiếu namespace, phiên bản corpus, định danh, span và metadata nguồn trước khi đưa vào prompt. \\
+    Kiểm tra bằng chứng & Đối chiếu điểm đến, phiên bản corpus, định danh và metadata nguồn trước khi đưa vào prompt. \\
     Đầu ra có cấu trúc & Bắt buộc claim có nội dung và mã chunk; loại trường thừa và tham chiếu ngoài tập truy xuất. \\
     Checker nội dung & Đánh giá từng claim theo chính các chunk mà claim đó viện dẫn. \\
     Dựng citation & Backend lấy tiêu đề, đoạn trích và URL từ hit đã kiểm tra; không sử dụng URL tự sinh. \\
@@ -127,30 +127,9 @@ Giấy phép được đối chiếu với danh sách cho phép, gồm CC BY 4.0
 
 \subsubsection{Chia chunk theo đề mục và theo giới hạn ký tự}
 
-Nhóm chọn đề mục Markdown làm ranh giới đầu tiên. Mỗi phần như tổng quan, lịch sử hay kiến trúc có nội dung tương đối thống nhất, phù hợp với các nhóm câu hỏi thường gặp trên giao diện. Phần mở đầu chưa có heading được gắn nhãn Tổng quan hoặc Overview theo ngôn ngữ tài liệu. Các dòng bắt đầu bằng dấu \texttt{\#} bên trong fenced code block không được xem là heading. Những phần dành cho tài liệu tham khảo, ghi công và nguồn, cùng các đề mục con của chúng, được loại khỏi phần nội dung tạo chunk để danh sách liên kết không trở thành bằng chứng trả lời.
+Nhóm chọn đề mục Markdown làm ranh giới đầu tiên. Mỗi phần như tổng quan, lịch sử hay kiến trúc có nội dung tương đối thống nhất, phù hợp với các nhóm câu hỏi thường gặp. Các phần tài liệu tham khảo, ghi công và nguồn được loại khỏi nội dung tạo chunk để danh sách liên kết không trở thành bằng chứng trả lời.
 
-Giới hạn mỗi chunk là 1.200 ký tự. Đây là giới hạn ký tự trong code, không phải token của mô hình. Nếu một phần dài hơn giới hạn, bộ chia ưu tiên ngắt ở ranh giới đoạn văn trong nửa sau cửa sổ, tức từ ký tự 600 đến trước ký tự 1.200. Nếu không tìm thấy, bộ chia tìm khoảng trắng trong cùng khoảng; cuối cùng mới cắt tại giới hạn. Cách ưu tiên này giữ câu và đoạn liền mạch khi văn bản cho phép, đồng thời tránh tạo một chunk rất ngắn chỉ vì gặp dấu xuống dòng gần đầu cửa sổ.
-
-\begin{table}[htbp]
-  \centering
-  \caption{Cấu hình và quy tắc chia chunk đang được sử dụng}
-  \label{tab:uc03-chunk-config}
-  \small
-  \begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{4cm} >{\raggedright\arraybackslash}X}
-    \toprule
-    \textbf{Thuộc tính} & \textbf{Cấu hình hoặc quy tắc} \\
-    \midrule
-    Ranh giới đầu tiên & Đề mục Markdown; giữ tiêu đề phần trong metadata. \\
-    Độ dài tối đa & 1.200 ký tự cho một chunk. \\
-    Khoảng tìm điểm ngắt & Nửa sau cửa sổ, từ 600 đến trước 1.200 ký tự. \\
-    Thứ tự ưu tiên ngắt & Ranh giới đoạn văn, khoảng trắng, sau đó cắt cứng tại giới hạn. \\
-    Chồng lấn & Không chồng lấn; vòng tiếp theo bắt đầu tại điểm dừng của vòng trước. \\
-    Khoảng trắng biên & Loại khoảng trắng ở hai đầu và điều chỉnh lại span tương ứng. \\
-    Định danh & UUID5 từ định danh tài liệu, phần, hai đầu span và nội dung; chunk có namespace điểm đến. \\
-    Span & Vị trí ký tự trong phần thân tài liệu, bỏ frontmatter; đầu cuối là chỉ số loại trừ. \\
-    \bottomrule
-  \end{tabularx}
-\end{table}
+Mỗi chunk dài tối đa 1.200 ký tự. Khi một phần dài hơn giới hạn, bộ chia ưu tiên ngắt ở ranh giới đoạn văn, sau đó đến khoảng trắng, cuối cùng mới cắt cứng; điểm ngắt được tìm ở nửa sau cửa sổ để tránh tạo chunk quá ngắn. Các chunk không chồng lấn nhau; khi câu trả lời cần nhiều đoạn, một claim có thể viện dẫn nhiều chunk. Mỗi chunk lưu kèm vị trí của nó trong tài liệu gốc và một định danh ổn định, nhờ đó hệ thống luôn truy ngược được về đúng đoạn văn đã tạo embedding (Hình~\ref{fig:uc03-chunking}).
 
 \begin{figure}[htbp]
   \centering
@@ -158,15 +137,6 @@ Giới hạn mỗi chunk là 1.200 ký tự. Đây là giới hạn ký tự tro
   \caption{Quy trình chia chunk và lưu vị trí đoạn văn trong tài liệu}
   \label{fig:uc03-chunking}
 \end{figure}
-
-Các chunk không có phần chồng lấn. Ranh giới đề mục và ưu tiên ngắt đoạn được dùng để giữ ngữ cảnh cục bộ; khi câu trả lời cần nhiều đoạn, một claim có thể viện dẫn nhiều chunk. Không lặp lại đoạn văn giữa các chunk còn giúp giảm các hit gần như trùng nhau trong top kết quả và giữ việc đánh số nguồn gọn hơn. Giới hạn 1.200 ký tự cũng làm cho phần bằng chứng đưa vào bước sinh và checker tập trung vào một phần thông tin, thay vì kéo theo cả tài liệu dài.
-
-Hai trường \texttt{source\_start} và \texttt{source\_end} lưu vị trí của chunk trong phần thân tài liệu. Sau khi loại khoảng trắng biên, bộ nạp điều chỉnh hai chỉ số để bảo toàn quan hệ:
-\begin{equation}
-  \text{body}[\text{source\_start}:\text{source\_end}] = \text{chunk.text}.
-  \label{eq:uc03-span}
-\end{equation}
-Span cho phép truy ngược về đúng đoạn văn đã tạo embedding. Định danh UUID5 gắn cả vị trí và nội dung giúp cùng một dữ liệu đầu vào tạo lại cùng định danh; khi nội dung hoặc vị trí thay đổi, định danh phản ánh thay đổi đó.
 
 \begin{table}[htbp]
   \centering
@@ -187,32 +157,28 @@ Span cho phép truy ngược về đúng đoạn văn đã tạo embedding. Đ�
   \end{tabularx}
 \end{table}
 
-Thống kê ở Bảng~\ref{tab:uc03-chunk-counts} được tính từ corpus cục bộ qua cùng bộ nạp và bộ chia chunk. Độ dài thực tế lớn nhất là 1.046 ký tự vì các ranh giới đề mục và đoạn văn đã tạo ra các phần nhỏ hơn trần cấu hình. Con số 993 mô tả đầu ra chuẩn bị dữ liệu tại thời điểm biên soạn; số điểm trên một collection Qdrant được kiểm tra riêng trong quá trình đồng bộ.
+Bảng~\ref{tab:uc03-chunk-counts} thống kê kết quả chia chunk tại thời điểm biên soạn. Độ dài lớn nhất thực tế là 1.046 ký tự, nhỏ hơn giới hạn vì ranh giới đề mục và đoạn văn thường đến trước.
 
 \subsubsection{Tạo embedding và đưa dữ liệu lên Qdrant}
 
-Nhóm sử dụng Gemini Embedding 2, cấu hình vector 768 chiều cho kho RAG. Đầu vào tài liệu ghép tiêu đề với nội dung theo dạng \texttt{title: ... | text: ...}; phía truy vấn sử dụng dạng \texttt{task: search result | query: ...}. Tiêu đề giúp embedding mang theo chủ thể và đề mục của đoạn văn, nhất là khi đoạn không viết đầy đủ tên địa điểm. Bộ kiểm tra vector yêu cầu đúng số chiều, tất cả phần tử hữu hạn và vector có độ lớn khác không trước khi đưa vào kho.
-
-Quá trình tạo embedding chia lô 16 đầu vào và đặt khoảng chờ 15 giây giữa các lô. Khi provider giới hạn lưu lượng, cơ chế thử lại xử lý phản hồi 429 và chỉ dẫn chờ tương ứng. Dữ liệu được upsert lên Qdrant theo lô 128 điểm, sử dụng cosine similarity. Payload đi cùng vector chứa văn bản chunk, định danh tài liệu và POI, ngôn ngữ, điểm đến, tiêu đề phần, span, phiên bản corpus và thông tin nguồn.
-
-Các trường điểm đến, POI, ngôn ngữ và tài liệu được lập payload index để phục vụ lọc. Quá trình ingestion kiểm tra phiên bản, định danh điểm và tính nhất quán của span; số lượng điểm được đối chiếu với tập đầu vào sau đồng bộ. Nhóm lưu payload cùng vector vì các bước sinh, checker và hiển thị nguồn đều cần đúng đoạn văn đã được tìm thấy.
+Nhóm sử dụng Gemini Embedding 2 với vector 768 chiều. Mỗi chunk được nhúng cùng tiêu đề của nó để vector mang theo chủ thể và đề mục, nhất là khi đoạn văn không nhắc lại tên địa điểm. Vector được kiểm tra đúng số chiều và hợp lệ trước khi đưa lên Qdrant, dùng độ đo cosine. Đi kèm mỗi vector là văn bản chunk cùng metadata (điểm đến, địa điểm, ngôn ngữ, tài liệu, đề mục, nguồn), trong đó các trường điểm đến, địa điểm, ngôn ngữ và tài liệu được đánh chỉ mục để lọc nhanh. Quá trình tạo embedding chia theo lô và tự chờ, thử lại khi nhà cung cấp giới hạn lưu lượng.
 
 \subsection{Truy xuất: dense, hybrid BM25 + RRF và reranking}
 \label{sec:uc03-retrieval}
 
 \subsubsection{Chuẩn hóa truy vấn và kiểm tra phạm vi}
 
-Truy vấn được chuẩn hóa Unicode NFKC và loại ký tự định dạng không hiển thị trước khi tìm kiếm. Công cụ xử lý ngữ cảnh riêng tư theo các quy tắc chặn và loại dữ liệu nhạy cảm đã cài đặt. Điểm đến lấy từ runtime context; POI, nếu có, được bổ sung vào bộ lọc. Hệ thống không áp dụng bộ lọc ngôn ngữ bắt buộc, do một câu hỏi tiếng Việt có thể được hỗ trợ bởi tài liệu tiếng Anh của cùng địa điểm.
+Truy vấn được chuẩn hóa ký tự và loại bỏ dữ liệu nhạy cảm trước khi tìm kiếm. Điểm đến được backend gắn sẵn cho lượt chạy; địa điểm, nếu có, được bổ sung vào bộ lọc. Hệ thống không áp dụng bộ lọc ngôn ngữ bắt buộc, do một câu hỏi tiếng Việt có thể được hỗ trợ bởi tài liệu tiếng Anh của cùng địa điểm.
 
-Sau khi Qdrant trả kết quả, backend kiểm tra lại từng hit: điểm đến và POI phải đúng phạm vi; namespace chunk và tài liệu phải hợp lệ; metadata ngôn ngữ, phiên bản corpus, định danh điểm và span phải nhất quán. URL nguồn phải theo định dạng được chấp nhận và không chứa thông tin đăng nhập. Việc kiểm tra lại này làm cho dữ liệu trả về từ kho vector vẫn đi qua cùng ranh giới tin cậy như dữ liệu được nạp ban đầu.
+Sau khi Qdrant trả kết quả, backend kiểm tra lại từng hit: điểm đến và địa điểm phải đúng phạm vi, metadata phải nhất quán và URL nguồn phải hợp lệ. Việc kiểm tra lại này làm cho dữ liệu trả về từ kho vector vẫn đi qua cùng ranh giới tin cậy như dữ liệu được nạp ban đầu.
 
 \subsubsection{Dense retrieval và tìm kiếm từ khóa}
 
 Dense retrieval tạo embedding câu hỏi rồi tìm các vector gần nhất theo cosine similarity. Nhánh dense lấy top 5 kết quả. Cơ chế này phục vụ các câu hỏi có cách diễn đạt khác văn bản nguồn và hỗ trợ truy xuất giữa hai ngôn ngữ. Câu hỏi du lịch cũng thường có tên riêng, số năm hoặc thuật ngữ kiến trúc mà việc khớp từ trực tiếp mang lại tín hiệu hữu ích. Vì vậy, nhóm bổ sung nhánh BM25 để kết hợp hai loại tín hiệu.
 
-BM25 đánh giá mức độ liên quan theo từ xuất hiện trong truy vấn và tài liệu, có điều chỉnh theo tần suất và độ dài văn bản~\cite{robertson2009bm25}. Bộ tách từ của hệ thống chuyển về chữ thường, xử lý Unicode, bỏ dấu để chuẩn hóa so khớp và giữ lại chữ số. Văn bản chấm điểm gồm tiêu đề và nội dung chunk. Các tham số đang dùng là $k_1=1{,}5$ và $b=0{,}75$.
+BM25 đánh giá mức độ liên quan theo từ xuất hiện trong truy vấn và tài liệu, có điều chỉnh theo tần suất và độ dài văn bản~\cite{robertson2009bm25}. Văn bản được chuyển về chữ thường và bỏ dấu trước khi so khớp; điểm được tính trên tiêu đề và nội dung chunk với tham số $k_1=1{,}5$ và $b=0{,}75$.
 
-Ở nhánh hybrid, mỗi danh sách dense và BM25 lấy tối đa 20 ứng viên. Corpus từ khóa được đọc từ payload Qdrant trong cùng phạm vi điểm đến và POI, phân trang 256 điểm một lần. Nhánh này không đọc một corpus cục bộ riêng hay đáp án gold của bộ đánh giá. Việc dùng chung payload giúp hai cơ chế xếp hạng làm việc trên cùng phiên bản dữ liệu. Triển khai hiện tại không giữ bộ nhớ đệm lexical giữa các yêu cầu.
+Ở nhánh hybrid, mỗi danh sách dense và BM25 lấy tối đa 20 ứng viên. BM25 chấm điểm trên chính dữ liệu đã lưu trong Qdrant và trong cùng phạm vi điểm đến, nên hai cơ chế xếp hạng luôn làm việc trên cùng phiên bản dữ liệu.
 
 \subsubsection{Hợp nhất bằng RRF}
 
@@ -221,32 +187,11 @@ BM25 đánh giá mức độ liên quan theo từ xuất hiện trong truy vấn
   \mathrm{RRF}(d)=\sum_{L\, :\, d\in L}\frac{1}{60+\mathrm{rank}_{L}(d)}.
   \label{eq:uc03-rrf}
 \end{equation}
-Hai danh sách có trọng số bằng nhau, hằng số RRF bằng 60. Chunk được cả hai nhánh xếp gần đầu sẽ nhận đóng góp từ cả hai danh sách. Backend gộp theo định danh chunk và kiểm tra xung đột metadata; nếu điểm bằng nhau, định danh được dùng để sắp xếp ổn định. Cách hợp nhất này tránh phải quy đổi trực tiếp một điểm BM25 sang thang cosine.
+Trong đó $\mathrm{rank}_{L}(d)$ là thứ hạng của chunk $d$ trong danh sách $L$ (dense hoặc BM25) và 60 là hằng số làm mượt; hai danh sách có trọng số bằng nhau. Chunk được cả hai nhánh xếp gần đầu sẽ nhận điểm cao, và hệ thống không phải quy đổi điểm BM25 sang thang cosine.
 
 \subsubsection{Xếp hạng lại bằng cross-encoder}
 
-Ở chế độ hybrid có reranking, danh sách sau RRF tiếp tục được chấm bởi cross-encoder \texttt{bge-}\allowbreak\texttt{reranker-}\allowbreak\texttt{v2-m3}. Cross-encoder nhận đồng thời câu hỏi và văn bản ứng viên để đánh giá sự liên quan của cặp, bổ sung cho bước tìm ứng viên ban đầu. Cấu hình sử dụng một revision cố định của mô hình để các lần chạy dùng cùng trọng số.
-
-\begin{table}[htbp]
-  \centering
-  \caption{Cấu hình reranker trong hệ thống}
-  \label{tab:uc03-reranker}
-  \small
-  \begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{4cm} >{\raggedright\arraybackslash}X}
-    \toprule
-    \textbf{Thuộc tính} & \textbf{Giá trị hoặc cách thực hiện} \\
-    \midrule
-    Mô hình & \texttt{bge-}\allowbreak\texttt{reranker-}\allowbreak\texttt{v2-m3}, revision được cố định trong cấu hình triển khai. \\
-    Thiết bị và độ chính xác & CUDA thiết bị 0, FP16. \\
-    Batch size & 4 cặp câu hỏi--ứng viên mỗi lô. \\
-    Độ dài đầu vào & Tối đa 1.024 token cho cặp đầu vào; ghép câu hỏi với tiêu đề và nội dung chunk. \\
-    Quản lý mô hình & Nạp từ cache cục bộ, không chạy remote code; dùng singleton và khóa khi khởi tạo, đặt chế độ đánh giá. \\
-    Kết quả cuối & Chọn top 5 sau khi xếp hạng lại. \\
-    \bottomrule
-  \end{tabularx}
-\end{table}
-
-Giới hạn 1.024 token thuộc bước chấm reranker. Việc cắt đầu vào chỉ tác động đến bản sao dùng cho chấm điểm; văn bản bằng chứng, span và nội dung citation vẫn giữ nguyên. Batch size 4 cùng FP16 điều tiết lượng bộ nhớ GPU khi chấm nhiều ứng viên. Khi chọn chế độ có reranker, lỗi thiết bị hoặc mô hình được trả thành lỗi cấu hình/thực thi tương ứng; code không tự chuyển sang CPU và âm thầm thay đổi đặc tính vận hành.
+Ở chế độ hybrid có reranking, danh sách sau RRF tiếp tục được chấm lại bởi cross-encoder bge-reranker-v2-m3 chạy trên GPU. Cross-encoder đọc đồng thời câu hỏi và từng đoạn ứng viên để đánh giá mức liên quan của cặp, sau đó hệ thống giữ lại 5 đoạn tốt nhất. Nếu GPU hoặc mô hình gặp lỗi, hệ thống báo lỗi cấu hình thay vì âm thầm chuyển sang chế độ khác. Bảng~\ref{tab:uc03-retrieval-modes} tóm tắt ba chế độ truy xuất.
 
 \begin{table}[htbp]
   \centering
@@ -266,93 +211,6 @@ Giới hạn 1.024 token thuộc bước chấm reranker. Việc cắt đầu v�
 
 Với câu hỏi so sánh, service xác định tối đa ba POI, truy xuất tối đa năm chunk cho mỗi POI rồi loại trùng theo mã chunk. Truy xuất theo từng POI giúp một địa điểm có nhiều tài liệu không chiếm toàn bộ danh sách. Khi chỉ tìm được bằng chứng cho một phần phạm vi so sánh, kết quả mang thông báo phù hợp với phần dữ liệu có sẵn, thay vì mặc nhiên xem hai phía đều đã có nguồn.
 
-\subsection{Sinh câu trả lời và cơ chế checker}
-\label{sec:uc03-checker}
-
-\subsubsection{Sinh bản nháp theo từng claim}
-
-Prompt sinh nội dung gồm câu hỏi, ngôn ngữ, chế độ độ dài và các đoạn bằng chứng. Mỗi đoạn có mã chunk, tài liệu, đề mục, tiêu đề và nội dung; URL không được đưa cho mô hình để tự viết vào câu trả lời. Mô hình được yêu cầu tạo từng phát biểu có thể đối chiếu, gắn các mã chunk hỗ trợ phát biểu đó và báo không đủ bằng chứng khi không trả lời được từ tài liệu.
-
-Chế độ ngắn đặt mục tiêu 180 từ tách bằng khoảng trắng; chế độ chi tiết đặt mục tiêu 500 từ trong prompt. Đây là chỉ dẫn độ dài cho mô hình, không phải bộ cắt cứng nội dung tại backend. Với chế độ chi tiết, thời gian chờ lượt sinh được đặt tối thiểu 30 giây trong phạm vi deadline tác vụ 180 giây để phù hợp với đầu ra dài hơn.
-
-Ví dụ, claim trả lời câu hỏi năm hoàn thành Ga Đà Lạt có dạng sau. Trong ví dụ, \texttt{C1} là tên rút gọn để trình bày cho chunk \emph{Building the station}; dữ liệu thực tế sử dụng định danh chunk đầy đủ của hệ thống.
-\begin{quote}
-\small
-\begin{verbatim}
-{
-  "text": "Tòa nhà Ga Đà Lạt hiện nay được hoàn thành năm 1938.",
-  "chunk_ids": ["C1"]
-}
-\end{verbatim}
-\end{quote}
-
-\subsubsection{Lớp thứ nhất: kiểm tra bằng code}
-
-Trước khi gọi checker, backend kiểm tra cấu trúc của từng claim. Nội dung phải khác rỗng, không chứa URL, liên kết Markdown hoặc số trích dẫn do mô hình tự viết. Danh sách mã chunk phải khác rỗng, được loại trùng và mọi mã đều phải nằm trong tập hit hợp lệ của lượt truy xuất. Nếu claim chứa một mã không tồn tại, toàn bộ claim bị loại; backend không tự gán một nguồn khác để làm claim có vẻ hợp lệ.
-
-\begin{table}[htbp]
-  \centering
-  \caption{Các điều kiện kiểm tra claim trước và sau lượt checker}
-  \label{tab:uc03-claim-rules}
-  \small
-  \begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{3.7cm} >{\raggedright\arraybackslash}X}
-    \toprule
-    \textbf{Điều kiện} & \textbf{Xử lý} \\
-    \midrule
-    Nội dung claim rỗng & Loại claim. \\
-    Có URL, liên kết hoặc ký hiệu trích dẫn tự sinh & Loại claim để backend tự quản lý citation. \\
-    Thiếu mã chunk hoặc có mã ngoài tập hit & Loại claim; không chọn nguồn thay thế. \\
-    Ngôn ngữ bản nháp khác yêu cầu & Bản nháp không được chấp nhận. \\
-    Bản nháp báo thiếu bằng chứng & Đi theo nhánh không đủ bằng chứng, không gọi checker nội dung. \\
-    Checker trả đủ verdict & Giữ các claim có giá trị hỗ trợ bằng \texttt{true}. \\
-    Checker lỗi hoặc sai số verdict & Trả lỗi sinh nội dung; không công bố bản nháp. \\
-    \bottomrule
-  \end{tabularx}
-\end{table}
-
-Lớp code kiểm tra được việc nguồn có tồn tại, đúng phạm vi và đúng cấu trúc. Để xác định một đoạn thực sự hỗ trợ điều được viết, hệ thống thực hiện thêm lượt checker nội dung. Ví dụ, đoạn về Ga Đà Lạt chứa cả các năm 1932, 1935 và 1938; tham chiếu đúng mã chunk vẫn cần được đối chiếu xem claim dùng đúng năm cho sự kiện được hỏi hay không.
-
-\subsubsection{Lớp thứ hai: đối chiếu nội dung với bằng chứng}
-
-Checker sử dụng một lượt gọi riêng với đầu ra có cấu trúc. Model factory khởi tạo mô hình theo provider và model đã cấu hình ở backend. Đầu vào gồm câu hỏi, ngôn ngữ, các claim vượt qua lớp code và tập chunk được các claim viện dẫn. Chỉ dẫn yêu cầu đánh giá từng claim theo chính danh sách mã chunk gắn với claim đó, không lấy một đoạn khác trong tập chung để bù cho tham chiếu sai.
-
-Tiêu chí kiểm tra bao gồm sự liên quan với câu hỏi, ngôn ngữ trả lời, tên riêng, số liệu, mốc thời gian và các từ giới hạn ý nghĩa. Nếu một phát biểu ghép nhiều dữ kiện, mọi dữ kiện trong phát biểu phải được hỗ trợ. Kiến thức bên ngoài của mô hình không được dùng để bổ sung cho bằng chứng. Vì vậy, nhóm yêu cầu bước sinh giữ mỗi claim tập trung vào một ý để việc loại bỏ một ý sai không kéo theo quá nhiều phần còn lại.
-
-\begin{figure}[htbp]
-  \centering
-  \input{figures/05-use-cases/uc03-checker}
-  \caption{Hai lớp kiểm tra claim trước khi công bố câu trả lời}
-  \label{fig:uc03-checker}
-\end{figure}
-
-Đầu ra checker là \texttt{CitationVerdict} với một danh sách Boolean \texttt{supported}, theo đúng thứ tự claim đầu vào. Số verdict phải bằng số claim. Backend chỉ giữ claim có verdict \texttt{true}. Nếu danh sách sai độ dài, gọi mô hình thất bại hoặc không đọc được cấu trúc, hệ thống trả \texttt{generation\_failed}. Nếu checker xử lý thành công nhưng không còn claim nào được chấp nhận, hệ thống trả \texttt{insufficient\_}\allowbreak\texttt{evidence}. Việc phân biệt hai nhánh giúp giao diện tách lỗi thực thi khỏi trường hợp tài liệu chưa đủ thông tin.
-
-\begin{table}[htbp]
-  \centering
-  \caption{Ví dụ đối chiếu claim với đoạn lịch sử Ga Đà Lạt}
-  \label{tab:uc03-claim-example}
-  \small
-  \begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
-    \toprule
-    \textbf{Phát biểu cần đối chiếu} & \textbf{Căn cứ áp dụng quy tắc checker} \\
-    \midrule
-    Tòa nhà hiện nay hoàn thành năm 1938. & Đoạn \emph{Building the station} nêu trực tiếp năm hoàn thành là 1938. \\
-    Tòa nhà hiện nay hoàn thành năm 1932. & Đoạn nguồn gắn 1932 với thiết kế và một mốc của tuyến đường sắt, không phải năm hoàn thành tòa nhà hiện nay. \\
-    Tòa nhà hoàn thành đúng một ngày cụ thể trong năm 1938. & Đoạn nguồn chỉ nêu năm, nên ngày và tháng không có căn cứ trong bằng chứng này. \\
-    \bottomrule
-  \end{tabularx}
-\end{table}
-
-Bảng~\ref{tab:uc03-claim-example} minh họa cách áp dụng tiêu chí đối chiếu. Trên ảnh ứng dụng ở Hình~\ref{fig:uc03-ui-source-detail}, câu trả lời thực tế sử dụng mốc 1938 và người dùng có thể mở đúng đoạn tiếng Anh chứa mốc này.
-
-\subsubsection{Dựng citation và thông báo thiếu bằng chứng}
-
-Sau khi các claim được chấp nhận, backend gom những chunk đã được sử dụng và loại trùng theo mã chunk. Phần nội dung tham chiếu theo tài liệu và đề mục; giao diện ánh xạ những tham chiếu này thành số nguồn để trình bày. Từng citation lấy tiêu đề, đề mục, đoạn trích và URL từ metadata của hit. Giao diện hiển thị các số như [1], [2] trong nội dung và thẻ nguồn tương ứng để người dùng mở xem. URL chỉ được chấp nhận theo HTTP hoặc HTTPS và không chứa thông tin đăng nhập.
-
-Khi không có hit hợp lệ, workflow kết thúc theo nhánh thiếu bằng chứng mà không gọi mô hình sinh. Khi đã có hit nhưng nội dung không trả lời được câu hỏi, cờ của bản nháp hoặc kết quả kiểm tra dẫn về cùng trạng thái thiếu bằng chứng. Câu trả lời trên giao diện là thông báo rằng hệ thống chưa tìm được đủ thông tin, như trường hợp hỏi chính xác ngày và tháng khởi công Dinh III ở Hình~\ref{fig:uc03-ui-comparison-noanswer}.
-
-Với câu hỏi có tính khẩn cấp, bằng chứng về số liên hệ được giới hạn theo nguồn chính quyền đã duyệt và URL được cho phép. Các số xuất hiện trong nội dung được đối chiếu với tập số có trong bằng chứng hợp lệ. Nếu không có nguồn chính thức phù hợp, hệ thống không gọi mô hình để tự tạo một số liên hệ thay thế.
-
 \subsection{Xử lý lỗi}
 \label{sec:uc03-errors}
 
@@ -369,7 +227,7 @@ RAG phụ thuộc vào kho vector, dịch vụ embedding, mô hình sinh và có
     \midrule
     Không có hit hoặc hit sai phạm vi & Loại hit không hợp lệ; nếu tập bằng chứng rỗng thì trả thiếu bằng chứng và bỏ lượt sinh. \\
     Mô hình sinh lỗi hoặc bản nháp sai schema & Trả lỗi sinh nội dung, giữ bản nháp ngoài kết quả công bố. \\
-    Checker lỗi hoặc sai số verdict & Trả lỗi sinh nội dung; không mặc định xem claim là được hỗ trợ. \\
+    Checker lỗi hoặc trả sai số kết luận & Trả lỗi sinh nội dung; không mặc định xem claim là được hỗ trợ. \\
     Có claim được hỗ trợ và claim bị loại & Trả phần được chấp nhận cùng citation thực sự được dùng. \\
     Provider giới hạn lưu lượng & Xử lý lỗi quota/rate limit theo nhánh tương ứng; ingestion có cơ chế chờ và thử lại. \\
     Hết thời gian xử lý & Tác vụ kết thúc theo lỗi timeout; giao diện hiển thị trạng thái tương ứng. \\
@@ -381,19 +239,21 @@ RAG phụ thuộc vào kho vector, dịch vụ embedding, mô hình sinh và có
 
 Các request đọc tiến độ và kết quả đều được kiểm tra theo người dùng và điểm đến. Việc gắn idempotency theo lượt hội thoại giúp một lần gửi lại do kết nối không ổn định không nhân đôi công việc ở backend. Khi người dùng rời màn hình hoặc ứng dụng chuyển nền, phần phát giọng đọc được dừng theo vòng đời giao diện.
 
+Các nhánh lỗi trên đều có kiểm thử tự động, gồm tham chiếu tới chunk không tồn tại, loại một phần claim, checker thất bại, thiếu bằng chứng, hit sai phạm vi, nội dung chèn chỉ dẫn, giới hạn lưu lượng và quá thời gian. Với trường hợp không có hit, kiểm thử còn xác nhận mô hình sinh không bị gọi.
+
 \subsection{Giao diện người dùng}
 \label{sec:uc03-ui}
 
 \subsubsection{Tạo thuyết minh và nghe nội dung}
 
-Người dùng mở màn hình thuyết minh của một POI, chọn Ngắn hoặc Chi tiết, chọn ngôn ngữ rồi nhấn Tạo thuyết minh. Hình~\ref{fig:uc03-ui-reader} ghi lại trường hợp Ga Đà Lạt ở chế độ Ngắn, tiếng Việt. Sau khi có kết quả, các số nguồn xuất hiện ngay sau phần nội dung liên quan; thanh điều khiển phía dưới cho phép phát, nghe lại và điều chỉnh giọng đọc hoặc tốc độ.
+Người dùng mở màn hình thuyết minh của một POI, chọn Ngắn hoặc Chi tiết, chọn ngôn ngữ rồi nhấn Tạo thuyết minh. Hình~\ref{fig:uc03-ui-reader} ghi lại trường hợp Dinh III Bảo Đại ở chế độ Ngắn, tiếng Việt. Sau khi có kết quả, các số nguồn xuất hiện ngay sau phần nội dung liên quan; thanh điều khiển phía dưới cho phép phát, nghe lại và điều chỉnh giọng đọc hoặc tốc độ.
 
 \begin{figure}[htbp]
   \centering
-  \subfloat[Chọn chế độ trước khi tạo thuyết minh]{\includegraphics[height=0.55\textheight]{05-use-cases/uc03-narration-options.jpg}}
+  \subfloat[Chọn chế độ trước khi tạo thuyết minh]{\includegraphics[height=0.55\textheight]{05-use-cases/uc03-narration-options.png}}
   \hspace{0.04\linewidth}
-  \subfloat[Thuyết minh tiếng Việt kèm trích dẫn và thanh nghe]{\includegraphics[height=0.55\textheight]{05-use-cases/uc03-narration-result.jpg}}
-  \caption{Giao diện tạo và nghe thuyết minh tại Ga Đà Lạt}
+  \subfloat[Thuyết minh tiếng Việt kèm trích dẫn và thanh nghe]{\includegraphics[height=0.55\textheight]{05-use-cases/uc03-narration-result.png}}
+  \caption{Giao diện tạo và nghe thuyết minh tại Dinh III Bảo Đại}
   \label{fig:uc03-ui-reader}
 \end{figure}
 
@@ -401,82 +261,52 @@ Phần đọc giọng nói sử dụng khả năng TTS của thiết bị hoặc
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[height=0.55\textheight]{05-use-cases/uc03-reader-sources.jpg}
+  \includegraphics[height=0.55\textheight]{05-use-cases/uc03-reader-sources.png}
   \caption{Danh sách đoạn nguồn trong màn hình thuyết minh}
   \label{fig:uc03-ui-reader-sources}
 \end{figure}
 
-Ở cuối bài, danh sách nguồn hiển thị số thứ tự, tên phần, liên kết và đoạn văn đã được sử dụng như Hình~\ref{fig:uc03-ui-reader-sources}. Việc đặt nguồn cạnh nội dung giúp người dùng đọc thêm mà không phải suy đoán [1] hay [2] đang chỉ đến tài liệu nào.
+Ở cuối mỗi bài thuyết minh, danh sách nguồn hiển thị số thứ tự, tên phần, liên kết và đoạn văn đã được sử dụng (minh họa tại Dinh I ở Hình~\ref{fig:uc03-ui-reader-sources}). Việc đặt nguồn cạnh nội dung giúp người dùng đọc thêm mà không phải suy đoán [1] hay [2] đang chỉ đến tài liệu nào.
 
 \subsubsection{Hỏi đáp và mở bằng chứng của câu trả lời}
 
-Màn hình hỏi đáp giữ địa điểm đang chọn ở đầu trang và cung cấp các gợi ý như Giới thiệu nhanh, Lịch sử, Kiến trúc. Với câu hỏi ``Tòa nhà Ga Đà Lạt hiện nay hoàn thành năm nào?'', ứng dụng trả lời năm 1938 và gắn thẻ [1] Building the station. Khi chạm vào thẻ, cửa sổ Nguồn cho câu trả lời hiển thị nguyên đoạn văn tiếng Anh cùng liên kết gốc.
+Màn hình hỏi đáp giữ địa điểm đang chọn ở đầu trang và cung cấp các gợi ý như Giới thiệu nhanh, Lịch sử, Kiến trúc. Với câu hỏi về lịch sử Biệt thự Hằng Nga -- Crazy House (Hình~\ref{fig:uc03-ui-source-detail}(a)), ứng dụng trả lời kèm số trích dẫn trong từng đoạn và gắn các thẻ nguồn tương ứng như [1] Tổng quan và [2] Kiến trúc sư Đặng Việt Nga. Khi chạm vào một thẻ nguồn (minh họa với Nhà thờ Cam Ly ở Hình~\ref{fig:uc03-ui-source-detail}(b)), cửa sổ Nguồn cho câu trả lời hiển thị nguyên đoạn văn gốc cùng liên kết tham chiếu.
 
 \begin{figure}[htbp]
   \centering
-  \subfloat[Câu trả lời tiếng Việt và thẻ nguồn]{\includegraphics[height=0.55\textheight]{05-use-cases/uc03-place-answer.jpg}}
+  \subfloat[Câu trả lời tiếng Việt và thẻ nguồn]{\includegraphics[height=0.55\textheight]{05-use-cases/uc03-place-answer.png}}
   \hspace{0.04\linewidth}
-  \subfloat[Đoạn tiếng Anh được mở từ thẻ nguồn]{\includegraphics[height=0.55\textheight]{05-use-cases/uc03-source-detail.jpg}}
-  \caption{Đối chiếu câu trả lời với đoạn nguồn Building the station}
+  \subfloat[Đoạn nguồn được mở từ thẻ nguồn]{\includegraphics[height=0.55\textheight]{05-use-cases/uc03-source-detail.png}}
+  \caption{Câu trả lời kèm thẻ nguồn và cửa sổ đối chiếu đoạn nguồn gốc}
   \label{fig:uc03-ui-source-detail}
 \end{figure}
 
-Đoạn nguồn phân biệt các mốc thiết kế, xây dựng và hoàn thành. Cặp ảnh ở Hình~\ref{fig:uc03-ui-source-detail} thể hiện trường hợp trả lời bằng tiếng Việt từ bằng chứng tiếng Anh. Việc giữ nguyên văn bản nguồn trong cửa sổ đối chiếu cho phép người đọc nhìn thấy căn cứ của mốc 1938, đồng thời giữ được cách diễn đạt ban đầu của tài liệu.
+Việc giữ nguyên văn bản nguồn trong cửa sổ đối chiếu cho phép người đọc trực tiếp kiểm tra căn cứ của câu trả lời, đồng thời giữ được cách diễn đạt ban đầu của tài liệu.
 
 \subsubsection{Ngôn ngữ và độ dài câu trả lời}
 
-Trong Tùy chọn trả lời, người dùng có thể chọn Theo câu hỏi, Tiếng Việt hoặc English; độ dài gồm Ngắn và Chi tiết. Hình~\ref{fig:uc03-ui-bilingual} sử dụng hai câu hỏi đầy đủ có cùng nội dung bằng tiếng Việt và tiếng Anh trong một hội thoại. Câu trả lời đổi ngôn ngữ theo câu hỏi và cùng tham chiếu đến phần Building the station. Trường hợp này minh họa khả năng hỏi đáp song ngữ của cùng một dữ kiện.
+Trong Tùy chọn trả lời, người dùng có thể chọn Theo câu hỏi, Tiếng Việt hoặc English; độ dài gồm Ngắn và Chi tiết. Hình~\ref{fig:uc03-ui-bilingual} sử dụng hai câu hỏi đầy đủ có cùng nội dung bằng tiếng Việt và tiếng Anh trong một hội thoại. Câu trả lời đổi ngôn ngữ theo câu hỏi và cùng tham chiếu đến phần Lịch sử các biệt thự của Ana Mandara Villas. Trường hợp này minh họa khả năng hỏi đáp song ngữ và truy xuất chéo ngôn ngữ của cùng một dữ kiện.
 
 \begin{figure}[htbp]
   \centering
-  \subfloat[Tùy chọn ngôn ngữ và độ dài]{\includegraphics[height=0.55\textheight]{05-use-cases/uc03-answer-settings.jpg}}
+  \subfloat[Tùy chọn ngôn ngữ và độ dài]{\includegraphics[height=0.55\textheight]{05-use-cases/uc03-answer-settings.png}}
   \hspace{0.04\linewidth}
-  \subfloat[Hỏi cùng một nội dung bằng tiếng Việt và tiếng Anh]{\includegraphics[height=0.55\textheight]{05-use-cases/uc03-bilingual-answer.jpg}}
+  \subfloat[Hỏi cùng một nội dung bằng tiếng Việt và tiếng Anh]{\includegraphics[height=0.55\textheight]{05-use-cases/uc03-bilingual-answer.png}}
   \caption{Cấu hình câu trả lời và kết quả hỏi đáp song ngữ}
   \label{fig:uc03-ui-bilingual}
 \end{figure}
 
 \subsubsection{Câu hỏi so sánh và trường hợp thiếu thông tin}
 
-Hình~\ref{fig:uc03-ui-comparison-noanswer} đặt cạnh nhau hai tình huống sử dụng. Ở bên trái, người dùng hỏi sự khác nhau giữa Nhà thờ Cam Ly và Nhà thờ Chính tòa Đà Lạt về kiến trúc; kết quả có các phát biểu so sánh và ba thẻ nguồn. Ở bên phải, câu hỏi yêu cầu chính xác ngày, tháng khởi công Dinh III nhưng hệ thống trả thông báo chưa tìm thấy đủ thông tin đã kiểm chứng. Ảnh thứ hai thể hiện hành vi kết thúc khi thiếu bằng chứng trên giao diện; các bước kiểm tra chi tiết của backend được mô tả ở Mục~\ref{sec:uc03-checker}.
+Hình~\ref{fig:uc03-ui-comparison-noanswer} đặt cạnh nhau hai tình huống sử dụng. Ở bên trái, người dùng hỏi sự khác nhau giữa Nhà thờ Cam Ly và Nhà thờ Chính tòa Đà Lạt về kiến trúc; kết quả có các phát biểu so sánh và ba thẻ nguồn. Ở bên phải, câu hỏi yêu cầu chính xác ngày, tháng khởi công Dinh III nhưng hệ thống trả thông báo chưa tìm thấy đủ thông tin đã kiểm chứng. Ảnh thứ hai thể hiện hành vi kết thúc khi thiếu bằng chứng trên giao diện.
 
 \begin{figure}[htbp]
   \centering
-  \subfloat[Câu hỏi so sánh kiến trúc và các nguồn đi kèm]{\includegraphics[height=0.55\textheight]{05-use-cases/uc03-poi-comparison.jpg}}
+  \subfloat[Câu hỏi so sánh kiến trúc và các nguồn đi kèm]{\includegraphics[height=0.55\textheight]{05-use-cases/uc03-poi-comparison.png}}
   \hspace{0.04\linewidth}
-  \subfloat[Thông báo khi chưa đủ bằng chứng trả lời]{\includegraphics[height=0.55\textheight]{05-use-cases/uc03-insufficient-evidence.jpg}}
+  \subfloat[Thông báo khi chưa đủ bằng chứng trả lời]{\includegraphics[height=0.55\textheight]{05-use-cases/uc03-insufficient-evidence.png}}
   \caption{Kết quả so sánh địa điểm và xử lý câu hỏi thiếu thông tin}
   \label{fig:uc03-ui-comparison-noanswer}
 \end{figure}
-
-\FloatBarrier
-
-\subsection{Trace và kiểm tra hành vi}
-\label{sec:uc03-trace}
-
-Trace liên kết các bước xử lý để đối chiếu phạm vi truy xuất, bằng chứng và trạng thái kết quả; dữ liệu nhạy cảm được che theo quy tắc ghi nhận của backend. Bảng~\ref{tab:uc03-trace} trình bày đường đi của ví dụ Ga Đà Lạt bằng cách đối chiếu ảnh kết quả với cấu trúc xử lý trong code. Đây là diễn giải pipeline cho báo cáo, không phải bản xuất log của phiên sử dụng trên điện thoại.
-
-\begin{table}[htbp]
-  \centering
-  \caption{Đường đi của yêu cầu hỏi năm hoàn thành Ga Đà Lạt}
-  \label{tab:uc03-trace}
-  \small
-  \begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{3cm} >{\raggedright\arraybackslash}X}
-    \toprule
-    \textbf{Bước} & \textbf{Dữ liệu và xử lý liên quan} \\
-    \midrule
-    Nhận yêu cầu & Câu hỏi về năm hoàn thành tòa nhà hiện nay; phạm vi Ga Đà Lạt thuộc điểm đến Đà Lạt. \\
-    Truy xuất & Tìm các chunk đúng phạm vi; đoạn Building the station chứa thông tin hoàn thành năm 1938. \\
-    Sinh bản nháp & Tạo claim trả lời năm hoàn thành và tham chiếu mã chunk hỗ trợ. \\
-    Kiểm tra & Kiểm tra mã chunk bằng code; checker đối chiếu nội dung claim với các chunk được viện dẫn. \\
-    Dựng kết quả & Backend tạo nội dung và citation từ hit hợp lệ; giao diện ánh xạ tham chiếu thành số nguồn. \\
-    Hiển thị & Ứng dụng hiển thị năm 1938 và thẻ Building the station; mở thẻ để xem đoạn nguồn tiếng Anh. \\
-    \bottomrule
-  \end{tabularx}
-\end{table}
-
-Trong corpus cục bộ, đoạn Building the station của tài liệu tiếng Anh về Ga Đà Lạt có span từ 1.043 đến trước 1.402, dài 359 ký tự trong phần thân tài liệu. Định danh thực tế mang namespace chunk của Đà Lạt và UUID5; nhờ đó, hệ thống có thể nối từ hit tìm kiếm về đoạn văn gốc mà không dựa vào tên hiển thị trên giao diện.
-
-Các kiểm thử của UC-03 bao phủ tham chiếu đến mã nguồn không tồn tại, việc không tự thay nguồn, loại một phần claim, checker thất bại hoặc trả sai số verdict, thiếu bằng chứng, hit sai phạm vi, nội dung chèn chỉ dẫn, giới hạn lưu lượng và timeout. Các trường hợp không có hit hoặc không có nguồn khẩn cấp chính thức còn kiểm tra rằng lượt sinh bằng mô hình không được gọi. Chúng kiểm tra những nhánh xử lý mà ảnh giao diện không thể thể hiện, còn ảnh chụp trong mục này ghi nhận cách kết quả và nguồn được trình bày cho người dùng. Phương pháp và kết quả đánh giá tổng thể được trình bày ở Chương 7.
 
 \FloatBarrier

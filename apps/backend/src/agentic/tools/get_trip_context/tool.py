@@ -58,6 +58,7 @@ class GetTripContextTool:
             raise ToolError("invalid_data", "get_trip_context") from None
 
         return TripContextOutput(
+            version=row.version,
             destination_id=context.destination_id,
             profile=state.profile,
             itinerary=itinerary,

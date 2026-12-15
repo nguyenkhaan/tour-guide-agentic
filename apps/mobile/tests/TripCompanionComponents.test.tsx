@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from "@testing-library/react-native";
+import { Linking } from "react-native";
 
 import type { CompanionStep, Message } from "../src/api/client/tourGuideApi";
 import { CompanionComposer } from "../src/features/trip_companion/components/CompanionComposer";
@@ -189,8 +190,30 @@ describe("CompanionMessage", () => {
     });
     render(<CompanionMessage {...handlers} message={answer} language="vi" />);
 
-    fireEvent.press(screen.getByRole("button", { name: "Nguồn: Lịch trình đã lưu" }));
+    fireEvent.press(screen.getByRole("button", { name: "Xem nguồn 1: Lịch trình đã lưu" }));
 
     expect(screen.getByText("Ngày 2")).toBeTruthy();
   });
+});
+
+it("renders checked knowledge citations and the retrieval stage", () => {
+  expect(stageCopy("retrieving_knowledge", "Ga Đà Lạt", "vi")).toBe("Đang tra cứu nguồn cho Ga Đà Lạt…");
+  const answer = message({ citations_json: [{ evidence_id: "knowledge:chunk-1", source_type: "knowledge",
+    section: "Lịch sử địa điểm", quote: "Nội dung đã được kiểm chứng.", source_url: "https://example.test/history" }] });
+  render(<CompanionMessage message={answer} language="vi" onAction={jest.fn()} onResend={jest.fn()} />);
+  fireEvent.press(screen.getByRole("button", { name: "Xem nguồn 1: Lịch sử địa điểm" }));
+  expect(screen.getByText("Nội dung đã được kiểm chứng.")).toBeTruthy();
+  expect(screen.getByLabelText("Mở nguồn 1: Lịch sử địa điểm")).toBeEnabled();
+});
+
+it("does not expose an executable link from stored citation metadata", () => {
+  const answer = message({ citations_json: [{ evidence_id: "knowledge:chunk-2", source_type: "knowledge",
+    section: "Nguồn", quote: "Chỉ là văn bản.", source_url: "javascript:alert(1)" }] });
+  render(<CompanionMessage message={answer} language="vi" onAction={jest.fn()} onResend={jest.fn()} />);
+  const open = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
+  fireEvent.press(screen.getByRole("button", { name: "Xem nguồn 1: Nguồn" }));
+  expect(screen.getByLabelText("Mở nguồn 1: Nguồn")).toBeDisabled();
+  fireEvent.press(screen.getByLabelText("Mở nguồn 1: Nguồn"));
+  expect(open).not.toHaveBeenCalled();
+  open.mockRestore();
 });

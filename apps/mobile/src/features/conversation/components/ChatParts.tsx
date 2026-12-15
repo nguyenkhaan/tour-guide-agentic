@@ -3,6 +3,7 @@ import { FlaskConical, Send } from "lucide-react-native";
 import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 
 import type { Message } from "../../../api/client/tourGuideApi";
+import { ChatContent } from "../../../components/conversation/ChatContent";
 import { Badge } from "../../../components/Badge";
 import { IconBadge } from "../../../components/IconBadge";
 import { featureIcons } from "../../../theme/icons";
@@ -20,7 +21,7 @@ export function ChatBubble({ message }: { message: Message }) {
       {!user && isDemoMessage(message) ? (
         <View style={styles.demoTag}><FlaskConical color={tokens.color.greenDark} size={12} /><Text style={styles.demoTagText}>Minh hoạ</Text></View>
       ) : null}
-      <Text style={user ? styles.userText : styles.assistantText}>{message.content}</Text>
+      {user ? <Text style={styles.userText}>{message.content}</Text> : <ChatContent content={message.content} style={styles.assistantText} />}
       {citations.length ? <View style={styles.citations}>
         {citations.map((label, index) => <Badge key={`${label}-${index}`} label={`[${index + 1}] ${label}`} style={styles.citationBadge} tone="green" />)}
       </View> : null}

@@ -1,11 +1,11 @@
-\section{UC-01: Thu thập nhu cầu thành hồ sơ chuyến đi - Thái}
+\section{UC-01: Thu thập nhu cầu thành hồ sơ chuyến đi}
 \label{sec:uc01}
 % Người phụ trách: Thân Nhật Minh. Nguồn: docs/use-cases/UC-01-trip-profile.md
 
 \subsection{Mô tả và mảng kiến thức}
-UC-01 giải quyết bài toán chuyển đổi mô tả nhu cầu du lịch bằng ngôn ngữ tự nhiên (tiếng Việt hoặc tiếng Anh) hoặc dữ liệu từ biểu mẫu có cấu trúc thành một hồ sơ chuyến đi chặt chẽ (\texttt{TripProfile}), đồng thời quyết định nhánh xử lý tiếp theo trước khi chuyển sang bước lập lịch trình (Mục~\ref{sec:uc02}). Bên cạnh hai thao tác tạo và cập nhật hồ sơ (\texttt{POST /api/trips}, \texttt{PATCH /api/\allowbreak trips/\{trip\_id\}/profile}), UC-01 còn cung cấp endpoint gợi ý địa điểm đọc-only tùy chọn (\texttt{POST /api/\allowbreak trips/\{trip\_id\}/\allowbreak suggestions}) khi hồ sơ đã đủ dữ kiện.
+UC-01 chuyển mô tả nhu cầu du lịch bằng ngôn ngữ tự nhiên (tiếng Việt hoặc tiếng Anh) hoặc dữ liệu từ biểu mẫu thành một hồ sơ chuyến đi có cấu trúc, đồng thời quyết định bước tiếp theo trước khi chuyển sang lập lịch trình (Mục~\ref{sec:uc02}). Hồ sơ gồm điểm đến, ngày đi--về, số người lớn và trẻ em, ngân sách, sở thích, nhịp độ và các ràng buộc đặc biệt. Khi hồ sơ đã đủ dữ kiện, người dùng có thể nhận thêm tối đa ba gợi ý địa điểm từ danh mục đã kiểm duyệt.
 
-Về mặt kiến thức chuyên môn, UC-01 tập trung vào hai mảng chính của hệ thống agentic. Mảng \textbf{K1 (mô hình, structured output và vòng lặp agent)} thể hiện qua việc ép kiểu trích xuất bằng JSON Schema nghiêm ngặt\cite{pydantic} (\texttt{TripProfileExtraction} và \texttt{SuggestionSelection}) cùng vòng tự sửa lỗi schema tối đa hai lần khi đầu ra model không hợp lệ. Mảng \textbf{K5 (workflow và human-in-the-loop)} thể hiện qua đồ thị LangGraph\cite{langgraph} định tuyến xác định giữa ba nhánh \texttt{plan}, \texttt{ask\_user} và \texttt{unsupported}, dừng hỏi lại du khách bằng tối đa ba câu hỏi làm rõ khi thiếu thông tin hoặc có mâu thuẫn mà không tự suy đoán ngày đi hay ngân sách. Bảng~\ref{tab:uc01-acceptance} tổng hợp các tiêu chí chấp nhận và cách hiện thực trong mã nguồn.
+UC-01 tập trung vào hai mảng kiến thức. Mảng \textbf{K1 (mô hình, structured output và vòng lặp agent)} thể hiện qua việc buộc mô hình trả về đúng lược đồ JSON đã khai báo bằng Pydantic\cite{pydantic}, kèm vòng tự sửa tối đa hai lần khi đầu ra sai lược đồ. Mảng \textbf{K5 (workflow và human-in-the-loop)} thể hiện qua đồ thị LangGraph\cite{langgraph} định tuyến hồ sơ vào một trong ba nhánh: sẵn sàng lập lịch, hỏi lại người dùng (tối đa ba câu hỏi mỗi lượt) hoặc điểm đến ngoài phạm vi. Hệ thống không tự đoán ngày đi hay ngân sách khi người dùng chưa cung cấp. Bảng~\ref{tab:uc01-acceptance} tổng hợp các tiêu chí chấp nhận và cách hệ thống đáp ứng.
 
 \begin{table}[htbp]
   \centering
@@ -16,25 +16,25 @@ Về mặt kiến thức chuyên môn, UC-01 tập trung vào hai mảng chính 
     \toprule
     \textbf{Tiêu chí} & \textbf{Cách hệ thống đáp ứng} \\
     \midrule
-    100\% đầu ra hợp Pydantic schema; tối đa 2 lần tự sửa & Lớp model dùng \texttt{strict\_json\_schema} và Pydantic \texttt{model\_validate}; nút \texttt{extract\_profile} thử sửa tối đa 2 lần (\texttt{MAX\_SCHEMA\_REPAIRS = 2}), vượt quá thì trả lỗi rõ ràng thay vì đẩy sang UC-02. \\
-    Trích đúng ràng buộc cứng ở $\geq 90\%$ yêu cầu chuẩn & Kết hợp prompt trích xuất tách từng cụm ràng buộc theo ngôn ngữ gốc với ưu tiên trường cấu trúc từ \texttt{profile\_input} và cặp ngày lịch đã kiểm tra ở tầng DTO. \\
-    Thiếu dữ kiện thì hỏi tối đa 3 câu/lượt, không tự đoán & \texttt{missing\_profile\_fields} giữ nguyên \texttt{null} cho trường thiếu; \texttt{build\_clarification\_questions} cắt tối đa 3 đối tượng \texttt{ClarificationQuestion} gắn theo \texttt{trip\_id}. \\
-    100\% ca mâu thuẫn được phát hiện và chuyển \texttt{ask\_user} & \texttt{dates\_are\_invalid} và \texttt{valid\_travelers} kiểm tra ngày đảo ngược, quá 5 ngày, lệch \texttt{stated\_duration\_days} và nhóm khách $> 6$ người để chuyển sang \texttt{ask\_user}. \\
-    Điểm đến ngoài phạm vi định tuyến \texttt{unsupported} & Đối chiếu qua \texttt{DestinationRegistry}; điểm đến không nằm trong danh mục bật (\texttt{da-lat}, \texttt{nha-trang}) nhận \texttt{destination\_id=null} và giữ nguyên tên vào \texttt{requested\_destination}. \\
-    Trace đầy đủ quyết định và 0 lỗi thực thi & Ghi vết các bước \texttt{intake\_input}, \texttt{model\_call}, \texttt{schema\_validation} và \texttt{route\_profile} đã che PII vào \texttt{trace\_events}. \\
+    100\% đầu ra hợp lược đồ; tối đa 2 lần tự sửa & Mô hình được gọi ở chế độ JSON Schema chặt; đầu ra sai lược đồ được yêu cầu sửa lại tối đa 2 lần, quá giới hạn thì trả lỗi thay vì chuyển hồ sơ hỏng sang UC-02. \\
+    Trích đúng ràng buộc cứng ở $\geq 90\%$ yêu cầu chuẩn & Prompt trích xuất tách từng ràng buộc theo ngôn ngữ gốc; dữ liệu người dùng chọn trực tiếp trên biểu mẫu (ngày, số khách) luôn được ưu tiên hơn phần mô hình trích xuất. \\
+    Thiếu dữ kiện thì hỏi tối đa 3 câu/lượt, không tự đoán & Trường thiếu được giữ rỗng; hệ thống sinh tối đa 3 câu hỏi làm rõ gắn với chuyến đi. \\
+    100\% ca mâu thuẫn được phát hiện và chuyển sang hỏi lại & Mã kiểm tra ngày về sớm hơn ngày đi, chuyến đi quá 5 ngày, số ngày nói ra khác số ngày đã chọn và nhóm khách quá 6 người. \\
+    Điểm đến ngoài phạm vi được định tuyến riêng & Tên điểm đến được đối chiếu với danh mục đang bật (Đà Lạt, Nha Trang); nếu không khớp, hệ thống giữ lại tên người dùng nêu và báo chưa hỗ trợ. \\
+    Trace ghi đủ quyết định và 0 lỗi thực thi & Mỗi bước tiếp nhận, gọi mô hình, kiểm tra lược đồ và định tuyến đều được ghi trace đã che dữ liệu cá nhân. \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
 \subsection{Luồng xử lý (LangGraph workflow)}
 \label{sec:uc01-flow}
-Từ lúc ứng dụng gửi yêu cầu tạo hoặc cập nhật hồ sơ tới khi lưu xuống cơ sở dữ liệu, hệ thống kết hợp kiểm tra xác định ở tầng dịch vụ FastAPI với hai đồ thị LangGraph biên dịch sẵn là \texttt{TripWorkflow} và \texttt{IntakeAgent}. Hình~\ref{fig:uc01-flow} minh họa trình tự xử lý hoàn chỉnh của luồng này.
+Từ lúc ứng dụng gửi yêu cầu tạo hoặc cập nhật hồ sơ tới khi lưu xuống cơ sở dữ liệu, hệ thống kết hợp các bước kiểm tra bằng mã ở tầng dịch vụ FastAPI với đồ thị LangGraph trích xuất hồ sơ. Hình~\ref{fig:uc01-flow} minh họa trình tự xử lý của luồng này.
 
-Ở tầng ứng dụng (\texttt{TripProfileService} phía backend), hệ thống xác thực JWT lấy \texttt{user\_id} từ \texttt{sub}, tách và che dữ liệu nhạy cảm qua \texttt{\_prepare\_input} (gọi \texttt{prepare\_memory\_input} để không gửi ghi chú sức khỏe hay sở thích riêng chưa đồng thuận lên model), kiểm tra phiên \texttt{agent\_session\_id} và đóng giao dịch kiểm tra quyền bằng \texttt{rollback()} trước khi gọi model provider. Nếu request chỉ chứa dữ liệu cấu trúc (\texttt{profile\_input} hoặc cập nhật trực tiếp \texttt{profile}, \texttt{clarification\_answers} có quy tắc xác định), hệ thống dựng \texttt{TripProfile} trực tiếp qua \texttt{profile\_from\_\allowbreak structured} hoặc \texttt{profile\_from\_\allowbreak client} mà không tốn lượt gọi LLM.
+Đầu tiên, backend xác thực JWT để lấy danh tính người dùng, kiểm tra quyền với chuyến đi và loại bỏ các dữ liệu nhạy cảm (ghi chú sức khỏe, sở thích riêng chưa được đồng ý) trước khi có bất kỳ lời gọi mô hình nào. Nếu yêu cầu chỉ chứa dữ liệu có cấu trúc từ biểu mẫu, hồ sơ được dựng trực tiếp bằng mã mà không cần gọi mô hình.
 
-Khi cần trích xuất ngôn ngữ tự nhiên (\texttt{request\_text} hoặc câu trả lời làm rõ dạng tự do), \texttt{TripProfileService.\allowbreak \_intake} chạy \texttt{TripWorkflow} với lệnh \texttt{"intake"}. Nút đầu \texttt{guard\_context} đối chiếu \texttt{destination\_id} trong \texttt{AuthenticatedRunContext} và từ chối nếu lệch điểm đến của chuyến đi, sau đó chuyển sang đồ thị con \texttt{IntakeAgent.collect} gồm ba bước tuần tự. Trước hết, hàm \texttt{redact\_\allowbreak intake\_\allowbreak message} thay thế email, số điện thoại Việt Nam, số định danh 9/12 chữ số và cặp tọa độ thập phân bằng nhãn \texttt{[REDACTED]}. Tiếp theo, nút \texttt{extract\_profile} gọi \texttt{LangChain\allowbreak TripProfile\allowbreak Generator} để trích cấu trúc \texttt{Trip\allowbreak Profile\allowbreak Extraction}; nếu parser báo \texttt{ToolError("invalid\_data")}, biến đếm \texttt{repair\_attempts} tăng thêm 1 và cạnh điều kiện \texttt{next\_\allowbreak after\_\allowbreak extract} quay lại \texttt{extract\_profile} tối đa 2 lần, trong khi lỗi kết nối hoặc xác thực nhà cung cấp sẽ dừng ngay. Cuối cùng, nút \texttt{route\_profile} chạy \texttt{merge\_\allowbreak extraction} để hợp nhất kết quả trích xuất với hồ sơ cũ (\texttt{previous\_profile}), ngày lịch chọn trực tiếp và \texttt{structured\_input} (dữ liệu cấu trúc luôn thắng dữ liệu trích xuất), rồi gọi \texttt{build\_trip\_profile} để định tuyến và sinh tối đa 3 câu hỏi bổ sung.
+Khi cần hiểu câu mô tả tự do, đồ thị LangGraph chạy ba bước. Bước thứ nhất kiểm tra điểm đến của yêu cầu khớp với chuyến đi và che các thông tin cá nhân như email, số điện thoại, số giấy tờ và tọa độ. Bước thứ hai gọi mô hình để trích xuất hồ sơ theo lược đồ; nếu đầu ra sai lược đồ, mô hình được yêu cầu sửa lại tối đa hai lần, còn lỗi kết nối hoặc cấu hình nhà cung cấp thì dừng ngay. Bước thứ ba hợp nhất kết quả với hồ sơ cũ và dữ liệu biểu mẫu (dữ liệu biểu mẫu luôn được ưu tiên), sau đó xác định nhánh xử lý và sinh tối đa ba câu hỏi làm rõ nếu cần.
 
-Cuối lượt chạy, dịch vụ lưu trạng thái nháp vào \texttt{trip\_states} kèm kiểm soát đồng thời OCC (tăng \texttt{version} nếu là \texttt{PATCH}), đẩy sự kiện trace vào \texttt{trace\_events} qua \texttt{DatabaseTraceSink} và gắn \texttt{memory\_suggestion} (nếu có) ở bộ nhớ tạm để người dùng xác nhận riêng theo UC-07 (Mục~\ref{sec:uc07}). Đối với luồng gợi ý POI tùy chọn (\texttt{TripSuggestionsService}), sau khi kiểm tra \texttt{route == "plan"} và lọc tối đa 20 ứng viên đã kiểm duyệt nguồn tại điểm đến, đồ thị \texttt{SuggestionsAgent} (nút \texttt{select\_\allowbreak candidates} trong đồ thị, ghi trace dưới tên \texttt{select\_suggestions}) chọn tối đa 3 mã \texttt{poi\_id} hợp lệ kèm lý do ngắn (cũng có tối đa 2 lần tự sửa schema) và kiểm tra lại \texttt{version} cùng \texttt{destination\_id} trước khi trả kết quả mà không làm thay đổi trạng thái chuyến đi.
+Cuối lượt chạy, hồ sơ được lưu ở trạng thái nháp kèm số phiên bản để chống ghi đè đồng thời, trace được ghi lại và đề xuất lưu sở thích (nếu có) được giữ tạm chờ người dùng xác nhận theo UC-07 (Mục~\ref{sec:uc07}). Với chức năng gợi ý địa điểm, hệ thống chỉ chạy khi hồ sơ đã sẵn sàng lập lịch: mô hình được cấp tối đa 20 ứng viên đã kiểm duyệt nguồn và chỉ được chọn tối đa ba địa điểm trong danh sách đó kèm lý do ngắn; thao tác này không làm thay đổi trạng thái chuyến đi.
 
 \begin{figure}[htbp]
   \centering
@@ -45,20 +45,20 @@ Cuối lượt chạy, dịch vụ lưu trạng thái nháp vào \texttt{trip\_s
       arr/.style={->, >=stealth, thick},
       lbl/.style={font=\footnotesize, align=center}
     ]
-    \node[box] (req) at (0,0) {Yêu cầu đã xác thực JWT (\texttt{POST / PATCH /api/trips*})};
-    \node[box] (prep) at (0,-1.45) {Tách dữ liệu nhạy cảm (\texttt{\_prepare\_input}) \& kiểm phiên};
+    \node[box] (req) at (0,0) {Yêu cầu tạo/cập nhật hồ sơ đã xác thực JWT};
+    \node[box] (prep) at (0,-1.45) {Tách dữ liệu nhạy cảm \& kiểm tra quyền};
     \node[box] (branch) at (0,-2.9) {Cần trích xuất ngôn ngữ tự nhiên?};
 
-    \node[smallbox] (guard) at (1.5,-4.6) {\texttt{TripWorkflow}: \texttt{guard\_context}};
-    \node[draw, rounded corners=2pt, align=center, font=\small, text width=5.2cm, minimum height=0.95cm, inner sep=3pt, fill=gray!12] (extract) at (1.5,-7.05) {\texttt{IntakeAgent}: \texttt{extract\_profile}\\(che PII + gọi model có cấu trúc)};
-    \node[smallbox] (direct) at (-4.9,-7.05) {Dựng trực tiếp bằng mã\\(\texttt{profile\_from\_*})};
+    \node[smallbox] (guard) at (1.5,-4.6) {Kiểm tra điểm đến\\của chuyến đi};
+    \node[draw, rounded corners=2pt, align=center, font=\small, text width=5.2cm, minimum height=0.95cm, inner sep=3pt, fill=gray!12] (extract) at (1.5,-7.05) {Trích xuất hồ sơ\\(che PII + gọi model có cấu trúc)};
+    \node[smallbox] (direct) at (-4.9,-7.05) {Dựng trực tiếp bằng mã\\từ dữ liệu biểu mẫu};
     \node[side] (err) at (6.4,-7.05) {Lỗi provider / cấu hình: trả 503};
 
-    \node[draw, rounded corners=2pt, align=center, font=\small, text width=6.4cm, minimum height=0.82cm, inner sep=3pt] (route) at (0,-9.45) {\texttt{route\_profile}: \texttt{merge\_extraction}\\\& \texttt{build\_trip\_profile}};
-    \node[smallbox, text width=3.9cm] (rplan) at (-4.8,-11.6) {\texttt{route = plan}\\({\footnotesize\texttt{ready\_for\_plan}})};
-    \node[smallbox, text width=3.9cm] (rask) at (0,-11.6) {\texttt{route = ask\_user}\\(sinh 1--3 câu hỏi)};
-    \node[smallbox, text width=3.9cm] (runs) at (4.8,-11.6) {{\footnotesize\texttt{route = unsupported}}\\({\footnotesize\texttt{destination\_id = null}})};
-    \node[draw, rounded corners=2pt, align=center, font=\small, text width=9.6cm, minimum height=0.82cm, inner sep=3pt, fill=gray!12] (save) at (0,-13.85) {Lưu \texttt{trip\_states} (OCC \texttt{version}), ghi \texttt{trace\_events} đã che PII \& đề xuất memory};
+    \node[draw, rounded corners=2pt, align=center, font=\small, text width=6.4cm, minimum height=0.82cm, inner sep=3pt] (route) at (0,-9.45) {Hợp nhất dữ liệu\\\& xác định nhánh xử lý};
+    \node[smallbox, text width=3.9cm] (rplan) at (-4.8,-11.6) {Sẵn sàng lập lịch};
+    \node[smallbox, text width=3.9cm] (rask) at (0,-11.6) {Hỏi lại người dùng\\(sinh 1--3 câu hỏi)};
+    \node[smallbox, text width=3.9cm] (runs) at (4.8,-11.6) {Điểm đến\\ngoài phạm vi};
+    \node[draw, rounded corners=2pt, align=center, font=\small, text width=9.6cm, minimum height=0.82cm, inner sep=3pt, fill=gray!12] (save) at (0,-13.85) {Lưu trạng thái chuyến đi (có phiên bản), ghi trace đã che PII \& đề xuất memory};
 
     \draw[arr] (req) -- (prep);
     \draw[arr] (prep) -- (branch);
@@ -82,77 +82,24 @@ Cuối lượt chạy, dịch vụ lưu trạng thái nháp vào \texttt{trip\_s
 \FloatBarrier
 
 \subsection{Schema đầu vào và đầu ra}
-Các thông điệp trao đổi qua HTTP và các lược đồ trích xuất của model trong UC-01 đều dùng Pydantic DTO bất biến (\texttt{frozen=True}) với chính sách \texttt{extra="forbid"} để từ chối các trường không khai báo như \texttt{user\_id} giả mạo (riêng trạng thái nội bộ giữa các node đồ thị dùng \texttt{TypedDict} như \texttt{IntakeState}, \texttt{SuggestionsState} và dataclass bất biến như \texttt{IntakeResult}, \texttt{ModelResult}). Tách biệt giữa lược đồ trích xuất nội bộ (\texttt{TripProfileExtraction}) và lược đồ hợp đồng ngoài (\texttt{TripProfile}, \texttt{TripProfileResponse}) giúp bổ sung trường phục vụ phát hiện mâu thuẫn như \texttt{stated\_duration\_days} mà không làm thay đổi hợp đồng trả về cho ứng dụng di động. Bảng~\ref{tab:uc01-schema} tóm tắt các DTO chính trong mã nguồn.
-
-\begin{table}[htbp]
-  \centering
-  \caption{Các schema đầu vào, trích xuất và đầu ra của UC-01}
-  \label{tab:uc01-schema}
-  \small
-  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{4.8cm}>{\raggedright\arraybackslash}X@{}}
-    \toprule
-    \textbf{Schema (DTO)} & \textbf{Trường chính} & \textbf{Ràng buộc và quy tắc} \\
-    \midrule
-    \texttt{Create\-TripProfile\-Request} & \texttt{request\_text?}, \texttt{profile\_input?}, \texttt{destination\_id?}, \texttt{requested\_\-destination?}, \texttt{start\_date?}, \texttt{end\_date?}, \texttt{selected\_poi\_ids?} & Phải có ít nhất một trong \texttt{request\_text} hoặc \texttt{profile\_input}; cặp ngày chọn trực tiếp phải đủ đôi và kéo dài 1--5 ngày, khớp với \texttt{profile\_input} nếu cùng gửi. \\
-    \midrule
-    \texttt{Update\-TripProfile\-Request} & \texttt{destination\_id}, \texttt{expected\_version}, \texttt{request\_text?}, \texttt{profile?}, \texttt{clarification\_\-answers}, \texttt{selected\_poi\_ids?} & Bắt buộc \texttt{expected\_version} $\geq 1$; tối đa 3 \texttt{ClarificationAnswer}; không cho gửi cặp ngày ngoài \texttt{profile} khi cập nhật trực tiếp \texttt{profile}. \\
-    \midrule
-    \texttt{TripProfile\-Extraction} & Các trường hồ sơ kèm \texttt{stated\_duration\_days?}, \texttt{ExtractedTravelers} & \texttt{adults} có thể tạm \texttt{null} khi thiếu; \texttt{stated\_duration\_days} chỉ điền khi người dùng nêu rõ số ngày bằng lời. \\
-    \midrule
-    \texttt{TripProfile} & \texttt{destination\_id}, \texttt{requested\_\-destination}, \texttt{start\_date}, \texttt{end\_date}, \texttt{travelers}, \texttt{budget\_vnd}, \texttt{interests}, \texttt{pace}, \texttt{transport}, \texttt{language}, \texttt{hard\_constraints}, \texttt{preferred\_poi\_ids}, \texttt{lodging}, \texttt{missing\_info}, \texttt{route} & \texttt{travelers}: $1 \leq \text{adults} + |\text{children}| \leq 6$ (\texttt{adults} $\geq 1$, tuổi trẻ $0..17$, chiều cao $30..250$ cm); kiểm tra bất biến theo từng nhánh \texttt{route} (\texttt{plan}, \texttt{ask\_user}, \texttt{unsupported}). \\
-    \midrule
-    \texttt{TripProfile\-Response} & \texttt{trip\_id}, \texttt{run\_id}, \texttt{destination\_id}, \texttt{status}, \texttt{version}, \texttt{profile}, \texttt{clarification\_\-questions}, \texttt{memory\_suggestion?} & \texttt{status} ánh xạ từ \texttt{route} (\texttt{ready\_for\_plan}, \texttt{clarifying}, \texttt{unsupported}); \texttt{clarification\_questions} dài $1..3$ khi \texttt{ask\_user} và rỗng khi \texttt{plan}. \\
-    \midrule
-    \texttt{TripSuggestions\-Response} & \texttt{trip\_id}, \texttt{run\_id}, \texttt{profile\_version}, \texttt{status}, \texttt{message}, \texttt{items} & Tối đa 3 \texttt{TripSuggestion} (\texttt{poi\_id}, \texttt{name}, \texttt{reason} $\leq 240$ ký tự, \texttt{source\_url}); \texttt{items} chỉ có dữ liệu khi \texttt{status="available"}. \\
-    \bottomrule
-  \end{tabularx}
-\end{table}
+Đầu vào của UC-01 là câu mô tả tự do, dữ liệu biểu mẫu hoặc câu trả lời cho các câu hỏi làm rõ. Đầu ra là hồ sơ chuyến đi cùng trạng thái xử lý (sẵn sàng lập lịch, đang làm rõ hoặc chưa hỗ trợ), danh sách câu hỏi làm rõ và đề xuất lưu sở thích nếu có. Mọi lược đồ đều từ chối trường không khai báo, nhờ đó client không thể tự gửi danh tính người dùng. Lược đồ dùng để mô hình trích xuất được tách riêng khỏi lược đồ trả về cho ứng dụng, giúp bổ sung các trường phục vụ kiểm tra mâu thuẫn (ví dụ số ngày người dùng nói ra) mà không thay đổi hợp đồng API.
 
 \subsection{Thành phần harness}
-Để bảo đảm quá trình thu thập thông tin chuyến đi an toàn và không phụ thuộc hoàn toàn vào đầu ra thô của mô hình ngôn ngữ, UC-01 sử dụng bảy thành phần harness được tổng hợp trong Bảng~\ref{tab:uc01-harness}. Các thành phần này tổ chức thành bốn tầng bảo vệ nối tiếp nhau gồm: xác thực quyền và gắn ngữ cảnh bất biến ở đầu vào, che lọc dữ liệu nhạy cảm trước khi tạo prompt, ép kiểu đầu ra có vòng tự sửa giới hạn và cuối cùng là đối chiếu ràng buộc điểm đến cùng ghi nhận trạng thái OCC và trace đã che lọc. Toàn bộ quyền sở hữu, kiểm tra điểm đến và quy tắc hợp lệ đều thực thi bằng mã xác định phía server.
-
-\begin{table}[htbp]
-  \centering
-  \caption{Thành phần harness tham gia trong UC-01}
-  \label{tab:uc01-harness}
-  \small
-  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{4.8cm}>{\raggedright\arraybackslash}X@{}}
-    \toprule
-    \textbf{Thành phần} & \textbf{Vai trò trong UC-01} \\
-    \midrule
-    \texttt{auth\_middleware} và \texttt{Authenticated\-RunContext} & Trích xuất \texttt{user\_id} từ JWT \texttt{sub}, gắn cố định \texttt{trip\_id}, \texttt{run\_id} và \texttt{destination\_id} cho toàn bộ lượt chạy. \\
-    \texttt{redact\_intake\_\-message} và \texttt{prepare\_memory\_input} & Che PII (email, số điện thoại, số định danh, tọa độ) bằng \texttt{[REDACTED]} và chặn ghi chú nhạy cảm/sở thích riêng trước khi gửi prompt tới model. \\
-    \texttt{LangChain\-ModelFactory} và \texttt{strict\_json\_schema} & Khởi tạo model qua cấu hình môi trường; ép chế độ strict JSON Schema hoặc tool calling và kiểm tra usage thực từ nhà cung cấp. \\
-    Vòng tự sửa schema trong \texttt{IntakeAgent} và \texttt{SuggestionsAgent} & Cho phép thử sửa tối đa 2 lần khi đầu ra model vi phạm kiểu dữ liệu hoặc chọn \texttt{poi\_id} ngoài danh sách được cấp. \\
-    \texttt{DestinationRegistry} và \texttt{build\_trip\_profile} & Đối chiếu điểm đến đang bật, kiểm tra ngày 1--5, số khách 1--6, quy tắc chiều cao trẻ và phát hành tối đa 3 \texttt{ClarificationQuestion}. \\
-    \texttt{DatabaseTraceSink} và \texttt{payload\_filter} & Chỉ ghi metadata được phép theo \texttt{TracePayload} vào \texttt{trace\_events} (kể cả khi gặp lỗi); không ghi nội dung chat gốc. \\
-    \texttt{TripStateModel} (OCC) và \texttt{Memory\-ProposalService} & Lưu trạng thái nháp vào \texttt{state\_json} theo \texttt{expected\_version}; giữ đề xuất lưu sở thích trong RAM tới khi người dùng xác nhận. \\
-    \bottomrule
-  \end{tabularx}
-\end{table}
-
-\subsection{Định tuyến plan, ask\_user và unsupported}
-Sau bước hợp nhất \texttt{merge\_\allowbreak extraction}, hàm xác định \texttt{build\_\allowbreak trip\_\allowbreak profile} trong lớp kiểm tra hợp lệ hồ sơ phân luồng chuyến đi thành một trong ba nhánh \texttt{route}, đồng thời \texttt{Trip\allowbreak Profile\allowbreak Response} ánh xạ sang trạng thái tương ứng cho ứng dụng di động.
-
-\textbf{Nhánh \texttt{unsupported} (\texttt{status = "unsupported"}):} kích hoạt khi hàm kiểm tra điểm đến ngoài danh mục (\texttt{is\_\allowbreak unsupported\_\allowbreak destination}) trả về đúng. Tình huống này xảy ra khi du khách nêu tên địa điểm (\texttt{requested\_\allowbreak destination} khác \texttt{null}) nhưng \texttt{destination\_\allowbreak id\_\allowbreak for\_\allowbreak name} (chuẩn hóa chữ thường, bỏ dấu Unicode và chuyển \textit{đ} sang \textit{d}) không khớp với \texttt{destination\_\allowbreak id}, \texttt{name\_\allowbreak vi} hay \texttt{name\_\allowbreak en} của bất kỳ điểm đến đang bật nào trong \texttt{Destination\allowbreak Registry}. Khi đó hệ thống gán \texttt{destination\_\allowbreak id = null}, xóa \texttt{start\_\allowbreak date}, \texttt{end\_\allowbreak date}, \texttt{travelers} về \texttt{null}, giữ \texttt{missing\_\allowbreak info = []} và không sinh câu hỏi làm rõ.
-
-\textbf{Nhánh \texttt{ask\_user} (\texttt{status = "clarifying"}):} được chọn khi điểm đến hợp lệ nhưng danh sách \texttt{missing\_\allowbreak info} còn phần tử (hoặc \texttt{apply\_\allowbreak height\_\allowbreak policy} thêm \texttt{"child\_\allowbreak heights\_\allowbreak cm"}). Khi đó hàm \texttt{build\_\allowbreak clarification\_\allowbreak questions} sinh 1--3 đối tượng \texttt{Clarification\allowbreak Question} mang mã gắn với \texttt{trip\_\allowbreak id}.
-
-\textbf{Nhánh \texttt{plan} (\texttt{status = "ready\_for\_plan"}):} chỉ được chọn khi điểm đến hợp lệ trong registry, ngày đi/về hợp lệ trong khoảng 1--5 ngày không mâu thuẫn, thông tin đoàn khách đạt $1..6$ người (ít nhất 1 người lớn), \texttt{budget\_vnd.total} khác \texttt{null}, không thiếu chiều cao trẻ bắt buộc và \texttt{missing\_info} rỗng. Khi gọi API gợi ý \texttt{POST .../suggestions}, chỉ những hồ sơ có \texttt{route = "plan"} mới được phép tiếp tục sang bước kiểm tra \texttt{is\_known\_disabled}, áp dụng loại trừ POI khớp chính xác từ \texttt{hard\_constraints} (nếu gặp ràng buộc chưa hỗ trợ thì trả \texttt{needs\_\allowbreak clarification} mà không gọi model) và chạy \texttt{SuggestionsAgent}.
+UC-01 không phụ thuộc hoàn toàn vào đầu ra của mô hình mà được bảo vệ bởi bốn lớp nối tiếp: xác thực danh tính và gắn cố định chuyến đi, điểm đến cho toàn bộ lượt chạy; che dữ liệu nhạy cảm trước khi tạo prompt; ép đầu ra theo lược đồ với vòng tự sửa có giới hạn; và kiểm tra điểm đến, ngày, số khách bằng mã trước khi lưu trạng thái và trace. Mọi quyết định về quyền sở hữu, điểm đến và tính hợp lệ của hồ sơ đều do mã phía máy chủ thực hiện.
 
 \subsection{Phát hiện thông tin thiếu và mâu thuẫn}
-Hệ thống không giao cho mô hình tự quyết định thông tin có đủ hay không mà dùng tập hàm kiểm tra xác định ở tầng kiểm tra hồ sơ và DTO để phát hiện các trường còn thiếu hoặc mâu thuẫn nội tại.
+Hệ thống không giao cho mô hình tự quyết định thông tin đã đủ hay chưa. Việc phát hiện trường còn thiếu hoặc mâu thuẫn được thực hiện bằng các hàm kiểm tra cố định trong backend.
 
-\textbf{Thiếu dữ kiện bắt buộc (\texttt{missing\_\allowbreak profile\_\allowbreak fields}):} kiểm tra lần lượt bốn nhóm gồm điểm đến chưa xác định (\texttt{"destination"}), ngày đi/về không hợp lệ hoặc thiếu (\texttt{"dates"}), thiếu hoặc sai cấu trúc đoàn khách (\texttt{"travelers"}) và thiếu tổng ngân sách (\texttt{"budget"}). Nếu du khách chọn \texttt{preferred\_\allowbreak poi\_\allowbreak ids} có bảng giá vé \texttt{verified} phân theo ngưỡng chiều cao trẻ em, hàm \texttt{apply\_\allowbreak height\_\allowbreak policy} tự động bổ sung \texttt{"child\_\allowbreak heights\_\allowbreak cm"} vào \texttt{missing\_\allowbreak info} và chuyển \texttt{route} về \texttt{ask\_user}.
+\textbf{Thiếu dữ kiện bắt buộc:} hồ sơ chỉ được coi là đủ khi có điểm đến, ngày đi--về, thông tin đoàn khách và tổng ngân sách. Nếu người dùng chọn địa điểm có giá vé phân theo chiều cao trẻ em, hệ thống hỏi thêm chiều cao của từng trẻ.
 
-\textbf{Mâu thuẫn thời gian và độ dài chuyến đi (\texttt{dates\_are\_invalid}):} khoảng ngày bị đánh dấu lỗi (xóa \texttt{start\_date} và \texttt{end\_date} về \texttt{null}, thêm \texttt{"dates"} vào \texttt{missing\_info}) trong ba trường hợp: ngày về sớm hơn ngày đi (\texttt{end\_date \textless{} start\_date}), độ dài vượt quá 5 ngày tính cả hai đầu, hoặc số ngày người dùng phát biểu tường minh (\texttt{stated\_duration\_days}) khác với số ngày tính từ cặp ngày đi--về (ví dụ nói ``đi đúng 3 ngày'' nhưng chọn từ ngày 10 đến ngày 14). Ở tầng HTTP DTO, nếu cặp ngày chọn trực tiếp trên lịch vi phạm 1--5 ngày hoặc mâu thuẫn với \texttt{profile\_input}, request bị chặn ngay với HTTP \texttt{422} trước khi gọi model.
+\textbf{Mâu thuẫn về ngày:} khoảng ngày bị coi là không hợp lệ khi ngày về sớm hơn ngày đi, chuyến đi dài hơn 5 ngày, hoặc số ngày người dùng nói ra khác với cặp ngày đã chọn (ví dụ nói ``đi đúng 3 ngày'' nhưng chọn từ ngày 10 đến ngày 14). Khi đó hệ thống xóa cặp ngày và hỏi lại thay vì tự chọn một trong hai.
 
-\textbf{Vượt quá giới hạn nhóm khách (\texttt{valid\_travelers}):} nếu số người lớn bằng 0 hoặc tổng \texttt{adults + len(children) \textgreater{} 6}, lớp \texttt{Travelers} từ chối khởi tạo, hàm \texttt{valid\_travelers} trả về \texttt{None} và hệ thống đưa \texttt{"travelers"} vào \texttt{missing\_info} để yêu cầu điều chỉnh.
+\textbf{Vượt giới hạn đoàn khách:} đoàn phải có ít nhất một người lớn và tối đa 6 người; nếu không, hệ thống yêu cầu người dùng điều chỉnh.
 
-\textbf{Thứ tự ưu tiên hợp nhất và cập nhật câu trả lời:} khi kết hợp câu tự nhiên với dữ liệu biểu mẫu trong \texttt{merge\_extraction}, các trường từ lịch chọn ngày và \texttt{profile\_input} ghi đè phần model trích xuất nhưng vẫn giữ kiểm tra mâu thuẫn với \texttt{stated\_duration\_days}. Khi người dùng gửi câu trả lời có cấu trúc ở lượt \texttt{PATCH}, hàm \texttt{apply\_\allowbreak clarification\_\allowbreak answers} kiểm tra mã \texttt{question\_id} thuộc đúng chuyến đi, từ chối câu trả lời trùng hoặc cũ (\texttt{409 Conflict}), kiểm tra giá trị số nguyên chiều cao trong khoảng 30--250~cm bằng mã và chỉ ghép các câu trả lời văn bản còn lại gửi lại vào intake khi cần.
+\textbf{Thứ tự ưu tiên khi hợp nhất:} dữ liệu chọn trên biểu mẫu luôn ghi đè phần mô hình trích xuất, nhưng vẫn được đối chiếu với câu mô tả để phát hiện mâu thuẫn. Câu trả lời làm rõ phải thuộc đúng chuyến đi; câu trả lời trùng hoặc đã cũ bị từ chối.
 
 \subsection{Xử lý lỗi}
-Nguyên tắc xử lý lỗi của UC-01 là phân tách rõ lỗi dữ liệu đầu vào của client, lỗi cô lập quyền, lỗi xung đột phiên bản và lỗi phụ thuộc model hoặc cơ sở dữ liệu. Mọi lỗi HTTP đều dùng cùng định dạng \texttt{ErrorEnvelope} (\texttt{\{path, timestamp, detail\}}) và không làm biến đổi bản ghi \texttt{trip\_states} đã lưu trước đó. Bảng~\ref{tab:uc01-errors} tổng hợp các tình huống lỗi và cách xử lý được cài đặt trong các router, service và xử lý ngoại lệ của backend.
+Nguyên tắc xử lý lỗi của UC-01 là phân tách rõ lỗi dữ liệu đầu vào của client, lỗi cô lập quyền, lỗi xung đột phiên bản và lỗi phụ thuộc model hoặc cơ sở dữ liệu. Mọi lỗi HTTP đều dùng cùng một định dạng lỗi chung và không làm thay đổi trạng thái chuyến đi đã lưu trước đó. Bảng~\ref{tab:uc01-errors} tổng hợp các tình huống lỗi và cách xử lý.
 
 \begin{table}[htbp]
   \centering
@@ -163,11 +110,11 @@ Nguyên tắc xử lý lỗi của UC-01 là phân tách rõ lỗi dữ liệu �
     \toprule
     \textbf{Tình huống lỗi} & \textbf{Mã HTTP} & \textbf{Cách hệ thống xử lý} \\
     \midrule
-    Thiếu hoặc sai Bearer JWT & 401 & \texttt{auth\_middleware} từ chối ngay trước khi vào service. \\
-    Truy cập \texttt{trip\_id} hoặc \texttt{agent\_session\_id} của người khác / đã xóa / hết hạn & 404 & Trả thông báo không tìm thấy để chống rò rỉ thông tin tồn tại tài nguyên. \\
-    Lệch \texttt{expected\_version}, đổi \texttt{destination\_id} sau khi tạo hoặc gửi \texttt{question\_id} cũ/trùng & 409 & Từ chối cập nhật theo OCC; giữ nguyên trạng thái cũ trong \texttt{trip\_states} và ghi sự kiện lỗi vào trace khi phát hiện xung đột sau model call. \\
-    Dữ liệu request sai schema, thiếu cả \texttt{request\_text} và \texttt{profile\_input}, ngày lịch ngoài 1--5 ngày, \texttt{destination\_id} bị tắt hoặc \texttt{IntakeAgent} sai schema sau 2 lần sửa & 422 & Trả lỗi hợp lệ hóa chi tiết an toàn; tuyệt đối không lưu hay chuyển tiếp hồ sơ hỏng schema sang UC-02. \\
-    Chưa cấu hình model, model provider quá thời gian/quá tải, \texttt{SuggestionsAgent} hỏng schema sau 2 lần sửa hoặc mất kết nối PostgreSQL & 503 & Rollback giao dịch hiện tại, ghi \texttt{trace\_events} cho lỗi cấu hình/model (nếu DB khả dụng) và trả thông báo dịch vụ tạm gián đoạn để người dùng thử lại. \\
+    Thiếu hoặc sai JWT & 401 & Từ chối ngay ở tầng xác thực. \\
+    Truy cập chuyến đi hoặc phiên hội thoại của người khác, đã xóa hoặc hết hạn & 404 & Trả thông báo không tìm thấy để chống rò rỉ thông tin tồn tại tài nguyên. \\
+    Lệch phiên bản, đổi điểm đến sau khi tạo hoặc gửi câu trả lời làm rõ cũ/trùng & 409 & Từ chối cập nhật, giữ nguyên trạng thái cũ và ghi sự kiện lỗi vào trace. \\
+    Yêu cầu sai lược đồ, không có cả mô tả lẫn dữ liệu biểu mẫu, ngày ngoài 1--5 ngày, điểm đến bị tắt hoặc mô hình vẫn sai lược đồ sau 2 lần sửa & 422 & Trả lỗi kiểm tra dữ liệu; không lưu hay chuyển hồ sơ hỏng sang UC-02. \\
+    Chưa cấu hình mô hình, nhà cung cấp quá thời gian/quá tải, bước gợi ý địa điểm sai lược đồ sau 2 lần sửa hoặc mất kết nối cơ sở dữ liệu & 503 & Hủy giao dịch hiện tại, ghi trace nếu còn ghi được và báo dịch vụ tạm gián đoạn để người dùng thử lại. \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -175,47 +122,50 @@ Nguyên tắc xử lý lỗi của UC-01 là phân tách rõ lỗi dữ liệu �
 \subsection{Giao diện người dùng}
 Trên ứng dụng di động\cite{expo,reactnative}, luồng UC-01 được hiện thực thành một quy trình bốn bước liên tiếp kèm thanh tiến trình ở đầu màn hình.
 
-\textbf{Bước 1/4 -- Chọn điểm đến (\texttt{TripCatalogScreen} bọc \texttt{CreateTripScreen}):} nạp danh mục từ \texttt{GET /api/destinations}, hỗ trợ tìm kiếm theo tên tiếng Việt hoặc tiếng Anh và xử lý đầy đủ các trạng thái đang tải, tạm không khả dụng và sẵn sàng (\texttt{CreateTripScreen} cũng hỗ trợ hiển thị trạng thái rỗng theo props). Dữ liệu đang nhập được giữ trong \texttt{TripDraftContext} theo phiên.
+\textbf{Bước 1/4 -- Chọn điểm đến:} hiển thị danh mục điểm đến đang hỗ trợ, cho phép tìm theo tên tiếng Việt hoặc tiếng Anh và xử lý các trạng thái đang tải, tạm không khả dụng và danh sách rỗng. Dữ liệu đang nhập được giữ lại trong suốt phiên tạo chuyến đi.
 
-\textbf{Bước 2/4 -- Thiết lập chuyến đi (\texttt{TripBasicScreen}):} tự động điền trước các tùy chọn mặc định từ hồ sơ cá nhân (\texttt{GET /api/profile}) nếu đã thiết lập, cho phép chọn ngày qua \texttt{CalendarView} (định dạng \texttt{DD/MM/YYYY} chuyển sang ISO \texttt{YYYY-MM-DD}), chọn số lượng người lớn và trẻ em (tối đa 6 người, bắt buộc nhập tuổi từng trẻ $0..17$ thay vì dùng mặc định), nhập ngân sách, phương tiện di chuyển, nhịp độ, chủ đề yêu thích và ghi chú đặc biệt. Màn hình xử lý lỗi cục bộ bằng \texttt{RetryState} và bật \texttt{Memory\allowbreak Suggestion\allowbreak Dialog} khi backend trả đề xuất sở thích. Nếu phản hồi tạo hồ sơ đã đạt \texttt{route = "plan"} và không có câu hỏi làm rõ, nút điều hướng chuyển thẳng sang Bước 4/4; ngược lại chuyển sang Bước 3/4.
+\textbf{Bước 2/4 -- Thiết lập chuyến đi:} tự điền các tùy chọn mặc định từ hồ sơ cá nhân, cho phép chọn ngày trên lịch, số người lớn và trẻ em (tối đa 6 người, bắt buộc nhập tuổi từng trẻ), ngân sách, phương tiện, nhịp độ, chủ đề yêu thích và ghi chú. Nếu hồ sơ đã đủ dữ kiện, ứng dụng chuyển thẳng sang Bước 4/4; ngược lại chuyển sang Bước 3/4.
 
-\textbf{Bước 3/4 -- Làm rõ chuyến đi (\texttt{Trip\allowbreak Suggestions\allowbreak Screen}):} xử lý các nhánh \texttt{unsupported} (nút chọn lại điểm đến), \texttt{ask\_\allowbreak user} (tối đa ba thẻ câu hỏi từ \texttt{clarification\_\allowbreak questions} kèm badge bắt buộc, chip gợi ý nhanh hoặc ô tự nhập và kiểm tra biên số nguyên khi hỏi chiều cao trẻ), cũng như cho phép quay lại để bổ sung mong muốn hoặc chọn gợi ý POI khi hồ sơ đã ở trạng thái \texttt{route = "plan"}. Khi đang ở bước này với \texttt{route = "plan"}, hook \texttt{useTrip\allowbreak Suggestions} gọi \texttt{POST .../\allowbreak suggestions} và hiển thị tối đa ba thẻ gợi ý POI (\texttt{Trip\allowbreak Suggestion\allowbreak Card}) gồm tên, lý do và liên kết ``Xem nguồn thông tin'' tới \texttt{source\_\allowbreak url} đã xác minh, đồng thời tích hợp \texttt{Trip\allowbreak Request\allowbreak State} và \texttt{Memory\allowbreak Suggestion\allowbreak Dialog}. Sau khi gửi \texttt{PATCH} làm rõ thành công (\texttt{route = "plan"} và hết câu hỏi), luồng chuyển tiếp sang Bước 4/4.
+\textbf{Bước 3/4 -- Làm rõ chuyến đi:} hiển thị tối đa ba thẻ câu hỏi làm rõ kèm gợi ý trả lời nhanh, hoặc nút chọn lại điểm đến khi điểm đến chưa được hỗ trợ. Khi hồ sơ đã sẵn sàng, màn hình hiển thị tối đa ba gợi ý địa điểm gồm tên, lý do và liên kết ``Xem nguồn thông tin''.
 
-\textbf{Bước 4/4 -- Tổng quan (\texttt{Trip\allowbreak Profile\allowbreak Summary\allowbreak Screen}):} trình bày lại đầy đủ hồ sơ \texttt{TripProfile} do backend trả về, đánh dấu rõ ``Chưa xác minh'' với trường còn thiếu, nhúng bảng \texttt{Trip\allowbreak Planning\allowbreak Memory\allowbreak Panel} để du khách tùy chọn bỏ áp dụng từng mục sở thích cho chuyến đi này và chỉ bật nút ``Tạo lịch trình với AI'' khi \texttt{status = "ready\_\allowbreak for\_\allowbreak plan"} và không còn thay đổi chưa lưu.
+\textbf{Bước 4/4 -- Tổng quan:} trình bày lại toàn bộ hồ sơ, đánh dấu ``Chưa xác minh'' cho các trường còn thiếu, cho phép bỏ áp dụng từng sở thích đã ghi nhớ cho chuyến này và chỉ bật nút ``Tạo lịch trình với AI'' khi hồ sơ đã sẵn sàng và không còn thay đổi chưa lưu.
 
-Song song với biểu mẫu bốn bước, giao diện ``Trợ lý du lịch'' theo quyết định D-26 còn cho phép du khách mô tả chuyến đi trực tiếp bằng ngôn ngữ tự nhiên để trích xuất thành thẻ hồ sơ chuyến đi đề xuất trước khi kích hoạt lập lịch (Hình~\ref{fig:uc01-ui-chat}). Khi du khách nhập câu mô tả chi tiết kèm ràng buộc địa điểm hoặc tự đặt lưu trú (Hình~\ref{fig:uc01-ui-chat}(b)), hệ thống trích xuất đầy đủ điểm đến, ngày đi--về, số người lớn, tổng ngân sách, trạng thái lưu trú (\texttt{Không cần lưu trú}) và điểm muốn ghé trước khi yêu cầu xác nhận tạo kế hoạch nháp; với yêu cầu ngắn gọn còn thiếu nhịp độ, phương tiện hay sở thích (Hình~\ref{fig:uc01-ui-chat}(c)), hệ thống tự động bổ sung các giá trị mặc định từ hồ sơ cá nhân để người dùng rà soát và phê duyệt trực tiếp trên màn hình.
+Song song với biểu mẫu bốn bước, giao diện ``Trợ lý du lịch'' cho phép du khách lập kế hoạch chuyến đi trực tiếp qua hội thoại bằng ngôn ngữ tự nhiên (Hình~\ref{fig:uc01-ui-chat} và Hình~\ref{fig:uc01-ui-chat-plan}). Với câu mô tả đã đủ dữ kiện kèm ràng buộc địa điểm hoặc lưu trú (Hình~\ref{fig:uc01-ui-chat}(b)), hệ thống trích xuất ngay điểm đến, ngày đi--về, số người lớn, ngân sách, nhu cầu lưu trú và điểm muốn ghé thành thẻ hồ sơ để người dùng xác nhận. Với yêu cầu ngắn còn thiếu thông tin (Hình~\ref{fig:uc01-ui-chat-plan}), trợ lý chủ động hỏi lại các dữ kiện còn thiếu (như ngày đi, nhu cầu lưu trú) ngay trong đoạn hội thoại; các tin nhắn chứa thông tin cá nhân hoặc sức khỏe nhạy cảm được tự động ẩn khỏi lịch sử trò chuyện và không lưu khi chưa có đồng ý (Hình~\ref{fig:uc01-ui-chat-plan}(a)). Sau khi thu thập đủ thông tin kết hợp với giá trị mặc định từ hồ sơ cá nhân, hệ thống đề xuất thẻ kế hoạch nháp để người dùng rà soát (Hình~\ref{fig:uc01-ui-chat-plan}(b)) và chỉ bắt đầu tạo kế hoạch trong nền sau khi người dùng xác nhận (Hình~\ref{fig:uc01-ui-chat-plan}(c)).
+
+\begin{figure}[htbp]
+  \centering
+  \begin{minipage}[t]{0.42\linewidth}
+    \centering
+    {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=\dimexpr\linewidth-0.8pt\relax]{05-use-cases/uc01-welcome.png}}}\\[2pt]
+    {\small (a) Tiếp nhận yêu cầu du lịch bằng ngôn ngữ tự nhiên}
+  \end{minipage}\hspace{0.06\linewidth}
+  \begin{minipage}[t]{0.42\linewidth}
+    \centering
+    {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=\dimexpr\linewidth-0.8pt\relax]{05-use-cases/uc01-chat-constraints.png}}}\\[2pt]
+    {\small (b) Trích xuất hồ sơ kèm ràng buộc điểm ghé và lưu trú}
+  \end{minipage}
+  \caption{Giao diện tiếp nhận yêu cầu và trích xuất hồ sơ chuyến đi qua Trợ lý du lịch}
+  \label{fig:uc01-ui-chat}
+\end{figure}
 
 \begin{figure}[htbp]
   \centering
   \begin{minipage}[t]{0.31\linewidth}
     \centering
-    {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=\dimexpr\linewidth-0.8pt\relax]{05-use-cases/uc01-chat-welcome.png}}}\\[2pt]
-    {\small (a) Tiếp nhận yêu cầu du lịch bằng ngôn ngữ tự nhiên}
+    {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=\dimexpr\linewidth-0.8pt\relax]{05-use-cases/uc01-chat-plan.png}}}\\[2pt]
+    {\small (a) Hỏi làm rõ thông tin thiếu và ẩn dữ liệu nhạy cảm}
   \end{minipage}\hfill
   \begin{minipage}[t]{0.31\linewidth}
     \centering
-    {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=\dimexpr\linewidth-0.8pt\relax]{05-use-cases/uc01-chat-constraints.png}}}\\[2pt]
-    {\small (b) Trích xuất hồ sơ kèm ràng buộc điểm ghé và lưu trú}
+    {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=\dimexpr\linewidth-0.8pt\relax]{05-use-cases/uc01-chat-plan-complete.png}}}\\[2pt]
+    {\small (b) Đề xuất thẻ hồ sơ chuyến đi để xác nhận}
   \end{minipage}\hfill
   \begin{minipage}[t]{0.31\linewidth}
     \centering
-    {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=\dimexpr\linewidth-0.8pt\relax]{05-use-cases/uc01-chat-defaults.png}}}\\[2pt]
-    {\small (c) Bổ sung mặc định từ hồ sơ cá nhân khi yêu cầu ngắn}
+    {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}\fbox{\includegraphics[width=\dimexpr\linewidth-0.8pt\relax]{05-use-cases/uc01-chat-plan-complete-1.png}}}\\[2pt]
+    {\small (c) Xác nhận và khởi chạy tạo kế hoạch nháp trong nền}
   \end{minipage}
-  \caption{Giao diện thu thập nhu cầu và xác nhận hồ sơ chuyến đi qua Trợ lý du lịch (bản giao diện hoàn thiện ngày 02--04/12/2026)}
-  \label{fig:uc01-ui-chat}
+  \caption{Luồng lập kế hoạch chuyến đi qua hội thoại nhiều lượt khi yêu cầu còn thiếu thông tin}
+  \label{fig:uc01-ui-chat-plan}
 \end{figure}
 \FloatBarrier
-
-% TODO: Nếu cần bổ sung minh họa riêng cho quy trình biểu mẫu 4 bước ở bản giao diện hiện tại, chụp bổ sung TripCatalogScreen, TripBasicScreen, TripSuggestionsScreen và TripProfileSummaryScreen.
-
-\subsection{Trace minh họa}
-Bản trace mẫu đã che dữ liệu nhạy cảm của UC-01 minh họa năm sự kiện được gắn cờ tổng hợp (\texttt{synthetic: true}) qua ba lượt chạy tại Đà Lạt và một điểm đến ngoài phạm vi.
-
-\textbf{Lượt 1 (\texttt{run\_\allowbreak 01JCF8A100\allowbreak DA1A700000000001}) -- Thiếu dữ kiện:} sự kiện \texttt{intake\_\allowbreak extraction} ghi nhận đầu vào tiếng Việt có gợi ý Đà Lạt nhưng thiếu ngày và ngân sách (\texttt{has\_\allowbreak dates: false}, \texttt{has\_\allowbreak budget: false}), trả về \texttt{route: "ask\_\allowbreak user"}, danh sách \texttt{missing\_\allowbreak info: ["start\_\allowbreak date", "end\_\allowbreak date", "budget\_\allowbreak vnd.\allowbreak total"]} và 2 câu hỏi làm rõ (kèm usage thực từ provider: 410 token vào, 145 token ra). Ngay sau đó, \texttt{intake\_\allowbreak validation} xác nhận \texttt{schema\_\allowbreak valid: true}, \texttt{status: "clarifying"} và \texttt{state\_\allowbreak version: 1}.
-
-\textbf{Lượt 2 (\texttt{run\_\allowbreak 01JCF8A200\allowbreak DA1A700000000002}) -- Bổ sung và chốt hồ sơ:} sau khi người dùng trả lời bổ sung ngày 20--22/11/2026, 2 người lớn, 1 trẻ 6 tuổi, ngân sách 8.000.000 VND và nhịp độ \texttt{relaxed}, sự kiện \texttt{intake\_\allowbreak disambiguation} hợp nhất kết quả sang \texttt{route: "plan"} (520 token vào, 168 token ra). Sự kiện \texttt{profile\_\allowbreak generation} kế tiếp chốt \texttt{status: "ready\_\allowbreak for\_\allowbreak plan"} ở \texttt{state\_\allowbreak version: 2}.
-
-\textbf{Lượt 3 (\texttt{run\_\allowbreak 01JCF8A300\allowbreak DA1A700000000003}) -- Điểm đến ngoài phạm vi:} khi yêu cầu nhắc đến một địa danh ngoài danh mục hỗ trợ (\texttt{requested\_\allowbreak destination: "Bangkok"}), bước kiểm tra danh mục (\texttt{destination\_\allowbreak registry\_\allowbreak check}) áp dụng quy tắc cho phép (\texttt{destination\_\allowbreak registry\_\allowbreak allowlist}) để đặt \texttt{destination\_\allowbreak id: null} cùng hai trường trạng thái \texttt{route: "unsupported"} và \texttt{status: "unsupported"}.
-
-Các sự kiện trace chỉ lưu trạng thái đã che lọc, thời lượng, quyết định định tuyến, phiên bản trạng thái và số liệu token, không lưu nguyên văn câu chat hay thông tin cá nhân của người dùng. Kết quả đo thực tế của UC-01 trên bộ 22 case trong lần chạy chính ngày 08/12/2026 (Chương~\ref{chap:evaluation}, Bảng~\ref{tab:eval-uc01} và Bảng~\ref{tab:eval-cost}) đạt 22/22 case thành công, 100\% hợp schema, 100\% phát hiện đủ 8/8 ca mâu thuẫn, 100\% định tuyến đúng, độ trễ trung bình 2,69 giây (P95 3,42 giây), tổng 23.376 token với chi phí ước tính 0,0124~USD.

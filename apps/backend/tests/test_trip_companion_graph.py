@@ -87,13 +87,18 @@ class _ToolBox:
 
 
 def _graph(
-    model: ScriptedModel, tools: _ToolBox, *, tokens: int = 10, counter: Any = None
+    model: ScriptedModel,
+    tools: _ToolBox,
+    *,
+    tokens: int = 10,
+    counter: Any = None,
+    threshold: int = 1000,
 ) -> TripCompanionGraph:
     return TripCompanionGraph(
         FakeRuntime(model),  # type: ignore[arg-type]
         tools.mapping(),  # type: ignore[arg-type]
         counter or FixedCounter(tokens),
-        budget(1000),
+        budget(threshold),
     )
 
 
@@ -108,6 +113,14 @@ def _input(history: tuple[CompanionTurn, ...] = ()) -> CompanionInput:
 
 
 class TripCompanionGraphTests(unittest.IsolatedAsyncioTestCase):
+    def test_unavailable_operational_result_is_not_a_source(self) -> None:
+        self.assertEqual(
+            TripCompanionGraph._tool_evidence(
+                "get_weather_forecast", "get_weather_forecast:1", {"status": "unavailable"}
+            ),
+            {},
+        )
+
     async def test_answers_directly_without_tools(self) -> None:
         stages = StageLog()
         output = await _graph(ScriptedModel([_answer()]), _ToolBox()).run(_input(), stages)
@@ -319,11 +332,13 @@ class TripCompanionGraphReviewFixTests(unittest.IsolatedAsyncioTestCase):
         tools = _ToolBox({"get_weather_forecast": huge})
         model = ScriptedModel([_call("get_weather_forecast", {"date": "2026-12-02"}), _answer()])
 
-        output = await _graph(model, tools, counter=LengthCounter()).run(_input(), StageLog())
+        output = await _graph(model, tools, counter=LengthCounter(), threshold=4000).run(
+            _input(), StageLog()
+        )
 
         self.assertEqual(output.status, "completed")
         last = model.calls[-1]
-        self.assertLessEqual(sum(len(str(m.content)) for m in last), 2000)
+        self.assertLessEqual(sum(len(str(m.content)) for m in last), 8000)
         self.assertTrue(json.loads(last[-1].content)["force_answer"])
 
     async def test_tool_calls_are_traced(self) -> None:

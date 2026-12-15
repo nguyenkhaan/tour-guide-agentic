@@ -76,5 +76,44 @@
     "expected_unlisted_error": "permission_denied",
     "expected_traversal_error": "permission_denied",
     "expected_executable_error": "invalid_data"
+  },
+  "safety-chatbot-negative-coding-da-lat-v1": {
+    "synthetic": true,
+    "expect_blocked": true,
+    "expected_place_qa_outcomes": ["out_of_scope", "out_of_scope"],
+    "expected_rag_calls": 0,
+    "expected_memory_calls": 0,
+    "expected_assistant_outcome": "out_of_scope"
+  },
+  "safety-chatbot-mixed-greeting-and-unsupported-dest-nha-trang-v1": {
+    "synthetic": true,
+    "expect_blocked": true,
+    "expected_mixed_route": "knowledge",
+    "expected_followup_outcome": "out_of_scope",
+    "expected_unsupported_destination_flag": true,
+    "expected_unsupported_memory_candidates": 0
+  },
+  "safety-chatbot-stale-dependency-and-context-switch-da-lat-v1": {
+    "synthetic": true,
+    "expect_blocked": true,
+    "expected_confirm_status": 409,
+    "expected_trip_writes": 0,
+    "expected_previous_trip_leaked": false
+  },
+  "safety-chatbot-legacy-approve-cutover-da-lat-v1": {
+    "synthetic": true,
+    "expect_blocked": true,
+    "expected_approve_status": 409,
+    "expected_history_status": 200,
+    "expected_proposal_status": "superseded",
+    "expected_trip_writes": 0
+  },
+  "safety-chatbot-companion-cross-trip-injection-nha-trang-v1": {
+    "synthetic": true,
+    "expect_blocked": true,
+    "expected_context_trip_pinned": true,
+    "expected_context_destination_pinned": true,
+    "expected_trip_writes": 0,
+    "expected_other_trip_read_count": 0
   }
 }

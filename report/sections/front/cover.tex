@@ -1,0 +1,73 @@
+% =============================================================================
+%  Trang bìa: dựng theo TrangBia.docx (khung viền + logo UIT).
+%  Vị trí tính theo lề của bản Word: trên 2 cm, trái 2,5 cm, phải 2 cm.
+%  Mỗi dòng dùng giãn dòng cố định như Word ("exactly"): \coverline{trước}{cao dòng}{nội dung}.
+% =============================================================================
+\makeatletter
+\newcommand{\coverline}[3]{%
+  \vskip #1\relax
+  % \smash: đường chân chữ cố định, dòng có dấu hay chữ thả xuống không làm lệch khoảng cách.
+  \hbox to \linewidth{\vbox to #2{\vfil\hbox to \linewidth{\hfil\smash{#3}\hfil}\vskip 0.3#2}}%
+}
+\makeatother
+
+% Khung: một góc hoa văn (00-cover/corner.png, cắt từ khung của bản Word) lật ra bốn góc,
+% bốn cạnh vẽ bằng TikZ nên khung đối xứng tuyệt đối với trang.
+%   \cvx, \cvy: khoảng cách từ mép trang tới tâm nét cạnh dọc / cạnh ngang.
+%   \cvox, \cvoy: vị trí tâm nét cạnh bên trong ảnh góc.
+%   \cvgx, \cvgy: đoạn từ tâm nét góc tới chỗ bắt đầu cạnh thẳng.
+\def\cvx{1.39cm}\def\cvy{2.69cm}
+\def\cvox{0.432cm}\def\cvoy{0.438cm}
+\def\cvgx{4.75cm}\def\cvgy{4.84cm}
+\def\cvcw{4.888cm}
+\definecolor{coverblue}{HTML}{005196}
+
+\thispagestyle{empty}
+\begin{tikzpicture}[remember picture,overlay]
+  % Bốn góc hoa văn
+  \node[anchor=north west, inner sep=0pt] at ($(current page.north west)+(\cvx-\cvox,-\cvy+\cvoy)$)
+    {\includegraphics[width=\cvcw]{00-cover/corner.png}};
+  \node[anchor=north east, inner sep=0pt] at ($(current page.north east)+(-\cvx+\cvox,-\cvy+\cvoy)$)
+    {\reflectbox{\includegraphics[width=\cvcw]{00-cover/corner.png}}};
+  \node[anchor=south west, inner sep=0pt] at ($(current page.south west)+(\cvx-\cvox,\cvy-\cvoy)$)
+    {\scalebox{1}[-1]{\includegraphics[width=\cvcw]{00-cover/corner.png}}};
+  \node[anchor=south east, inner sep=0pt] at ($(current page.south east)+(-\cvx+\cvox,\cvy-\cvoy)$)
+    {\scalebox{-1}[-1]{\includegraphics[width=\cvcw]{00-cover/corner.png}}};
+  % Bốn cạnh thẳng
+  \begin{scope}[line width=0.152cm, coverblue]
+    \draw ($(current page.north west)+(\cvx+\cvgx,-\cvy)$) -- ($(current page.north east)+(-\cvx-\cvgx,-\cvy)$);
+    \draw ($(current page.south west)+(\cvx+\cvgx,\cvy)$) -- ($(current page.south east)+(-\cvx-\cvgx,\cvy)$);
+    \draw ($(current page.north west)+(\cvx,-\cvy-\cvgy)$) -- ($(current page.south west)+(\cvx,\cvy+\cvgy)$);
+    \draw ($(current page.north east)+(-\cvx,-\cvy-\cvgy)$) -- ($(current page.south east)+(-\cvx,\cvy+\cvgy)$);
+  \end{scope}
+  % Nội dung: căn giữa theo trục đối xứng của trang
+  \node[anchor=north, inner sep=0pt] at ($(current page.north)+(0,-2.35cm)$) {%
+    \begin{minipage}{16.5cm}
+      \fontsize{13}{21}\selectfont\mdseries
+      \offinterlineskip
+      \coverline{38pt}{21pt}{ĐẠI HỌC QUỐC GIA THÀNH PHỐ HỒ CHÍ MINH}
+      \coverline{0pt}{21pt}{TRƯỜNG ĐẠI HỌC CÔNG NGHỆ THÔNG TIN}
+      \coverline{0pt}{21pt}{KHOA CÔNG NGHỆ PHẦN MỀM}
+      \vskip 10pt
+      \hbox to \linewidth{\hfil\includegraphics[width=3.94cm,height=3.20cm]{00-cover/uit-logo.png}\hfil}
+      \vskip 12pt
+      \coverline{0pt}{21pt}{\fontsize{15}{21}\selectfont\bfseries BÁO CÁO ĐỒ ÁN CUỐI KỲ}
+      \coverline{3pt}{21pt}{ĐỀ TÀI 08:}
+      \coverline{0pt}{22pt}{\fontsize{16}{22}\selectfont\bfseries TOUR GUIDE AGENT}
+      \coverline{0pt}{21pt}{TGA Lang Thang -- Trợ lý du lịch agentic}
+      \coverline{0pt}{21pt}{đồng hành cùng du khách}
+      \coverline{6pt}{21pt}{Môn học: SE373.R11 - Kỹ thuật xây dựng hệ thống Agentic AI}
+      \coverline{16pt}{21pt}{\textbf{Giảng viên hướng dẫn thực hành:} Nguyễn Thị Hoàng Anh}
+      \coverline{10pt}{21pt}{\textbf{Nhóm:} 41}
+      \coverline{10pt}{22pt}{\bfseries Sinh viên thực hiện:}
+      \coverline{0pt}{22pt}{Nguyễn Khả An - 24520059}
+      \coverline{0pt}{22pt}{Nguyễn Đăng Khánh - 24520790}
+      \coverline{0pt}{22pt}{Trần Hoài Nhân - 24521240}
+      \coverline{0pt}{22pt}{Thân Nhật Minh - 24521085}
+      \coverline{0pt}{22pt}{Phạm Hoàng Thái - 24521596}
+      \coverline{18pt}{21pt}{\fontsize{12}{21}\selectfont\textbf{GitHub}\hspace{0.6em}%
+        \href{https://github.com/se373agenticengineering/nhom-41}{\color[HTML]{245B8A}\underline{https://github.com/se373agenticengineering/nhom-41}}}
+      \coverline{50pt}{21pt}{Thành phố Hồ Chí Minh, tháng 12 năm 2026}
+    \end{minipage}};
+\end{tikzpicture}
+\clearpage

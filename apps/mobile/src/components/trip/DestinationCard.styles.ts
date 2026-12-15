@@ -56,10 +56,10 @@ export const styles = StyleSheet.create({
   },
   destinationName: {
     color: tokens.color.white,
-    fontFamily: tokens.font.bold,
+    fontFamily: tokens.font.displayBold,
     fontSize: tokens.type.headline,
-    letterSpacing: -0.4,
-    lineHeight: 27
+    letterSpacing: -0.2,
+    lineHeight: 28
   },
   destinationDescription: {
     color: tokens.color.white,

@@ -4,6 +4,7 @@ import base64
 import binascii
 import json
 import re
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Any, Literal
 from uuid import UUID, uuid4
@@ -17,7 +18,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.agentic.runtime.context import AuthenticatedRunContext
 from src.agentic.runtime.dependencies import create_agent_runtime
 from src.agentic.workflows.plan_chat.contract import (
-    PLAN_APPROVAL_INTERRUPTED,
     LegacyPlanState,
     PlanIntakeState,
     read_plan_state,
@@ -48,6 +48,10 @@ from src.modules.conversation.conversation_dto import (
 from src.modules.conversation.trip_assistant_dependency import (
     TripAssistantConfigurationError,
     trip_assistant_graph,
+)
+from src.modules.itinerary_proposal.itinerary_proposal_dto import (
+    ITINERARY_PROPOSAL_STORAGE_KEY,
+    project_public_proposal,
 )
 from src.modules.memory.memory_service import MemoryService
 from src.modules.memory_proposal.memory_proposal_service import (
@@ -194,6 +198,37 @@ def _decode_cursor(token: str, expected_kind: CursorKind) -> tuple[datetime, UUI
     return parsed_ts.astimezone(UTC), parsed_id
 
 
+_SAFE_MESSAGE_METADATA_KEYS: frozenset[str] = frozenset(
+    {
+        "redacted",
+        "language",
+        "status",
+        "outcome",
+        "run_id",
+        "client_turn_id",
+        "run_status",
+        "demo",
+        "steps",
+        "duration_ms",
+        "actions",
+        "poi_ids",
+        "resolved_poi_ids",
+        "active_poi_ids",
+        "intent",
+        "request_intent",
+        "mode",
+        "memory_only",
+        "topic",
+        "destination_id",
+        "clarification_reason",
+        "background_plan_delivery",
+        "plan_job_id",
+        "trip_choices",
+        "selected_trip",
+    }
+)
+
+
 def _companion_active_conflict() -> HTTPException:
     return HTTPException(
         status_code=409,
@@ -229,6 +264,7 @@ class ConversationService:
             agent_session_id=uuid4(),
             user_id=subject,
             destination_id=body.destination_id,
+            kind="place_qa",
             title=title,
             summary=None,
             status="active",
@@ -340,20 +376,29 @@ class ConversationService:
         rows = list(result.scalars().all())
         has_more = len(rows) > limit
         page_rows = rows[:limit]
+        legacy_ids = await self._legacy_general_chat_session_ids(subject, page_rows)
         next_cursor = (
             _encode_cursor("sessions", page_rows[-1].created_at, page_rows[-1].agent_session_id)
             if has_more and page_rows
             else None
         )
         return AgentSessionPageResponse(
-            items=[self._to_session_response(row) for row in page_rows],
+            items=[
+                self._to_session_response(
+                    row, legacy_general_chat=row.agent_session_id in legacy_ids
+                )
+                for row in page_rows
+            ],
             next_cursor=next_cursor,
             has_more=has_more,
         )
 
     async def get_session(self, agent_session_id: UUID, subject: str) -> AgentSessionResponse:
         row = await self._get_owned_session(agent_session_id, subject)
-        return self._to_session_response(row)
+        legacy_ids = await self._legacy_general_chat_session_ids(subject, [row])
+        return self._to_session_response(
+            row, legacy_general_chat=row.agent_session_id in legacy_ids
+        )
 
     async def update_session(
         self,
@@ -372,6 +417,12 @@ class ConversationService:
                 raise HTTPException(
                     status_code=422,
                     detail="Trip companion summary is managed by the server",
+                )
+            if row.kind == "assistant_chat":
+                # The general assistant summary is server-owned compaction state (D-29).
+                raise HTTPException(
+                    status_code=422,
+                    detail="Assistant chat summary is managed by the server",
                 )
             row.summary = redact_sensitive_text(body.summary) if body.summary is not None else None
         if body.status is not None:
@@ -395,7 +446,10 @@ class ConversationService:
         except Exception:
             await self.db.rollback()
             raise
-        return self._to_session_response(row)
+        legacy_ids = await self._legacy_general_chat_session_ids(subject, [row])
+        return self._to_session_response(
+            row, legacy_general_chat=row.agent_session_id in legacy_ids
+        )
 
     async def _ensure_no_active_companion(self, row: AgentSessionModel, subject: str) -> None:
         active = await self.db.execute(
@@ -879,17 +933,48 @@ class ConversationService:
                 detail=f"Unsupported or disabled destination_id: {destination_id}",
             )
 
+    async def _legacy_general_chat_session_ids(
+        self, subject: str, rows: list[AgentSessionModel]
+    ) -> set[UUID]:
+        """Project legacy_general_chat strictly from verified message metadata, never from title."""
+        candidate_ids = [
+            row.agent_session_id
+            for row in rows
+            if (row.kind or "place_qa") == "place_qa" and row.trip_id is None
+        ]
+        if not candidate_ids:
+            return set()
+        metadata = MessageModel.metadata_json
+        stmt = select(MessageModel).where(
+            MessageModel.user_id == subject,
+            MessageModel.agent_session_id.in_(candidate_ids),
+            or_(
+                metadata["request_intent"].astext == "auto",
+                metadata["intent"].astext == "trip",
+                metadata["plan_chat_state"].astext.is_not(None),
+            ),
+        )
+        result = await self.db.execute(stmt)
+        return {row.agent_session_id for row in result.scalars().all()}
+
     @staticmethod
-    def _to_session_response(row: AgentSessionModel) -> AgentSessionResponse:
+    def _to_session_response(
+        row: AgentSessionModel, *, legacy_general_chat: bool = False
+    ) -> AgentSessionResponse:
         return AgentSessionResponse.model_validate(
             {
                 "agent_session_id": row.agent_session_id,
                 "trip_id": row.trip_id,
                 "destination_id": row.destination_id,
                 "kind": row.kind or "place_qa",
+                "legacy_general_chat": legacy_general_chat
+                and (row.kind or "place_qa") == "place_qa"
+                and row.trip_id is None,
                 "title": row.title,
-                # The companion summary is private compaction state, not a display field.
-                "summary": None if row.kind == "trip_companion" else row.summary,
+                # Companion and assistant_chat summaries are server-owned compaction state.
+                "summary": None
+                if row.kind in ("trip_companion", "assistant_chat")
+                else row.summary,
                 "status": row.status,
                 "created_at": row.created_at,
                 "updated_at": row.updated_at,
@@ -900,12 +985,17 @@ class ConversationService:
     @staticmethod
     def _to_message_response(row: MessageModel) -> MessageResponse:
         role: MessageRole = row.role  # type: ignore[assignment]
-        metadata = dict(row.metadata_json or {})
-        metadata.pop(PLAN_APPROVAL_INTERRUPTED, None)
-        raw_state = metadata.pop("plan_chat_state", None)
-        raw_cards = metadata.pop("created_plans", ())
-        raw_proposal = metadata.pop("plan_proposal", None)
+        raw_metadata = row.metadata_json if isinstance(row.metadata_json, Mapping) else {}
+        # Strict public projection allowlist: never copy raw metadata_json and drop one key.
+        metadata: dict[str, Any] = {
+            key: raw_metadata[key] for key in _SAFE_MESSAGE_METADATA_KEYS if key in raw_metadata
+        }
+        raw_state = raw_metadata.get("plan_chat_state")
+        raw_cards = raw_metadata.get("created_plans", ())
+        raw_proposal = raw_metadata.get("plan_proposal")
+        raw_itinerary_proposal = raw_metadata.get(ITINERARY_PROPOSAL_STORAGE_KEY)
         proposal = None
+        itinerary_proposal = None
         cards: tuple[PlanBoardCardDTO, ...] = ()
         if role == "assistant":
             try:
@@ -915,20 +1005,28 @@ class ConversationService:
             try:
                 if raw_proposal is not None:
                     proposal = PlanProposalDTO.model_validate(raw_proposal)
-                    if proposal.status == "awaiting_approval" and raw_state is not None:
-                        state = read_plan_state(raw_state)
-                        now = datetime.now(UTC)
-                        expired = (
-                            isinstance(state, PlanIntakeState)
-                            and (
-                                state.proposal_expires_at is None
-                                or state.proposal_expires_at <= now
-                            )
-                        ) or (isinstance(state, LegacyPlanState) and state.expires_at <= now)
+                    if proposal.status == "awaiting_approval":
+                        expired = False
+                        if raw_state is not None:
+                            state = read_plan_state(raw_state)
+                            now = datetime.now(UTC)
+                            expired = (
+                                isinstance(state, PlanIntakeState)
+                                and (
+                                    state.proposal_expires_at is None
+                                    or state.proposal_expires_at <= now
+                                )
+                            ) or (isinstance(state, LegacyPlanState) and state.expires_at <= now)
                         if expired:
                             proposal = proposal.model_copy(update={"status": "expired"})
+                        else:
+                            from src.modules.narration import narration_service
+
+                            if narration_service.LEGACY_CHAT_PLAN_CUTOVER:
+                                proposal = proposal.model_copy(update={"status": "superseded"})
             except ValidationError:
                 proposal = None
+            itinerary_proposal = project_public_proposal(raw_itinerary_proposal)
         if proposal:
             metadata["plan_proposal"] = proposal.model_dump(mode="json")
         return MessageResponse(
@@ -939,6 +1037,7 @@ class ConversationService:
             citations_json=list(row.citations_json or []),
             metadata_json=metadata,
             plan_proposal=proposal,
+            itinerary_proposal=itinerary_proposal,
             created_plans=cards,
             run_id=row.run_id,
             created_at=row.created_at,

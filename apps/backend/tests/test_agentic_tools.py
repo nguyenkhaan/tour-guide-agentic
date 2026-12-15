@@ -51,6 +51,15 @@ def _weather_payload(day=None):
 
 
 class AgenticPoiTests(unittest.IsolatedAsyncioTestCase):
+    async def test_search_ignores_already_bound_destination_name(self):
+        result = await PoiSearchTool(DestinationRegistry())(
+            SearchPoiRequest(
+                destination_id="da-lat",
+                query="Dinh II Đà Lạt",
+            )
+        )
+        self.assertEqual([item.poi_id for item in result.items], ["da-lat:poi:014"])
+
     async def test_ps125_demo_pois_resolve_to_reviewed_sources(self) -> None:
         # Chuyển từ tests/test_harness.py (PR #76) sang API search_poi của agentic package.
         data = REPOSITORY_ROOT / "data"

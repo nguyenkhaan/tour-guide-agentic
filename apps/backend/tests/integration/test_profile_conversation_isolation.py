@@ -12,7 +12,7 @@ from uuid import UUID
 
 import httpx
 from sqlalchemy import select, text
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.app import app
@@ -413,6 +413,89 @@ class ProfileConversationIntegrationTests(IsolatedSupabaseIntegrationTestCase):
             self.assertEqual(str(sessions[0].agent_session_id), sid)
             self.assertEqual(sessions[0].updated_at, original_updated_at)
             self.assertEqual(len(messages), 0)
+
+    async def test_assistant_chat_session_crud_isolation_and_db_constraints(self) -> None:
+        created = await self.client.post(
+            "/api/assistant-chat/sessions",
+            headers=self.headers(self.user_a),
+            json={"title": "Hỏi du lịch Đà Lạt"},
+        )
+        self.assertEqual(created.status_code, 201, created.text)
+        body = created.json()
+        sid = body["agent_session_id"]
+        self.assertEqual(body["kind"], "assistant_chat")
+        self.assertIsNone(body["trip_id"])
+        self.assertIsNone(body["destination_id"])
+
+        # Cross-owner isolation returns 404.
+        other_get = await self.client.get(
+            f"/api/agent-sessions/{sid}", headers=self.headers(self.user_b)
+        )
+        self.assertEqual(other_get.status_code, 404)
+
+        # Cannot PATCH kind, trip_id, destination_id or summary.
+        for bad_patch in (
+            {"kind": "place_qa"},
+            {"trip_id": str(uuid.uuid4())},
+            {"destination_id": "da-lat"},
+            {"summary": "forged"},
+        ):
+            rejected = await self.client.patch(
+                f"/api/agent-sessions/{sid}",
+                headers=self.headers(self.user_a),
+                json=bad_patch,
+            )
+            self.assertEqual(rejected.status_code, 422)
+
+        # Generic place_qa message writer rejects assistant_chat session.
+        generic_msg = await self.client.post(
+            f"/api/agent-sessions/{sid}/messages",
+            headers=self.headers(self.user_a),
+            json={"content": "Hello"},
+        )
+        self.assertEqual(generic_msg.status_code, 404)
+
+        # Database CHECK constraint rejects assistant_chat with non-null destination_id.
+        assert self.test_sessionmaker is not None
+        now = datetime.now(UTC)
+        async with self.test_sessionmaker() as session:
+            with self.assertRaises(IntegrityError):
+                await session.execute(
+                    text(
+                        "INSERT INTO agent_sessions "
+                        "(agent_session_id, user_id, destination_id, trip_id, kind, status, created_at, updated_at) "
+                        "VALUES (:sid, :uid, 'da-lat', NULL, 'assistant_chat', 'active', :now, :now)"
+                    ),
+                    {"sid": uuid.uuid4(), "uid": self.user_a, "now": now},
+                )
+            await session.rollback()
+
+        # Database CHECK constraint for trip_companion still requires non-null trip_id.
+        async with self.test_sessionmaker() as session:
+            with self.assertRaises(IntegrityError):
+                await session.execute(
+                    text(
+                        "INSERT INTO agent_sessions "
+                        "(agent_session_id, user_id, destination_id, trip_id, kind, status, created_at, updated_at) "
+                        "VALUES (:sid, :uid, 'da-lat', NULL, 'trip_companion', 'active', :now, :now)"
+                    ),
+                    {"sid": uuid.uuid4(), "uid": self.user_a, "now": now},
+                )
+            await session.rollback()
+
+        # Owner can list, rename and delete the assistant_chat session.
+        listed = await self.client.get("/api/agent-sessions", headers=self.headers(self.user_a))
+        self.assertEqual(listed.status_code, 200)
+        self.assertTrue(
+            any(
+                item["agent_session_id"] == sid and item["kind"] == "assistant_chat"
+                for item in listed.json()["items"]
+            )
+        )
+        deleted = await self.client.delete(
+            f"/api/agent-sessions/{sid}", headers=self.headers(self.user_a)
+        )
+        self.assertEqual(deleted.status_code, 204)
 
 
 if __name__ == "__main__":

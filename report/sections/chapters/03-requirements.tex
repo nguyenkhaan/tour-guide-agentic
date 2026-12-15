@@ -1,19 +1,19 @@
-\chapter{Phân tích yêu cầu - Thái}
+\chapter{Phân tích yêu cầu}
 \label{chap:requirements}
 
-Chương này phân tích các tác nhân tham gia hệ thống, tập hợp user story cốt lõi, nhóm yêu cầu chức năng (gồm cả nền tảng ứng dụng và sáu use case agentic), các yêu cầu phi chức năng, sơ đồ use case tổng quát và bảng tổng hợp các quyết định thiết kế cùng giả định triển khai. Các đặc tả dưới đây làm cơ sở trực tiếp cho phần thiết kế kiến trúc ở Chương~\ref{chap:system-design} và hiện thực chi tiết ở Chương~\ref{chap:use-cases}.
+Chương này phân tích các tác nhân tham gia hệ thống, các user story chính, nhóm yêu cầu chức năng (gồm cả nền tảng ứng dụng và sáu use case agentic), các yêu cầu phi chức năng và sơ đồ use case tổng quát. Các đặc tả dưới đây làm cơ sở trực tiếp cho phần thiết kế kiến trúc ở Chương~\ref{chap:system-design} và hiện thực chi tiết ở Chương~\ref{chap:use-cases}.
 
 \section{Tác nhân và user story}
 % Nguồn: docs/user-story.md
-Mục tiêu của mục này là xác định rõ các tác nhân tương tác với TGA Lang Thang cùng các nhu cầu nghiệp vụ cốt lõi cần đáp ứng. Hệ thống phân biệt rành mạch tác nhân con người (theo ba vai trò \texttt{user}, \texttt{operator} và \texttt{admin}) với nhóm dịch vụ ngoài mà chỉ backend FastAPI\cite{fastapi} được phép kết nối.
+Hệ thống phân biệt tác nhân con người (theo ba vai trò \texttt{user}, \texttt{operator} và \texttt{admin}) với nhóm dịch vụ ngoài mà chỉ backend FastAPI\cite{fastapi} được phép kết nối.
 
 \textbf{Du khách (\texttt{user}):} là người dùng cuối sử dụng tiếng Việt hoặc tiếng Anh cho chuyến đi 1--5 ngày theo nhóm 1--6 người tại điểm đến được hỗ trợ. Du khách khai báo nhu cầu, kiểm tra hồ sơ, xem lịch trình trên bản đồ, đặt chỗ giả lập, hỏi thuyết minh có trích dẫn, báo sự cố để điều chỉnh lịch, trao đổi với trợ lý hành trình và quản lý bộ nhớ sở thích cùng quyền riêng tư.
 
-\textbf{Điều phối viên và quản trị viên (\texttt{operator}, \texttt{admin}):} là nhân sự nội bộ được xác thực thông qua claim vai trò (\texttt{role}) trong JWT. Cả \texttt{operator} và \texttt{admin} đều có quyền xử lý báo cáo đánh giá cộng đồng, phê duyệt đề xuất cập nhật dữ liệu điểm đến và đọc tóm tắt trace kỹ thuật (\texttt{technical=true}); riêng \texttt{admin} phụ trách quản lý cấu hình hệ thống (\texttt{/api/admin/configs}), tra cứu nhật ký kiểm toán truy cập và vận hành bảng điều khiển theo dõi bộ đánh giá hệ thống (\texttt{/api/admin/evals/*}).
+\textbf{Điều phối viên và quản trị viên (\texttt{operator}, \texttt{admin}):} là nhân sự nội bộ được xác thực qua claim vai trò (\texttt{role}) trong JWT. Cả \texttt{operator} và \texttt{admin} đều có quyền xử lý báo cáo đánh giá cộng đồng, phê duyệt đề xuất cập nhật dữ liệu điểm đến và đọc tóm tắt trace kỹ thuật (\texttt{technical=true}); riêng \texttt{admin} phụ trách quản lý cấu hình hệ thống (\texttt{/api/admin/configs}), tra cứu nhật ký kiểm toán truy cập và vận hành bảng điều khiển theo dõi bộ đánh giá hệ thống (\texttt{/api/admin/evals/*}).
 
-\textbf{Các hệ thống và dịch vụ ngoài:} bao gồm nhà cung cấp mô hình ngôn ngữ thông qua lớp LangChain\cite{langchain} (OpenRouter, OpenAI hoặc Anthropic), dịch vụ nhúng \texttt{gemini-\allowbreak embedding-2}\cite{geminiembedding} và kho vector Qdrant Cloud\cite{qdrant} cho RAG, dịch vụ dự báo thời tiết Open-Meteo\cite{openmeteo}, dịch vụ định tuyến Google Routes\cite{googleroutes} và open\-route\-service\cite{openrouteservice}, kho lưu trữ đối tượng tương thích S3/MinIO cho tệp media và máy chủ SMTP/Mailpit để gửi mã OTP khôi phục mật khẩu.
+\textbf{Các hệ thống và dịch vụ ngoài:} bao gồm nhà cung cấp mô hình ngôn ngữ OpenRouter, OpenAI hoặc Anthropic (gọi qua LangChain\cite{langchain}), dịch vụ nhúng \texttt{gemini-\allowbreak embedding-2}\cite{geminiembedding} và kho vector Qdrant Cloud\cite{qdrant} cho RAG, dịch vụ dự báo thời tiết Open-Meteo\cite{openmeteo}, dịch vụ định tuyến Google Routes\cite{googleroutes} và open\-route\-service\cite{openrouteservice}, kho lưu trữ đối tượng tương thích S3/MinIO cho tệp media và máy chủ SMTP/Mailpit để gửi mã OTP khôi phục mật khẩu.
 
-Từ danh mục yêu cầu người dùng đã đặc tả, Bảng~\ref{tab:req-user-stories} tổng hợp các user story đại diện cho phía du khách, nhân sự vận hành và trách nhiệm đáp ứng tương ứng của hệ thống theo sáu use case trọng tâm của đề tài.
+Bảng~\ref{tab:req-user-stories} tổng hợp các user story tiêu biểu của du khách và nhân sự vận hành, cùng phần hệ thống phải đáp ứng theo sáu use case của đề tài.
 
 \begin{table}[htbp]
   \centering
@@ -41,11 +41,11 @@ Từ danh mục yêu cầu người dùng đã đặc tả, Bảng~\ref{tab:req-
 
 \section{Yêu cầu chức năng}
 % Nguồn: docs/product/spec.md §3, docs/design/application-api-matrix.md
-Theo các quyết định D-18 và D-19, sáu use case agentic là các lát cắt nghiệp vụ dùng để đánh giá khả năng suy luận và kiểm soát tác tử, không phải toàn bộ phạm vi phần mềm. Để người dùng hoàn thành hành trình đầu-cuối trên ứng dụng di động\cite{expo}, toàn bộ chức năng được chia thành nhóm chức năng ứng dụng nền (gồm 91 đường dẫn với 109 thao tác HTTP đã đặc tả) và nhóm chức năng agentic điều phối qua LangGraph\cite{langgraph} bên trong backend.
+Để người dùng hoàn thành hành trình đầu-cuối trên ứng dụng di động\cite{expo}, toàn bộ chức năng được chia thành nhóm chức năng ứng dụng nền (gồm 91 đường dẫn với 109 thao tác HTTP đã đặc tả) và nhóm chức năng agentic điều phối qua LangGraph\cite{langgraph} bên trong backend.
 
 \subsection{Nhóm chức năng ứng dụng}
 % Tài khoản/phiên, chuyến đi, cẩm nang, trợ lý, hồ sơ, quyền riêng tư.
-Nhóm chức năng ứng dụng cung cấp hạ tầng xác thực, quản lý dữ liệu người dùng, khám phá điểm đến, tương tác hội thoại và vận hành hệ thống thông qua các endpoint dùng tiền tố \texttt{/api} và cấu trúc lỗi thống nhất. Các thao tác tất định trong nhóm này được xử lý trực tiếp tại tầng nghiệp vụ theo từng request mà không đi qua mô hình ngôn ngữ. Bảng~\ref{tab:req-app-functions} tóm tắt bảy nhóm năng lực ứng dụng chính được cung cấp cho client di động và quản trị.
+Nhóm chức năng ứng dụng cung cấp hạ tầng xác thực, quản lý dữ liệu người dùng, khám phá điểm đến, tương tác hội thoại và vận hành hệ thống qua các endpoint dùng tiền tố \texttt{/api} và cấu trúc lỗi thống nhất. Các thao tác tất định trong nhóm này được xử lý trực tiếp tại tầng nghiệp vụ theo từng request mà không đi qua mô hình ngôn ngữ. Bảng~\ref{tab:req-app-functions} tóm tắt bảy nhóm năng lực ứng dụng chính được cung cấp cho client di động và quản trị.
 
 {\small
 \begin{longtable}{@{}>{\raggedright\arraybackslash}p{3.1cm}>{\raggedright\arraybackslash}p{4.8cm}>{\raggedright\arraybackslash}p{7.9cm}@{}}
@@ -64,24 +64,24 @@ Nhóm chức năng ứng dụng cung cấp hạ tầng xác thực, quản lý d
   \endfoot
   \bottomrule
   \endlastfoot
-  Tài khoản, phiên và khôi phục mật khẩu & \texttt{/api/auth/register}, \texttt{/login}, \texttt{/refresh}, \texttt{/logout}, \texttt{/session},\newline \texttt{/api/auth/password-\allowbreak reset/*} & Đăng ký/đăng nhập băm mật khẩu bằng scrypt; giới hạn 5 lần đăng nhập sai trong 15 phút; JWT access (15 phút) và refresh (7 ngày) stateless; OTP 6 chữ số qua email (hạn 10 phút) thu hồi refresh cũ khi đổi mật khẩu (D-18, D-28). \\
+  Tài khoản, phiên và khôi phục mật khẩu & \texttt{/api/auth/register}, \texttt{/login}, \texttt{/refresh}, \texttt{/logout}, \texttt{/session},\newline \texttt{/api/auth/password-\allowbreak reset/*} & Đăng ký/đăng nhập băm mật khẩu bằng scrypt; giới hạn 5 lần đăng nhập sai trong 15 phút; JWT access (15 phút) và refresh (7 ngày) stateless; OTP 6 chữ số qua email (hạn 10 phút) thu hồi refresh cũ khi đổi mật khẩu. \\
   \midrule
   Hồ sơ cá nhân, bộ nhớ và quyền riêng tư & \texttt{/api/profile},\newline \texttt{/api/memory/*},\newline \texttt{/api/memory/\allowbreak proposals/*} & Xem/cập nhật sở thích mặc định; xem, sửa, xóa từng mục bộ nhớ dài hạn; tạo và xác nhận/từ chối đề xuất lưu sở thích (kèm chế độ chỉ dùng cho chuyến hiện tại); xóa dữ liệu chuyến đi và quản lý quyền vị trí trong phiên. \\
   \midrule
-  Điểm đến, thời tiết, tuyến đường và Cẩm nang & \texttt{/api/destinations}, \texttt{/.../pois},\newline \texttt{/.../weather}, \texttt{/.../route-\allowbreak paths},\newline \texttt{/.../restrictions}, \texttt{/.../guide/*} & Liệt kê điểm đến bật trong registry; cung cấp 42 POI/điểm đến kèm ảnh đã xác minh; tra dự báo thời tiết ngày, hình học tuyến đường nhiều chặng, danh sách vùng hạn chế và duyệt kho cẩm nang song ngữ chỉ đọc (D-25). \\
+  Điểm đến, thời tiết, tuyến đường và Cẩm nang & \texttt{/api/destinations}, \texttt{/.../pois},\newline \texttt{/.../weather}, \texttt{/.../route-\allowbreak paths},\newline \texttt{/.../restrictions}, \texttt{/.../guide/*} & Liệt kê điểm đến bật trong registry; cung cấp 42 POI/điểm đến kèm ảnh đã xác minh; tra dự báo thời tiết ngày, hình học tuyến đường nhiều chặng, danh sách vùng hạn chế và duyệt kho cẩm nang song ngữ chỉ đọc. \\
   \midrule
   Vòng đời chuyến đi và chỉnh sửa lịch trình & \texttt{/api/trips}, \texttt{/.../itinerary},\newline \texttt{/.../completed-\allowbreak slots},\newline \texttt{/.../alerts}, \texttt{/.../summary} & Tạo, liệt kê, đổi tên có kiểm soát xung đột phiên bản (OCC), xóa mềm chuyến đi; chỉnh tay lịch trình (ghi chú, đổi POI, dời giờ, thêm/xóa slot) kèm kiểm tra validator; khóa slot đã hoàn thành; xử lý cảnh báo và xem tóm tắt chuyến. \\
   \midrule
-  Hội thoại, tạo kế hoạch từ chat và Trợ lý hành trình & \texttt{/api/agent-\allowbreak sessions/*},\newline \texttt{/api/narration/*},\newline \texttt{/api/trips/\{trip\_id\}\allowbreak /companion/*} & Quản lý phiên hội thoại \texttt{place\_qa} và \texttt{trip\_companion}; chạy tác vụ nền tạo bản nháp kế hoạch từ hội thoại và trợ lý hành trình chỉ đọc dạng run/polling/cancel tách biệt khỏi RAG địa điểm (D-26, D-27). \\
+  Hội thoại, tạo kế hoạch từ chat và Trợ lý hành trình & \texttt{/api/agent-\allowbreak sessions/*},\newline \texttt{/api/narration/*},\newline \texttt{/api/trips/\{trip\_id\}\allowbreak /companion/*} & Quản lý phiên hội thoại \texttt{place\_qa} và \texttt{trip\_companion}; chạy tác vụ nền tạo bản nháp kế hoạch từ hội thoại và trợ lý hành trình chỉ đọc dạng run/polling/cancel tách biệt khỏi RAG địa điểm. \\
   \midrule
-  Đặt chỗ giả lập và Approval Gate & \texttt{/api/trips/\{trip\_id\}\allowbreak /booking/*} (\texttt{search}, \texttt{hold}, \texttt{refresh-hold}, \texttt{approval}, \texttt{confirm}, \texttt{cancel}) & Tra cứu dịch vụ giả lập, giữ chỗ có thời hạn, làm mới giá khi thay đổi, phát hành \texttt{approval\_id} một lần (10 phút) gắn với giá và tổng chi hiển thị, và khóa xác nhận/hủy theo khóa chống lặp \texttt{idempotency\_key} (D-25). \\
+  Đặt chỗ giả lập và Approval Gate & \texttt{/api/trips/\{trip\_id\}\allowbreak /booking/*} (\texttt{search}, \texttt{hold}, \texttt{refresh-hold}, \texttt{approval}, \texttt{confirm}, \texttt{cancel}) & Tra cứu dịch vụ giả lập, giữ chỗ có thời hạn, làm mới giá khi thay đổi, phát hành \texttt{approval\_id} một lần (10 phút) gắn với giá và tổng chi hiển thị, và khóa xác nhận/hủy theo khóa chống lặp \texttt{idempotency\_key}. \\
   \midrule
   Media, cộng đồng, vận hành và kiểm tra sức khỏe & \texttt{/api/media/*}, \texttt{/api/reviews/*}, \texttt{/api/moderation/*},\newline \texttt{/api/operator/*}, \texttt{/api/admin/*}, \texttt{/api/health/*} & Tải lên/tải xuống/xóa tệp qua S3/MinIO (tối đa 20 MB, presigned URL 3.600 giây); đánh giá địa điểm và báo cáo kiểm duyệt; đề xuất xử lý dữ liệu; cấu hình hệ thống, nhật ký kiểm toán, bảng theo dõi đánh giá và kiểm tra liveness/readiness. \\
 \end{longtable}
 }
 
 \subsection{Nhóm chức năng agentic (UC-01 đến UC-07)}
-Nhóm chức năng agentic gồm sáu use case cốt lõi được điều phối bằng đồ thị trạng thái bên trong tiến trình backend. Mỗi use case gắn chặt với một tập mảng kiến thức K1--K8 đã phân công ở Chương~\ref{chap:overview} và được ràng buộc bằng validator hoặc guardrail xác định trước khi trả dữ liệu cho người dùng. Bảng~\ref{tab:req-agentic-uc} tóm tắt đầu vào, cơ chế xử lý và đầu ra bắt buộc của từng use case; thiết kế chi tiết và trace của từng UC được trình bày ở Chương~\ref{chap:use-cases}.
+Nhóm chức năng agentic gồm sáu use case được điều phối bằng đồ thị trạng thái bên trong tiến trình backend. Mỗi use case gắn với một số mảng kiến thức K1--K8 đã phân công ở Chương~\ref{chap:overview} và được ràng buộc bằng validator hoặc guardrail xác định trước khi trả dữ liệu cho người dùng. Bảng~\ref{tab:req-agentic-uc} tóm tắt đầu vào, cơ chế xử lý và đầu ra bắt buộc của từng use case; thiết kế chi tiết và trace của từng UC được trình bày ở Chương~\ref{chap:use-cases}.
 
 {\small
 \begin{longtable}{@{}>{\raggedright\arraybackslash}p{1.2cm}>{\raggedright\arraybackslash}p{1.3cm}>{\raggedright\arraybackslash}p{4.1cm}>{\raggedright\arraybackslash}p{8.8cm}@{}}
@@ -106,7 +106,7 @@ Nhóm chức năng agentic gồm sáu use case cốt lõi được điều phố
   \midrule
   UC-03 & K3 & Câu hỏi tiếng Việt/Anh kèm \texttt{destination\_id} và tối đa 3 \texttt{poi\_id} qua \texttt{/api/narration*}. & Nhúng câu hỏi bằng \texttt{gemini-embedding-2} (768 chiều), lọc metadata trên Qdrant Cloud (hỗ trợ dense, hybrid BM25+RRF và rerank); sinh câu trả lời đúng ngôn ngữ kèm \texttt{[doc\_id \S section]} và kiểm chứng từng khẳng định; báo thiếu bằng chứng khi không đủ căn cứ. \\
   \midrule
-  UC-04 & K4, K5 & Báo cáo sự cố (\texttt{heavy\_rain}, \texttt{poi\_closed}, \texttt{delay}, \texttt{fatigue}, \texttt{other}) và slot ảnh hưởng qua \texttt{.../incident/*}. & Kiểm tra lịch gốc, ghi checkpoint trước khi lập lại kế hoạch; nén ngữ cảnh 5 mục khi vượt ngưỡng (D-13); sinh 1--2 phương án hợp lệ (planner và giảm hoạt động tất định) bảo toàn slot đã xong và đặt chỗ; dừng chờ người dùng chọn để resume và commit qua OCC. \\
+  UC-04 & K4, K5 & Báo cáo sự cố (\texttt{heavy\_rain}, \texttt{poi\_closed}, \texttt{delay}, \texttt{fatigue}, \texttt{other}) và slot ảnh hưởng qua \texttt{.../incident/*}. & Kiểm tra lịch gốc, ghi checkpoint trước khi lập lại kế hoạch; nén ngữ cảnh 5 mục khi vượt ngưỡng; sinh 1--2 phương án hợp lệ (planner và giảm hoạt động tất định) bảo toàn slot đã xong và đặt chỗ; dừng chờ người dùng chọn để resume và commit qua OCC. \\
   \midrule
   UC-06 & K6, K7 & Bản nháp \texttt{Itinerary} hợp lệ từ planner và dữ kiện đã kiểm qua điều phối \texttt{planning\_review}. & Ba agent chỉ đọc (\texttt{local\_reviewer}, \texttt{budget\_reviewer}, \texttt{safety\_reviewer}) kiểm tra độc lập và trả \texttt{ReviewReport} trỏ đúng \texttt{slot\_ref}; phối hợp tối đa 2 vòng sửa với planner; lưu finding mức cao yêu cầu xác nhận khi confirm. \\
   \midrule
@@ -118,11 +118,11 @@ Nhóm chức năng agentic gồm sáu use case cốt lõi được điều phố
 Các yêu cầu phi chức năng quy định những giới hạn bất biến về tính trung thực dữ liệu, an toàn bảo mật, ngân sách vận hành và khả năng mở rộng hệ thống.
 
 \subsection{Tính trung thực dữ liệu}
-Trong miền du lịch, thông tin bịa đặt về giờ mở cửa, giá vé hay vùng nguy hiểm gây rủi ro trực tiếp cho du khách. Hệ thống áp dụng bốn nguyên tắc kiểm soát chặt chẽ đối với mọi lớp dữ liệu và đầu ra mô hình.
+Trong miền du lịch, thông tin bịa đặt về giờ mở cửa, giá vé hay vùng nguy hiểm gây rủi ro trực tiếp cho du khách. Hệ thống áp dụng bốn nguyên tắc cho mọi lớp dữ liệu và đầu ra mô hình.
 
-\textbf{Mọi dữ kiện đều có nguồn kiểm chứng:} toàn bộ bản ghi POI, vùng hạn chế và tài liệu tri thức phải tham chiếu tới nguồn trong sổ cái kiểm duyệt và được kiểm tra tự động trước khi đưa vào vận hành. Trạng thái xác minh của POI chỉ dùng hai mức rõ ràng là \texttt{verified} và \texttt{unverified} (D-23).
+\textbf{Mọi dữ kiện đều có nguồn kiểm chứng:} toàn bộ bản ghi POI, vùng hạn chế và tài liệu tri thức phải tham chiếu tới nguồn trong sổ cái kiểm duyệt và được kiểm tra tự động trước khi đưa vào vận hành. Trạng thái xác minh của POI chỉ có hai mức là đã xác minh (\texttt{verified}) và chưa xác minh (\texttt{unverified}).
 
-\textbf{Không điền ước đoán khi thiếu dữ liệu:} các trường \texttt{opening\_hours}, \texttt{ticket\_price\_vnd}, \texttt{travel\_\allowbreak minutes\_\allowbreak from\_\allowbreak prev} hoặc thông số thời tiết khi thiếu nguồn hoặc gặp lỗi dịch vụ phải giữ giá trị \texttt{null} kèm nhãn \texttt{unverified} hoặc \texttt{unavailable}. Giá trị \texttt{0} chỉ biểu thị điểm tham quan đã được xác minh miễn phí, và khoảng cách đường chim bay không được dùng thay cho tuyến đường thực tế (D-21).
+\textbf{Không điền ước đoán khi thiếu dữ liệu:} các trường \texttt{opening\_hours}, \texttt{ticket\_price\_vnd}, \texttt{travel\_\allowbreak minutes\_\allowbreak from\_\allowbreak prev} hoặc thông số thời tiết khi thiếu nguồn hoặc gặp lỗi dịch vụ phải giữ giá trị \texttt{null} kèm nhãn \texttt{unverified} hoặc \texttt{unavailable}. Giá trị \texttt{0} chỉ biểu thị điểm tham quan đã được xác minh miễn phí, và khoảng cách đường chim bay không được dùng thay cho tuyến đường thực tế.
 
 \textbf{Kiểm tra miền giá trị đầu vào ngoài:} phản hồi thời tiết bị loại bỏ nếu nằm ngoài miền hợp lệ (\texttt{temperature\_c} trong $[-30, 45]$ độ C, \texttt{precipitation\_mm} trong $[0, 500]$~mm), không tự suy diễn thời tiết thuận lợi và không tự động hủy đặt chỗ khi có dữ liệu bất thường.
 
@@ -131,15 +131,15 @@ Trong miền du lịch, thông tin bịa đặt về giờ mở cửa, giá vé 
 \subsection{Bảo mật và quyền riêng tư}
 Hệ thống được thiết kế theo mô hình ranh giới tin cậy nhiều lớp và nguyên tắc đặc quyền tối thiểu để đối phó với tấn công chèn chỉ dẫn (prompt injection), leo thang quyền và rò rỉ dữ liệu cá nhân\cite{owasp2025llm,greshake2023injection}.
 
-Ở tầng định danh và cô lập tài nguyên, \texttt{user\_id} chỉ được rút ra từ claim \texttt{sub} của Bearer JWT đã xác thực ở tầng backend (D-09, D-18). Hệ thống tuyệt đối không chấp nhận \texttt{user\_id} từ request body, query string, đầu ra model hay tham số tool; mọi truy cập tài nguyên không thuộc quyền sở hữu hoặc khác điểm đến đều trả \texttt{404 Not Found} để chống dò quét tồn tại. Mọi khóa bí mật của nhà cung cấp mô hình, dịch vụ nhúng, Qdrant, định tuyến, khóa ký JWT và chuỗi kết nối cơ sở dữ liệu được giữ độc quyền phía server.
+Ở tầng định danh và cô lập tài nguyên, \texttt{user\_id} chỉ được rút ra từ claim \texttt{sub} của Bearer JWT đã xác thực ở tầng backend. Hệ thống không chấp nhận \texttt{user\_id} từ request body, query string, đầu ra model hay tham số tool; mọi truy cập tài nguyên không thuộc quyền sở hữu hoặc khác điểm đến đều trả \texttt{404 Not Found} để chống dò quét tồn tại. Mọi khóa bí mật của nhà cung cấp mô hình, dịch vụ nhúng, Qdrant, định tuyến, khóa ký JWT và chuỗi kết nối cơ sở dữ liệu được giữ độc quyền phía server.
 
-Đối với an toàn tác tử và bảo vệ riêng tư, mọi câu nhập tự do, tài liệu RAG, đánh giá cộng đồng và phản hồi API ngoài đều bị xem là dữ liệu không tin cậy, tách biệt khỏi chỉ dẫn hệ thống. Danh sách công cụ của từng tác nhân được khóa tĩnh theo vai trò, trong đó kỹ năng chỉ đóng vai trò mô tả khai báo và ba reviewer của UC-06 chạy hoàn toàn ở chế độ chỉ đọc (không có công cụ ghi trạng thái, bộ nhớ hay đặt chỗ). Tọa độ GPS của du khách chỉ xử lý tạm trong phiên khi được cấp quyền hệ điều hành và không bao giờ lưu xuống PostgreSQL, bộ nhớ dài hạn hay nhật ký trace; bộ lọc trace đồng thời che hoặc loại bỏ prompt thô, PII, mật khẩu, token và mã phê duyệt trước khi ghi nhận.
+Đối với an toàn agent và bảo vệ riêng tư, mọi câu nhập tự do, tài liệu RAG, đánh giá cộng đồng và phản hồi API ngoài đều bị xem là dữ liệu không tin cậy, tách biệt khỏi chỉ dẫn hệ thống. Danh sách công cụ của từng tác nhân được khóa tĩnh theo vai trò, trong đó kỹ năng chỉ đóng vai trò mô tả khai báo và ba reviewer của UC-06 chạy hoàn toàn ở chế độ chỉ đọc (không có công cụ ghi trạng thái, bộ nhớ hay đặt chỗ). Tọa độ GPS của du khách chỉ xử lý tạm trong phiên khi được cấp quyền hệ điều hành và không lưu xuống PostgreSQL, bộ nhớ dài hạn hay nhật ký trace; bộ lọc trace đồng thời che hoặc loại bỏ prompt thô, PII, mật khẩu, token và mã phê duyệt trước khi ghi nhận.
 
-Bên cạnh kiểm soát truy cập theo phiên, chính sách lưu giữ và tự động dọn dữ liệu (D-08) được áp đặt nhất quán giữa các bảng vận hành như tổng hợp ở Bảng~\ref{tab:req-retention}.
+Bên cạnh kiểm soát truy cập theo phiên, chính sách lưu giữ và tự động dọn dữ liệu được áp đặt nhất quán giữa các bảng vận hành như tổng hợp ở Bảng~\ref{tab:req-retention}.
 
 \begin{table}[htbp]
   \centering
-  \caption{Chính sách lưu giữ và tự động xóa dữ liệu theo quyết định D-08}
+  \caption{Chính sách lưu giữ và tự động xóa dữ liệu}
   \label{tab:req-retention}
   \small
   \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{4.1cm}>{\raggedright\arraybackslash}p{4.0cm}>{\raggedright\arraybackslash}X@{}}
@@ -160,17 +160,17 @@ Bên cạnh kiểm soát truy cập theo phiên, chính sách lưu giữ và t�
 \subsection{Hiệu năng, độ trễ và chi phí}
 Vì các luồng agentic giao tiếp qua mạng tới nhà cung cấp LLM, dịch vụ nhúng và API bản đồ/thời tiết, hệ thống quy định rõ ngưỡng thời gian chờ, tầng bộ nhớ đệm và ngân sách ngữ cảnh để bảo đảm trải nghiệm ổn định trên thiết bị di động.
 
-\textbf{Giới hạn thời gian chờ và thử lại:} các công cụ thời tiết và định tuyến áp đặt timeout 10 giây và tối đa 1 lần thử lại (retry). Các lượt gọi mô hình mặc định dùng timeout 10.000 ms với 0 hoặc 1 lần thử lại; riêng tác vụ lập kế hoạch, gợi ý POI và lập lại kế hoạch nâng timeout tối thiểu lên 60.000 ms mỗi lượt gọi và giới hạn đầu ra tối thiểu 4.096 token (D-03, D-21). Sinh thuyết minh chi tiết của UC-03 dùng tối thiểu 30.000 ms mỗi lần thử trong giới hạn job 180 giây; trợ lý hành trình giới hạn 150 giây; tác vụ nền tạo kế hoạch từ hội thoại giới hạn 600 giây. Ở phía ứng dụng di động, client dùng timeout 600.000 ms cho API agent và 10.000 ms cho các API nghiệp vụ thông thường.
+\textbf{Giới hạn thời gian chờ và thử lại:} các công cụ thời tiết và định tuyến áp đặt timeout 10 giây và tối đa 1 lần thử lại (retry). Các lượt gọi mô hình mặc định dùng timeout 10.000 ms với 0 hoặc 1 lần thử lại; riêng tác vụ lập kế hoạch, gợi ý POI và lập lại kế hoạch nâng timeout tối thiểu lên 60.000 ms mỗi lượt gọi và giới hạn đầu ra tối thiểu 4.096 token. Sinh thuyết minh chi tiết của UC-03 dùng tối thiểu 30.000 ms mỗi lần thử trong giới hạn job 180 giây; trợ lý hành trình giới hạn 150 giây; tác vụ nền tạo kế hoạch từ hội thoại giới hạn 600 giây. Ở phía ứng dụng di động, client dùng timeout 600.000 ms cho API agent và 10.000 ms cho các API nghiệp vụ thông thường.
 
 \textbf{Bộ nhớ đệm giảm độ trễ và chi phí:} kết quả dự báo thời tiết được lưu đệm 30 phút theo \texttt{destination\_\allowbreak id}; kết quả tuyến đường được lưu đệm 7 ngày kết hợp ma trận tính sẵn tại từng điểm đến; dữ liệu danh mục điểm đến được nạp đệm theo dấu phiên bản tệp để không chặn luồng bất đồng bộ khi ứng dụng hỏi trạng thái định kỳ.
 
-\textbf{Ngân sách ngữ cảnh và kiểm soát chi phí token (D-13):} ngưỡng prompt hiệu dụng đặt bằng $\min(12.000, \lfloor 0{,}60 \times \text{context\_window\_tokens} \rfloor)$, kích hoạt nén ngữ cảnh tại mức 75\% ngân sách và luôn chừa tối thiểu 2.000 token cho đầu ra. Mọi lượt gọi ghi nhận số token thực tế từ nhà cung cấp (\texttt{token\_source=provider}) và ước tính chi phí dựa trên bảng giá theo ngày hiệu lực của mô hình thay vì quy đổi chéo giữa các tokenizer; số liệu đo thực nghiệm được báo cáo tại Chương~\ref{chap:evaluation} (Bảng~\ref{tab:eval-cost}).
+\textbf{Ngân sách ngữ cảnh và kiểm soát chi phí token:} độ dài prompt bị giới hạn ở mức thấp hơn giữa 12.000 token và 60\% cửa sổ ngữ cảnh của mô hình; khi prompt chạm 75\% mức này, hệ thống nén ngữ cảnh và luôn chừa tối thiểu 2.000 token cho đầu ra. Mọi lượt gọi ghi nhận số token thực tế do nhà cung cấp trả về và ước tính chi phí theo bảng giá của mô hình.
 
 \subsection{Khả năng mở rộng điểm đến}
-Thông qua \texttt{DestinationRegistry} (D-14), kiến trúc hệ thống tách biệt hoàn toàn mã điều phối nghiệp vụ khỏi dữ liệu địa phương. Toàn bộ thông tin của từng thành phố được đóng gói theo tệp cấu hình chuẩn hóa với định danh gắn tiền tố \texttt{\textless destination\_\allowbreak id\textgreater:} cho từng POI, vùng hạn chế, tài liệu và khóa bộ nhớ đệm. Khi bổ sung điểm đến mới, nhóm phát triển chỉ cần chuẩn bị bộ dữ liệu đáp ứng cổng sẵn sàng (tối thiểu 30 POI, 5 vùng hạn chế có nguồn, 60 tài liệu song ngữ, ma trận di chuyển), sau đó vượt qua cổng kiểm thử 0 rò rỉ chéo và toàn bộ ngưỡng đánh giá của sáu UC trước khi bật cờ kích hoạt mà không phải sửa mã đồ thị hay công cụ nào.
+Kiến trúc hệ thống tách biệt mã điều phối nghiệp vụ khỏi dữ liệu địa phương. Toàn bộ thông tin của từng thành phố được đóng gói theo một bộ dữ liệu và tệp cấu hình chuẩn hóa; mọi POI, vùng hạn chế, tài liệu và khóa bộ nhớ đệm đều mang tiền tố của điểm đến (ví dụ \texttt{da-lat:}) để không trộn lẫn dữ liệu giữa các thành phố. Khi bổ sung điểm đến mới, nhóm phát triển chỉ cần chuẩn bị bộ dữ liệu đáp ứng cổng sẵn sàng (tối thiểu 30 POI, 5 vùng hạn chế có nguồn, 60 tài liệu song ngữ, ma trận di chuyển), sau đó vượt qua cổng kiểm thử 0 rò rỉ chéo và toàn bộ ngưỡng đánh giá của sáu UC trước khi bật cờ kích hoạt mà không phải sửa mã đồ thị hay công cụ nào.
 
 \section{Sơ đồ use case tổng quát}
-Để tổng hợp trực quan ranh giới hệ thống và mối liên hệ giữa các tác nhân với hai nhóm chức năng ứng dụng và agentic đã phân tích ở trên, Hình~\ref{fig:req-use-case-diagram} trình bày sơ đồ use case tổng quát của TGA Lang Thang.
+Hình~\ref{fig:req-use-case-diagram} là sơ đồ use case tổng quát của TGA Lang Thang, thể hiện ranh giới hệ thống và quan hệ giữa các tác nhân với hai nhóm chức năng nêu trên.
 
 \begin{figure}[htbp]
   \centering
@@ -233,65 +233,5 @@ Thông qua \texttt{DestinationRegistry} (D-14), kiến trúc hệ thống tách 
   \label{fig:req-use-case-diagram}
 \end{figure}
 
-Như thể hiện ở Hình~\ref{fig:req-use-case-diagram}, ranh giới hệ thống được kiểm soát chặt ở tầng FastAPI: du khách thao tác toàn bộ vòng đời chuyến đi trên ứng dụng di động nhưng mọi truy cập tới mô hình ngôn ngữ, kho vector Qdrant, dự báo thời tiết và định tuyến đều đi qua backend. Trong luồng lập lịch trình (UC-02), việc gọi hội đồng ba reviewer (UC-06) mang tính bắt buộc theo quan hệ \texttt{include} để kiểm duyệt bản nháp trước khi du khách xác nhận, trong khi điều phối viên và quản trị viên thực hiện tách biệt các nghiệp vụ kiểm duyệt nội dung, cấu hình và giám sát trace/đánh giá.
+Như thể hiện ở Hình~\ref{fig:req-use-case-diagram}, ranh giới hệ thống nằm ở tầng FastAPI: du khách thao tác toàn bộ vòng đời chuyến đi trên ứng dụng di động nhưng mọi truy cập tới mô hình ngôn ngữ, kho vector Qdrant, dự báo thời tiết và định tuyến đều đi qua backend. Trong luồng lập lịch trình (UC-02), nhóm ba reviewer (UC-06) luôn được gọi theo quan hệ \texttt{include} để rà soát bản nháp trước khi du khách xác nhận, còn điều phối viên và quản trị viên phụ trách riêng việc kiểm duyệt nội dung, cấu hình và theo dõi trace, kết quả đánh giá.
 \FloatBarrier
-
-\section{Các quyết định thiết kế và giả định}
-% Nguồn: docs/product/decisions.md (tóm tắt D-01..D-28 dạng bảng)
-Mọi lựa chọn công nghệ, ngưỡng kiểm tra, chính sách dữ liệu và phân chia ranh giới hệ thống được chốt thống nhất theo danh mục quyết định thiết kế của nhóm từ D-01 đến D-28. Bảng~\ref{tab:req-decisions} tóm tắt đầy đủ 28 quyết định thiết kế đã triển khai trong phiên bản hiện tại của hệ thống.
-
-\begin{longtable}{@{}>{\raggedright\arraybackslash}p{1.2cm}>{\raggedright\arraybackslash}p{6.3cm}>{\raggedright\arraybackslash}p{2.3cm}>{\raggedright\arraybackslash}p{5.6cm}@{}}
-  \caption{Tóm tắt các quyết định thiết kế đã chốt (D-01 đến D-28)} \label{tab:req-decisions} \\
-  \toprule
-  \textbf{Mã} & \textbf{Nội dung quyết định} & \textbf{Trạng thái} & \textbf{Ràng buộc / Áp dụng chính} \\
-  \midrule
-  \endfirsthead
-  \toprule
-  \textbf{Mã} & \textbf{Nội dung quyết định} & \textbf{Trạng thái} & \textbf{Ràng buộc / Áp dụng chính} \\
-  \midrule
-  \endhead
-  \midrule
-  \multicolumn{4}{r}{\footnotesize\itshape Tiếp theo ở trang sau} \\
-  \bottomrule
-  \endfoot
-  \bottomrule
-  \endlastfoot
-  D-01 & Ứng dụng di động dùng React Native + TypeScript trên nền Expo. & Đã chốt & Có bản đồ, xin quyền vị trí theo hệ điều hành, build demo ổn định. \\
-  D-02 & Backend dùng Python 3.12 và FastAPI. & Đã chốt & Hỗ trợ state/checkpoint, approval gate, trace, unit và integration test. \\
-  D-03 & Lớp model LangChain đa nhà cung cấp trong FastAPI (\texttt{openrouter}, \texttt{openai}, \texttt{anthropic}). & Đã chốt & Chọn qua biến môi trường \texttt{AGENT\_*}; chỉ gọi từ server; dùng structured output. \\
-  D-04 & Supabase Postgres Free lưu state, memory và cô lập người dùng. & Đã chốt & FastAPI là lớp truy cập duy nhất; hỗ trợ resume, xóa mục và expiry. \\
-  D-05 & RAG dùng \texttt{gemini-embedding-2} (768 chiều) và Qdrant Cloud Free. & Đã chốt & Lọc metadata theo điểm đến; hỗ trợ truy xuất chéo ngôn ngữ và re-ingest theo phiên bản. \\
-  D-06 & Thời tiết dùng Open-Meteo; định tuyến dùng Google Routes API, fallback sang openrouteservice và ma trận dự phòng. & Đã chốt & Timeout 10 giây, retry 1 lần; cache thời tiết 30 phút, tuyến đường 7 ngày; bản đồ dùng Leaflet/OSM hoặc Google Maps JS. \\
-  D-07 & Ngưỡng nhịp độ (\texttt{pace}) theo giờ hoạt động và quãng đi bộ/ngày. & Đã chốt & \texttt{relaxed}: 6 h/4 km; \texttt{moderate}: 8 h/7 km; \texttt{packed}: 10 h/10 km. \\
-  D-08 & Chính sách lưu giữ dữ liệu (retention). & Đã chốt & State 30 ngày; memory thường 90 ngày, nhạy cảm 30 ngày (có consent); trace 14 ngày. \\
-  D-09 & Xác thực danh tính qua JWT do FastAPI quản lý. & Đã chốt & Claim \texttt{sub} là \texttt{user\_id} bất biến, không lấy từ body hay model. \\
-  D-10 & Phân công phụ trách kỹ thuật theo từng UC và quy trình review chéo 5 thành viên. & Đã chốt & Phân công mã nguồn: Minh (UC-01/harness), Thái (UC-02), Nhân (UC-03), An (UC-04), Khánh (UC-06, 07/UI/eval); mỗi thành viên tham gia kiểm chéo liên UC. \\
-  D-11 & Quản lý vùng nguy hiểm/hạn chế theo nguồn và hình học xác minh. & Đã chốt & Mỗi điểm đến duy trì tối thiểu 5 vùng có nguồn; giữ trạng thái \texttt{unknown} khi thiếu bằng chứng hình học hoặc thời hạn hiệu lực. \\
-  D-12 & Chuẩn hóa bộ lệnh cài đặt, lint, typecheck, test, CI và eval đã kiểm chứng. & Đã kiểm chứng & Thực thi thống nhất từ gốc dự án hoặc trong từng phân hệ backend và mobile. \\
-  D-13 & Context compaction khi prompt vượt ngưỡng. & Đã chốt & Budget hiệu dụng $\min(12.000, \lfloor 0{,}60 \times \text{window} \rfloor)$; nén tại 75\%, chừa $\geq 2.000$ token output; đủ 5 mục. \\
-  D-14 & Mở rộng điểm đến qua \texttt{DestinationRegistry} đọc tệp cấu hình điểm đến. & Đã chốt & Khởi đầu \texttt{da-lat} và \texttt{nha-trang}; thêm điểm đến mới không cần sửa mã workflow. \\
-  D-15 & Backend dùng Pydantic DTO + SQLAlchemy model, tiêm phiên DB theo request. & Đã chốt & Không tạo tầng domain hay repository tách rời; giao dịch ngắn theo từng use case. \\
-  D-16 & Khóa toolchain và lockfile cho hai nền tảng. & Đã chốt & Bun 1.3.14 (\texttt{bun.lock}) cho mobile; Python 3.12 (\texttt{uv.lock}) cho backend. \\
-  D-17 & Quy ước HTTP API thống nhất. & Đã chốt & Tiền tố \texttt{/api}, liveness \texttt{GET /api/health/liveness}, lỗi theo cấu trúc \texttt{\{path, timestamp, detail\}}. \\
-  D-18 & FastAPI tự quản lý auth/JWT stateless, không dùng Supabase Auth. & Đã chốt & Tách \texttt{ACCESS\_SECRET} và \texttt{REFRESH\_SECRET} kèm \texttt{jti}; mật khẩu băm scrypt. \\
-  D-19 & Phạm vi ứng dụng đầy đủ với LangGraph nội bộ trong backend. & Đã chốt & Sáu UC là lát cắt eval; vẫn triển khai đủ API ứng dụng qua FastAPI, không tách service riêng cho AI. \\
-  D-20 & Lưu trữ đối tượng tương thích S3 (MinIO/S3/R2) cho media. & Đã chốt & Cô lập key theo \texttt{user\_id}, presigned URL 3.600 giây, rollback hai pha khi lỗi DB. \\
-  D-21 & Wizard intake có cấu trúc (TRIP-01..04) và planner đồng bộ/bất đồng bộ. & Đã chốt & Trường cấu trúc ưu tiên hơn chữ tự do; hỗ trợ run/polling/hủy khi lập lịch. \\
-  D-22 & Câu hỏi làm rõ \texttt{ClarificationQuestion}, chiều cao trẻ và xác nhận lịch trình bằng OCC. & Đã chốt & Namespace \texttt{question\_id} theo \texttt{trip\_id}; itinerary lưu \texttt{draft} và chỉ chuyển \texttt{planned} khi confirm. \\
-  D-23 & Đơn giản hóa trạng thái xác minh POI. & Đã chốt & Chỉ dùng hai trạng thái \texttt{verified} và \texttt{unverified} sau đối chiếu nguồn. \\
-  D-24 & Cấu trúc bảng giá vé POI theo nhóm khách và ngưỡng chiều cao. & Đã chốt & Dùng \texttt{traveler\_group} (\texttt{all}, \texttt{adult}, \texttt{child}, \texttt{null}); không tự suy giá trẻ em từ giá người lớn. \\
-  D-25 & Tab \texttt{Cẩm nang} trung tâm, Guide API và đặt chỗ giả lập. & Đã chốt & Tách 5 tab điều hướng; mock booking bắt buộc \texttt{approval\_id} gắn giá và tổng chi hiển thị. \\
-  D-26 & Chuẩn hóa UC-03 ngữ cảnh, lập kế hoạch từ chat và nhập/đọc giọng nói. & Đã chốt & Dùng \texttt{NarrationGraph} cho tri thức địa điểm; hỗ trợ tạo kế hoạch từ chat, STT theo phiên và TTS chọn lọc giọng. \\
-  D-27 & Tách \texttt{TripCompanionGraph} chỉ đọc khỏi hỏi đáp địa điểm. & Đã chốt & Phân loại session \texttt{place\_qa} và \texttt{trip\_companion}; trợ lý hành trình tối đa 4 vòng tool đọc vận hành (không gắn kho tri thức) và không ghi state. \\
-  D-28 & Khôi phục mật khẩu bằng mã OTP 6 chữ số qua email. & Đã chốt & Gửi qua Mailpit/SMTP TLS; OTP hạn 10 phút; lưu digest HMAC; thu hồi refresh token cũ khi đổi mật khẩu. \\
-\end{longtable}
-
-Trong suốt quá trình phân tích và kiểm chứng, nhóm đặt ra bốn giả định triển khai cốt lõi cho đề tài và tiến hành kiểm tra thực nghiệm tương ứng.
-
-\textbf{Giả định 1 -- Độ phủ dữ liệu điểm đến:} có thể thu thập tối thiểu 30 POI và 60 tài liệu song ngữ có nguồn và giấy phép rõ ràng cho mỗi điểm đến; kết quả thực tế cho thấy kho dữ liệu đã đạt 42 POI cùng 89--90 tài liệu trên mỗi điểm đến.
-
-\textbf{Giả định 2 -- Dữ liệu vùng hạn chế có nguồn:} có thể xác minh tối thiểu 5 khu vực nguy hiểm hoặc hạn chế cho mỗi điểm đến từ nguồn tin cậy; khi nguồn chưa đủ bằng chứng hình học hoặc thời hạn hiệu lực, hệ thống giữ trạng thái \texttt{unknown} thay vì suy diễn vùng cấm.
-
-\textbf{Giả định 3 -- Khả năng hoàn thành trong phạm vi học phần:} nhóm năm thành viên có thể triển khai trọn vẹn sáu use case agentic cốt lõi cùng hạ tầng ứng dụng nền trong tám tuần theo lộ trình ba giai đoạn tăng tiến, kết hợp kiểm chứng bằng luồng dọc và kiểm duyệt chéo giữa các thành viên.
-
-\textbf{Giả định 4 -- Độ ổn định của dịch vụ ngoài:} các API thời tiết và định tuyến có thể gián đoạn hoặc chạm giới hạn truy cập khi trình diễn; rủi ro này được giảm thiểu bằng bộ đệm nhiều tầng, ma trận di chuyển tính sẵn tại địa phương và chế độ giả lập hỗ trợ bơm lỗi khi đánh giá.

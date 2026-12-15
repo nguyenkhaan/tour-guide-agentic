@@ -1,0 +1,67 @@
+{
+  "kind": "public_readonly_workflow_smoke",
+  "date": "2026-12-15",
+  "db_writes": false,
+  "cases": [
+    {
+      "case_id": "assistant-place-dinh-ii",
+      "question": "Dinh II Đà Lạt có gì?",
+      "status": "completed",
+      "error_code": null,
+      "insufficient_evidence": false,
+      "poi_ids": [
+        "da-lat:poi:014"
+      ],
+      "citation_count": 3,
+      "retrieval_hit_counts": [
+        5
+      ],
+      "completed_nodes": [
+        "assistant_chat_agent",
+        "narration_retrieve",
+        "narration_generate",
+        "narration_check",
+        "narration_check"
+      ],
+      "unverified_status_answer": false
+    },
+    {
+      "case_id": "assistant-place-dinh-iii",
+      "question": "Thế Dinh III Đà Lạt có gì?",
+      "status": "completed",
+      "error_code": null,
+      "insufficient_evidence": false,
+      "poi_ids": [
+        "da-lat:poi:003"
+      ],
+      "citation_count": 5,
+      "retrieval_hit_counts": [
+        5
+      ],
+      "completed_nodes": [
+        "assistant_chat_agent",
+        "narration_retrieve",
+        "narration_generate",
+        "narration_check",
+        "narration_check"
+      ],
+      "unverified_status_answer": false
+    },
+    {
+      "case_id": "assistant-place-dinh-ii-status",
+      "question": "Dinh II Đà Lạt có giá vé và giờ mở cửa như thế nào?",
+      "status": "completed",
+      "error_code": null,
+      "insufficient_evidence": false,
+      "poi_ids": [
+        "da-lat:poi:014"
+      ],
+      "citation_count": 0,
+      "retrieval_hit_counts": [],
+      "completed_nodes": [
+        "assistant_chat_agent"
+      ],
+      "unverified_status_answer": true
+    }
+  ]
+}

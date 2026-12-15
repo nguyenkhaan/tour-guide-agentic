@@ -192,3 +192,150 @@ test("transient preferred-stop overflow leaves the existing proposal actionable"
   await approve.tap();
   expect((await approval).postDataJSON()).toMatchObject({ action: "approve_plan", proposal_id: proposalId });
 });
+
+test("place QA scope gate: Hello/Thanks return scope notice without losing POI follow-up context", async ({ page }) => {
+  const stamp = "2026-12-15T00:00:00Z";
+  const scopeNotice = "Tôi chỉ hỗ trợ hỏi đáp về địa điểm. Vui lòng đặt câu hỏi liên quan đến địa điểm.";
+  const session = {
+    agent_session_id: "00000000-0000-4000-8000-000000000099",
+    trip_id: null,
+    destination_id: "da-lat",
+    kind: "place_qa",
+    title: "Hỏi đáp · Ga Đà Lạt",
+    summary: null,
+    status: "active",
+    created_at: stamp,
+    updated_at: stamp,
+    archived_at: null,
+  };
+  const messages: Record<string, unknown>[] = [];
+  let seq = 0;
+  let lastSubmitted: Record<string, unknown> = {};
+
+  await installMockApi(page, createInitialState());
+  await page.route("**/api/destinations/da-lat/pois", async (route) => {
+    await route.fulfill({
+      json: {
+        destination_id: "da-lat",
+        items: [
+          { poi_id: "da-lat:poi:002", destination_id: "da-lat", name_vi: "Ga Đà Lạt", name_en: "Da Lat Railway Station", lat: 11.94, lon: 108.45 },
+        ],
+      },
+    });
+  });
+  await page.route("**/api/agent-sessions**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (route.request().method() === "POST") {
+      await route.fulfill({ status: 201, json: session });
+      return;
+    }
+    if (path.endsWith("/messages")) {
+      await route.fulfill({ json: { items: messages, has_more: false, next_cursor: null } });
+      return;
+    }
+    await route.fulfill({ json: path.endsWith(session.agent_session_id) ? session : { items: [session], has_more: false, next_cursor: null } });
+  });
+  await page.route("**/api/narration/runs**", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    lastSubmitted = route.request().postDataJSON();
+    seq += 1;
+    const text = String(lastSubmitted.question);
+    const runId = `scope-run-${seq}`;
+    const ts = `2026-12-15T00:0${seq}:00Z`;
+    if (text === "Hello" || text === "Cảm ơn") {
+      const result = {
+        run_id: runId,
+        destination_id: "da-lat",
+        language: "vi",
+        status: "completed",
+        outcome: "out_of_scope",
+        answer: scopeNotice,
+        citations: [],
+        insufficient_evidence: false,
+        retryable: false,
+        poi_ids: [],
+        clarification_options: [],
+        progress: [{ stage: "responding" }],
+      };
+      messages.push(
+        { message_id: `u-${seq}`, agent_session_id: session.agent_session_id, role: "user", content: text, created_at: ts, citations_json: [], metadata_json: { outcome: "out_of_scope", intent: "out_of_scope" }, run_id: runId },
+        { message_id: `a-${seq}`, agent_session_id: session.agent_session_id, role: "assistant", content: scopeNotice, created_at: `2026-12-15T00:0${seq}:01Z`, citations_json: [], metadata_json: { outcome: "out_of_scope", intent: "out_of_scope" }, run_id: runId }
+      );
+      await route.fulfill({ status: 202, json: { run_id: runId, destination_id: "da-lat", status: "completed", current_stage: "responding", progress: result.progress, result } });
+      return;
+    }
+    if (text === "Provider fault") {
+      const result = {
+        run_id: runId,
+        destination_id: "da-lat",
+        language: "vi",
+        status: "provider_unavailable",
+        outcome: null,
+        answer: null,
+        citations: [],
+        insufficient_evidence: false,
+        retryable: true,
+        poi_ids: [],
+        clarification_options: [],
+        progress: [],
+      };
+      await route.fulfill({ status: 202, json: { run_id: runId, destination_id: "da-lat", status: "failed", current_stage: "responding", progress: [], result } });
+      return;
+    }
+    const answerText = text.includes("Kiến trúc") ? "Ga Đà Lạt có ba mái hình chóp đặc trưng." : "Ga Đà Lạt hoàn thành năm 1938.";
+    const citations = [{ chunk_id: "da-lat:chunk:1", doc_id: "da-lat:doc:ga:vi", section: "Lịch sử", quote: "Ga hoàn thành năm 1938.", source_url: "https://example.com/history", source_type: "knowledge" }];
+    const result = {
+      run_id: runId,
+      destination_id: "da-lat",
+      language: "vi",
+      status: "completed",
+      outcome: "knowledge",
+      answer: answerText,
+      citations,
+      insufficient_evidence: false,
+      retryable: false,
+      poi_ids: ["da-lat:poi:002"],
+      clarification_options: [],
+      progress: [{ stage: "retrieving" }, { stage: "generating" }, { stage: "checking_citation" }, { stage: "responding" }],
+    };
+    messages.push(
+      { message_id: `u-${seq}`, agent_session_id: session.agent_session_id, role: "user", content: text, created_at: ts, citations_json: [], metadata_json: { outcome: "knowledge", poi_ids: ["da-lat:poi:002"] }, run_id: runId },
+      { message_id: `a-${seq}`, agent_session_id: session.agent_session_id, role: "assistant", content: answerText, created_at: `2026-12-15T00:0${seq}:01Z`, citations_json: citations, metadata_json: { outcome: "knowledge", poi_ids: ["da-lat:poi:002"] }, run_id: runId }
+    );
+    await route.fulfill({ status: 202, json: { run_id: runId, destination_id: "da-lat", status: "completed", current_stage: "responding", progress: result.progress, result } });
+  });
+
+  await loginThroughUi(page);
+  await page.getByTestId("bottom-tab-sessions").click();
+  await page.getByText(session.title, { exact: true }).click();
+  const input = page.getByLabel("Câu hỏi về địa điểm", { exact: true });
+
+  // 1. Hello -> fixed scope notice, no citation button, no insufficient-evidence copy
+  await input.fill("Hello");
+  await page.getByTestId("narration-send").click();
+  await expect(page.getByText(scopeNotice, { exact: true })).toBeVisible();
+  await expect(page.getByTestId("place-qa-scope-notice")).toHaveCount(1);
+  await expect(page.getByText(/Chưa đủ bằng chứng/)).toHaveCount(0);
+
+  // 2. Mixed Hello + POI question -> grounded cited answer
+  await input.fill("Hello, Ga Đà Lạt hoàn thành năm nào?");
+  await page.getByTestId("narration-send").click();
+  await expect(page.getByText("Ga Đà Lạt hoàn thành năm 1938.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Xem nguồn 1: Lịch sử" }).first()).toBeVisible();
+
+  // 3. Cảm ơn -> fixed scope notice
+  await input.fill("Cảm ơn");
+  await page.getByTestId("narration-send").click();
+  await expect(page.getByTestId("place-qa-scope-notice")).toHaveCount(2);
+
+  // 4. Follow-up after Cảm ơn preserves Ga Đà Lạt POI scope
+  await input.fill("Kiến trúc của nó có gì đặc biệt?");
+  await page.getByTestId("narration-send").click();
+  await expect(page.getByText("Ga Đà Lạt có ba mái hình chóp đặc trưng.", { exact: true })).toBeVisible();
+  expect(lastSubmitted.poi_ids).toEqual(["da-lat:poi:002"]);
+
+  // 5. Provider error -> retry error without false insufficient evidence
+  await input.fill("Provider fault");
+  await page.getByTestId("narration-send").click();
+  await expect(page.getByText(/Dịch vụ trả lời tạm thời gián đoạn/)).toBeVisible();
+});

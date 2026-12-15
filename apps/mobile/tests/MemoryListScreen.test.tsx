@@ -319,7 +319,7 @@ it("opens the typed form ready to fill, keeps described text and carries it when
   expect(form.getByRole("button", { name: "Lưu sở thích" })).not.toBeDisabled();
 
   fireEvent.changeText(form.getByLabelText("Nội dung ghi chú"), "Đi dạo hồ Xuân Hương lúc 6 giờ");
-  fireEvent.press(form.getByRole("button", { name: "Ăn uống" }));
+  fireEvent.press(form.getByRole("button", { name: "Dị ứng" }));
   expect(form.getByLabelText("Ghi chú (không bắt buộc)").props.value).toBe("Đi dạo hồ Xuân Hương lúc 6 giờ");
 
   // A kind without a note field (pace) does not erase the original description.

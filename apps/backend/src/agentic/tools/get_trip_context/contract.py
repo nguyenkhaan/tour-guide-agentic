@@ -13,6 +13,7 @@ class GetTripContextArguments(ToolPayload):
 class TripContextOutput(ToolPayload):
     """Sanitized trip state snapshot without user_id or internal ownership metadata."""
 
+    version: int | None = None
     destination_id: DestinationId
     profile: TripProfile
     itinerary: ItineraryDTO | None = None

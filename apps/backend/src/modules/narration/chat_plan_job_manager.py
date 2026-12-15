@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from functools import partial
 from time import monotonic
+from typing import Literal
 from uuid import UUID, uuid4
 
 from fastapi import HTTPException
@@ -78,6 +79,15 @@ async def execute_plan(
     )
 
 
+@dataclass(frozen=True)
+class CutoverReadinessReport:
+    ready: bool
+    admission_open: bool
+    active_job_ids: tuple[UUID, ...]
+    unsettled_job_ids: tuple[UUID, ...]
+    reconciled_job_ids: tuple[UUID, ...]
+
+
 @dataclass
 class _Job:
     owner: str
@@ -88,6 +98,7 @@ class _Job:
     terminal_at: float | None = None
     reservation_settled: asyncio.Event = field(default_factory=asyncio.Event)
     cancel_requested: bool = False
+    commit_outcome: Literal["pending", "committed", "rolled_back", "unknown"] = "pending"
 
 
 class ChatPlanJobManager:
@@ -104,12 +115,54 @@ class ChatPlanJobManager:
     def open_admission(self) -> None:
         self._accepting = True
 
+    def close_admission(self) -> None:
+        """Quiesce admission without cancelling or interrupting already-authorized running jobs."""
+        self._accepting = False
+
+    def mark_reconciled(self, job_id: UUID) -> None:
+        job = self._jobs.get(job_id)
+        if job is not None:
+            job.commit_outcome = "committed"
+
+    def cutover_readiness(self) -> CutoverReadinessReport:
+        """Cutover is ready ONLY when admission is closed and every authorized job is terminal & reconciled."""
+        active: list[UUID] = []
+        unsettled: list[UUID] = []
+        reconciled: list[UUID] = []
+        for job_id, job in self._jobs.items():
+            is_active = job.view.status == "running" or any(
+                item.status in _PENDING_ITEMS for item in job.view.items
+            )
+            if is_active:
+                active.append(job_id)
+            if not job.reservation_settled.is_set() or job.commit_outcome in {"pending", "unknown"}:
+                unsettled.append(job_id)
+            elif not is_active and job.commit_outcome == "committed":
+                reconciled.append(job_id)
+        ready = (not self._accepting) and (not active) and (not unsettled)
+        return CutoverReadinessReport(
+            ready=ready,
+            admission_open=self._accepting,
+            active_job_ids=tuple(active),
+            unsettled_job_ids=tuple(unsettled),
+            reconciled_job_ids=tuple(reconciled),
+        )
+
+    def assert_cutover_ready(self) -> CutoverReadinessReport:
+        report = self.cutover_readiness()
+        if not report.ready:
+            raise HTTPException(
+                409,
+                "Cannot enable cutover while legacy admission is open or authorized jobs remain unsettled",
+            )
+        return report
+
     def _prune(self) -> None:
         now = monotonic()
         finished = sorted(
             (job.terminal_at, job_id)
             for job_id, job in self._jobs.items()
-            if job.terminal_at is not None
+            if job.terminal_at is not None and job.commit_outcome != "unknown"
         )
         excess = len(finished) - 128
         for index, (terminal_at, job_id) in enumerate(finished):
@@ -199,12 +252,17 @@ class ChatPlanJobManager:
             except (Exception, asyncio.CancelledError) as error:
                 committed = await self._reconcile_approval(db, factory, job, run_id)
                 if committed is False:
+                    job.commit_outcome = "rolled_back"
                     self.release(job_id)
                 elif committed is True:
+                    job.commit_outcome = "committed"
                     self.start(job_id, proposal, run_id, factory)
+                else:
+                    job.commit_outcome = "unknown"
                 if committed is not True or isinstance(error, asyncio.CancelledError):
                     raise
             else:
+                job.commit_outcome = "committed"
                 self.start(job_id, proposal, run_id, factory)
             return job.view
         finally:
@@ -263,6 +321,8 @@ class ChatPlanJobManager:
         if not self._accepting:
             self._settle_as_interrupted(job)
             return
+        if job.commit_outcome == "pending":
+            job.commit_outcome = "committed"
         factory = self._sessionmaker if self._sessionmaker is not None else sessionmaker
         job.worker = asyncio.create_task(self._run_plans(job, proposal, job.language, factory))
         job.supervisor = asyncio.create_task(

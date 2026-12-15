@@ -45,6 +45,17 @@ class PrepareMemoryInputTests(unittest.TestCase):
                 self.assertFalse(prepared.only_preferences)
                 self.assertEqual(prepared.candidates, ())
 
+    def test_travel_preparation_without_destination_is_not_private(self):
+        for text in (
+            "Tôi chưa chọn thành phố, giúp tôi chuẩn bị hành lý đi du lịch",
+            "Tôi muốn chuẩn bị hành lý đi du lịch",
+            "Mình cần chuẩn bị gì cho chuyến đi?",
+        ):
+            with self.subTest(text=text):
+                prepared = prepare_memory_input(text, redact=redact_sensitive_text)
+                self.assertEqual(prepared.safe_text, text)
+                self.assertFalse(prepared.redacted)
+
     def test_mixed_question_and_health_keeps_only_public_question(self):
         prepared = prepare_memory_input(f"{HEALTH}. Gợi ý điểm tham quan ở Đà Lạt?", "da-lat")
         self.assertEqual(prepared.safe_text, "Gợi ý điểm tham quan ở Đà Lạt")

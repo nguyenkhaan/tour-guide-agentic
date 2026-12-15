@@ -26,6 +26,7 @@ class CompanionContext:
     day_numbers: frozenset[int]
     poi_names: Mapping[str, str]
     payload: dict[str, Any] = field(default_factory=dict)
+    itinerary_poi_ids: frozenset[str] = frozenset()
 
 
 def _public_profile(profile: TripProfile) -> dict[str, Any]:
@@ -99,6 +100,7 @@ def build_companion_context(
         next_slot_id=next_slot_id,
         slot_ids=frozenset(slot.slot_id for day in days for slot in day.slots),
         day_numbers=frozenset(day.day_number for day in days),
+        itinerary_poi_ids=frozenset(slot.poi_id for day in days for slot in day.slots),
         poi_names=dict(poi_names),
         payload=payload,
     )

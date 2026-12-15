@@ -109,7 +109,7 @@ it("opens general chat from the Home search prompt", async () => {
   fireEvent.press(await screen.findByTestId("home-quick-assistant"));
   expect(dispatch.mock.calls[0][0]).toEqual({
     type: "JUMP_TO",
-    payload: { name: "SessionsTab", params: { screen: "NarrationChat", params: { chatIntent: "auto" }, initial: false } }
+    payload: { name: "SessionsTab", params: { screen: "AssistantChat", params: undefined, initial: false } }
   });
 });
 
@@ -139,9 +139,14 @@ it("refreshes quietly on return without a loader, a duplicate mount fetch or los
     mockApi.listTrips.mockRejectedValueOnce(new Error("offline"));
     act(() => listeners.forEach((listener) => listener()));
     expect(screen.queryByLabelText("Đang chuẩn bị trang chủ…")).toBeNull();
-    await act(async () => { await Promise.resolve(); });
+    expect(await screen.findByTestId("home-refresh-error")).toBeTruthy();
     expect(mockApi.listTrips).toHaveBeenCalledTimes(2);
     expect(screen.getByTestId("home-open-trip")).toBeTruthy();
+
+    fireEvent.press(screen.getByTestId("home-refresh-retry"));
+    await act(async () => { await Promise.resolve(); });
+    expect(mockApi.listTrips).toHaveBeenCalledTimes(3);
+    expect(screen.queryByTestId("home-refresh-error")).toBeNull();
 
     act(() => jest.advanceTimersByTime(5_000));
     mockApi.listTrips.mockRejectedValueOnce(new ApiClientError("unauthorized", "Expired", 401));

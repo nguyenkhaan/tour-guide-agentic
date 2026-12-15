@@ -9,7 +9,7 @@ const proposalId = "plan-proposal-152";
 const stamp = "2026-12-02T00:00:00Z";
 const session: AgentSession = {
   agent_session_id: "chat-session-152", destination_id: "da-lat", trip_id: null,
-  kind: "place_qa", title: "General chat", status: "active", created_at: stamp, updated_at: stamp,
+  kind: "place_qa", legacy_general_chat: false, title: "General chat", status: "active", created_at: stamp, updated_at: stamp,
 };
 const citedAnswer: NarrationResponse = {
   run_id: "knowledge-turn", destination_id: "da-lat", language: "en", status: "completed",

@@ -11,6 +11,7 @@ import { AgentSessionsScreen } from "./src/features/conversation/screens/AgentSe
 import { AgentSessionDetailScreen } from "./src/features/conversation/screens/AgentSessionDetailScreen";
 import { TripAssistantScreen } from "./src/features/conversation/screens/TripAssistantScreen";
 import { TripCompanionScreen } from "./src/features/trip_companion/screens/TripCompanionScreen";
+import { AssistantChatScreen } from "./src/features/assistant_chat/screens/AssistantChatScreen";
 import { GuideDetailScreen } from "./src/features/guide/screens/GuideDetailScreen";
 import { GuideListScreen } from "./src/features/guide/screens/GuideListScreen";
 import { NarrationChatScreen } from "./src/features/guide/screens/NarrationChatScreen";
@@ -81,6 +82,7 @@ function ExploreStack() {
     <Stack.Screen name="GuideList" component={GuideListScreen} />
     <Stack.Screen name="GuideDetail" component={GuideDetailScreen} />
     <Stack.Screen name="NarrationChat" component={NarrationChatScreen} />
+    <Stack.Screen name="AssistantChat" component={AssistantChatScreen} />
     <Stack.Screen name="NarrationReader" component={NarrationReaderScreen} />
     <Stack.Screen name="AgentSessions" component={AgentSessionsScreen} />
     <Stack.Screen name="AgentSessionDetail" component={AgentSessionDetailScreen} />
@@ -111,6 +113,7 @@ function PlanStack() {
         <Stack.Screen name="TripCompanion" component={TripCompanionScreen} />
         <Stack.Screen name="MemoryList" component={MemoryListScreen} />
         <Stack.Screen name="NarrationChat" component={NarrationChatScreen} />
+    <Stack.Screen name="AssistantChat" component={AssistantChatScreen} />
         <Stack.Screen name="NarrationReader" component={NarrationReaderScreen} />
         <Stack.Screen name="GuideDetail" component={GuideDetailScreen} />
         <Stack.Screen name="AgentSessions" component={AgentSessionsScreen} />
@@ -125,6 +128,7 @@ function SessionsStack() {
     <Stack.Screen name="AgentSessions" component={AgentSessionsScreen} />
     <Stack.Screen name="AgentSessionDetail" component={AgentSessionDetailScreen} />
     <Stack.Screen name="NarrationChat" component={NarrationChatScreen} />
+    <Stack.Screen name="AssistantChat" component={AssistantChatScreen} />
     <Stack.Screen name="NarrationReader" component={NarrationReaderScreen} />
     <Stack.Screen name="GuideDetail" component={GuideDetailScreen} />
     <Stack.Screen name="TripAssistant" component={TripAssistantScreen} />
@@ -146,6 +150,7 @@ function GuideStack() {
     <Stack.Screen name="GuideList" component={GuideListScreen} />
     <Stack.Screen name="GuideDetail" component={GuideDetailScreen} />
     <Stack.Screen name="NarrationChat" component={NarrationChatScreen} />
+    <Stack.Screen name="AssistantChat" component={AssistantChatScreen} />
     <Stack.Screen name="NarrationReader" component={NarrationReaderScreen} />
     <Stack.Screen name="AgentSessions" component={AgentSessionsScreen} />
     <Stack.Screen name="TripAssistant" component={TripAssistantScreen} />

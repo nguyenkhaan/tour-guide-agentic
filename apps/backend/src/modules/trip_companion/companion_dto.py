@@ -6,7 +6,11 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from src.agentic.workflows.trip_companion.contract import CompanionAction, CompanionStage
+from src.agentic.workflows.trip_companion.contract import (
+    CompanionAction,
+    CompanionCitation,
+    CompanionStage,
+)
 from src.modules.conversation.agent_session_dto import AgentSessionResponse
 from src.modules.conversation.message_dto import MessagePageResponse, MessageResponse
 from src.shared.memory_dto import MemoryProposalResultResponse
@@ -60,6 +64,7 @@ class CompanionRunResponse(BaseModel):
     user_message: MessageResponse
     assistant_message: MessageResponse | None = None
     actions: list[CompanionAction] = Field(default_factory=list)
+    citations: list[CompanionCitation] = Field(default_factory=list)
     error: CompanionRunError | None = None
     memory_suggestion: MemoryProposalResultResponse | None = None
 

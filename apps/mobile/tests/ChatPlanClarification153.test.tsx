@@ -11,7 +11,7 @@ const edit = "Please make four plans instead.";
 const reply = "Please choose at most 3 plans.";
 const session: AgentSession = {
   agent_session_id: "session-153", destination_id: "da-lat", trip_id: null,
-  kind: "place_qa", title: "General chat", status: "active", created_at: stamp, updated_at: stamp,
+  kind: "place_qa", legacy_general_chat: false, title: "General chat", status: "active", created_at: stamp, updated_at: stamp,
 };
 const clarification: NarrationResponse = {
   run_id: "clarification-run", destination_id: "da-lat", language: "en", status: "needs_clarification",

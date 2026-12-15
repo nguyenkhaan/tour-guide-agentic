@@ -288,6 +288,7 @@ class ChatPlanOutcomeTests(unittest.IsolatedAsyncioTestCase):
             return outcome
 
         with (
+            patch("src.modules.narration.narration_service.LEGACY_CHAT_PLAN_CUTOVER", False),
             patch.object(NarrationService, "_session", return_value=SimpleNamespace(trip_id=None)),
             patch.object(
                 NarrationService,

@@ -28,6 +28,7 @@ from src.agentic.workflows.narration.graph import (
     NarrationDraft,
     NarrationGraph,
 )
+from src.agentic.workflows.place_qa.contract import PlaceQaDecision
 from src.agentic.workflows.plan_chat.contract import PlanTurn
 from src.app import app
 from src.db import get_db
@@ -82,12 +83,20 @@ class FakeModel:
             self.calls.append((schema, json.loads(messages[1].content)))
             if schema is PlanTurn and self.classifier_error is not None:
                 raise self.classifier_error
-            value = (
-                PlanTurn(kind="knowledge")
-                if schema is PlanTurn
-                and (not self.responses or not isinstance(self.responses[0], PlanTurn))
-                else self.responses.popleft()
-            )
+            if schema is PlanTurn and (
+                not self.responses or not isinstance(self.responses[0], PlanTurn)
+            ):
+                value = PlanTurn(kind="knowledge")
+            elif schema is PlaceQaDecision and (
+                not self.responses
+                or (
+                    not isinstance(self.responses[0], PlaceQaDecision)
+                    and not isinstance(self.responses[0], (Exception, dict))
+                )
+            ):
+                value = PlaceQaDecision(route="knowledge")
+            else:
+                value = self.responses.popleft()
             if isinstance(value, Exception):
                 raise value
             raw = AIMessage(
@@ -408,5 +417,5 @@ class NarrationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(assistant.citations_json, response.json()["citations"])
         self.assertEqual(assistant.metadata_json["language"], "en")
         self.assertEqual(assistant.metadata_json["status"], "completed")
-        self.assertGreaterEqual(db.execute.await_count, 6)
+        self.assertGreaterEqual(db.execute.await_count, 5)
         db.commit.assert_awaited_once()

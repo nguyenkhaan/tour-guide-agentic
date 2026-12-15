@@ -20,7 +20,7 @@ jest.mock("react-native-safe-area-context", () => {
 });
 afterEach(() => { cleanup(); jest.clearAllMocks(); });
 
-const session: AgentSession = { agent_session_id: "session-1", destination_id: "da-lat", trip_id: null, kind: "place_qa", title: "Hỏi đáp", summary: null, status: "active", created_at: "2026-11-22T00:00:00Z", updated_at: "2026-11-22T00:00:00Z", archived_at: null };
+const session: AgentSession = { agent_session_id: "session-1", destination_id: "da-lat", trip_id: null, kind: "place_qa", legacy_general_chat: false, title: "Hỏi đáp", summary: null, status: "active", created_at: "2026-11-22T00:00:00Z", updated_at: "2026-11-22T00:00:00Z", archived_at: null };
 const source = { chunk_id: "da-lat:chunk:1", doc_id: "da-lat:doc:ga:vi", section: "Lịch sử", quote: "Ga hoàn thành năm 1938.", source_url: "https://example.com/history", source_type: "knowledge" as const };
 const answer: NarrationResponse = { destination_id: "da-lat", language: "vi", run_id: "run-1", status: "completed", answer: "Ga Đà Lạt hoàn thành năm 1938.", citations: [source], poi_ids: ["da-lat:poi:002"], clarification_options: [], insufficient_evidence: false, retryable: false, progress: [{ stage: "retrieving" }, { stage: "generating" }, { stage: "checking_citation" }, { stage: "responding" }] };
 const message: Message = { agent_session_id: "session-1", message_id: "message-1", role: "assistant", content: answer.answer!, citations_json: [source], metadata_json: {}, run_id: "run-1", created_at: "2026-11-22T00:00:00Z" };
@@ -122,11 +122,11 @@ it("opens only the selected source and keeps its original number", async () => {
   expect(screen.getByLabelText("Mở nguồn 1: Lịch sử")).toBeTruthy();
 });
 
-it("maps references to their source numbers and preserves unmatched text", () => {
+it("maps references to their source numbers and drops raw markers without a source", () => {
   const other = { ...source, chunk_id: "da-lat:chunk:2", section: "Kiến trúc" };
   const sameSection = { ...source, chunk_id: "da-lat:chunk:3" };
   expect(formatNarrationCitations(`[${source.doc_id} §Lịch sử] [${source.doc_id} §Kiến trúc] [unknown §Khác]`, [source, other, sameSection]))
-    .toBe("[1, 3] [2] [unknown §Khác]");
+    .toBe("[1, 3] [2]");
 });
 
 it("clears the composer immediately while the answer is pending", async () => {
@@ -160,7 +160,7 @@ it("keeps catalog and advanced settings out of the initial chat", async () => {
   expect(screen.getByLabelText("Câu hỏi về địa điểm")).toBeTruthy();
 });
 
-it("shows a memory suggestion in place Q&A", async () => {
+it("shows a memory suggestion only in legacy general chat, never in place Q&A", async () => {
   const api = apiFixture();
   const proposal = memoryProposal();
   api.startNarrationRun.mockResolvedValue({
@@ -168,7 +168,7 @@ it("shows a memory suggestion in place Q&A", async () => {
     memory_suggestion: memorySuggestion(proposal)
   });
   const confirmMemoryProposal = jest.fn().mockResolvedValue({});
-  show(api, { destinationId: "da-lat" }, jest.fn(), { confirmMemoryProposal } as never);
+  show(api, { destinationId: "da-lat", chatIntent: "auto" }, jest.fn(), { confirmMemoryProposal } as never);
 
   await ask(proposal.source);
 
@@ -179,6 +179,41 @@ it("shows a memory suggestion in place Q&A", async () => {
   fireEvent.press(screen.getByRole("button", { name: "Đồng ý lưu" }));
   fireEvent.press(await screen.findByRole("button", { name: "Tiếp tục" }));
   expect(await screen.findByText("Sở thích của bạn đã được lưu.")).toBeTruthy();
+});
+
+it("never shows a memory card on an out_of_scope place Q&A reply even if a response includes memory_suggestion", async () => {
+  const api = apiFixture();
+  const proposal = memoryProposal();
+  const scopeNotice = "Tôi chỉ hỗ trợ hỏi đáp về địa điểm. Vui lòng đặt câu hỏi liên quan đến địa điểm.";
+  const scopeResult: NarrationResponse = {
+    ...answer,
+    run_id: "run-scope-mem",
+    status: "completed",
+    outcome: "out_of_scope",
+    answer: scopeNotice,
+    citations: [],
+    poi_ids: []
+  };
+  api.startNarrationRun.mockResolvedValue({
+    ...run(scopeResult),
+    memory_suggestion: memorySuggestion(proposal)
+  });
+  api.listSessionMessages.mockResolvedValue({
+    items: [
+      { ...message, message_id: "u-mem", role: "user", content: proposal.source, citations_json: [], metadata_json: { outcome: "out_of_scope" }, run_id: "run-scope-mem" },
+      { ...message, message_id: "a-mem", role: "assistant", content: scopeNotice, citations_json: [], metadata_json: { outcome: "out_of_scope" }, run_id: "run-scope-mem" }
+    ],
+    has_more: false,
+    next_cursor: null
+  });
+  show(api, { destinationId: "da-lat", chatIntent: "knowledge" }, jest.fn(), { confirmMemoryProposal: jest.fn() } as never);
+
+  await ask(proposal.source);
+
+  expect(await screen.findByText(scopeNotice)).toBeTruthy();
+  expect(screen.getByTestId("place-qa-scope-notice")).toBeTruthy();
+  expect(screen.queryByText("Lưu sở thích cho chuyến sau?")).toBeNull();
+  expect(screen.queryByText(/Chưa đủ bằng chứng/)).toBeNull();
 });
 
 it("trip-linked place QA has no trip scope or itinerary transfer and submits knowledge only", async () => {
@@ -575,6 +610,137 @@ it("shows a withheld private message as a locked note, not the raw server placeh
   const placeholder = "[Thông tin riêng tư chỉ được giữ tạm để bạn chọn cách sử dụng.]";
   api.listSessionMessages.mockResolvedValue({ items: [{ ...message, message_id: "private-1", role: "user", content: placeholder, citations_json: [], created_at: "2026-11-21T23:00:00Z" }, message], has_more: false, next_cursor: null });
   show(api, { agentSessionId: session.agent_session_id });
-  expect(await screen.findByText("Đã ẩn thông tin sức khỏe/cá nhân khỏi lịch sử trò chuyện")).toBeTruthy();
+  expect(await screen.findByText("Đã ẩn thông tin riêng tư")).toBeTruthy();
   expect(screen.queryByText(placeholder)).toBeNull();
+});
+
+it("handles Hello -> scope notice -> POI answer -> Thanks -> scope notice -> follow-up keeping topic, mixed greeting+question, and provider error", async () => {
+  const scopeNotice = "Tôi chỉ hỗ trợ hỏi đáp về địa điểm. Vui lòng đặt câu hỏi liên quan đến địa điểm.";
+  const followUpAnswer = "Ga Đà Lạt nổi bật với ba mái chóp.";
+  const transcript: Message[] = [];
+  let seq = 0;
+
+  const api = apiFixture();
+  api.listSessionMessages.mockImplementation(async () => ({
+    items: [...transcript],
+    has_more: false,
+    next_cursor: null
+  }));
+  api.startNarrationRun.mockImplementation(async (body) => {
+    seq += 1;
+    const runId = `run-flow-${seq}`;
+    const stamp = `2026-12-15T00:0${seq}:00Z`;
+    if (body.question === "Hello" || body.question === "Cảm ơn") {
+      const result: NarrationResponse = {
+        ...answer,
+        run_id: runId,
+        status: "completed",
+        outcome: "out_of_scope",
+        answer: scopeNotice,
+        citations: [],
+        poi_ids: []
+      };
+      transcript.push(
+        { ...message, message_id: `u-${seq}`, role: "user", content: body.question, citations_json: [], metadata_json: { outcome: "out_of_scope", intent: "out_of_scope" }, run_id: runId, created_at: stamp },
+        { ...message, message_id: `a-${seq}`, role: "assistant", content: scopeNotice, citations_json: [], metadata_json: { outcome: "out_of_scope", intent: "out_of_scope" }, run_id: runId, created_at: `2026-12-15T00:0${seq}:01Z` }
+      );
+      return { ...run(result), run_id: runId };
+    }
+    if (body.question === "Lỗi nhà cung cấp") {
+      const result: NarrationResponse = {
+        ...answer,
+        run_id: runId,
+        status: "provider_unavailable",
+        outcome: null,
+        answer: null,
+        citations: [],
+        insufficient_evidence: false,
+        retryable: true,
+        poi_ids: []
+      };
+      return { ...run(result), run_id: runId, status: "failed" };
+    }
+    const content = body.question.includes("Kiến trúc") ? followUpAnswer : answer.answer!;
+    const result: NarrationResponse = {
+      ...answer,
+      run_id: runId,
+      status: "completed",
+      outcome: "knowledge",
+      answer: content,
+      citations: [source],
+      poi_ids: [poi.poi_id]
+    };
+    transcript.push(
+      { ...message, message_id: `u-${seq}`, role: "user", content: body.question, citations_json: [], metadata_json: { outcome: "knowledge", poi_ids: [poi.poi_id] }, run_id: runId, created_at: stamp },
+      { ...message, message_id: `a-${seq}`, role: "assistant", content, citations_json: [source], metadata_json: { outcome: "knowledge", poi_ids: [poi.poi_id] }, run_id: runId, created_at: `2026-12-15T00:0${seq}:01Z` }
+    );
+    return { ...run(result), run_id: runId };
+  });
+
+  show(api, { destinationId: "da-lat", chatIntent: "knowledge" });
+  await screen.findByText("Bạn muốn khám phá điều gì?");
+
+  // 1. Hello -> scope notice (no citations, no false insufficient evidence, no memory card)
+  await ask("Hello");
+  expect(await screen.findByText(scopeNotice)).toBeTruthy();
+  expect(screen.getAllByTestId("place-qa-scope-notice")).toHaveLength(1);
+  expect(screen.queryByLabelText(/Xem nguồn/)).toBeNull();
+  expect(screen.queryByText(/Chưa đủ bằng chứng/)).toBeNull();
+  expect(screen.queryByText("Lưu sở thích cho chuyến sau?")).toBeNull();
+
+  // 2. Mixed Hello + POI question -> grounded cited answer (no greeting echo)
+  await ask("Hello, Ga Đà Lạt hoàn thành năm nào?");
+  expect(await screen.findByText(answer.answer!)).toBeTruthy();
+  expect(screen.getAllByLabelText("Xem nguồn 1: Lịch sử").length).toBeGreaterThanOrEqual(1);
+
+  // 3. Cảm ơn -> scope notice, MUST preserve selected POI topic
+  await waitFor(() => expect(screen.getByLabelText("Câu hỏi về địa điểm").props.editable).toBe(true));
+  await ask("Cảm ơn");
+  await waitFor(() => expect(api.startNarrationRun).toHaveBeenCalledTimes(3));
+  await waitFor(() => expect(screen.getAllByTestId("place-qa-scope-notice")).toHaveLength(2));
+
+  // 4. Follow-up after Cảm ơn still sends preserved poi_ids = [Ga Đà Lạt]
+  await waitFor(() => expect(screen.getByLabelText("Câu hỏi về địa điểm").props.editable).toBe(true));
+  await ask("Kiến trúc của nó có gì đặc biệt?");
+  expect(await screen.findByText(followUpAnswer)).toBeTruthy();
+  const followUpCall = api.startNarrationRun.mock.calls.at(-1)?.[0];
+  expect(followUpCall.poi_ids).toEqual([poi.poi_id]);
+
+  // 5. Provider error -> retryable error banner, never false insufficient-evidence badge
+  await waitFor(() => expect(screen.getByLabelText("Câu hỏi về địa điểm").props.editable).toBe(true));
+  await ask("Lỗi nhà cung cấp");
+  expect(await screen.findByText(/Dịch vụ trả lời tạm thời gián đoạn/)).toBeTruthy();
+  expect(screen.queryByText(/Chưa đủ bằng chứng/)).toBeNull();
+});
+
+it("accepts verified poi_catalog citations with attribution, keeps legacy citations, and rejects generic Backend labels or non-HTTP URLs", () => {
+  const open = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
+  const catalogCitation = {
+    chunk_id: "da-lat:fact:da-lat:poi:001:ticket_price:src:da-lat:poi:001:operator",
+    doc_id: "da-lat:poi:001:ticket_price",
+    section: "Thác Datanla · Giá vé",
+    quote: "Thác Datanla: Giá vé tham khảo xác minh — Người lớn: 80.000 VND.",
+    source_url: "https://dalattourist.com.vn/diem-den/khu-du-lich-datanla",
+    source_type: "poi_catalog" as const,
+    evidence_id: "da-lat:fact:da-lat:poi:001:ticket_price:src:da-lat:poi:001:operator",
+    field: "ticket_price",
+    source_id: "src:da-lat:poi:001:operator",
+    source_label: "dalattourist.com.vn",
+    verified_at: "2026-11-14"
+  };
+  const fakeBackendLabel = { ...catalogCitation, chunk_id: "fake-backend", source_label: "Backend" };
+  const fakeScheme = { ...catalogCitation, chunk_id: "fake-scheme", section: "Liên kết không hợp lệ", source_url: "javascript:alert(1)" };
+  const legacyTrip = { ...source, chunk_id: "trip", source_type: "trip_context" };
+
+  const filtered = narrationCitations([source, catalogCitation, fakeBackendLabel, fakeScheme, legacyTrip]);
+  expect(filtered.map((item) => item.chunk_id)).toEqual([source.chunk_id, catalogCitation.chunk_id, fakeScheme.chunk_id]);
+
+  render(<NarrationSources citations={filtered} />);
+  expect(screen.getByText("Thác Datanla · Giá vé")).toBeTruthy();
+  expect(screen.getAllByText("Nguồn: dalattourist.com.vn · Xác minh 2026-11-14").length).toBeGreaterThanOrEqual(1);
+  fireEvent.press(screen.getByLabelText("Mở nguồn 2: Thác Datanla · Giá vé"));
+  expect(open).toHaveBeenCalledWith("https://dalattourist.com.vn/diem-den/khu-du-lich-datanla");
+  fireEvent.press(screen.getByLabelText("Mở nguồn 3: Liên kết không hợp lệ"));
+  expect(open).toHaveBeenCalledTimes(1);
+  open.mockRestore();
 });

@@ -135,13 +135,33 @@ export type ChatPlanJobs = components["schemas"]["ChatPlanJobListResponse"];
 export type ListAgentSessionsQuery = NonNullable<paths["/api/agent-sessions"]["get"]["parameters"]["query"]>;
 export type ListMessagesQuery = NonNullable<paths["/api/agent-sessions/{agent_session_id}/messages"]["get"]["parameters"]["query"]>;
 export type ListTripAssistantMessagesQuery = NonNullable<paths["/api/trips/{trip_id}/assistant/sessions/{agent_session_id}/messages"]["get"]["parameters"]["query"]>;
+export type ItineraryProposal = components["schemas"]["ItineraryProposalResponse"];
+export type ConfirmItineraryProposalRequest = Omit<
+  components["schemas"]["ConfirmItineraryProposalRequest"],
+  "acknowledge_high_findings"
+> & { acknowledge_high_findings?: boolean };
+export type ItineraryProposalResult = components["schemas"]["ItineraryProposalResult"];
 export type TripCompanion = components["schemas"]["TripCompanionResponse"];
 export type CompanionRun = components["schemas"]["CompanionRunResponse"];
 export type CompanionRunRequest = components["schemas"]["CompanionRunRequest"];
 export type CompanionStep = components["schemas"]["CompanionStepResponse"];
+export type CompanionCitation = components["schemas"]["CompanionCitation"];
 export type CompanionStage = CompanionStep["stage"];
 export type CompanionAction = NonNullable<CompanionRun["actions"]>[number];
 export type ListCompanionMessagesQuery = NonNullable<paths["/api/trips/{trip_id}/companion/messages"]["get"]["parameters"]["query"]>;
+export type CreateAssistantChatSessionRequest = components["schemas"]["CreateAssistantChatSessionRequest"];
+export type AssistantRunRequest = components["schemas"]["AssistantRunRequest"];
+export type AssistantSessionState = components["schemas"]["AssistantSessionStateResponse"];
+export type AssistantRunResponse = components["schemas"]["AssistantRunResponse"];
+export type AssistantStepResponse = components["schemas"]["AssistantStepResponse"];
+export type AssistantStage = AssistantStepResponse["stage"];
+export type AssistantCitation = components["schemas"]["AssistantCitation"];
+export type TripChoice = components["schemas"]["TripChoice"];
+export type TripChoicePage = components["schemas"]["TripChoicePage"];
+export type SelectTripRequest = components["schemas"]["SelectTripRequest"];
+export type ListAssistantChatTripChoicesQuery = NonNullable<
+  paths["/api/assistant-chat/sessions/{session_id}/trip-choices"]["get"]["parameters"]["query"]
+>;
 
 export type TourGuideApi = {
   getTraceSummary?: (query: TraceSummaryQuery) => Promise<TraceSummaryResponse>;
@@ -206,6 +226,13 @@ export type TourGuideApi = {
   deleteAgentSession(agentSessionId: string): Promise<void>;
   listSessionMessages(agentSessionId: string, query?: ListMessagesQuery): Promise<MessagePage>;
   getSessionPlanState?: (agentSessionId: string) => Promise<SessionPlanState>;
+  getItineraryProposal?: (sessionId: string, proposalId: string) => Promise<ItineraryProposal>;
+  confirmItineraryProposal?: (
+    sessionId: string,
+    proposalId: string,
+    body: ConfirmItineraryProposalRequest
+  ) => Promise<ItineraryProposalResult>;
+  cancelItineraryProposal?: (sessionId: string, proposalId: string) => Promise<ItineraryProposal>;
   createSessionMessage(agentSessionId: string, content: string): Promise<Message>;
   createTripAssistantSession?: (tripId: string, body?: TripAssistantSessionRequest) => Promise<AgentSession>;
   listTripAssistantSessions?: (tripId: string) => Promise<AgentSessionPage>;
@@ -216,6 +243,16 @@ export type TourGuideApi = {
   startCompanionRun?: (tripId: string, body: CompanionRunRequest) => Promise<CompanionRun>;
   getCompanionRun?: (tripId: string, runId: string) => Promise<CompanionRun>;
   cancelCompanionRun?: (tripId: string, runId: string) => Promise<CompanionRun>;
+  createAssistantChatSession?: (body?: CreateAssistantChatSessionRequest) => Promise<AgentSession>;
+  startAssistantChatRun?: (sessionId: string, body: AssistantRunRequest) => Promise<AssistantRunResponse>;
+  getAssistantChatRun?: (sessionId: string, runId: string) => Promise<AssistantRunResponse>;
+  cancelAssistantChatRun?: (sessionId: string, runId: string) => Promise<AssistantRunResponse>;
+  listAssistantChatTripChoices?: (
+    sessionId: string,
+    query?: ListAssistantChatTripChoicesQuery
+  ) => Promise<TripChoicePage>;
+  getAssistantChatSession?: (sessionId: string) => Promise<AssistantSessionState>;
+  selectAssistantChatTrip?: (sessionId: string, body: SelectTripRequest) => Promise<AgentSession>;
 };
 
 export type StatusApi = Pick<TourGuideApi, "getLiveness" | "getSession">;
@@ -660,6 +697,43 @@ export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideAp
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
       return response.data as SessionPlanState;
     },
+    async getItineraryProposal(sessionId: string, proposalId: string): Promise<ItineraryProposal> {
+      const response = await client.GET("/api/agent-sessions/{session_id}/itinerary-proposals/{proposal_id}", {
+        params: { path: { session_id: sessionId, proposal_id: proposalId } }
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as ItineraryProposal;
+    },
+    async confirmItineraryProposal(
+      sessionId: string,
+      proposalId: string,
+      body: ConfirmItineraryProposalRequest
+    ): Promise<ItineraryProposalResult> {
+      const response = await client.POST(
+        "/api/agent-sessions/{session_id}/itinerary-proposals/{proposal_id}/confirm",
+        {
+          params: { path: { session_id: sessionId, proposal_id: proposalId } },
+          body: {
+            revision: body.revision,
+            digest: body.digest,
+            idempotency_key: body.idempotency_key,
+            acknowledge_high_findings: body.acknowledge_high_findings ?? false
+          }
+        }
+      );
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as ItineraryProposalResult;
+    },
+    async cancelItineraryProposal(sessionId: string, proposalId: string): Promise<ItineraryProposal> {
+      const response = await client.POST(
+        "/api/agent-sessions/{session_id}/itinerary-proposals/{proposal_id}/cancel",
+        {
+          params: { path: { session_id: sessionId, proposal_id: proposalId } }
+        }
+      );
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as ItineraryProposal;
+    },
     async createSessionMessage(agentSessionId: string, content: string): Promise<Message> {
       const response = await client.POST("/api/agent-sessions/{agent_session_id}/messages", { params: { path: { agent_session_id: agentSessionId } }, body: { content, role: "user" } });
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
@@ -730,6 +804,58 @@ export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideAp
       });
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
       return response.data as CompanionRun;
+    },
+    async createAssistantChatSession(body: CreateAssistantChatSessionRequest = {}): Promise<AgentSession> {
+      const response = await client.POST("/api/assistant-chat/sessions", { body });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as AgentSession;
+    },
+    async getAssistantChatSession(sessionId: string): Promise<AssistantSessionState> {
+      const response = await client.GET("/api/assistant-chat/sessions/{session_id}", {
+        params: { path: { session_id: sessionId } }
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as AssistantSessionState;
+    },
+    async startAssistantChatRun(sessionId: string, body: AssistantRunRequest): Promise<AssistantRunResponse> {
+      const response = await agentClient.POST("/api/assistant-chat/sessions/{session_id}/runs", {
+        params: { path: { session_id: sessionId } },
+        body
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as AssistantRunResponse;
+    },
+    async getAssistantChatRun(sessionId: string, runId: string): Promise<AssistantRunResponse> {
+      const response = await client.GET("/api/assistant-chat/sessions/{session_id}/runs/{run_id}", {
+        params: { path: { session_id: sessionId, run_id: runId } }
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as AssistantRunResponse;
+    },
+    async cancelAssistantChatRun(sessionId: string, runId: string): Promise<AssistantRunResponse> {
+      const response = await client.POST("/api/assistant-chat/sessions/{session_id}/runs/{run_id}/cancel", {
+        params: { path: { session_id: sessionId, run_id: runId } }
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as AssistantRunResponse;
+    },
+    async listAssistantChatTripChoices(
+      sessionId: string,
+      query?: ListAssistantChatTripChoicesQuery
+    ): Promise<TripChoicePage> {
+      const response = await client.GET("/api/assistant-chat/sessions/{session_id}/trip-choices", {
+        params: { path: { session_id: sessionId }, query }
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as TripChoicePage;
+    },
+    async selectAssistantChatTrip(sessionId: string, body: SelectTripRequest): Promise<AgentSession> {
+      const response = await client.POST("/api/assistant-chat/sessions/{session_id}/trip-selection", {
+        params: { path: { session_id: sessionId } },
+        body
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as AgentSession;
     }
   };
 }

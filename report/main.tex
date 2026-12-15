@@ -33,8 +33,23 @@
 % Ghi chú mục chưa viết: \placeholder in dòng xám dưới các mục trống.
 % Đặt \showplaceholderfalse khi nộp bản cuối (khi đó mọi mục phải đã có nội dung).
 \newif\ifshowplaceholder
-\showplaceholdertrue
+\showplaceholderfalse
 \newcommand{\placeholder}{\ifshowplaceholder\par\noindent{\small\itshape\color{gray}[Nội dung đang được biên soạn]}\par\fi}
+
+% Đặt hình/bảng: cho phép nhiều float trên một trang có chữ và xếp float sát đầu
+% trang trên các trang chỉ chứa float, tránh khoảng trắng lớn giữa hai bảng/hình.
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.75}
+\setcounter{topnumber}{3}
+\setcounter{bottomnumber}{2}
+\setcounter{totalnumber}{5}
+\makeatletter
+\setlength{\@fptop}{0pt}
+\setlength{\@fpsep}{12pt plus 4pt}
+\setlength{\@fpbot}{0pt plus 1fil}
+\makeatother
 
 % Tài liệu tham khảo
 \addbibresource{references.bib}
@@ -54,7 +69,7 @@
 \title{TGA LANG THANG:\\TRỢ LÝ DU LỊCH AGENTIC\\ĐỒNG HÀNH CÙNG DU KHÁCH}
 \titleen{TGA LANG THANG: AN AGENTIC AI TOUR GUIDE ASSISTANT}
 \supervisor{GIẢNG VIÊN HƯỚNG DẪN}
-\supervisorname{HỌC VỊ VÀ HỌ TÊN GVHD} % TODO: điền tên giảng viên hướng dẫn
+\supervisorname{CÔ NGUYỄN THỊ HOÀNG ANH}
 \stunamewithid{%
   NGUYỄN KHẢ AN -- 24520059\\
   NGUYỄN ĐĂNG KHÁNH -- 24520790\\
@@ -66,7 +81,7 @@
 % ================================================================ Document ===
 \begin{document}
 
-\coverpage
+\input{sections/front/cover}
 
 % ---------------------------------------------------------- Phần đầu (i, ii) ---
 \frontmatter
@@ -81,9 +96,10 @@
 \input{sections/front/abbreviations}
 
 % --------------------------------------------------------------- Nội dung ---
-\counterwithin{equation}{section}
-\counterwithin{table}{section}
-\counterwithin{figure}{section}
+% Hình, bảng, công thức đánh số liên tục theo chương (ví dụ: Hình 5.12, Bảng 5.20)
+\counterwithin{equation}{chapter}
+\counterwithin{table}{chapter}
+\counterwithin{figure}{chapter}
 \setcounter{secnumdepth}{3}
 \mainmatter
 \fancyhf{}
@@ -107,7 +123,6 @@
 \input{sections/chapters/05-use-cases/index}
 \input{sections/chapters/06-data-privacy-safety}
 \input{sections/chapters/07-evaluation}
-\input{sections/chapters/08-deployment-demo}
 
 % Kết luận
 \input{sections/chapters/09-conclusion}

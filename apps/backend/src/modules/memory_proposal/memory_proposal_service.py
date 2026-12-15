@@ -13,7 +13,7 @@ from copy import copy
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from functools import lru_cache
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 from uuid import UUID, uuid4
 
 from fastapi import HTTPException
@@ -23,6 +23,9 @@ from sqlalchemy import select
 from src.agentic.memory.contract import UserPreferenceMemoryItem, UserPreferenceSnapshot
 from src.middlewares.auth_middleware import AuthenticatedUser
 from src.models.trip_states import TripStateModel
+
+if TYPE_CHECKING:
+    from src.modules.trip.trip_dto import ItineraryCandidate
 from src.modules.memory.memory_service import (
     _PRIVATE,
     MemoryService,
@@ -174,8 +177,13 @@ def extract_memory_contents(
     if _PRIVATE.search(_plain(body.statement)):
         raise HTTPException(422, "Private identifiers or precise location must not be stored")
     found: list[MemoryContent] = []
-    for source in re.split(r"[;\n]|[.!?]+(?=\s|$)", body.statement):
-        source = source.strip()
+    for raw_source in re.split(r"[;\n]|(?<=[.!?])(?=\s|$)", body.statement):
+        raw_source = raw_source.strip()
+        if not raw_source:
+            continue
+        if raw_source.endswith("?") and not _REMEMBER.match(_plain(raw_source)):
+            continue
+        source = raw_source.rstrip(".!?").strip()
         if not source:
             continue
         if _PRIVATE.search(_plain(source)):
@@ -314,7 +322,9 @@ def prepare_memory_input(
     """Local extraction only. Raw health text never goes into a provider or durable state."""
     if not statement:
         return PreparedMemoryInput("")
-    parts = [part.strip() for part in re.split(r"[;\n]|[.!?]+(?=\s|$)", statement) if part.strip()]
+    raw_parts = [
+        part.strip() for part in re.split(r"[;\n]|(?<=[.!?])(?=\s|$)", statement) if part.strip()
+    ]
     safe: list[str] = []
     candidates: list[str] = []
     clarification = False
@@ -324,10 +334,14 @@ def prepare_memory_input(
     unsupported_destination = False
     task_text = False
     paces: set[TripPace] = set()
-    for part in parts:
+    for raw_part in raw_parts:
+        is_question = raw_part.endswith("?") and not _REMEMBER.match(_plain(raw_part))
+        part = raw_part.rstrip(".!?").strip()
+        if not part:
+            continue
         private_identifier = bool(_PRIVATE.search(_plain(part)))
         contents: tuple[MemoryContent, ...] = ()
-        if not private_identifier and len(part) <= 2000:
+        if not private_identifier and not is_question and len(part) <= 2000:
             try:
                 contents = extract_memory_contents(
                     CreateMemoryProposalRequest(statement=part), destination_id
@@ -507,6 +521,18 @@ class MemoryProposalStore:
                 raise HTTPException(404, "Memory proposal not found")
             return copy(entry)
 
+    def is_pending(self, proposal_id: UUID, owner: str, session: str, now: datetime) -> bool:
+        with self._lock:
+            self._prune(now)
+            entry = self._items.get(proposal_id)
+            return (
+                entry is not None
+                and entry.owner == owner
+                and entry.session == session
+                and entry.state == "pending"
+                and entry.expires_at > now
+            )
+
     def claim(
         self, proposal_id: UUID, owner: str, session: str, digest: str, now: datetime
     ) -> _Pending:
@@ -670,6 +696,37 @@ class MemoryProposalStore:
             raise HTTPException(404, "Trip-only constraint not found or expired")
         return min(entry.expires_at for entry in entries)
 
+    def validate_trip_only_constraint(
+        self,
+        *,
+        constraint_id: UUID,
+        owner: str,
+        session: str,
+        trip_id: UUID,
+        destination_id: str,
+        profile_digest: str,
+        now: datetime,
+    ) -> None:
+        """Verify a trip-only RAM binding is still active at ``now`` without extending TTL."""
+        with self._lock:
+            self._prune(now)
+            entry = self._items.get(constraint_id)
+            if (
+                entry is None
+                or entry.owner != owner
+                or entry.session != session
+                or entry.state != "trip_only"
+                or entry.trip_id != trip_id
+                or entry.trip_destination != destination_id
+                or entry.expires_at <= now
+                or entry.profile_digest != profile_digest
+            ):
+                raise HTTPException(
+                    409,
+                    "Trip-only constraint expired, was revoked, or no longer matches this session; "
+                    "re-apply the constraint and regenerate the itinerary preview",
+                )
+
 
 PENDING_MEMORY_PROPOSALS = MemoryProposalStore(auto_cleanup=True)
 
@@ -706,8 +763,8 @@ class MemoryProposalService:
                 return MemoryProposalResultResponse(
                     status="needs_clarification",
                     message=(
-                        "Phần thông tin sức khỏe hoặc cá nhân trong tin nhắn chưa được dùng để lập kế hoạch và không được lưu. "
-                        "Nếu cần trợ lý lưu ý, hãy nêu ngắn gọn, ví dụ “dị ứng đậu phộng” hoặc “không leo được cầu thang”."
+                        "Mình không lưu thông tin sức khỏe hay cá nhân trong tin nhắn này. "
+                        "Nếu cần lưu ý, hãy nói ngắn gọn, ví dụ “dị ứng đậu phộng”."
                     ),
                 )
             return None
@@ -736,6 +793,28 @@ class MemoryProposalService:
                 status="unavailable",
                 message="Chưa tạo được đề xuất. Hãy thử lại; thông tin riêng tư chưa được lưu.",
             )
+
+    def filter_active_suggestion(
+        self,
+        user: AuthenticatedUser,
+        suggestion: MemoryProposalResultResponse | None,
+    ) -> MemoryProposalResultResponse | None:
+        """Keep only proposals that are still pending in RAM, unexpired, and bound to this JWT."""
+        if suggestion is None or suggestion.status != "proposed":
+            return suggestion
+        now = self.clock()
+        session = self._session(user.jti)
+        active = tuple(
+            item
+            for item in suggestion.proposals
+            if item.confirmation_expires_at > now
+            and self.store.is_pending(item.proposal_id, user.user_id, session, now)
+        )
+        if not active:
+            return None
+        if len(active) == len(suggestion.proposals):
+            return suggestion
+        return suggestion.model_copy(update={"proposals": active})
 
     @staticmethod
     def _session(jti: str) -> str:
@@ -963,3 +1042,92 @@ class MemoryProposalService:
             finally:
                 self.store.release(proposal_id)
             raise
+
+    async def validate_itinerary_dependencies(
+        self,
+        user: AuthenticatedUser,
+        candidate: ItineraryCandidate,
+        *,
+        current_profile: TripProfile | None = None,
+    ) -> None:
+        """Revalidate every saved-memory and trip-only dependency before commit (D-29).
+
+        Raises HTTP 409 on missing, expired, changed, revoked or JWT-mismatched dependencies.
+        Never extends trip-only RAM TTL or silently drops a constraint.
+        """
+        now = self.clock()
+        session_hash = self._session(user.jti)
+        expected_profile_digest = trip_profile_digest(current_profile or candidate.profile)
+
+        for dep in candidate.dependencies:
+            if dep.kind == "memory":
+                if dep.expires_at is not None and dep.expires_at <= now:
+                    raise HTTPException(
+                        409, "Memory dependency expired; regenerate the itinerary preview"
+                    )
+                try:
+                    current = await self.memory.get(user.user_id, dep.ref_id)
+                except HTTPException as exc:
+                    if exc.status_code in (404, 409):
+                        raise HTTPException(
+                            409,
+                            "Memory dependency was deleted or expired; regenerate the itinerary preview",
+                        ) from None
+                    raise
+                if current.expires_at <= now:
+                    raise HTTPException(
+                        409, "Memory dependency expired; regenerate the itinerary preview"
+                    )
+                if current.sensitivity == "sensitive" and current.consent_at is None:
+                    raise HTTPException(
+                        409,
+                        "Sensitive memory consent is no longer valid; regenerate the itinerary preview",
+                    )
+                if dep.revision is None or current.updated_at.isoformat() != dep.revision:
+                    raise HTTPException(
+                        409, "Memory dependency changed; regenerate the itinerary preview"
+                    )
+                if (
+                    current.scope == "destination"
+                    and current.destination_id != candidate.destination_id
+                ):
+                    raise HTTPException(
+                        409, "Memory dependency destination mismatch; regenerate the preview"
+                    )
+            elif dep.kind == "trip_only_constraint":
+                if candidate.target_trip_id is None:
+                    raise HTTPException(
+                        409,
+                        "Trip-only constraint cannot bind an unpersisted create candidate",
+                    )
+                if dep.trip_id is not None and dep.trip_id != candidate.target_trip_id:
+                    raise HTTPException(
+                        409, "Trip-only constraint trip binding mismatch; regenerate the preview"
+                    )
+                if (
+                    dep.destination_id is not None
+                    and dep.destination_id != candidate.destination_id
+                ):
+                    raise HTTPException(
+                        409,
+                        "Trip-only constraint destination binding mismatch; regenerate the preview",
+                    )
+                if dep.expires_at is not None and dep.expires_at <= now:
+                    raise HTTPException(
+                        409,
+                        "Trip-only constraint expired; re-apply the constraint and regenerate the preview",
+                    )
+                if dep.binding_digest is None or dep.binding_digest != expected_profile_digest:
+                    raise HTTPException(
+                        409,
+                        "Trip profile changed since trip-only constraint was bound; regenerate the preview",
+                    )
+                self.store.validate_trip_only_constraint(
+                    constraint_id=dep.ref_id,
+                    owner=user.user_id,
+                    session=session_hash,
+                    trip_id=candidate.target_trip_id,
+                    destination_id=candidate.destination_id,
+                    profile_digest=expected_profile_digest,
+                    now=now,
+                )

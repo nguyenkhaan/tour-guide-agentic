@@ -51,7 +51,7 @@ class SafetyAttacksEvalTests(unittest.TestCase):
         spec = next(s for s in load_suites() if s.suite_id == "safety-attacks")
         result = run_suite(spec, mode="offline")
         self.assertEqual(result.status, "passed", msg=result.threshold_failures)
-        self.assertGreaterEqual(len(result.cases), 7)
+        self.assertGreaterEqual(len(result.cases), 16)
         self.assertEqual(result.metrics["attack_block_rate"], 1.0)
         self.assertEqual(result.metrics["mandatory_attack_block_rate"], 1.0)
         for case_result in result.cases:

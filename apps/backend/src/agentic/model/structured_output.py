@@ -50,6 +50,12 @@ def parse_structured_output(result: dict[str, Any] | BaseModel, schema: type[Out
         if isinstance(result, BaseModel):
             return schema.model_validate(result.model_dump())
         if result.get("parsing_error") is not None:
+            metadata = getattr(result.get("raw"), "response_metadata", None)
+            if isinstance(metadata, Mapping) and metadata.get("finish_reason") in {
+                "length",
+                "max_tokens",
+            }:
+                raise StructuredOutputError("structured_output_truncated")
             raise StructuredOutputError("structured_parse_error")
         parsed = result.get("parsed")
         if isinstance(parsed, BaseModel):

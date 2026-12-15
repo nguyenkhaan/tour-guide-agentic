@@ -1,4 +1,4 @@
-\chapter{Cơ sở lý thuyết và công nghệ sử dụng - An}
+\chapter{Cơ sở lý thuyết và công nghệ sử dụng}
 \label{chap:background}
 
 Chương này trình bày các khái niệm nền tảng của hệ thống agentic AI theo tám mảng kiến thức K1--K8 của đề bài, sau đó giới thiệu các công nghệ được nhóm lựa chọn để hiện thực TGA Lang Thang. Với mỗi khái niệm, chương chỉ nêu phần lý thuyết cần thiết và cách hệ thống áp dụng ở mức tổng quan; chi tiết thiết kế được trình bày ở Chương~\ref{chap:system-design} và Chương~\ref{chap:use-cases}.
@@ -140,9 +140,9 @@ Chất lượng của agent được bảo đảm qua hai lớp: kiểm chứng 
 Phương pháp và kết quả được trình bày ở Chương~\ref{chap:evaluation}.
 
 \subsection{Bảo mật và khả năng quan sát (K8)}
-Ứng dụng LLM có những rủi ro bảo mật đặc thù, đồng thời cần được quan sát chặt chẽ khi vận hành. Rủi ro nổi bật nhất là \emph{prompt injection}: kẻ tấn công chèn chỉ dẫn vào đầu vào của người dùng hoặc vào dữ liệu mà agent đọc được, như tài liệu truy xuất hay review, để điều khiển model làm việc ngoài ý muốn~\cite{greshake2023injection,owasp2025llm}. Vì không thể bảo đảm model luôn bỏ qua chỉ dẫn độc hại, hệ thống coi mọi đầu vào của người dùng, tài liệu, review và phản hồi API ngoài là dữ liệu không tin cậy.
+Ứng dụng LLM có những rủi ro bảo mật đặc thù, và cần được theo dõi khi vận hành. Rủi ro nổi bật nhất là \emph{prompt injection}: kẻ tấn công chèn chỉ dẫn vào đầu vào của người dùng hoặc vào dữ liệu mà agent đọc được, như tài liệu truy xuất hay review, để điều khiển model làm việc ngoài ý muốn~\cite{greshake2023injection,owasp2025llm}. Vì không thể bảo đảm model luôn bỏ qua chỉ dẫn độc hại, hệ thống coi mọi đầu vào của người dùng, tài liệu, review và phản hồi API ngoài là dữ liệu không tin cậy.
 
-Biện pháp chính là \emph{quyền tối thiểu} (least privilege). Danh tính người dùng chỉ lấy từ JWT đã xác thực, không bao giờ lấy từ tham số do model hay client cung cấp. Mọi truy vấn đều lọc theo chủ sở hữu và điểm đến. Mỗi tool được phân loại đọc hoặc ghi, và thao tác ghi cần quyết định của người dùng được server gắn vào lời gọi. Với cách này, ngay cả khi model bị thao túng, nó cũng không có quyền thực hiện hành động gây hại. Chi tiết mô hình mối đe dọa và các case tấn công nằm ở Chương~\ref{chap:data-privacy-safety}.
+Biện pháp chính là \emph{quyền tối thiểu} (least privilege). Danh tính người dùng chỉ lấy từ JWT đã xác thực, không lấy từ tham số do model hay client cung cấp. Mọi truy vấn đều lọc theo chủ sở hữu và điểm đến. Mỗi tool được phân loại đọc hoặc ghi, và thao tác ghi cần quyết định của người dùng được server gắn vào lời gọi. Với cách này, ngay cả khi model bị thao túng, nó cũng không có quyền thực hiện hành động gây hại. Chi tiết mô hình mối đe dọa và các case tấn công nằm ở Chương~\ref{chap:data-privacy-safety}.
 
 \emph{Khả năng quan sát} (observability) cho phép tái dựng điều agent đã làm trong một lượt chạy. Mỗi lượt chạy có một mã định danh. Các sự kiện như gọi node, gọi tool, gọi model, checkpoint và lỗi được ghi thành trace kèm thời lượng, trạng thái, token và điểm đến. Trace chỉ nhận metadata trong danh sách cho phép và không lưu prompt thô hay dữ liệu nhạy cảm (Chương~\ref{chap:data-privacy-safety}).
 
@@ -173,7 +173,7 @@ Bảng~\ref{tab:bg-tech-stack} tóm tắt các công nghệ chính và vai trò 
 \subsection{Ứng dụng di động: Expo, React Native và TypeScript}
 Mọi tương tác của người dùng với hệ thống được thực hiện qua ứng dụng di động. React Native cho phép viết một mã nguồn TypeScript chạy trên cả Android và iOS, hỗ trợ xây dựng ứng dụng đa nền tảng. Expo cung cấp bộ công cụ build và các mô-đun dùng sẵn như vị trí và đọc văn bản thành giọng nói~\cite{expo}; nhận dạng giọng nói dùng một thư viện cộng đồng tương thích Expo. 
 
-Ứng dụng không gọi model hay LLM một cách trực tiếp mà giao tiếp với backend thông qua API. Mọi kiểu dữ liệu request/response được sinh tự động từ đặc tả OpenAPI của backend. Vì vậy, khi API thay đổi, lỗi lệch contract sẽ lộ ra ngay ở bước kiểm tra kiểu.
+Ứng dụng không gọi model trực tiếp mà chỉ giao tiếp với backend qua API. Mọi kiểu dữ liệu yêu cầu và phản hồi được sinh tự động từ đặc tả OpenAPI của backend. Vì vậy, khi API thay đổi, lỗi lệch contract sẽ lộ ra ngay ở bước kiểm tra kiểu.
 
 \subsection{Backend: FastAPI, Pydantic và SQLAlchemy async}
 Backend là lớp sở hữu toàn bộ dữ liệu, quyền truy cập và các luồng agentic, được xây dựng từ ba thư viện chính. FastAPI là framework xây dựng backend của ngôn ngữ lập trình Python. Pydantic dùng để khai báo DTO và kiểm tra dữ liệu ở cả HTTP API lẫn đầu ra của model~\cite{pydantic}. SQLAlchemy ở chế độ async giúp truy cập và thao tác với CSDL PostgreSQL.
@@ -190,7 +190,7 @@ Supabase là dịch vụ PostgreSQL managed~\cite{supabase}; đóng vài trò l�
 \subsection{Qdrant Cloud và Gemini Embedding 2}
 Hai dịch vụ này hỗ trợ cho phần truy xuất của RAG. Gemini Embedding 2 là mô hình embedding đa ngôn ngữ của Google~\cite{geminiembedding}; nhóm dùng vector 768 chiều và dùng cùng mô hình, cùng số chiều cho cả tài liệu lẫn câu hỏi. Qdrant là vector database hỗ trợ lọc theo payload~\cite{qdrant}. Mỗi đoạn tài liệu được lưu kèm metadata về điểm đến, tài liệu, mục, ngôn ngữ, nguồn và giấy phép, và mọi truy vấn đều bắt buộc lọc theo điểm đến.
 
-Collection trên Qdrant được đánh phiên bản và được coi là chỉ mục có thể dựng lại. Bản gốc của kho tri thức nằm trong kho mã nguồn. Khi đổi mô hình embedding hoặc số chiều, nhóm tạo collection phiên bản mới và nạp lại toàn bộ. Chỉ nội dung công khai đã kiểm giấy phép mới được gửi đi embedding; dữ liệu cá nhân, tọa độ chính xác và memory riêng không bao giờ được gửi.
+Collection trên Qdrant được đánh phiên bản và được coi là chỉ mục có thể dựng lại. Bản gốc của kho tri thức nằm trong kho mã nguồn. Khi đổi mô hình embedding hoặc số chiều, nhóm tạo collection phiên bản mới và nạp lại toàn bộ. Chỉ nội dung công khai đã kiểm giấy phép mới được gửi đi embedding; dữ liệu cá nhân, tọa độ chính xác và memory riêng không được gửi.
 
 \subsection{Dịch vụ ngoài: Open-Meteo, openrouteservice và Google Routes}
 Việc lập lịch cần dữ liệu thời tiết theo thời gian thực từ các API bên ngoài. Open-Meteo cung cấp dự báo thời tiết theo tọa độ. Backend chỉ gửi tọa độ tâm vùng của điểm đến. Thời gian và quãng đường di chuyển lấy từ Google Routes API làm nguồn chính~\cite{googleroutes}. Khi nguồn chính không dùng được, hệ thống thử openrouteservice~\cite{openrouteservice}, sau cùng mới dùng ma trận di chuyển đã tính toán sẵn. Kết quả tuyến đường được cache 7 ngày.

@@ -48,10 +48,10 @@ export const styles = StyleSheet.create({
   },
   headline: {
     color: tokens.color.ink,
-    fontFamily: tokens.font.bold,
+    fontFamily: tokens.font.displayBold,
     fontSize: tokens.type.headline,
-    letterSpacing: -0.4,
-    lineHeight: 27
+    letterSpacing: -0.2,
+    lineHeight: 28
   },
   description: {
     color: tokens.color.slate,

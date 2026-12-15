@@ -109,6 +109,7 @@ export function HomeScreen({ navigation }: Props) {
   const [state, setState] = useState<LoadState>("loading");
   const [attempt, setAttempt] = useState(0);
   const [destFilter, setDestFilter] = useState<DestinationFilter>("all");
+  const [refreshFailed, setRefreshFailed] = useState(false);
   const request = useRef(0);
   const lastLoadAt = useRef(0);
   const showingData = useRef(false);
@@ -118,6 +119,7 @@ export function HomeScreen({ navigation }: Props) {
     lastLoadAt.current = Date.now();
     if (!silent) {
       showingData.current = false;
+      setRefreshFailed(false);
       setState("loading");
     }
     try {
@@ -139,13 +141,20 @@ export function HomeScreen({ navigation }: Props) {
         cursor = page.next_cursor ?? undefined;
       }
       setTrips(items);
+      setRefreshFailed(false);
       setState("ready");
       showingData.current = true;
     } catch (caught) {
       if (request.current !== id) return;
       const error = asApiClientError(caught);
-      if (silent && error.kind !== "unauthorized") return;
-      if (error.kind === "unauthorized") showingData.current = false;
+      if (silent && error.kind !== "unauthorized") {
+        setRefreshFailed(true);
+        return;
+      }
+      if (error.kind === "unauthorized") {
+        showingData.current = false;
+        setRefreshFailed(false);
+      }
       setState(isDemoFallback(error) ? "demo" : error.kind);
     }
   }, [api]);
@@ -203,9 +212,11 @@ export function HomeScreen({ navigation }: Props) {
   const weather = useTodayWeather(state === "ready" ? api : null, featuredDestination?.destination_id ?? null);
   const featuredPois = useFeaturedPois(state === "ready" ? api : null, featuredDestination?.destination_id ?? null);
 
-  const openAssistant = (initialQuestion?: string, chatIntent: "auto" | "knowledge" = "knowledge") =>
+  const openAssistant = (initialQuestion?: string) =>
     navigation.getParent()?.dispatch(TabActions.jumpTo("SessionsTab", {
-      screen: "NarrationChat", params: { ...(initialQuestion ? { initialQuestion } : {}), chatIntent }, initial: false
+      screen: "AssistantChat",
+      params: initialQuestion ? { initialQuestion } : undefined,
+      initial: false
     }));
 
   const openIncidentOrPlans = () => {
@@ -249,7 +260,7 @@ export function HomeScreen({ navigation }: Props) {
           <Pressable
             accessibilityLabel={en ? "Ask anything about your trip" : "Hỏi bất cứ điều gì về chuyến đi"}
             accessibilityRole="button"
-            onPress={() => openAssistant(undefined, "auto")}
+            onPress={() => openAssistant()}
             style={({ pressed }) => [styles.searchBar, pressed && styles.pressed]}
             testID="home-quick-assistant"
           >
@@ -282,6 +293,25 @@ export function HomeScreen({ navigation }: Props) {
 
         {state === "ready" ? (
           <View>
+            {refreshFailed ? (
+              <View accessibilityRole="alert" style={styles.refreshBanner} testID="home-refresh-error">
+                <MaterialIcons color={tokens.color.cautionAmber} name="wifi-off" size={18} />
+                <Text style={styles.refreshBannerText}>
+                  {en
+                    ? "Could not refresh latest data. Showing previously loaded info."
+                    : "Không thể cập nhật dữ liệu mới. Đang hiển thị thông tin đã tải trước đó."}
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  hitSlop={8}
+                  onPress={() => void load(true)}
+                  style={styles.refreshRetryBtn}
+                  testID="home-refresh-retry"
+                >
+                  <Text style={styles.refreshRetryText}>{en ? "Retry" : "Thử lại"}</Text>
+                </Pressable>
+              </View>
+            ) : null}
             {/* Section 1: Priority Trip (EXP-01) OR Promo Banner (EXP-02) */}
             {priorityTrip ? (
               <>

@@ -9,6 +9,8 @@ from uuid import uuid4
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.agentic.workflows.place_qa.contract import PlaceQaDecision
+from src.agentic.workflows.place_qa.graph import PlaceQaGraph
 from src.middlewares.auth_middleware import AuthenticatedUser
 from src.modules.memory_proposal.memory_proposal_service import (
     PRIVATE_INPUT_PLACEHOLDER,
@@ -34,6 +36,21 @@ DESTINATIONS = [
 
 
 class ContextTests(unittest.TestCase):
+    def test_short_numeral_names_resolve_to_distinct_catalog_pois(self):
+        from src.services.destination_registry import DestinationRegistry
+
+        registry = DestinationRegistry()
+        for title, expected in (("Dinh II", "da-lat:poi:014"), ("Dinh III", "da-lat:poi:003")):
+            with self.subTest(title=title):
+                question = f"Thế {title} Đà Lạt có gì?"
+                result = resolve_narration(
+                    NarrationRequest(destination_id="da-lat", question=question),
+                    question,
+                    registry.list_pois("da-lat"),
+                    DESTINATIONS,
+                )
+                self.assertEqual(result.poi_ids, (expected,))
+
     def test_public_request_no_longer_accepts_trip_intent(self):
         from pydantic import ValidationError
 
@@ -174,6 +191,19 @@ class ContextTests(unittest.TestCase):
         )
         self.assertEqual(result.language, "en")
         self.assertNotIn("Ngày mai", result.question)
+
+    def test_out_of_scope_turn_does_not_override_prior_knowledge_poi(self):
+        turns = (
+            NarrationTurn("Cảm ơn", {"intent": "out_of_scope", "outcome": "out_of_scope"}),
+            NarrationTurn(
+                "Ga Đà Lạt xây năm nào?",
+                {"poi_ids": ["da-lat:poi:002"], "intent": "knowledge", "outcome": "knowledge"},
+            ),
+        )
+        result = self.resolve("Kiến trúc của nó có gì đặc biệt?", turns)
+        self.assertIsNone(result.clarification)
+        self.assertEqual(result.poi_ids, ("da-lat:poi:002",))
+        self.assertIn("Ga Đà Lạt", result.question)
 
 
 class RunTests(unittest.IsolatedAsyncioTestCase):
@@ -423,6 +453,11 @@ class RunTests(unittest.IsolatedAsyncioTestCase):
             patch(
                 "src.modules.narration.narration_service.create_agent_runtime", return_value=Mock()
             ),
+            patch.object(
+                PlaceQaGraph,
+                "classify",
+                new=AsyncMock(return_value=PlaceQaDecision(route="knowledge")),
+            ),
             patch("src.modules.narration.narration_service.narration_graph", graph_context),
         ):
             await self.service.narrate(
@@ -437,9 +472,29 @@ class RunTests(unittest.IsolatedAsyncioTestCase):
             patch.object(
                 self.service,
                 "_session",
-                new=AsyncMock(return_value=SimpleNamespace(trip_id=uuid4())),
+                new=AsyncMock(
+                    return_value=SimpleNamespace(
+                        agent_session_id=self.body.agent_session_id,
+                        trip_id=uuid4(),
+                        destination_id="da-lat",
+                        updated_at=datetime.now(UTC),
+                    )
+                ),
             ),
             patch.object(self.service, "_recent_turns", new=AsyncMock(return_value=())),
+            patch(
+                "src.modules.narration.narration_service.create_agent_runtime", return_value=Mock()
+            ),
+            patch.object(
+                PlaceQaGraph,
+                "classify",
+                new=AsyncMock(
+                    return_value=PlaceQaDecision(
+                        route="out_of_scope", out_of_scope_reason="trip_or_booking"
+                    )
+                ),
+            ),
+            patch("src.modules.narration.narration_service.write_trace_events", new=AsyncMock()),
             patch("src.modules.narration.narration_service.narration_graph") as graph,
         ):
             result = await self.service.narrate(
@@ -447,7 +502,8 @@ class RunTests(unittest.IsolatedAsyncioTestCase):
                 "owner-a",
             )
         graph.assert_not_called()
-        self.assertEqual(result.status, "needs_clarification")
+        self.assertEqual(result.status, "completed")
+        self.assertEqual(result.outcome, "out_of_scope")
         self.assertEqual(result.citations, ())
         self.assertNotIn("suggested_action", result.model_dump())
 

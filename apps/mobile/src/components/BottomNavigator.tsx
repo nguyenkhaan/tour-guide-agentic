@@ -28,8 +28,6 @@ export function BottomNavigator({ activeTab, onSelect }: BottomNavigatorProps) {
     guide: "Guide",
     profile: "Profile"
   };
-  const center = tabs.find((tab) => tab.center);
-  const centerActive = center?.id === activeTab;
   return (
     <View style={styles.wrap}>
       <View pointerEvents="none" style={styles.bar} />
@@ -47,7 +45,13 @@ export function BottomNavigator({ activeTab, onSelect }: BottomNavigatorProps) {
               style={({ pressed }) => [styles.tab, tab.center && styles.centerTab, pressed && styles.tabPressed]}
               testID={`bottom-tab-${tab.id}`}
             >
-              {tab.center ? null : (
+              {tab.center ? (
+                <View pointerEvents="none" importantForAccessibility="no-hide-descendants" style={[
+                  styles.centerFab, active ? styles.centerFabActive : styles.centerFabGradient
+                ]}>
+                  <MaterialIcons color={tokens.color.white} name={active ? "map" : "add"} size={24} />
+                </View>
+              ) : (
                 <View style={[styles.iconWrap, active && styles.iconWrapActive]}>
                   <MaterialIcons
                     color={active ? tokens.color.white : tokens.color.slateMuted}
@@ -63,24 +67,7 @@ export function BottomNavigator({ activeTab, onSelect }: BottomNavigatorProps) {
           );
         })}
       </View>
-      {center ? (
-        <Pressable
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-          onPress={() => onSelect?.(center.id)}
-          style={({ pressed }) => [
-            styles.centerFab,
-            centerActive ? styles.centerFabActive : styles.centerFabGradient,
-            pressed && styles.centerFabPressed
-          ]}
-        >
-          <MaterialIcons
-            color={tokens.color.white}
-            name={centerActive ? "map" : "add"}
-            size={24}
-          />
-        </Pressable>
-      ) : null}
+
     </View>
   );
 }

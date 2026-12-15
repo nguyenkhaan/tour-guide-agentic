@@ -11,11 +11,11 @@ const STEPS = ["queued", "compacting", "reading_trip", "checking_weather", "writ
 
 type Turn = { runId: string; content: string; hold: boolean; polls: number; cancelled: boolean };
 
-async function installCompanionApi(page: Page, suggestion: MemoryProposalResult | null = null) {
+async function installCompanionApi(page: Page, suggestion: MemoryProposalResult | null = null, knowledge = false) {
   const messages: Record<string, unknown>[] = [];
   const turns = new Map<string, Turn>();
   const message = (id: string, role: string, content: string, metadata: Record<string, unknown> = {}) => ({
-    message_id: id, agent_session_id: "s1", role, content, citations_json: [], metadata_json: metadata, created_at: STAMP
+    message_id: id, agent_session_id: "s1", role, content, citations_json: role === "assistant" && knowledge ? [{ evidence_id: "knowledge:verified-chunk", source_type: "knowledge", section: "Lịch sử Ga Đà Lạt", quote: "Nội dung đã kiểm chứng từ nguồn.", source_url: "https://example.test/history" }] : [], metadata_json: metadata, created_at: STAMP
   });
   const runBody = (turn: Turn, status: string, steps: number) => ({
     run_id: turn.runId,
@@ -26,7 +26,7 @@ async function installCompanionApi(page: Page, suggestion: MemoryProposalResult 
     steps: STEPS.slice(0, steps).map((stage) => ({ stage, label: null, started_at: STAMP })),
     user_message: message(`u-${turn.runId}`, "user", turn.content, status === "cancelled" ? { run_status: "cancelled" } : {}),
     assistant_message: status === "completed"
-      ? message(`a-${turn.runId}`, "assistant", "Tiếp theo là Ga Đà Lạt lúc 13:00.", {
+      ? message(`a-${turn.runId}`, "assistant", knowledge ? "Kiến thức địa điểm trong chuyến đã được kiểm chứng." : "Tiếp theo là Ga Đà Lạt lúc 13:00.", {
         steps: STEPS.map((stage) => ({ stage, label: null, started_at: STAMP })), duration_ms: 4200, actions: []
       })
       : null,
@@ -176,20 +176,22 @@ test.describe("trip companion chat (Mobile & Tablet)", () => {
     await page.getByLabel("Hỏi trợ lý về chuyến đi", { exact: true }).fill("Tôi muốn nêu một sở thích");
     await page.getByTestId("companion-send").click();
 
+    const rows = page.getByTestId("memory-suggestion-row");
+    await rows.first().getByRole("button", { name: "Lưu sở thích", exact: true }).click();
+    await expect(page.getByText("Đã lưu sở thích cho các lần tư vấn sau.", { exact: true })).toBeVisible();
     const dialog = page.getByTestId("memory-suggestion-dialog");
     const button = (name: string) => dialog.getByRole("button", { name, exact: true });
-    await button("Lưu sở thích").click();
-    await expect(dialog.getByText("Đã lưu sở thích.")).toBeVisible();
-    await button("Lưu sở thích").click();
+    await rows.first().getByRole("button", { name: "Lưu sở thích", exact: true }).click();
+    await button("Đồng ý lưu").click();
     await expect(dialog.getByText("Lưu thông tin nhạy cảm?")).toBeVisible();
     expect(decisions).toHaveLength(1);
     await button("Quay lại").click();
-    await button("Bỏ qua").click();
+    await button("Không lưu").click();
+    await expect(page.getByText("Đã bỏ qua đề xuất lưu sở thích.", { exact: true })).toBeVisible();
+    await rows.first().getByRole("button", { name: "Lưu sở thích", exact: true }).click();
     await button("Chỉ dùng cho chuyến này").click();
     await expect(dialog.getByText("Đã thêm lưu ý tạm để lập hoặc tối ưu lịch trình chuyến này.")).toBeVisible();
     await button("Tiếp tục").click();
-    await expect(page.getByText("Sở thích của bạn đã được lưu.", { exact: true })).toBeVisible();
-    await expect(page.getByText("Đã bỏ qua đề xuất lưu sở thích.", { exact: true })).toBeVisible();
     await expect(page.getByText("Đã áp dụng sở thích cho riêng chuyến này.", { exact: true })).toBeVisible();
     expect(decisions).toEqual([
       `POST /api/memory/proposals/${normal.proposal_id}/confirm`,
@@ -216,4 +218,21 @@ test.describe("trip companion chat (Mobile & Tablet)", () => {
     await expect(list.getByText(privateMarker, { exact: false })).toHaveCount(0);
     expect(items).toHaveLength(1);
   });
+});
+
+
+test("companion shows verified knowledge sources for a place in the trip", async ({ page }) => {
+  await installMockApi(page, createInitialState());
+  await installCompanionApi(page, null, true);
+  await loginThroughUi(page);
+  await page.getByTestId("bottom-tab-plan").last().click();
+  await page.getByTestId(`plan-card-${TRIP}`).click();
+  await page.getByTestId("trip-assistant-entry").last().click();
+  await page.getByLabel("Hỏi trợ lý về chuyến đi", { exact: true }).fill("Lịch sử Ga Đà Lạt trong chuyến?");
+  await page.getByTestId("companion-send").click();
+  await expect(page.getByText("Kiến thức địa điểm trong chuyến đã được kiểm chứng.", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Nguồn: Lịch sử Ga Đà Lạt" }).click();
+  await expect(page.getByText("Nội dung đã kiểm chứng từ nguồn.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "https://example.test/history" })).toBeVisible();
+  await assertDomGeometry(page);
 });

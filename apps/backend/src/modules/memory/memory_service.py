@@ -95,8 +95,19 @@ _TRIP_LOGISTICS = (
     r"(?:are|is)\s+(?:a\s+)?(?:family|couple|group)\s+of\b|"
     r"(?:have|has)\s+(?:a\s+)?(?:budget|\d+\s+(?:kids|children|people|adults|nights))\b)"
 )
+_TRAVEL_ITEM = (
+    r"(?:cho o|cho nghi|cho ngu|phong|khach san|homestay|resort|villa|nha nghi|hostel|"
+    r"ve|xe|xe may|o to|may bay|chuyen bay|tau|tau hoa|hanh ly|lich trinh|tour|visa|"
+    r"accommodation|hotel|room|ticket|tickets|flight|car|bike|luggage|itinerary)"
+)
+_TRAVEL_ARRANGEMENT = (
+    r"(?:(?:da|chua|dang|vua|se|already|have|has|booked|got)\s+)?"
+    r"(?:co|dat|book|mua|thue|tim duoc|chuan bi|o|have|has|booked|got|need|can)\s+"
+    r"(?:\S+\s+){0,3}?"
+    rf"{_TRAVEL_ITEM}\b"
+)
 _TRIP_REQUEST = re.compile(
-    r"^(?:co\s+\d+\s+(?:ngay|nguoi)|di\b|o\s+\S|den\b|se\s+(?:di|o|den)\b|"
+    r"^(?:co\s+\d+\s+(?:ngay|nguoi)|(?:co\s+)?nen\b|should\b|di\b|o\s+\S|den\b|se\s+(?:di|o|den)\b|"
     r"(?:muon|can)\s+(?:tim|hoi|biet|lap|xem|doi|dat)\b|(?:want|need)\s+to\s+(?:visit|stay|travel|plan|book)\b|"
     r"(?:muon|can)\s+(?:(?:mot|1)\s+)?(?:chuyen(?:\s+di)?|ke hoach|lich trinh|tour)\b|"
     r"(?:want|need)\s+(?:a\s+)?(?:trip|plan|itinerary|tour)\b|"
@@ -104,6 +115,12 @@ _TRIP_REQUEST = re.compile(
     r"(?:bi\s+(?:lac|tre)|mac\s+(?:gi|ao|quan)|am vegetarian|eat vegetarian|have\s+\d+\s+days)\b|"
     # Trip logistics the planner needs (party size, children's ages, budget, duration, travel group).
     # Health keywords are checked before this list, so "con toi 5 tuoi bi hen suyen" stays private.
+    r"(?:(?:muon|can)\s+)?chuan bi\b|"
+    r"(?:chua|khong)\s+(?:chon|biet)\s+(?:thanh pho|diem den)\b|"
+    r"(?:want|need)\s+(?:to\s+)?(?:pack|prepare for (?:a |the )?trip)\b|"
+    # Travel arrangements ("toi co cho o roi", "minh da dat ve may bay") are trip facts, not
+    # personal disclosures. Passport/ID details are deliberately not listed here.
+    rf"{_TRAVEL_ARRANGEMENT}|"
     rf"{_TRIP_LOGISTICS})"
 )
 _CONFIRMED_SOURCE = frozenset(
