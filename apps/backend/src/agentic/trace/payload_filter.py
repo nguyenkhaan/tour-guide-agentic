@@ -51,12 +51,12 @@ DESTINATION_SCOPED_TOOLS = frozenset(
 # Model-authored rule names are untrusted text, even when they look like identifiers.
 TRACE_RULES = frozenset(
     """
-    tool_allowlist tool_destination_scope skill_actor_permission skill_allowlist skill_contract
+    tool_allowlist tool_destination_scope non_travel_output skill_actor_permission skill_allowlist skill_contract
     memory_write_authorization routing_no_provider_no_fresh_cache mock_booking
     trip_profile_schema narration_citations untrusted_document_injection
     review_fact_evidence review_travel_evidence
     review_output_invalid structured_output_invalid invalid_json schema_validation
-    structured_parse_error structured_schema_error structured_shape_error
+    structured_parse_error structured_schema_error structured_shape_error structured_output_truncated
     destination_mismatch poi_namespace_invalid opening_hours_unverified outside_opening_hours
     weather_hazard_rain weather_hazard_thunderstorm restricted_area_active restricted_area_unknown
     invalid_time_window slot_overlap travel_time_unverified insufficient_travel_time

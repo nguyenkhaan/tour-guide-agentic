@@ -8,6 +8,23 @@ import { styles } from "../screens/NarrationChatScreen.styles";
 
 type Citation = NarrationResponse["citations"][number];
 
+/** Minimal shape shared by place, trip companion and general assistant citations. */
+export type SourceCitation = {
+  chunk_id?: string;
+  evidence_id?: string | null;
+  section: string;
+  quote: string;
+  source_url?: string | null;
+  source_label?: string | null;
+  verified_at?: string | null;
+};
+
+const SOURCE_MARKER = /\s?\[[^\]\n]*§[^\]\n]*\]/gu;
+
+function sourceKey(citation: SourceCitation, index: number): string {
+  return `${citation.chunk_id ?? citation.evidence_id ?? "source"}-${index}`;
+}
+
 const FORBIDDEN_SOURCE_LABELS = new Set(["backend", "unverified", "internal", "unknown"]);
 
 function isSafeHttpUrl(raw: unknown): raw is string {
@@ -56,7 +73,12 @@ export function formatNarrationCitations(answer: string, citations: Citation[]):
   for (const [reference, indices] of references) {
     answer = answer.split(reference).join(`[${indices.join(", ")}]`);
   }
-  return answer;
+  return stripSourceMarkers(answer);
+}
+
+/** Removes raw `[doc_id §section]` markers that have no numbered source to point at. */
+export function stripSourceMarkers(answer: string): string {
+  return answer.replace(SOURCE_MARKER, "");
 }
 
 /** Splits `[1]` / `[1, 2]` markers into inline `.cite` pills; the surrounding Text keeps the full string. */
@@ -66,12 +88,12 @@ export function citedText(text: string) {
     : part);
 }
 
-export function NarrationSourceButton({ citations }: { citations: Citation[] }) {
+export function NarrationSourceButton({ citations, testID }: { citations: SourceCitation[]; testID?: string }) {
   const [selected, setSelected] = useState<number | null>(null);
   if (!citations.length) return null;
   return <>
     <View style={styles.citationRow}>
-      {citations.map((citation, index) => <Pressable key={`${citation.chunk_id}-${index}`} accessibilityLabel={`Xem nguồn ${index + 1}: ${citation.section}`} accessibilityRole="button" hitSlop={6} onPress={() => setSelected(index)} style={sourceStyles.chip}>
+      {citations.map((citation, index) => <Pressable key={sourceKey(citation, index)} accessibilityLabel={`Xem nguồn ${index + 1}: ${citation.section}`} accessibilityRole="button" hitSlop={6} onPress={() => setSelected(index)} style={sourceStyles.chip} testID={testID ? `${testID}-${index + 1}` : undefined}>
         <MaterialIcons color={tokens.color.roamBlueDeep} name="menu-book" size={14} />
         <Text numberOfLines={1} style={sourceStyles.chipText}>{`[${index + 1}] ${citation.section}`}</Text>
       </Pressable>)}
@@ -86,7 +108,7 @@ export function NarrationSourceButton({ citations }: { citations: Citation[] }) 
   </>;
 }
 
-export function NarrationSources({ citations, startIndex = 0 }: { citations: Citation[]; startIndex?: number }) {
+export function NarrationSources({ citations, startIndex = 0 }: { citations: SourceCitation[]; startIndex?: number }) {
   const [failed, setFailed] = useState(false);
   return <View style={sourceStyles.list}>
     {citations.map((citation, index) => {
@@ -94,7 +116,7 @@ export function NarrationSources({ citations, startIndex = 0 }: { citations: Cit
       const rawLabel = typeof citation.source_label === "string" ? citation.source_label.trim() : "";
       const safeLabel = rawLabel && !FORBIDDEN_SOURCE_LABELS.has(rawLabel.toLowerCase()) ? rawLabel : "";
       const verifiedAt = typeof citation.verified_at === "string" ? citation.verified_at.trim() : "";
-      return <View key={`${citation.chunk_id}-${index}`} style={sourceStyles.row}>
+      return <View key={sourceKey(citation, index)} style={sourceStyles.row}>
         <View style={sourceStyles.head}>
           <View style={sourceStyles.index}><Text style={sourceStyles.indexText}>{startIndex + index + 1}</Text></View>
           <Text style={sourceStyles.title}>{citation.section}</Text>

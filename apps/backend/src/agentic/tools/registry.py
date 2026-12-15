@@ -1,13 +1,14 @@
 # Bind tools to authenticated context; writes require a server-bound user decision.
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import UTC, date, datetime
 from time import perf_counter
 from typing import TYPE_CHECKING, Any, Literal
 from uuid import UUID
 
 from langchain_core.tools import StructuredTool
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.agentic.memory.contract import UserPreferenceSnapshot
@@ -124,6 +125,20 @@ class _ZeroArgStrictTool(StructuredTool):
         if isinstance(tool_input, dict) and tool_input and self.args_schema is not None:
             self._parse_input(tool_input, tool_call_id)
         return super()._to_args_and_kwargs(tool_input, tool_call_id)
+
+
+def describe_tools(tools: Mapping[str, StructuredTool]) -> list[dict[str, Any]]:
+    """Expose only agent-visible input schemas, never bound context or credentials."""
+    definitions = []
+    for name, tool in tools.items():
+        schema = tool.get_input_schema()
+        parameters = (
+            schema.model_json_schema() if issubclass(schema, BaseModel) else schema.schema()
+        )
+        definitions.append(
+            {"name": name, "description": tool.description, "parameters": parameters}
+        )
+    return definitions
 
 
 class AgentToolRegistry:

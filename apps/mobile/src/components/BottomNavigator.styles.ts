@@ -47,6 +47,8 @@ export const styles = StyleSheet.create({
     minWidth: 0
   },
   centerTab: {
+    height: 92,
+    marginTop: -20,
     justifyContent: "flex-end",
     paddingBottom: 9
   },

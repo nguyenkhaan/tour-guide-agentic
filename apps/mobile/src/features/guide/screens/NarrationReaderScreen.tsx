@@ -1,3 +1,4 @@
+import { ChatContent } from "../../../components/conversation/ChatContent";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
@@ -136,7 +137,7 @@ function Reader({ route, navigation }: Props) {
       {result?.status === "completed" && result.language !== language ? <Text accessibilityRole="alert" style={styles.error}>Ngôn ngữ kết quả không khớp lựa chọn. App không tự đọc bằng ngôn ngữ khác; nội dung và nguồn vẫn hiển thị bên dưới.</Text> : null}
       {result ? <>
         {result.status !== "completed" ? <Text accessibilityRole="header" style={styles.heading}>Chưa đủ bằng chứng</Text> : null}
-        <Text selectable style={styles.answer}>{citedText(formatNarrationCitations(result.answer ?? "Chưa có đủ thông tin đã kiểm chứng cho địa điểm này.", result.citations))}</Text>
+        <ChatContent style={styles.answer} renderText={citedText} content={formatNarrationCitations(result.answer ?? "Chưa có đủ thông tin đã kiểm chứng cho địa điểm này.", result.citations)} />
         {result.status === "completed" && result.citations.length ? <>
           <Text style={styles.sectionTitle}>Nguồn</Text>
           <NarrationSources citations={result.citations} />

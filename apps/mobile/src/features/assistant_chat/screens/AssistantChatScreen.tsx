@@ -1,14 +1,15 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
 import {
+  ActivityIndicator,
   FlatList,
+  Keyboard,
   KeyboardAvoidingView,
-  Linking,
-  Modal,
   Platform,
   Pressable,
   ScrollView,
   Text,
+  TextInput,
   View
 } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
@@ -24,27 +25,37 @@ import type {
   TripChoice,
   TripChoicePage
 } from "../../../api/client/tourGuideApi";
+import { ChatContent } from "../../../components/conversation/ChatContent";
 import { ItineraryProposalCard } from "../../../components/conversation/ItineraryProposalCard";
 import { MemorySuggestionRow } from "../../../components/conversation/MemorySuggestionRow";
 import { AppButton } from "../../../components/AppButton";
 import { AppScreen } from "../../../components/AppScreen";
 import { RetryState, ScreenLoader } from "../../../components/AsyncState";
+import { ChoiceChip } from "../../../components/FormControls";
 import { ScreenHeader } from "../../../components/ScreenHeader";
+import { VoiceInputButton } from "../../../components/VoiceInputButton";
+import { useVoiceInput } from "../../../components/useVoiceInput";
 import type { RootStackParamList } from "../../../navigation/types";
 import { tokens } from "../../../theme/tokens";
 import { useAuth } from "../../auth/AuthContext";
+import { TypingBubble } from "../../conversation/components/ChatParts";
+import { styles as bubbles } from "../../conversation/components/ChatParts.styles";
+import { citedText, NarrationSourceButton, stripSourceMarkers } from "../../guide/components/NarrationSources";
 import { destinationLabel } from "../../guide/guideCatalog";
 import { useMemorySuggestion } from "../../profile/components/MemorySuggestionDialog";
 import { isPrivateInputPlaceholder, PRIVATE_INPUT_LABEL } from "../../profile/privateInput";
-import { CompanionComposer } from "../../trip_companion/components/CompanionComposer";
-import { useAssistantChatRun, type AssistantChatRunError } from "../useAssistantChatRun";
+import { useAssistantChatRun, type AssistantChatRunError, type AssistantChatPhase } from "../useAssistantChatRun";
 import { styles } from "./AssistantChatScreen.styles";
 
 type Props = NativeStackScreenProps<RootStackParamList, "AssistantChat">;
 type LoadState = "loading" | "ready" | ApiErrorKind;
 
 const DEFAULT_TITLE = "Trợ lý du lịch";
+const STALE_TRIP_LIST_COPY =
+  "Danh sách này đã được dùng hoặc đã hết hạn. Hãy hỏi lại, ví dụ “Tìm chuyến đi của tôi”, để chọn chuyến khác.";
 const LANGUAGE = "auto" as const;
+const COMPOSER_MAX_LENGTH = 1000;
+const COMPOSER_COUNTER_FROM = 900;
 const QUICK_PROMPTS: Array<{ label: string; question: string }> = [
   { label: "Xin chào", question: "Xin chào" },
   { label: "Chuẩn bị hành lý", question: "Đi du lịch cuối tuần nên chuẩn bị hành lý gì?" },
@@ -88,31 +99,6 @@ function failureCopy(code: string | undefined): string {
   if (code === "generation_failed") return "Chưa tạo được câu trả lời hợp lệ. Bạn có thể gửi lại.";
   if (code === "interrupted") return "Lượt trả lời bị gián đoạn. Bạn có thể gửi lại thủ công.";
   return "Trợ lý tạm thời không khả dụng. Bạn có thể thử lại sau.";
-}
-
-function safeUrl(value: string | null | undefined): string | null {
-  if (!value) return null;
-  try {
-    const parsed = new URL(value);
-    return ["http:", "https:"].includes(parsed.protocol) && !parsed.username && !parsed.password
-      ? value
-      : null;
-  } catch {
-    return null;
-  }
-}
-
-function sanitizeSourceLabel(label: string | null | undefined, url: string | null): string | null {
-  const cleaned = label?.trim();
-  if (cleaned && !["backend", "unknown", "api"].includes(cleaned.toLowerCase())) {
-    return cleaned;
-  }
-  if (!url) return null;
-  try {
-    return new URL(url).hostname;
-  } catch {
-    return null;
-  }
 }
 
 function readCitations(value: unknown): AssistantCitation[] {
@@ -162,79 +148,11 @@ function tripChoiceSubtitle(choice: TripChoice): string {
   return dates ? `${city} · ${dates}` : city;
 }
 
-function AssistantSources({ citations }: { citations: AssistantCitation[] }) {
-  const [open, setOpen] = useState(false);
-  if (!citations.length) return null;
-  const names = [
-    ...new Set(
-      citations.map((item) => sanitizeSourceLabel(item.source_label, safeUrl(item.source_url)) ?? item.section)
-    )
-  ];
-  const label = `Nguồn: ${names.join(" · ")}`;
-  return (
-    <>
-      <Pressable
-        accessibilityLabel={label}
-        accessibilityRole="button"
-        hitSlop={8}
-        onPress={() => setOpen(true)}
-        style={styles.sourceButton}
-        testID="assistant-sources-button"
-      >
-        <Text numberOfLines={1} style={styles.link}>
-          {label} ›
-        </Text>
-      </Pressable>
-      <Modal animationType="slide" onRequestClose={() => setOpen(false)} transparent visible={open}>
-        <View style={styles.overlay}>
-          <View style={styles.sheet}>
-            <Text style={styles.sheetTitle}>Nguồn cho câu trả lời</Text>
-            <ScrollView contentContainerStyle={styles.sourceList}>
-              {citations.map((citation, index) => {
-                const url = safeUrl(citation.source_url);
-                const labelText = sanitizeSourceLabel(citation.source_label, url);
-                return (
-                  <View key={`${citation.evidence_id}-${index}`} style={styles.sourceItem}>
-                    <Text style={styles.sourceTitle}>{citation.section}</Text>
-                    {labelText ? (
-                      <Text style={styles.sourceMeta}>
-                        {labelText}
-                        {citation.verified_at ? ` · Xác minh ${citation.verified_at}` : ""}
-                      </Text>
-                    ) : null}
-                    <Text selectable style={styles.quote}>
-                      {citation.quote}
-                    </Text>
-                    {url ? (
-                      <Pressable
-                        accessibilityRole="link"
-                        onPress={() => void Linking.openURL(url).catch(() => undefined)}
-                      >
-                        <Text style={styles.link}>{url}</Text>
-                      </Pressable>
-                    ) : null}
-                  </View>
-                );
-              })}
-            </ScrollView>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setOpen(false)}
-              style={styles.closeButton}
-            >
-              <Text style={styles.link}>Đóng</Text>
-            </Pressable>
-          </View>
-        </View>
-      </Modal>
-    </>
-  );
-}
-
 function TripChoiceSelector({
   page,
   selectedTripId,
   selecting,
+  consumed,
   loadingMore,
   onSelect,
   onLoadMore
@@ -242,6 +160,8 @@ function TripChoiceSelector({
   page: TripChoicePage;
   selectedTripId: string | null;
   selecting: boolean;
+  /** A selection turn is single-use on the server; once used the list becomes read-only. */
+  consumed: boolean;
   loadingMore: boolean;
   onSelect: (selectionTurnId: string, choice: TripChoice) => void;
   onLoadMore?: (selectionTurnId: string, cursor: string) => void;
@@ -256,23 +176,27 @@ function TripChoiceSelector({
           <Pressable
             accessibilityLabel={`Chọn chuyến ${heading}, ${subtitle}`}
             accessibilityRole="button"
-            accessibilityState={{ disabled: selecting, selected: isSelected }}
-            disabled={selecting}
+            accessibilityState={{ disabled: selecting || consumed, selected: isSelected }}
+            disabled={selecting || consumed}
             key={choice.trip_id}
             onPress={() => onSelect(page.selection_turn_id, choice)}
             style={({ pressed }) => [
               styles.choiceCard,
               isSelected && styles.choiceCardSelected,
-              pressed && styles.chipPressed
+              consumed && !isSelected && styles.choiceCardDone,
+              pressed && styles.pressed
             ]}
             testID={`assistant-trip-choice-${choice.trip_id}`}
           >
-            <Text style={styles.choiceTitle}>{heading}</Text>
+            <View style={styles.choiceHead}>
+              <Text style={styles.choiceTitle}>{heading}</Text>
+              {isSelected ? <Text style={styles.choiceBadge}>Đã chọn</Text> : null}
+            </View>
             <Text style={styles.choiceMeta}>{subtitle}</Text>
           </Pressable>
         );
       })}
-      {page.cursor && onLoadMore ? (
+      {page.cursor && onLoadMore && !consumed ? (
         <Pressable
           accessibilityLabel="Xem thêm chuyến đi"
           accessibilityRole="button"
@@ -297,6 +221,7 @@ function AssistantMessageRow({
   tripChoicesOverride,
   selectedTripId,
   selectingTrip,
+  consumedTurns,
   loadingMoreChoices,
   onSelectTrip,
   onLoadMoreChoices
@@ -306,6 +231,7 @@ function AssistantMessageRow({
   tripChoicesOverride?: TripChoicePage | null;
   selectedTripId: string | null;
   selectingTrip: boolean;
+  consumedTurns: ReadonlySet<string>;
   loadingMoreChoices: boolean;
   onSelectTrip: (selectionTurnId: string, choice: TripChoice) => void;
   onLoadMoreChoices: (selectionTurnId: string, cursor: string) => void;
@@ -316,29 +242,25 @@ function AssistantMessageRow({
     const statusNote =
       runStatus === "cancelled" ? "Đã dừng" : runStatus === "failed" ? "Chưa trả lời được" : null;
     return (
-      <View style={styles.userWrap}>
+      <>
         {isPrivateInputPlaceholder(message.content) ? (
           <View
             accessibilityLabel={PRIVATE_INPUT_LABEL}
-            style={[styles.userBubble, styles.privateBubble]}
+            style={[bubbles.bubble, bubbles.userBubble, styles.privateBubble]}
             testID="assistant-private-bubble"
           >
             <MaterialIcons color={tokens.color.slate} name="lock" size={16} />
             <Text style={styles.privateText}>{PRIVATE_INPUT_LABEL}</Text>
           </View>
         ) : (
-          <View style={[styles.userBubble, pending && styles.pendingBubble]}>
-            <Text selectable style={styles.userText}>
+          <View style={[bubbles.bubble, bubbles.userBubble, pending && styles.pendingBubble]}>
+            <Text selectable style={bubbles.userText}>
               {message.content}
             </Text>
           </View>
         )}
-        {statusNote ? (
-          <View style={styles.metaRow}>
-            <Text style={styles.metaText}>{statusNote}</Text>
-          </View>
-        ) : null}
-      </View>
+        {statusNote ? <Text style={styles.metaText}>{statusNote}</Text> : null}
+      </>
     );
   }
   const citations = readCitations(message.citations_json);
@@ -349,19 +271,25 @@ function AssistantMessageRow({
       : rawChoices;
 
   return (
-    <View style={styles.assistantWrap}>
-      <View style={styles.assistantHead}>
+    <>
+      <View style={styles.aiHead}>
         <View style={styles.avatar}>
           <MaterialIcons color={tokens.color.white} name="smart-toy" size={14} />
         </View>
-        <Text style={styles.assistantLabel}>Trợ lý du lịch</Text>
+        <Text style={styles.aiHeadText}>Trợ lý</Text>
       </View>
-      <View style={styles.assistantBubble}>
-        <Text selectable style={styles.answerText}>
-          {message.content}
-        </Text>
+      <View style={[bubbles.bubble, bubbles.assistantBubble]}>
+        <ChatContent
+          content={stripSourceMarkers(message.content)}
+          renderText={citedText}
+          style={bubbles.assistantText}
+        />
         {choices ? (
           <TripChoiceSelector
+            consumed={
+              consumedTurns.has(choices.selection_turn_id) ||
+              (choices.items ?? []).some((item) => item.trip_id === selectedTripId)
+            }
             loadingMore={loadingMoreChoices}
             onLoadMore={onLoadMoreChoices}
             onSelect={onSelectTrip}
@@ -370,7 +298,104 @@ function AssistantMessageRow({
             selecting={selectingTrip}
           />
         ) : null}
-        <AssistantSources citations={citations} />
+        <NarrationSourceButton citations={citations} testID="assistant-source" />
+      </View>
+    </>
+  );
+}
+
+function AssistantComposer({
+  value,
+  onChangeText,
+  onSend,
+  onStop,
+  phase,
+  bottomInset,
+  keyboardOpen,
+  disabled = false
+}: {
+  value: string;
+  onChangeText: (value: string) => void;
+  onSend: () => void;
+  onStop: () => void;
+  phase: AssistantChatPhase;
+  bottomInset: number;
+  keyboardOpen: boolean;
+  disabled?: boolean;
+}) {
+  const busy = phase !== "idle";
+  const voice = useVoiceInput({ value, onChange: onChangeText, maxLength: COMPOSER_MAX_LENGTH, disabled: busy || disabled });
+  const canSend = !disabled && !voice.active && !busy && value.trim().length > 0;
+  const button =
+    phase === "stopping" ? (
+      <Pressable
+        accessibilityLabel="Đang dừng"
+        accessibilityRole="button"
+        accessibilityState={{ disabled: true }}
+        disabled
+        style={[styles.send, styles.stop]}
+        testID="companion-stop"
+      >
+        <ActivityIndicator color={tokens.color.white} size="small" />
+      </Pressable>
+    ) : busy ? (
+      <Pressable
+        accessibilityLabel="Dừng trả lời"
+        accessibilityRole="button"
+        onPress={onStop}
+        style={({ pressed }) => [styles.send, styles.stop, pressed && styles.pressed]}
+        testID="companion-stop"
+      >
+        <MaterialIcons color={tokens.color.white} name="stop" size={20} />
+      </Pressable>
+    ) : (
+      <Pressable
+        accessibilityLabel="Gửi"
+        accessibilityRole="button"
+        accessibilityState={{ disabled: !canSend }}
+        disabled={!canSend}
+        onPress={onSend}
+        style={[styles.send, !canSend && styles.sendDisabled]}
+        testID="companion-send"
+      >
+        <MaterialIcons color={tokens.color.white} name="arrow-upward" size={20} />
+      </Pressable>
+    );
+  return (
+    <View
+      style={[styles.composerWrap, { paddingBottom: keyboardOpen ? 8 : Math.max(bottomInset, 14) }]}
+      testID="companion-composer"
+    >
+      {voice.active ? (
+        <Text accessibilityLiveRegion="polite" style={styles.caption}>
+          Đang nghe… Bấm micro để dừng rồi kiểm tra nội dung trước khi gửi.
+        </Text>
+      ) : null}
+      {voice.error ? (
+        <Text accessibilityRole="alert" style={styles.error}>
+          {voice.error}
+        </Text>
+      ) : null}
+      {value.length > COMPOSER_COUNTER_FROM ? (
+        <Text style={styles.caption}>
+          {value.length}/{COMPOSER_MAX_LENGTH}
+        </Text>
+      ) : null}
+      <View style={styles.composer}>
+        <TextInput
+          accessibilityLabel="Hỏi trợ lý du lịch"
+          editable={!voice.active && !disabled}
+          maxLength={COMPOSER_MAX_LENGTH}
+          multiline
+          onChangeText={onChangeText}
+          placeholder="Nhập tin nhắn của bạn…"
+          placeholderTextColor={tokens.color.slateMuted}
+          style={styles.composerInput}
+          testID="companion-input"
+          value={value}
+        />
+        <VoiceInputButton active={voice.active} disabled={busy || disabled} onPress={() => void voice.toggle()} />
+        {button}
       </View>
     </View>
   );
@@ -385,30 +410,64 @@ export function AssistantChatScreen({ route, navigation }: Props) {
 
   const [sessionId, setSessionId] = useState<string | null>(initialSessionId);
   const [focused, setFocused] = useState(true);
+  const [archived, setArchived] = useState(false);
   const [loadState, setLoadState] = useState<LoadState>(initialSessionId ? "loading" : "ready");
   const [attempt, setAttempt] = useState(0);
   const [messages, setMessages] = useState<Message[]>([]);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [olderFailed, setOlderFailed] = useState(false);
+  const [showLatest, setShowLatest] = useState(false);
+  const lastSent = useRef<{ text: string; fromDraft: boolean } | null>(null);
+  const userScrolling = useRef(false);
+  const forceScroll = useRef(false);
+  const olderInFlight = useRef(false);
   const [pending, setPending] = useState<Message | null>(null);
   const [draft, setDraft] = useState(route.params?.initialQuestion ?? "");
   const [notice, setNotice] = useState<{ text: string; login?: boolean } | null>(null);
   const [selectedTrip, setSelectedTrip] = useState<TripChoice | null>(null);
   const [choicePages, setChoicePages] = useState<Record<string, TripChoicePage>>({});
   const [selectingTrip, setSelectingTrip] = useState(false);
+  const [consumedTurns, setConsumedTurns] = useState<ReadonlySet<string>>(new Set());
   const [loadingMoreChoices, setLoadingMoreChoices] = useState(false);
   const [memorySuggestions, setMemorySuggestions] = useState<Record<string, MemoryProposalResult>>({});
   const seenSuggestionRuns = useRef<Set<string>>(new Set());
   const sending = useRef<{ text: string; fromDraft: boolean } | null>(null);
+  const transcript = useRef<ComponentRef<typeof FlatList<Message>>>(null);
+  const followBottom = useRef(true);
+  const contentHeight = useRef(0);
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+
+  useEffect(() => {
+    const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+    const hideEvent = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
+    const show = Keyboard.addListener(showEvent, () => {
+      setKeyboardOpen(true);
+      if (followBottom.current) transcript.current?.scrollToEnd({ animated: true });
+    });
+    const hide = Keyboard.addListener(hideEvent, () => setKeyboardOpen(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
 
   const reloadMessages = useCallback(
     async (targetSessionId: string) => {
       const page = await api.listSessionMessages(targetSessionId, { limit: 30 });
       setMessages(upsert([], page.items ?? []));
+      setNextCursor(page.has_more ? page.next_cursor ?? null : null);
     },
     [api]
   );
 
   const onSettled = useCallback((settled: AssistantRunResponse) => {
     setPending(null);
+    if (settled.status === "failed" && lastSent.current?.fromDraft) {
+      const text = lastSent.current.text;
+      setDraft((current) => current || text);
+    }
+    lastSent.current = null;
     const incoming: Message[] = [
       settled.user_message,
       ...(settled.assistant_message ? [settled.assistant_message] : [])
@@ -418,8 +477,11 @@ export function AssistantChatScreen({ route, navigation }: Props) {
       const page = settled.trip_choices;
       setChoicePages((current) => ({ ...current, [page.selection_turn_id]: page }));
     }
-    if (settled.selected_trip) {
-      setSelectedTrip(settled.selected_trip);
+    if (settled.selected_trip) setSelectedTrip(settled.selected_trip);
+    if (api.getAssistantChatSession) {
+      void api.getAssistantChatSession(settled.agent_session_id)
+        .then((state) => setSelectedTrip(state.selected_trip ?? null))
+        .catch(() => undefined);
     }
     if (
       settled.status === "completed" &&
@@ -435,11 +497,11 @@ export function AssistantChatScreen({ route, navigation }: Props) {
     if (settled.status === "failed") {
       setNotice({ text: failureCopy(settled.error?.code) });
     }
-  }, []);
+  }, [api]);
 
   const handleError = useCallback(
     (kind: AssistantChatRunError) => {
-      const turn = sending.current;
+      const turn = lastSent.current;
       if (turn !== null) {
         setPending(null);
         if (turn.fromDraft) {
@@ -454,7 +516,7 @@ export function AssistantChatScreen({ route, navigation }: Props) {
     [reloadMessages, sessionId]
   );
 
-  const { phase, run, start, cancel } = useAssistantChatRun({
+  const { phase, run, start, resume, cancel } = useAssistantChatRun({
     api,
     focused,
     onSettled,
@@ -470,8 +532,18 @@ export function AssistantChatScreen({ route, navigation }: Props) {
     setLoadState("loading");
     void (async () => {
       try {
+        const session = await api.getAgentSession?.(initialSessionId);
+        const isArchived = session?.status === "archived";
+        if (!alive) return;
+        setArchived(isArchived);
+        const recovered = isArchived ? undefined : await api.getAssistantChatSession?.(initialSessionId);
         await reloadMessages(initialSessionId);
-        if (alive) setLoadState("ready");
+        if (!alive) return;
+        if (recovered) {
+          setSelectedTrip(recovered.selected_trip ?? null);
+          if (recovered.active_run) resume(initialSessionId, recovered.active_run);
+        }
+        setLoadState("ready");
       } catch (error) {
         if (alive) setLoadState(asApiClientError(error).kind);
       }
@@ -479,7 +551,7 @@ export function AssistantChatScreen({ route, navigation }: Props) {
     return () => {
       alive = false;
     };
-  }, [initialSessionId, reloadMessages, attempt]);
+  }, [initialSessionId, reloadMessages, attempt, api, resume]);
 
   useEffect(() => {
     seenSuggestionRuns.current.clear();
@@ -507,12 +579,12 @@ export function AssistantChatScreen({ route, navigation }: Props) {
           trip_id: choice.trip_id
         });
         setSelectedTrip(choice);
+        setConsumedTurns((current) => new Set([...current, selectionTurnId]));
       } catch (error) {
         const failure = asApiClientError(error);
         if (failure.kind === "conflict") {
-          setNotice({
-            text: "Danh sách chuyến đã hết hạn hoặc thay đổi. Hãy yêu cầu tìm lại chuyến."
-          });
+          setConsumedTurns((current) => new Set([...current, selectionTurnId]));
+          setNotice({ text: STALE_TRIP_LIST_COPY });
         } else {
           setNotice({ text: errorCopy(failure.kind), login: failure.kind === "unauthorized" });
         }
@@ -559,9 +631,14 @@ export function AssistantChatScreen({ route, navigation }: Props) {
   const send = async (explicit?: string) => {
     const fromDraft = explicit === undefined;
     const text = (explicit ?? draft).trim();
-    if (!text || phase !== "idle" || sending.current !== null) return;
+    if (archived || !text || phase !== "idle" || sending.current !== null) return;
     setNotice(null);
     sending.current = { text, fromDraft };
+    lastSent.current = { text, fromDraft };
+    followBottom.current = true;
+    forceScroll.current = true;
+    setShowLatest(false);
+    transcript.current?.scrollToEnd({ animated: true });
     if (fromDraft) setDraft("");
 
     let activeSessionId = sessionId;
@@ -592,13 +669,37 @@ export function AssistantChatScreen({ route, navigation }: Props) {
     }
   };
 
+  const loadOlder = async () => {
+    if (!sessionId || !nextCursor || olderInFlight.current) return;
+    olderInFlight.current = true;
+    setLoadingOlder(true);
+    setOlderFailed(false);
+    followBottom.current = false;
+    try {
+      const page = await api.listSessionMessages(sessionId, { limit: 30, cursor: nextCursor });
+      setMessages((current) => upsert(current, page.items ?? []));
+      setNextCursor(page.has_more ? page.next_cursor ?? null : null);
+    } catch {
+      setOlderFailed(true);
+    } finally {
+      olderInFlight.current = false;
+      setLoadingOlder(false);
+    }
+  };
+
+  const header = (
+    <ScreenHeader
+      onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined}
+      subtitle="Hỏi đáp · Lên kế hoạch"
+      title={title}
+      variant="centered"
+    />
+  );
+
   if (loadState !== "ready") {
     return (
-      <AppScreen style={styles.screen}>
-        <ScreenHeader
-          onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined}
-          title={title}
-        />
+      <AppScreen edges={["top"]} scroll={false}>
+        {header}
         {loadState === "loading" ? (
           <ScreenLoader label="Đang tải cuộc trò chuyện…" />
         ) : (
@@ -617,7 +718,8 @@ export function AssistantChatScreen({ route, navigation }: Props) {
     );
   }
 
-  const displayedMessages = pending ? [pending, ...messages] : messages;
+  // Messages are kept newest-first; the transcript reads top-down like the other chat screens.
+  const displayedMessages = [...messages].reverse().concat(pending ? [pending] : []);
   const activeStage = run?.steps?.[run.steps.length - 1];
   const stageText =
     phase === "reconnecting"
@@ -629,54 +731,112 @@ export function AssistantChatScreen({ route, navigation }: Props) {
             ? `${STAGE_LABEL[activeStage.stage]} (${activeStage.label})`
             : STAGE_LABEL[activeStage.stage]
           : null;
+  const busy = phase !== "idle";
+
+  const listFooter = busy ? (
+    <View accessibilityLiveRegion="polite" style={styles.transcriptSection} testID="assistant-stage-banner">
+      <TypingBubble label={stageText ?? "Đang gửi câu hỏi…"} />
+    </View>
+  ) : undefined;
 
   return (
-    <AppScreen style={styles.screen}>
+    <AppScreen edges={["top"]} scroll={false}>
       {focused ? dialog : null}
-      <ScreenHeader
-        onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined}
-        title={title}
-      />
-      {selectedTrip ? (
-        <View style={styles.selectedTripBanner} testID="assistant-selected-trip-banner">
-          <MaterialIcons color={tokens.color.roamBlueDeep} name="luggage" size={16} />
-          <Text numberOfLines={1} style={styles.selectedTripText}>
-            Đang xem: {selectedTrip.title?.trim() || destinationLabel(selectedTrip.destination_id)} ·{" "}
-            {tripChoiceSubtitle(selectedTrip)}
-          </Text>
-        </View>
-      ) : null}
       <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        style={styles.body}
+        behavior="padding"
+        keyboardVerticalOffset={insets.top}
+        style={styles.chatLayout}
       >
-        {displayedMessages.length === 0 ? (
-          <View style={styles.emptyWrap} testID="assistant-chat-empty">
-            <Text style={styles.emptyTitle}>Trợ lý du lịch tự nhiên</Text>
-            <Text style={styles.emptySubtitle}>
-              Hỏi bất cứ điều gì về chuẩn bị hành lý, kinh nghiệm du lịch chung hoặc thông tin địa
-              điểm tại Đà Lạt và Nha Trang.
-            </Text>
-            <View style={styles.chipsRow}>
-              {QUICK_PROMPTS.map((chip) => (
-                <Pressable
-                  accessibilityRole="button"
-                  key={chip.label}
-                  onPress={() => void send(chip.question)}
-                  style={({ pressed }) => [styles.chip, pressed && styles.chipPressed]}
-                  testID={`assistant-chip-${chip.label}`}
-                >
-                  <Text style={styles.chipText}>{chip.label}</Text>
-                </Pressable>
-              ))}
+        {header}
+        {selectedTrip ? (
+          <View style={styles.context} testID="assistant-selected-trip-banner">
+            <View style={styles.contextPhoto}>
+              <MaterialIcons color={tokens.color.roamBlue} name="luggage" size={22} />
             </View>
+            <View style={styles.contextCopy}>
+              <Text style={styles.contextEyebrow}>CHUYẾN ĐI ĐANG XEM</Text>
+              <Text numberOfLines={1} style={styles.contextText}>
+                Đang xem: {selectedTrip.title?.trim() || destinationLabel(selectedTrip.destination_id)} ·{" "}
+                {tripChoiceSubtitle(selectedTrip)}
+              </Text>
+            </View>
+            <Pressable
+              accessibilityLabel="Xem lịch trình chuyến đang xem"
+              accessibilityRole="button"
+              hitSlop={6}
+              onPress={() =>
+                navigation.navigate("ItineraryResult", { tripId: selectedTrip.trip_id, returnToChat: true })
+              }
+              style={({ pressed }) => [styles.contextAction, pressed && styles.pressed]}
+              testID="assistant-open-selected-trip"
+            >
+              <Text style={styles.contextActionText}>Xem lịch trình</Text>
+            </Pressable>
           </View>
+        ) : null}
+        {displayedMessages.length === 0 ? (
+          <ScrollView
+            contentContainerStyle={styles.transcript}
+            keyboardShouldPersistTaps="handled"
+            style={styles.fill}
+          >
+            <View style={styles.welcome} testID="assistant-chat-empty">
+              <View style={styles.welcomeIcon}>
+                <MaterialIcons color={tokens.color.roamBlue} name="travel-explore" size={26} />
+              </View>
+              <Text style={styles.welcomeTitle}>Bạn muốn khám phá điều gì?</Text>
+              <Text style={styles.welcomeText}>
+                Hỏi bất cứ điều gì về chuẩn bị hành lý, kinh nghiệm du lịch chung hoặc thông tin địa
+                điểm tại Đà Lạt và Nha Trang.
+              </Text>
+              <View style={[styles.row, styles.rowCenter]}>
+                {QUICK_PROMPTS.map((chip) => (
+                  <ChoiceChip
+                    disabled={archived}
+                    key={chip.label}
+                    label={chip.label}
+                    onPress={() => void send(chip.question)}
+                    selected={false}
+                    testID={`assistant-chip-${chip.label}`}
+                  />
+                ))}
+              </View>
+            </View>
+          </ScrollView>
         ) : (
           <FlatList
-            contentContainerStyle={styles.listContent}
+            ListFooterComponent={listFooter}
+            ListHeaderComponent={nextCursor ? <View>
+              {olderFailed ? <Text accessibilityRole="alert" style={styles.error}>Không tải được tin nhắn cũ.</Text> : null}
+              <AppButton label={loadingOlder ? "Đang tải…" : "Tải tin nhắn cũ"} disabled={loadingOlder} onPress={() => void loadOlder()} variant="outline" />
+            </View> : undefined}
+            maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
+            onScrollBeginDrag={() => { userScrolling.current = true; forceScroll.current = false; }}
+            onScrollEndDrag={() => { userScrolling.current = false; }}
+            onMomentumScrollBegin={() => { userScrolling.current = true; }}
+            onMomentumScrollEnd={() => { userScrolling.current = false; }}
+            onLayout={() => { if (followBottom.current) transcript.current?.scrollToEnd({ animated: false }); }}
+            contentContainerStyle={styles.transcript}
             data={displayedMessages}
-            inverted
             keyExtractor={(item) => item.message_id}
+            keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
+            keyboardShouldPersistTaps="handled"
+            onContentSizeChange={(_, height) => {
+              // Follow only real growth so relayouts do not make the transcript jump.
+              const grew = height > contentHeight.current + 1;
+              contentHeight.current = height;
+              if ((grew && followBottom.current) || forceScroll.current) {
+                forceScroll.current = false;
+                transcript.current?.scrollToEnd({ animated: true });
+              }
+            }}
+            onScroll={(event) => {
+              const n = event.nativeEvent;
+              const atBottom = n.contentOffset.y + n.layoutMeasurement.height >= n.contentSize.height - 90;
+              if (userScrolling.current) followBottom.current = atBottom;
+              setShowLatest(!atBottom);
+            }}
+            ref={transcript}
             renderItem={({ item }) => {
               const meta = isRecord(item.metadata_json) ? item.metadata_json : {};
               const turnId =
@@ -684,68 +844,76 @@ export function AssistantChatScreen({ route, navigation }: Props) {
                   ? meta.trip_choices.selection_turn_id
                   : null;
               return (
-                <View>
-                <AssistantMessageRow
-                  loadingMoreChoices={loadingMoreChoices}
-                  message={item}
-                  onLoadMoreChoices={(tid, cur) => void handleLoadMoreChoices(tid, cur)}
-                  onSelectTrip={(tid, choice) => void handleSelectTrip(tid, choice)}
-                  pending={pending?.message_id === item.message_id}
-                  selectedTripId={selectedTrip?.trip_id ?? null}
-                  selectingTrip={selectingTrip}
-                  tripChoicesOverride={turnId ? choicePages[turnId] ?? null : null}
-                />
-                {item.itinerary_proposal ? <ItineraryProposalCard proposal={item.itinerary_proposal} api={api} onOpen={(tripId) => navigation.navigate("ItineraryResult", { tripId, returnToChat: true })} /> : null}
-                {item.role === "assistant" && memorySuggestions[item.message_id] ? (
-                  <MemorySuggestionRow
-                    memoryApi={memoryApi}
-                    onNeedsDialog={(proposal, onOutcome) =>
-                      offer(
-                        {
-                          status: "proposed",
-                          message: memorySuggestions[item.message_id]?.message ?? "",
-                          proposals: [proposal]
-                        },
-                        undefined,
-                        (_proposalId, text) => onOutcome(text)
-                      )
-                    }
-                    suggestion={memorySuggestions[item.message_id]!}
+                <View style={styles.turn}>
+                  <AssistantMessageRow
+                    loadingMoreChoices={loadingMoreChoices}
+                    message={item}
+                    onLoadMoreChoices={(tid, cur) => void handleLoadMoreChoices(tid, cur)}
+                    onSelectTrip={(tid, choice) => void handleSelectTrip(tid, choice)}
+                    pending={pending?.message_id === item.message_id}
+                    selectedTripId={selectedTrip?.trip_id ?? null}
+                    selectingTrip={selectingTrip}
+                    consumedTurns={consumedTurns}
+                    tripChoicesOverride={turnId ? choicePages[turnId] ?? null : null}
                   />
-                ) : null}
+                  {item.itinerary_proposal ? (
+                    <ItineraryProposalCard
+                      api={api}
+                      onOpen={(tripId) => navigation.navigate("ItineraryResult", { tripId, returnToChat: true })}
+                      proposal={item.itinerary_proposal}
+                    />
+                  ) : null}
+                  {item.role === "assistant" && memorySuggestions[item.message_id] ? (
+                    <MemorySuggestionRow
+                      memoryApi={memoryApi}
+                      onNeedsDialog={(proposal, onOutcome) =>
+                        offer(
+                          {
+                            status: "proposed",
+                            message: memorySuggestions[item.message_id]?.message ?? "",
+                            proposals: [proposal]
+                          },
+                          undefined,
+                          (_proposalId, text) => onOutcome(text)
+                        )
+                      }
+                      suggestion={memorySuggestions[item.message_id]!}
+                    />
+                  ) : null}
                 </View>
               );
             }}
+            scrollEventThrottle={100}
+            style={styles.fill}
             testID="assistant-chat-list"
           />
         )}
 
-        {phase !== "idle" && stageText ? (
-          <View
-            accessibilityLiveRegion="polite"
-            style={styles.stageBanner}
-            testID="assistant-stage-banner"
-          >
-            <Text style={styles.stageText}>{stageText}</Text>
-          </View>
-        ) : null}
-
+        {showLatest ? <AppButton fullWidth={false} label="Xuống tin nhắn mới nhất" variant="outline" onPress={() => {
+          followBottom.current = true;
+          userScrolling.current = false;
+          setShowLatest(false);
+          transcript.current?.scrollToEnd({ animated: true });
+        }} /> : null}
+        {archived ? <Text style={styles.caption}>Cuộc trò chuyện đã lưu trữ. Khôi phục trong danh sách hội thoại để tiếp tục.</Text> : null}
         {notice ? (
-          <View accessibilityRole="alert" style={styles.notice} testID="assistant-chat-notice">
-            <Text style={styles.noticeText}>{notice.text}</Text>
+          <View accessibilityRole="alert" style={styles.panel} testID="assistant-chat-notice">
+            <Text style={styles.error}>{notice.text}</Text>
             {notice.login ? (
               <AppButton
                 fullWidth={false}
                 label="Đăng nhập lại"
                 onPress={() => void logout()}
-                variant="soft"
+                variant="outline"
               />
             ) : null}
           </View>
         ) : null}
 
-        <CompanionComposer
+        <AssistantComposer
           bottomInset={insets.bottom}
+          keyboardOpen={keyboardOpen}
+          disabled={archived}
           onChangeText={setDraft}
           onSend={() => void send()}
           onStop={() => void cancel()}

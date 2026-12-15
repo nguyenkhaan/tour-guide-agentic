@@ -1,3 +1,4 @@
+import { ChatContent } from "../../../components/conversation/ChatContent";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { ActivityIndicator, FlatList, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
@@ -195,6 +196,7 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
   const pendingRequest = useRef<NarrationRequest | null>(null);
   const transcript = useRef<ComponentRef<typeof FlatList<Message>>>(null);
   const followBottom = useRef(true);
+  const userScrolling = useRef(false);
   const contentHeight = useRef(0);
   const preferredLanguage = useRef<"vi" | "en">(options.language ?? "vi");
   const jobSessionId = chatIntent === "auto" && !tripId ? session?.agent_session_id : undefined;
@@ -394,7 +396,7 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
     if (loading || initializationFailed || sending.current || !text || text.length > 500 || !destination || session?.status === "archived") return;
     if (!planAction) setQuestion("");
     const epoch = beginHistoryScope();
-    sending.current = true; setBusy(true); setError(null); setStage(null); setPlanProgress(null); followBottom.current = true;
+    sending.current = true; setBusy(true); setError(null); setStage(null); setPlanProgress(null); followBottom.current = true; userScrolling.current = false;
     let current = session;
     try {
       if (!current) {
@@ -596,9 +598,7 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
             <Text style={styles.scopeNoticeTagText}>Phạm vi hỏi đáp địa điểm</Text>
           </View>
         ) : null}
-        <Text selectable style={bubbles.assistantText}>
-          {outOfScope ? content : citedText(formatNarrationCitations(content, citations))}
-        </Text>
+        <ChatContent content={outOfScope ? content : formatNarrationCitations(content, citations)} renderText={citedText} style={bubbles.assistantText} />
         {outOfScope ? null : <NarrationSourceButton citations={citations} />}
         {outOfScope ? null : renderProposal(planning.plan_proposal)}
         {outOfScope ? null : renderPlanMemory(planning.plan_proposal)}
@@ -687,7 +687,12 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
       windowSize={11}
       keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
       keyboardShouldPersistTaps="handled"
-      onScroll={(event) => { const n = event.nativeEvent; followBottom.current = n.contentOffset.y + n.layoutMeasurement.height >= n.contentSize.height - 90; }}
+      onScrollBeginDrag={() => { userScrolling.current = true; }}
+      onScrollEndDrag={() => { userScrolling.current = false; }}
+            onMomentumScrollBegin={() => { userScrolling.current = true; }}
+            onMomentumScrollEnd={() => { userScrolling.current = false; }}
+      onLayout={() => { if (followBottom.current) transcript.current?.scrollToEnd({ animated: false }); }}
+      onScroll={(event) => { if (!userScrolling.current) return; const n = event.nativeEvent; followBottom.current = n.contentOffset.y + n.layoutMeasurement.height >= n.contentSize.height - 90; }}
       scrollEventThrottle={100}
       onContentSizeChange={(_, height) => {
         // Follow only real growth: re-scrolling on every relayout (or when content shrinks) caused visible jumps.

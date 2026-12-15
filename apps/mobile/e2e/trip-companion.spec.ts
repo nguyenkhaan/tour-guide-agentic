@@ -176,20 +176,22 @@ test.describe("trip companion chat (Mobile & Tablet)", () => {
     await page.getByLabel("Hỏi trợ lý về chuyến đi", { exact: true }).fill("Tôi muốn nêu một sở thích");
     await page.getByTestId("companion-send").click();
 
+    const rows = page.getByTestId("memory-suggestion-row");
+    await rows.first().getByRole("button", { name: "Lưu sở thích", exact: true }).click();
+    await expect(page.getByText("Đã lưu sở thích cho các lần tư vấn sau.", { exact: true })).toBeVisible();
     const dialog = page.getByTestId("memory-suggestion-dialog");
     const button = (name: string) => dialog.getByRole("button", { name, exact: true });
-    await button("Lưu sở thích").click();
-    await expect(dialog.getByText("Đã lưu sở thích.")).toBeVisible();
-    await button("Lưu sở thích").click();
+    await rows.first().getByRole("button", { name: "Lưu sở thích", exact: true }).click();
+    await button("Đồng ý lưu").click();
     await expect(dialog.getByText("Lưu thông tin nhạy cảm?")).toBeVisible();
     expect(decisions).toHaveLength(1);
     await button("Quay lại").click();
-    await button("Bỏ qua").click();
+    await button("Không lưu").click();
+    await expect(page.getByText("Đã bỏ qua đề xuất lưu sở thích.", { exact: true })).toBeVisible();
+    await rows.first().getByRole("button", { name: "Lưu sở thích", exact: true }).click();
     await button("Chỉ dùng cho chuyến này").click();
     await expect(dialog.getByText("Đã thêm lưu ý tạm để lập hoặc tối ưu lịch trình chuyến này.")).toBeVisible();
     await button("Tiếp tục").click();
-    await expect(page.getByText("Sở thích của bạn đã được lưu.", { exact: true })).toBeVisible();
-    await expect(page.getByText("Đã bỏ qua đề xuất lưu sở thích.", { exact: true })).toBeVisible();
     await expect(page.getByText("Đã áp dụng sở thích cho riêng chuyến này.", { exact: true })).toBeVisible();
     expect(decisions).toEqual([
       `POST /api/memory/proposals/${normal.proposal_id}/confirm`,

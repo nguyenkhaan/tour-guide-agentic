@@ -11,6 +11,7 @@ from src.modules.assistant_chat.assistant_chat_dependency import get_assistant_c
 from src.modules.assistant_chat.assistant_chat_dto import (
     AssistantRunRequest,
     AssistantRunResponse,
+    AssistantSessionStateResponse,
     CreateAssistantChatSessionRequest,
     SelectTripRequest,
     TripChoicePage,
@@ -47,6 +48,17 @@ async def create_assistant_chat_session(
     service: Service,
 ) -> AgentSessionResponse:
     return await service.create_session(current_user, body.title)
+
+
+@router.get(
+    "/sessions/{session_id}",
+    response_model=AssistantSessionStateResponse,
+    responses=ERROR_RESPONSES,
+)
+async def get_assistant_chat_session(
+    session_id: UUID, current_user: CurrentUser, service: Service
+) -> AssistantSessionStateResponse:
+    return await service.get_session_state(current_user, session_id)
 
 
 @router.post(

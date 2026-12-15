@@ -4,7 +4,8 @@ import asyncio
 import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import Annotated
+from dataclasses import replace
+from typing import Annotated, Literal
 
 import httpx
 from fastapi import Depends
@@ -18,17 +19,22 @@ from src.agentic.runtime.context_budget import build_context_budget
 from src.agentic.runtime.dependencies import AgentRuntime
 from src.agentic.tools.get_travel_time.tool import TravelTimeTool
 from src.agentic.tools.get_weather_forecast.tool import WeatherForecastTool
-from src.agentic.tools.registry import AgentToolRegistry
+from src.agentic.tools.registry import AgentToolRegistry, describe_tools
 from src.agentic.tools.retrieve_knowledge.tool import RetrieveKnowledgeTool
 from src.agentic.tools.search_poi.tool import PoiSearchTool
 from src.agentic.tools.shared.contract import ToolError
 from src.agentic.tools.shared.http_client import ProviderHttpClient
+from src.agentic.trace.event_recorder import TraceRecorder
 from src.agentic.workflows.assistant_chat.contract import ASSISTANT_TOOL_NAMES
 from src.agentic.workflows.assistant_chat.graph import AssistantChatGraph
+from src.agentic.workflows.narration.graph import NarrationGraph
+from src.agentic.workflows.place_qa.contract import PlaceQaDecision
+from src.agentic.workflows.place_qa.graph import PlaceQaGraph
 from src.core.qdrant import get_qdrant_client
 from src.core.setting import get_settings
 from src.db import get_db
 from src.modules.assistant_chat.assistant_chat_service import AssistantChatService
+from src.modules.narration.narration_dto import NarrationResponse
 from src.services.destination_registry import DestinationRegistry
 from src.services.rag_embedding import GeminiEmbedder
 
@@ -91,12 +97,39 @@ async def assistant_chat_graph(
                     continue
             return tools
 
+        async def answer_place(
+            question: str,
+            destination_id: str,
+            poi_ids: tuple[str, ...],
+            language: Literal["vi", "en"],
+        ) -> NarrationResponse:
+            scoped = runtime.context.model_copy(update={"destination_id": destination_id})
+            scoped_runtime = replace(
+                runtime, context=scoped, trace=TraceRecorder(scoped, runtime.trace._sink)
+            )
+            retrieval = registry.require("retrieve_knowledge", scoped)
+            return await PlaceQaGraph(
+                scoped_runtime,
+                destinations=destinations,
+                narration_graph=NarrationGraph(scoped_runtime, retrieval, destinations),
+            ).answer(
+                PlaceQaDecision(route="knowledge"),
+                language=language,
+                question=question,
+                poi_ids=poi_ids,
+            )
+
+        # Read schemas only. This does not select a destination for the chat or execute a tool.
+        catalog = destinations.catalog()
+        definitions = describe_tools(tool_provider(catalog[0].destination_id)) if catalog else []
         yield AssistantChatGraph(
             runtime,
             destinations=destinations,
             tool_provider=tool_provider,
             counter=LangChainModelFactory(config).token_counter(),
             budget=build_context_budget(config),
+            place_runner=answer_place,
+            tool_definitions=definitions,
         )
     finally:
         if http_client is not None:

@@ -93,6 +93,11 @@ class CompanionActionDraft(BaseModel):
     slot_id: str | None = Field(default=None, max_length=64)
 
 
+class CompanionKnowledgeArguments(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    poi_id: str = Field(min_length=1)
+
+
 class CompanionDecision(BaseModel):
     """One structured model step: call one read-only tool, or answer."""
 

@@ -387,3 +387,13 @@ it("restores a pending itinerary edit from history and saves only on its button"
     expect.objectContaining({ revision: proposal.revision, digest: proposal.digest }));
   expect(api.startCompanionRun).not.toHaveBeenCalled();
 });
+
+
+it("restores input after the server loses a previously accepted run", async () => {
+  const api = makeApi({ getCompanionRun: jest.fn().mockRejectedValue(new ApiClientError("unexpected", "Lost run", 404)) });
+  show(api);
+  await send("Chuẩn bị hành lý cho chuyến này");
+  await waitFor(() => expect(api.startCompanionRun).toHaveBeenCalledTimes(1));
+  await act(async () => { jest.advanceTimersByTime(600); });
+  expect(screen.getByLabelText("Hỏi trợ lý về chuyến đi").props.value).toBe("Chuẩn bị hành lý cho chuyến này");
+});

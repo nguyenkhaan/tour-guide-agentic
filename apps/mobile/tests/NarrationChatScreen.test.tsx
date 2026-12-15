@@ -122,11 +122,11 @@ it("opens only the selected source and keeps its original number", async () => {
   expect(screen.getByLabelText("Mở nguồn 1: Lịch sử")).toBeTruthy();
 });
 
-it("maps references to their source numbers and preserves unmatched text", () => {
+it("maps references to their source numbers and drops raw markers without a source", () => {
   const other = { ...source, chunk_id: "da-lat:chunk:2", section: "Kiến trúc" };
   const sameSection = { ...source, chunk_id: "da-lat:chunk:3" };
   expect(formatNarrationCitations(`[${source.doc_id} §Lịch sử] [${source.doc_id} §Kiến trúc] [unknown §Khác]`, [source, other, sameSection]))
-    .toBe("[1, 3] [2] [unknown §Khác]");
+    .toBe("[1, 3] [2]");
 });
 
 it("clears the composer immediately while the answer is pending", async () => {
@@ -610,7 +610,7 @@ it("shows a withheld private message as a locked note, not the raw server placeh
   const placeholder = "[Thông tin riêng tư chỉ được giữ tạm để bạn chọn cách sử dụng.]";
   api.listSessionMessages.mockResolvedValue({ items: [{ ...message, message_id: "private-1", role: "user", content: placeholder, citations_json: [], created_at: "2026-11-21T23:00:00Z" }, message], has_more: false, next_cursor: null });
   show(api, { agentSessionId: session.agent_session_id });
-  expect(await screen.findByText("Đã ẩn thông tin sức khỏe/cá nhân khỏi lịch sử trò chuyện")).toBeTruthy();
+  expect(await screen.findByText("Đã ẩn thông tin riêng tư")).toBeTruthy();
   expect(screen.queryByText(placeholder)).toBeNull();
 });
 

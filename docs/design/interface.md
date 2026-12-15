@@ -78,3 +78,12 @@ Hai composer Hỏi đáp có nguồn và Hỏi về chuyến đi có nút micro 
 Giữ hai hàng chọn Ngắn/Chi tiết và Tiếng Việt/English cùng nút Tạo thuyết minh. Sau completed, thẻ nghe nền sáng gọn cố định phía dưới đặt nút nghe/tạm dừng cạnh thanh tiến độ, còn nút nghe lại, Giọng đọc · Tốc độ và tốc độ hiện tại nằm ở hàng dưới. TTS chỉ đọc bản sao answer đã bỏ marker citation và URL; nội dung gốc vẫn hiển thị đầy đủ, nguồn vẫn mở như trước. Giọng lấy từ thiết bị đúng VI/EN; tốc độ 0.75x/1.0x/1.25x/1.5x. Đổi giọng/tốc độ tạm dừng, bấm nghe để tiếp tục. Đổi chế độ/ngôn ngữ hoặc rời màn hình dừng bản đọc cũ; cache không tự đọc khi chuyển lựa chọn. Lỗi TTS không chặn xem nội dung hoặc nguồn. Không có tự phát theo vị trí, thời lượng giả, bản đồ hoặc chương.
 
 Trình nghe hiển thị tên giọng thực tế và mã ngôn ngữ; chỉ phát khi tìm được giọng VI/EN tương ứng. Thiếu giọng hiện cảnh báo và nút tải lại danh sách sau khi cài/bật giọng trên thiết bị, không phát bằng giọng ngôn ngữ khác. Danh sách cập nhật khi trình duyệt tải giọng muộn. Ngôn ngữ kết quả không khớp lựa chọn thì không phát; không sửa nội dung hiển thị để che sai lệch.
+
+
+### Sửa lỗi hiển thị và phục hồi chatbot — 15/12/2026
+
+- Ba màn Chat tổng, Cẩm nang và Trợ lý chuyến đi dùng renderer native cho Markdown cơ bản: tiêu đề, in đậm/nghiêng, danh sách, quote, code và bảng cuộn ngang. Citation của Cẩm nang được giữ nguyên; liên kết chỉ mở HTTP(S) không chứa credentials, không tải HTML hoặc ảnh từ nội dung model.
+- Gửi tin đưa người dùng về tin mới; thay đổi kích thước nội dung không được coi là thao tác chủ động đọc lịch sử. Chat tổng có nút xuống cuối và tải lịch sử cũ theo cursor.
+- Hội thoại Chat tổng archived vẫn đọc được qua API lịch sử, composer bị khóa; khôi phục trong danh sách hội thoại trước khi gửi tiếp.
+- Mở lại Chat tổng active nạp session state và messages: hiện selection được backend xác minh, nối polling active run bằng GET, không tự gửi lại câu hỏi. Hai trợ lý giữ câu vừa gửi đến khi run kết thúc để phục hồi composer khi polling lỗi; không ghi đè nội dung người dùng đang soạn.
+- Placeholder riêng tư trong Trợ lý chuyến đi không có thao tác gửi lại vì nội dung gốc đã được lọc.

@@ -358,6 +358,7 @@ export async function assertTouchTarget44(locator: Locator, label: string) {
 
 export async function loginThroughUi(page: Page) {
   await page.goto("/", { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Đã có tài khoản? Đăng nhập", exact: true }).click();
   await page.getByTestId("email-input").fill("traveler.e2e@example.com");
   await page.getByTestId("password-input").fill("safe-password-123");
   await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();

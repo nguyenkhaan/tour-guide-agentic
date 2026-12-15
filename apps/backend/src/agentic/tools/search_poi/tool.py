@@ -88,10 +88,11 @@ class PoiSearchTool:
                     )
                 )
 
-                query_words = re.findall(
-                    r"\w+",
-                    normalize(request.query),
-                )
+                query_text = f" {normalize(request.query)} "
+                destination = self._destinations.get(request.destination_id)
+                for name in (destination.name_vi, destination.name_en):
+                    query_text = query_text.replace(f" {normalize(name)} ", " ")
+                query_words = re.findall(r"\w+", query_text)
 
                 if any(word not in words for word in query_words):
                     continue

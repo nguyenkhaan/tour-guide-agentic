@@ -36,6 +36,21 @@ DESTINATIONS = [
 
 
 class ContextTests(unittest.TestCase):
+    def test_short_numeral_names_resolve_to_distinct_catalog_pois(self):
+        from src.services.destination_registry import DestinationRegistry
+
+        registry = DestinationRegistry()
+        for title, expected in (("Dinh II", "da-lat:poi:014"), ("Dinh III", "da-lat:poi:003")):
+            with self.subTest(title=title):
+                question = f"Thế {title} Đà Lạt có gì?"
+                result = resolve_narration(
+                    NarrationRequest(destination_id="da-lat", question=question),
+                    question,
+                    registry.list_pois("da-lat"),
+                    DESTINATIONS,
+                )
+                self.assertEqual(result.poi_ids, (expected,))
+
     def test_public_request_no_longer_accepts_trip_intent(self):
         from pydantic import ValidationError
 

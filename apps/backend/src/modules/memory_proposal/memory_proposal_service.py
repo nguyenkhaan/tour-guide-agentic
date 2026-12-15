@@ -763,8 +763,8 @@ class MemoryProposalService:
                 return MemoryProposalResultResponse(
                     status="needs_clarification",
                     message=(
-                        "Phần thông tin sức khỏe hoặc cá nhân trong tin nhắn chưa được dùng để lập kế hoạch và không được lưu. "
-                        "Nếu cần trợ lý lưu ý, hãy nêu ngắn gọn, ví dụ “dị ứng đậu phộng” hoặc “không leo được cầu thang”."
+                        "Mình không lưu thông tin sức khỏe hay cá nhân trong tin nhắn này. "
+                        "Nếu cần lưu ý, hãy nói ngắn gọn, ví dụ “dị ứng đậu phộng”."
                     ),
                 )
             return None

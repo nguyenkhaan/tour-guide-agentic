@@ -6,7 +6,7 @@
 export const PRIVATE_INPUT_PLACEHOLDER = "[Thông tin riêng tư chỉ được giữ tạm để bạn chọn cách sử dụng.]";
 
 /** What the transcript shows instead of the raw placeholder string. */
-export const PRIVATE_INPUT_LABEL = "Đã ẩn thông tin sức khỏe/cá nhân khỏi lịch sử trò chuyện";
+export const PRIVATE_INPUT_LABEL = "Đã ẩn thông tin riêng tư";
 
 export function isPrivateInputPlaceholder(content: string | null | undefined): boolean {
   return content?.trim() === PRIVATE_INPUT_PLACEHOLDER;

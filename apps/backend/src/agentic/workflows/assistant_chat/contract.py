@@ -131,12 +131,15 @@ class AssistantDecision(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     update_intent: ItineraryUpdateIntent | None = None
-    action: Literal["call_tool", "find_trips", "answer"]
+    action: Literal["call_tool", "find_trips", "answer_place", "answer"]
     outcome: AssistantOutcome
     destination_id: str | None = Field(default=None, max_length=64)
     tool: str | None = Field(default=None, max_length=64)
     args_json: str = Field(default="{}", max_length=1000)
     trip_query: str | None = Field(default=None, max_length=120)
+    # When the user names a trip by when it happens ("chuyến ngày mai"), the model puts that
+    # date here (ISO, dd/mm, or today/tomorrow); the server resolves it and filters trips.
+    trip_date: str | None = Field(default=None, max_length=32)
     answer: str | None = Field(default=None, max_length=2500)
     evidence_ids: list[str] = Field(default_factory=list, max_length=8)
 
@@ -153,5 +156,6 @@ class AssistantTurnResult(BaseModel):
     selected_trip: TripChoice | None = None
     error_code: Literal["provider_unavailable", "generation_failed"] | None = None
     insufficient_evidence: bool = False
+    poi_ids: tuple[str, ...] = ()
     itinerary_proposal: ItineraryProposalResponse | None = None
     update_intent: ItineraryUpdateIntent | None = None

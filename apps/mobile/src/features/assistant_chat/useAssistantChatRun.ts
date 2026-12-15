@@ -209,6 +209,7 @@ export function useAssistantChatRun(options: {
   }, [focused, schedule]);
 
   useEffect(() => {
+    mounted.current = true;
     const onAppState = (next: AppStateStatus) => {
       appActive.current = next !== "background";
       if (appActive.current && active.current && focusedRef.current) {

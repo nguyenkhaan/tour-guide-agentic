@@ -116,8 +116,10 @@ export function TripCompanionScreen({ route, navigation }: Props) {
   const [nextStop, setNextStop] = useState<NextStop | null>(null);
   const list = useRef<FlatList<Message>>(null);
   const nearBottom = useRef(true);
+  const userScrolling = useRef(false);
   // The question being posted; `fromDraft` says whether a failure may put it back in the composer.
   const sending = useRef<{ text: string; fromDraft: boolean } | null>(null);
+  const lastSent = useRef<{ text: string; fromDraft: boolean } | null>(null);
   const loadingMore = useRef(false);
   const [olderFailed, setOlderFailed] = useState(false);
 
@@ -129,6 +131,11 @@ export function TripCompanionScreen({ route, navigation }: Props) {
 
   const onSettled = useCallback((run: CompanionRun) => {
     setPending(null);
+    if (run.status === "failed" && lastSent.current?.fromDraft) {
+      const text = lastSent.current.text;
+      setDraft((current) => current || text);
+    }
+    lastSent.current = null;
     setMessages((current) => upsert(current, [run.user_message, ...(run.assistant_message ? [run.assistant_message] : [])]));
     if (
       run.status === "completed" &&
@@ -160,7 +167,7 @@ export function TripCompanionScreen({ route, navigation }: Props) {
   }, [api, applyCompanion, resume, tripId]);
 
   function handleError(kind: CompanionRunError) {
-    const turn = sending.current;
+    const turn = lastSent.current;
     if (turn !== null) {
       setPending(null);
       // A resend or suggestion never overwrites what the user is typing now.
@@ -234,7 +241,10 @@ export function TripCompanionScreen({ route, navigation }: Props) {
     if (fromDraft) setDraft("");
     setPending({ message_id: `pending-${now}`, agent_session_id: "", role: "user", content: text, citations_json: [], metadata_json: {}, created_at: now } as Message);
     nearBottom.current = true;
+    userScrolling.current = false;
     sending.current = { text, fromDraft };
+    lastSent.current = { text, fromDraft };
+    list.current?.scrollToOffset({ offset: 0, animated: true });
     try {
       await start(text, "auto");
     } finally {
@@ -325,9 +335,14 @@ export function TripCompanionScreen({ route, navigation }: Props) {
         </ScrollView> : null}
         {thinking}
       </>}
+      onContentSizeChange={() => { if (nearBottom.current) list.current?.scrollToOffset({ offset: 0, animated: true }); }}
       onEndReached={() => void loadOlder()}
       onEndReachedThreshold={0.3}
-      onScroll={(event) => { nearBottom.current = event.nativeEvent.contentOffset.y <= NEAR_BOTTOM; }}
+      onScrollBeginDrag={() => { userScrolling.current = true; }}
+      onScrollEndDrag={() => { userScrolling.current = false; }}
+      onMomentumScrollBegin={() => { userScrolling.current = true; }}
+      onMomentumScrollEnd={() => { userScrolling.current = false; }}
+      onScroll={(event) => { if (userScrolling.current) nearBottom.current = event.nativeEvent.contentOffset.y <= NEAR_BOTTOM; }}
       ref={list}
       renderItem={({ item }) => <View><CompanionMessage
         language={LANGUAGE}

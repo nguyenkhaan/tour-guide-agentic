@@ -291,6 +291,7 @@ So sánh mâu thuẫn chỉ dựa vào những fact có giá trị ở cả hai 
 | Endpoint dự thảo | Request → Response DTO dự thảo | Quy tắc bắt buộc |
 | --- | --- | --- |
 | `POST /api/assistant-chat/sessions` | `{title?}` → `AgentSessionResponse` | Server gán cứng `kind='assistant_chat'`, `trip_id=NULL`, `destination_id=NULL`; client `PATCH` không đổi được `kind` hay binding |
+| `GET /api/assistant-chat/sessions/{session_id}` | Path ID → `AssistantSessionStateResponse {agent_session_id, selected_trip?, active_run?}` | Chỉ owner của phiên active; xác minh lại trip/destination/expiry trước khi trả selection; trả run đang chạy để nối polling, không tạo/replay POST và không trả summary/dependency nội bộ |
 | `POST /api/assistant-chat/sessions/{session_id}/runs` | `AssistantRunRequest {content 1..1000, language auto\|vi\|en, client_turn_id 8..64}` → `AssistantRunResponse` (202) | Lọc health/private input trước classifier, model, trace và lưu message; dedup `client_turn_id`; giới hạn registry trong process (TTL 900s, 256 records, 2 active/user, 32 toàn process, 12 steps, 1 active run/session) |
 | `GET /api/assistant-chat/sessions/{session_id}/runs/{run_id}`, `POST .../cancel` | Path IDs → `AssistantRunResponse` | Owner-bound; `cancel` idempotent; run status `running\|completed\|failed\|cancelled` tách khỏi outcome `greeting\|answer\|clarification\|out_of_scope\|insufficient_evidence` |
 | `POST /api/assistant-chat/sessions/{session_id}/trip-selection` | `{selection_turn_id, trip_id}` → `AgentSessionResponse` | Chỉ chấp nhận `trip_id` từ `TripChoicePage` do server phát hành cho đúng `selection_turn_id`, owner và destination bật; lưu trong server metadata, không ghi `trip_id` lên row `assistant_chat` |
@@ -313,3 +314,13 @@ Companion giữ binding owner/trip/destination từ server và tối đa bốn v
 POI tri thức phải thuộc `itinerary_poi_ids` được server dựng từ các slot, không phải toàn `poi_names` catalog. Ứng viên thay thế phải được xác minh bằng `search_poi` trong cùng lượt, đúng destination và mục đích thay điểm cho chuyến. Lệnh tri thức model chỉ có `poi_id`; các trường owner/trip/destination/actor tự thêm bị từ chối. Raw retrieval không được cấp cho graph; callback server gọi `NarrationGraph` và citation checker rồi trả thẳng đáp án đã kiểm, không qua model viết lại.
 
 Input Companion vẫn tối đa 1.000 ký tự; câu hỏi đi nhánh knowledge quá 500 ký tự được yêu cầu rút gọn trước retrieval (giới hạn query hiện có), không bị cắt âm thầm. Citation quote là excerpt tối đa 2.000 ký tự. Lỗi provider và generation giữ mã riêng; thiếu bằng chứng không được điền dữ kiện hoặc citation giả. Xã giao/tư vấn chuẩn bị chỉ trong bối cảnh chuyến; không thêm quyền ghi lịch, booking hoặc memory trong Task 10.
+
+
+### Sửa lỗi chatbot ngày 15/12/2026
+
+- Lời khuyên chuẩn bị hành lý không cần chọn destination. Bộ lọc riêng tư nhận diện yêu cầu chuẩn bị và chưa chọn điểm đến, nhưng vẫn che health/identifiers trước model và persistence.
+- Chat tổng phân loại yêu cầu địa điểm bằng action nội bộ `answer_place`, server giải POI từ registry và chuyển qua `PlaceQaGraph.answer` + `NarrationGraph` dùng chung. Không dùng kết quả search/tag làm mô tả lịch sử. Pipeline chung kiểm từng claim và chỉ trả các claim có nguồn; kết quả đã kiểm không bị viết lại hoặc kiểm toàn câu lần hai ở Chat tổng. Tool vận hành vẫn dùng allowlist, schema thật từ `StructuredTool` và kiểm riêng từng statement.
+- Catalog chưa xác minh giá vé/giờ mở cửa được diễn đạt bằng trạng thái do server dựng, không thêm giá/giờ giả hoặc gắn nguồn không hỗ trợ field đó. Lỗi tham số tool là generation error; lỗi provider là unavailable, không đổi thành insufficient evidence. JSON bị cắt vì trần output có diagnostic `structured_output_truncated`.
+- Hai trợ lý nhận schema tham số tool trong payload model, loại bỏ identity/destination đã bind khỏi schema. Chat tổng giữ tham chiếu POI do server xác minh qua lịch sử và bỏ các câu NO_ANSWER cũ khỏi prompt; không dùng câu trả lời cũ làm evidence.
+- Khi Chat tổng đổi sang một chuyến được tìm thấy trong cùng lượt, loại lịch sử và tool evidence của chuyến trước khỏi prompt tiếp theo.
+- Kết quả tool mang trạng thái unavailable/no_evidence/not_found/out_of_window/invalid_data không được tạo citation trong hai trợ lý.

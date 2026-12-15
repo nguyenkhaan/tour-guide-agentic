@@ -76,7 +76,9 @@ it("displays the server's localized proposal text alongside approval controls", 
   await waitFor(() => expect(send).toBeEnabled());
   await act(async () => { fireEvent.press(send); });
 
-  expect(await screen.findByText(summary)).toBeVisible();
+  for (const paragraph of summary.split("\n")) {
+    expect(await screen.findByText(paragraph)).toBeVisible();
+  }
   expect(screen.getByRole("button", { name: "Đồng ý tạo kế hoạch" })).toBeVisible();
   expect(screen.getByText(planningSubtitle)).toBeVisible();
 });

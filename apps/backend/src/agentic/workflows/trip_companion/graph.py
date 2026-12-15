@@ -20,9 +20,10 @@ from src.agentic.model.token_counter import TokenCounter
 from src.agentic.runtime.context_budget import ContextBudget
 from src.agentic.runtime.dependencies import AgentRuntime
 from src.agentic.runtime.model_call import invoke_structured_model
-from src.agentic.tools.registry import AgentToolRegistry
+from src.agentic.tools.registry import AgentToolRegistry, describe_tools
 from src.agentic.tools.shared.contract import ToolError
 from src.agentic.trace.payload_filter import TOOL_PERMISSIONS
+from src.agentic.workflows.narration.graph import number_citation_markers
 from src.agentic.workflows.trip_companion.compaction import (
     CompanionSummary,
     CompanionTurn,
@@ -37,12 +38,14 @@ from src.agentic.workflows.trip_companion.contract import (
     CompanionAction,
     CompanionCitation,
     CompanionDecision,
+    CompanionKnowledgeArguments,
     CompanionToolName,
     StageSink,
 )
 from src.modules.itinerary_proposal.itinerary_proposal_dto import ItineraryProposalResponse
 from src.modules.narration.narration_dto import NarrationResponse
 from src.modules.trip.trip_dto import ItineraryUpdateIntent
+from src.services.answer_scope_guard import OUT_OF_SCOPE_CODE_ANSWER, contains_code
 from src.services.destination_registry import DestinationRegistry
 
 KnowledgeRunner = Callable[[str, str, Literal["vi", "en"]], Awaitable[NarrationResponse]]
@@ -87,7 +90,9 @@ _SYSTEM_PROMPT = (
     "Greetings/thanks/OK never prepare an edit and never confirm. The service prepares a preview "
     "without saving; only its explicit confirmation button can save it. "
     "Call exactly one tool with args_json or answer briefly in "
-    "the requested language. evidence_ids must reference exact trip_evidence_ids/tool results. "
+    "the requested language. Keep answers short (about 120 words) unless the user asks for "
+    "detail; put each list item or idea on its own line. "
+    "evidence_ids must reference exact trip_evidence_ids/tool results. "
     "When force_answer is true, answer now and explain missing data."
 )
 
@@ -401,7 +406,30 @@ class TripCompanionGraph:
             "evidence": self._context_evidence(data.context),
         }
         state = await graph.compile().ainvoke(initial)
-        return state["output"]
+        output: CompanionOutput = state["output"]
+        if output.status == "completed" and contains_code(output.answer):
+            # Same server-side scope guard as the general assistant: never ship a script.
+            await self._runtime.trace.record(
+                node="trip_companion_scope",
+                event_type="guardrail",
+                started=perf_counter(),
+                status="error",
+                metadata={
+                    "decision": "denied",
+                    "rule": "non_travel_output",
+                    "code": "permission_denied",
+                },
+            )
+            output = output.model_copy(
+                update={
+                    "answer": OUT_OF_SCOPE_CODE_ANSWER[data.language],
+                    "citations": (),
+                    "actions": (),
+                    "update_intent": None,
+                    "itinerary_proposal": None,
+                }
+            )
+        return output
 
     @staticmethod
     def _scope_notice(language: Literal["vi", "en"]) -> CompanionOutput:
@@ -481,7 +509,7 @@ class TripCompanionGraph:
             return CompanionOutput(status="failed", error_code="generation_failed")
         return CompanionOutput(
             status="completed",
-            answer=result.answer,
+            answer=number_citation_markers(result.answer, result.citations),
             citations=tuple(
                 CompanionCitation(
                     evidence_id=f"knowledge:{citation.chunk_id}",
@@ -518,6 +546,20 @@ class TripCompanionGraph:
             "available_tools": sorted(
                 [*self._tools, *(["retrieve_knowledge"] if self._knowledge_runner else [])]
             ),
+            "tool_definitions": [
+                *describe_tools({str(name): tool for name, tool in self._tools.items()}),
+                *(
+                    [
+                        {
+                            "name": "retrieve_knowledge",
+                            "description": "Read verified knowledge for one allowed trip POI.",
+                            "parameters": CompanionKnowledgeArguments.model_json_schema(),
+                        }
+                    ]
+                    if self._knowledge_runner
+                    else []
+                ),
+            ],
             "itinerary_poi_ids": sorted(data.context.itinerary_poi_ids),
             "force_answer": force
             or state.get("forced", False)
@@ -545,6 +587,14 @@ class TripCompanionGraph:
 
     @staticmethod
     def _tool_evidence(name: str, evidence_id: str, result: Any) -> dict[str, _Evidence]:
+        if isinstance(result, dict) and result.get("status") in {
+            "unavailable",
+            "no_evidence",
+            "not_found",
+            "out_of_window",
+            "invalid_data",
+        }:
+            return {}
         source_url = _url(result.get("source_url")) if isinstance(result, dict) else None
         return {
             evidence_id: _Evidence(_SOURCE_TYPE[name], _SECTION[name], _quote(result), source_url)

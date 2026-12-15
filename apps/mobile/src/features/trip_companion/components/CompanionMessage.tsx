@@ -1,10 +1,11 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
-import { useState } from "react";
-import { Linking, Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 
 import type { CompanionAction, CompanionStep, Message, CompanionCitation } from "../../../api/client/tourGuideApi";
+import { ChatContent } from "../../../components/conversation/ChatContent";
 import { AppButton } from "../../../components/AppButton";
 import { tokens } from "../../../theme/tokens";
+import { citedText, NarrationSourceButton, stripSourceMarkers } from "../../guide/components/NarrationSources";
 import { isPrivateInputPlaceholder, PRIVATE_INPUT_LABEL } from "../../profile/privateInput";
 import { ThinkingSteps } from "./ThinkingSteps";
 import { styles } from "./CompanionMessage.styles";
@@ -42,46 +43,15 @@ export function actionLabel(action: CompanionAction): string {
   return "Xem điểm này";
 }
 
-function safeUrl(value: string | null): string | null {
-  if (!value) return null;
-  try {
-    const url = new URL(value);
-    return ["http:", "https:"].includes(url.protocol) && !url.username && !url.password ? value : null;
-  } catch {
-    return null;
-  }
-}
-
 function Sources({ citations }: { citations: Citation[] }) {
-  const [open, setOpen] = useState(false);
   if (!citations.length) return null;
-  const names = [...new Set(citations.map((item) => item.source_type === "trip_context" ? SAVED_ITINERARY : item.section))];
-  const label = `Nguồn: ${names.join(" · ")}`;
-  return <>
-    <Pressable accessibilityRole="button" accessibilityLabel={label} hitSlop={8} onPress={() => setOpen(true)} style={styles.sourceButton}>
-      <Text numberOfLines={1} style={styles.link}>{label} ›</Text>
-    </Pressable>
-    <Modal animationType="slide" onRequestClose={() => setOpen(false)} transparent visible={open}>
-      <View style={styles.overlay}>
-        <View style={styles.sheet}>
-          <Text style={styles.sheetTitle}>Nguồn cho câu trả lời</Text>
-          <ScrollView contentContainerStyle={styles.sourceList}>
-            {citations.map((citation, index) => {
-              const url = safeUrl(citation.source_url ?? null);
-              return <View key={`${citation.evidence_id}-${index}`} style={styles.source}>
-                <Text style={styles.sourceTitle}>{citation.source_type === "trip_context" ? SAVED_ITINERARY : citation.section}</Text>
-                <Text selectable style={styles.quote}>{citation.quote}</Text>
-                {url ? <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(url).catch(() => undefined)}>
-                  <Text style={styles.link}>{url}</Text>
-                </Pressable> : null}
-              </View>;
-            })}
-          </ScrollView>
-          <Pressable accessibilityRole="button" onPress={() => setOpen(false)} style={styles.close}><Text style={styles.link}>Đóng</Text></Pressable>
-        </View>
-      </View>
-    </Modal>
-  </>;
+  return <NarrationSourceButton
+    citations={citations.map((item) => ({
+      ...item,
+      section: item.source_type === "trip_context" ? SAVED_ITINERARY : item.section
+    }))}
+    testID="companion-source"
+  />;
 }
 
 export function CompanionMessage({ message, language, onAction, onResend, pending = false, interrupted = false, canResend = true }: {
@@ -108,7 +78,7 @@ export function CompanionMessage({ message, language, onAction, onResend, pendin
       </View>}
       {note ? <View style={styles.meta}>
         <Text style={styles.metaText}>{note}</Text>
-        {canResend ? <>
+        {canResend && !isPrivateInputPlaceholder(message.content) ? <>
           <Text style={styles.metaText}>·</Text>
           <Pressable accessibilityRole="button" accessibilityLabel="Gửi lại" onPress={() => onResend(message)} style={styles.resend}>
             <Text style={styles.link}>Gửi lại</Text>
@@ -127,7 +97,7 @@ export function CompanionMessage({ message, language, onAction, onResend, pendin
     </View>
     <View style={styles.assistant}>
       <ThinkingSteps durationMs={durationMs} language={language} running={false} steps={steps} />
-      <Text selectable style={styles.answer}>{message.content}</Text>
+      <ChatContent content={stripSourceMarkers(message.content)} renderText={citedText} style={styles.answer} />
       {actions.length ? <View style={styles.actions}>
         {actions.map((action, index) => <AppButton key={`${action.type}-${index}`} fullWidth={false} label={actionLabel(action)} onPress={() => onAction(action)} variant="soft" />)}
       </View> : null}

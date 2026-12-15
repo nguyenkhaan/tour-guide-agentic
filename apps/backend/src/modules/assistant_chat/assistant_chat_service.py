@@ -45,6 +45,7 @@ from src.agentic.workflows.assistant_chat.contract import (
     TripChoice,
     TripChoicePage,
 )
+from src.agentic.workflows.narration.graph import NO_ANSWER
 from src.agentic.workflows.plan_chat.contract import PlanIntakeState
 from src.agentic.workflows.plan_chat.graph import run_plan_intake
 from src.agentic.workflows.plan_chat.merge import draft_is_active
@@ -58,6 +59,7 @@ from src.modules.assistant_chat.assistant_chat_dto import (
     AssistantErrorCode,
     AssistantRunError,
     AssistantRunResponse,
+    AssistantSessionStateResponse,
     AssistantStepResponse,
 )
 from src.modules.conversation.agent_session_dto import AgentSessionResponse
@@ -89,6 +91,9 @@ MAX_STEPS = 12
 STORED_TURN_LOOKBACK = 20
 RUN_TIMEOUT_SECONDS = 150.0
 HISTORY_MESSAGE_LIMIT = 12
+HISTORY_SCAN_LIMIT = HISTORY_MESSAGE_LIMIT * 4
+# Earlier answers only give conversational context; long ones slow every later model call.
+HISTORY_ANSWER_CHARS = 600
 PENDING_SELECTION_TTL = timedelta(minutes=30)
 DEFAULT_TRIP_CHOICE_LIMIT = 5
 MAX_TRIP_CHOICE_LIMIT = 20
@@ -99,13 +104,19 @@ _VI_CHARS = re.compile(
 )
 _ONLY_REDACTED = re.compile(r"^(?:\[REDACTED\]|[\s.,;:!?\-_()\"'])*$")
 
+# One reply replaces the former ack + separate "not used / not saved" suggestion row.
 _SAFE_PRIVACY_ACK_VI = (
-    "Tôi đã ẩn thông tin cá nhân hoặc sức khỏe nhạy cảm để bảo vệ quyền riêng tư của bạn. "
-    "Bạn có thể đặt câu hỏi du lịch khác không chứa thông tin riêng tư nhé."
+    "Mình không lưu thông tin sức khỏe hay cá nhân trong tin nhắn này. "
+    "Nếu muốn mình lưu ý khi tư vấn, bạn có thể nói ngắn gọn, ví dụ “dị ứng đậu phộng” "
+    "hoặc “không leo được cầu thang”."
 )
 _SAFE_PRIVACY_ACK_EN = (
-    "I hid sensitive personal or health information to protect your privacy. "
-    "Feel free to ask another travel question without private details."
+    "I didn't keep the health or personal details in this message. "
+    "If you want me to consider them, say it briefly, e.g. “peanut allergy” or “can't climb stairs”."
+)
+_SAFE_PRIVACY_CONSENT_VI = "Mình chưa lưu thông tin này. Bạn có thể chọn lưu bên dưới để mình lưu ý trong các lần tư vấn sau."
+_SAFE_PRIVACY_CONSENT_EN = (
+    "I haven't saved this yet. You can choose to save it below so I can consider it next time."
 )
 _CITATION_LIST_ADAPTER: TypeAdapter[list[AssistantCitation]] = TypeAdapter(list[AssistantCitation])
 
@@ -176,6 +187,10 @@ def _detect_language(text: str) -> Literal["vi", "en"]:
     if len(re.findall(r"[A-Za-z]+", text)) >= 2:
         return "en"
     return "vi"
+
+
+def _clip_history(text: str) -> str:
+    return text if len(text) <= HISTORY_ANSWER_CHARS else f"{text[:HISTORY_ANSWER_CHARS].rstrip()}…"
 
 
 def _is_fully_redacted(safe_text: str) -> bool:
@@ -549,6 +564,44 @@ class AssistantChatService:
 
     # ---- runs --------------------------------------------------------------------------
 
+    async def get_session_state(
+        self, user: AuthenticatedUser, session_id: UUID
+    ) -> AssistantSessionStateResponse:
+        session = await self._require_session(self.db, user.user_id, session_id)
+        selected = _load_session_state(session.summary).get("selected_trip")
+        choice = None
+        if isinstance(selected, dict):
+            try:
+                trip_id = UUID(str(selected.get("trip_id")))
+            except ValueError:
+                trip_id = None
+            if trip_id is not None:
+                trip = await self._trip_verifier(self.db, user.user_id, trip_id)
+                if (
+                    trip is not None
+                    and trip.user_id == user.user_id
+                    and trip.deleted_at is None
+                    and (trip.expires_at is None or trip.expires_at > datetime.now(UTC))
+                    and trip.destination_id
+                    in {item.destination_id for item in DestinationRegistry().catalog()}
+                ):
+                    choice = _trip_choice_from_row(trip)
+        active = next(
+            (
+                record
+                for record in ASSISTANT_RUNS.values()
+                if record.owner == user.user_id
+                and record.session_id == session_id
+                and record.response.status == "running"
+            ),
+            None,
+        )
+        return AssistantSessionStateResponse(
+            agent_session_id=session_id,
+            selected_trip=choice,
+            active_run=self._view(user, active) if active is not None else None,
+        )
+
     async def get_run(
         self, user: AuthenticatedUser, session_id: UUID, run_id: UUID
     ) -> AssistantRunResponse:
@@ -647,6 +700,12 @@ class AssistantChatService:
                     prepared = prepare_memory_input(
                         body.content, selected_dest, redact=redact_sensitive_text
                     )
+                    fully_redacted = _is_fully_redacted(prepared.safe_text)
+                    safe_text = (
+                        PRIVATE_INPUT_PLACEHOLDER if fully_redacted else prepared.safe_text.strip()
+                    )
+                    if prepared.redacted or safe_text != body.content:
+                        user_metadata["redacted"] = True
 
             session.updated_at = now
             user_row = MessageModel(
@@ -663,7 +722,12 @@ class AssistantChatService:
             self.db.add(user_row)
 
             if fully_redacted:
-                ack_text = _SAFE_PRIVACY_ACK_EN if language == "en" else _SAFE_PRIVACY_ACK_VI
+                if prepared.candidates:
+                    ack_text = (
+                        _SAFE_PRIVACY_CONSENT_EN if language == "en" else _SAFE_PRIVACY_CONSENT_VI
+                    )
+                else:
+                    ack_text = _SAFE_PRIVACY_ACK_EN if language == "en" else _SAFE_PRIVACY_ACK_VI
                 ack_steps = [
                     AssistantStepResponse(stage="queued", started_at=now),
                     AssistantStepResponse(stage="writing", started_at=now),
@@ -693,6 +757,9 @@ class AssistantChatService:
                 suggestion = await self._suggest_memory_after_answer(
                     self.db, user, prepared, trip_id=selected_trip_uuid
                 )
+                if suggestion is not None and not suggestion.proposals:
+                    # The ack above already explains this; a second notice only repeats it.
+                    suggestion = None
                 response = AssistantRunResponse(
                     run_id=run_id,
                     agent_session_id=session_id,
@@ -1042,6 +1109,8 @@ class AssistantChatService:
                     "steps": steps,
                     "duration_ms": duration_ms,
                     "status": "completed",
+                    "poi_ids": list(output.poi_ids),
+                    "insufficient_evidence": output.insufficient_evidence,
                 }
                 if active_trip_id is not None:
                     assistant_meta["context_trip_id"] = active_trip_id
@@ -1426,6 +1495,7 @@ class AssistantChatService:
         *,
         current_trip_id: str | None = None,
     ) -> tuple[BaseMessage, ...]:
+        # Only the newest window can reach the prompt; scan a bounded margin for filtered rows.
         rows = list(
             (
                 await db.execute(
@@ -1434,12 +1504,14 @@ class AssistantChatService:
                         MessageModel.agent_session_id == record.session_id,
                         MessageModel.user_id == record.owner,
                     )
-                    .order_by(MessageModel.created_at.asc(), MessageModel.message_id.asc())
+                    .order_by(MessageModel.created_at.desc(), MessageModel.message_id.desc())
+                    .limit(HISTORY_SCAN_LIMIT)
                 )
             )
             .scalars()
             .all()
         )
+        rows.reverse()
         current_id = record.response.user_message.message_id
         messages: list[BaseMessage] = []
         for row in rows:
@@ -1453,7 +1525,21 @@ class AssistantChatService:
             if row.role == "user":
                 messages.append(HumanMessage(content=safe_content))
             elif row.role == "assistant":
-                messages.append(AIMessage(content=safe_content))
+                metadata = row.metadata_json or {}
+                if (
+                    metadata.get("insufficient_evidence")
+                    or safe_content.strip() in NO_ANSWER.values()
+                ):
+                    continue
+                messages.append(
+                    AIMessage(
+                        content=_clip_history(safe_content),
+                        additional_kwargs={
+                            "poi_ids": metadata.get("poi_ids", []),
+                            "destination_id": metadata.get("destination_id"),
+                        },
+                    )
+                )
         return tuple(messages[-HISTORY_MESSAGE_LIMIT:])
 
     async def _set_user_metadata(

@@ -151,6 +151,7 @@ export type CompanionAction = NonNullable<CompanionRun["actions"]>[number];
 export type ListCompanionMessagesQuery = NonNullable<paths["/api/trips/{trip_id}/companion/messages"]["get"]["parameters"]["query"]>;
 export type CreateAssistantChatSessionRequest = components["schemas"]["CreateAssistantChatSessionRequest"];
 export type AssistantRunRequest = components["schemas"]["AssistantRunRequest"];
+export type AssistantSessionState = components["schemas"]["AssistantSessionStateResponse"];
 export type AssistantRunResponse = components["schemas"]["AssistantRunResponse"];
 export type AssistantStepResponse = components["schemas"]["AssistantStepResponse"];
 export type AssistantStage = AssistantStepResponse["stage"];
@@ -250,6 +251,7 @@ export type TourGuideApi = {
     sessionId: string,
     query?: ListAssistantChatTripChoicesQuery
   ) => Promise<TripChoicePage>;
+  getAssistantChatSession?: (sessionId: string) => Promise<AssistantSessionState>;
   selectAssistantChatTrip?: (sessionId: string, body: SelectTripRequest) => Promise<AgentSession>;
 };
 
@@ -807,6 +809,13 @@ export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideAp
       const response = await client.POST("/api/assistant-chat/sessions", { body });
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
       return response.data as AgentSession;
+    },
+    async getAssistantChatSession(sessionId: string): Promise<AssistantSessionState> {
+      const response = await client.GET("/api/assistant-chat/sessions/{session_id}", {
+        params: { path: { session_id: sessionId } }
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as AssistantSessionState;
     },
     async startAssistantChatRun(sessionId: string, body: AssistantRunRequest): Promise<AssistantRunResponse> {
       const response = await agentClient.POST("/api/assistant-chat/sessions/{session_id}/runs", {

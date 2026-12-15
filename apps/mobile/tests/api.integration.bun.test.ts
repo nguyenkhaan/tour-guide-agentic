@@ -399,6 +399,9 @@ test("assistant chat generated wrappers enforce auth and validation envelopes", 
     kind: "unauthorized",
     status: 401
   });
+  await expect(unauthApi.getAssistantChatSession!(sessionId)).rejects.toMatchObject({
+    kind: "unauthorized", status: 401
+  });
   await expect(unauthApi.getAssistantChatRun!(sessionId, runId)).rejects.toMatchObject({
     kind: "unauthorized",
     status: 401

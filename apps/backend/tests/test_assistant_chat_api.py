@@ -5,7 +5,9 @@ import unittest
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
+from types import SimpleNamespace
 from typing import Any, cast
+from unittest.mock import AsyncMock
 from uuid import UUID, uuid4
 
 from fastapi import HTTPException
@@ -25,6 +27,7 @@ from src.modules.assistant_chat import assistant_chat_service as ac_mod
 from src.modules.assistant_chat.assistant_chat_dependency import get_assistant_chat_service
 from src.modules.assistant_chat.assistant_chat_dto import (
     AssistantRunResponse,
+    AssistantSessionStateResponse,
     AssistantStepResponse,
 )
 from src.modules.assistant_chat.assistant_chat_service import AssistantChatService
@@ -134,6 +137,88 @@ class AssistantChatServiceTests(unittest.IsolatedAsyncioTestCase):
             runtime_factory=runtime_factory,
             trace_sink_factory=trace_sink_factory,
         )
+
+    async def test_session_recovery_is_owner_scoped_and_does_not_replay(self) -> None:
+        graph = _FakeGraph(
+            AssistantTurnResult(status="completed", outcome="greeting", answer="Chào")
+        )
+        service = self._service(graph)
+        owner = _auth_user()
+        session = await service.create_session(owner, None)
+        view = await service.get_session_state(owner, session.agent_session_id)
+        self.assertIsNone(view.active_run)
+        self.assertIsNone(view.selected_trip)
+        self.assertEqual(view.agent_session_id, session.agent_session_id)
+        with self.assertRaises(HTTPException) as caught:
+            await service.get_session_state(_auth_user("other"), session.agent_session_id)
+        self.assertEqual(caught.exception.status_code, 404)
+
+    async def test_session_recovery_returns_existing_active_run(self) -> None:
+        gate = asyncio.Event()
+        service = self._service(_FakeGraph(gate=gate))
+        owner = _auth_user()
+        session = await service.create_session(owner, None)
+        started = await service.start_run(
+            owner,
+            session.agent_session_id,
+            AssistantRunRequest(
+                content="Xin chào",
+                client_turn_id="recover-turn-0001",
+            ),
+        )
+        try:
+            view = await service.get_session_state(owner, session.agent_session_id)
+            self.assertIsNotNone(view.active_run)
+            self.assertEqual(view.active_run.run_id, started.run_id)
+        finally:
+            gate.set()
+            record = ac_mod.ASSISTANT_RUNS[started.run_id]
+            if record.task:
+                await record.task
+
+    async def test_packing_without_city_reaches_graph_and_stays_visible(self) -> None:
+        graph = _FakeGraph()
+        service = self._service(graph)
+        owner = _auth_user()
+        session = await service.create_session(owner, None)
+        text = "Tôi chưa chọn thành phố, giúp tôi chuẩn bị hành lý đi du lịch"
+        run = await service.start_run(
+            owner,
+            session.agent_session_id,
+            AssistantRunRequest(
+                content=text,
+                client_turn_id="packing-turn-0001",
+            ),
+        )
+        record = ac_mod.ASSISTANT_RUNS[run.run_id]
+        if record.task:
+            await record.task
+        settled = await service.get_run(owner, session.agent_session_id, run.run_id)
+        self.assertEqual(settled.user_message.content, text)
+        self.assertEqual(len(graph.calls), 1)
+        self.assertEqual(graph.calls[0][0].content, text)
+
+    async def test_recovery_does_not_expose_invalid_selected_trip(self) -> None:
+        service = self._service(_FakeGraph())
+        owner = _auth_user()
+        session = await service.create_session(owner, None)
+        trip_id = uuid4()
+        row = await service._require_session(self.db, owner.user_id, session.agent_session_id)
+        row.summary = ac_mod._dump_session_state({"selected_trip": {"trip_id": str(trip_id)}})
+        await self.db.commit()
+        for trip_owner, destination in (("other-owner", "da-lat"), (owner.user_id, "hue")):
+            with self.subTest(owner=trip_owner, destination=destination):
+                service._trip_verifier = AsyncMock(
+                    return_value=SimpleNamespace(
+                        trip_id=trip_id,
+                        user_id=trip_owner,
+                        destination_id=destination,
+                        deleted_at=None,
+                        expires_at=None,
+                    )
+                )
+                view = await service.get_session_state(owner, session.agent_session_id)
+                self.assertIsNone(view.selected_trip)
 
     async def test_retry_turn_and_other_owner_poll(self) -> None:
         owner_a = _auth_user("user-a")
@@ -386,6 +471,10 @@ class AssistantChatHttpRouteTests(unittest.TestCase):
         calls = self.calls
 
         class _StubService:
+            async def get_session_state(self, user, session_id):
+                calls.append(("get_session_state", (user.user_id, session_id)))
+                return AssistantSessionStateResponse(agent_session_id=session_id)
+
             async def start_run(
                 self, user: AuthenticatedUser, session_id: UUID, body: AssistantRunRequest
             ) -> AssistantRunResponse:
@@ -414,6 +503,7 @@ class AssistantChatHttpRouteTests(unittest.TestCase):
         base = f"/api/assistant-chat/sessions/{self.session_id}/runs"
         for method, url in (
             ("POST", base),
+            ("GET", f"/api/assistant-chat/sessions/{self.session_id}"),
             ("GET", f"{base}/{self.run_id}"),
             ("POST", f"{base}/{self.run_id}/cancel"),
         ):
@@ -421,6 +511,21 @@ class AssistantChatHttpRouteTests(unittest.TestCase):
                 resp = self.client.request(method, url, json={})
                 self.assertEqual(resp.status_code, 401)
                 self.assertEqual(set(resp.json()), {"path", "timestamp", "detail"})
+
+    def test_session_recovery_route_returns_public_state(self) -> None:
+        response = self.client.get(
+            f"/api/assistant-chat/sessions/{self.session_id}", headers=self.headers
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json(),
+            {
+                "agent_session_id": str(self.session_id),
+                "selected_trip": None,
+                "active_run": None,
+            },
+        )
+        self.assertEqual(self.calls, [("get_session_state", ("user-a", self.session_id))])
 
     def test_start_poll_cancel_and_validation(self) -> None:
         base = f"/api/assistant-chat/sessions/{self.session_id}/runs"

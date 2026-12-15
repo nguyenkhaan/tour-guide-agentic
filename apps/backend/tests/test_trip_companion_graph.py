@@ -113,6 +113,14 @@ def _input(history: tuple[CompanionTurn, ...] = ()) -> CompanionInput:
 
 
 class TripCompanionGraphTests(unittest.IsolatedAsyncioTestCase):
+    def test_unavailable_operational_result_is_not_a_source(self) -> None:
+        self.assertEqual(
+            TripCompanionGraph._tool_evidence(
+                "get_weather_forecast", "get_weather_forecast:1", {"status": "unavailable"}
+            ),
+            {},
+        )
+
     async def test_answers_directly_without_tools(self) -> None:
         stages = StageLog()
         output = await _graph(ScriptedModel([_answer()]), _ToolBox()).run(_input(), stages)

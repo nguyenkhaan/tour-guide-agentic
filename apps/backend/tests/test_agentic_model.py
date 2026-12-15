@@ -245,6 +245,16 @@ class StructuredOutputTests(unittest.TestCase):
         self.assertEqual(usage_metadata(result)["token_source"], "provider")
         self.assertEqual(usage_metadata(result)["input_tokens"], 12)
 
+    def test_truncated_json_has_a_distinct_safe_diagnostic(self) -> None:
+        result = {
+            "raw": AIMessage(content="", response_metadata={"finish_reason": "length"}),
+            "parsed": None,
+            "parsing_error": ValueError("synthetic incomplete JSON"),
+        }
+        with self.assertRaises(ToolError) as raised:
+            parse_structured_output(result, _Decision)
+        self.assertEqual(getattr(raised.exception, "reason", None), "structured_output_truncated")
+
     def test_parsing_error_becomes_invalid_data(self) -> None:
         result = {"raw": None, "parsed": None, "parsing_error": ValueError("bad json")}
         with self.assertRaises(ToolError) as raised:

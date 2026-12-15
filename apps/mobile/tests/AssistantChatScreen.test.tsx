@@ -1,3 +1,4 @@
+import { FlatList } from "react-native";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 
 import { ApiClientError } from "../src/api/client/errors";
@@ -181,13 +182,15 @@ it("renders verified sources and private placeholder lock bubble cleanly", async
   expect(await screen.findByTestId("assistant-private-bubble")).toBeTruthy();
   expect(screen.getByText(PRIVATE_INPUT_LABEL)).toBeTruthy();
 
-  const sourceBtn = await screen.findByTestId("assistant-sources-button");
-  // Generic "Backend" label must fall back to verified hostname, never show "Backend".
+  // Sources are numbered chips like the place guide; a generic "Backend" label is never shown.
+  const sourceChip = await screen.findByTestId("assistant-source-1");
+  expect(screen.getByText("[1] Ga Đà Lạt · Giờ mở cửa")).toBeTruthy();
   expect(screen.queryByText(/Backend/i)).toBeNull();
-  expect(screen.getByText(/dalat\.gov\.vn/)).toBeTruthy();
-  fireEvent.press(sourceBtn);
+  fireEvent.press(sourceChip);
   expect(await screen.findByText("Nguồn cho câu trả lời")).toBeTruthy();
   expect(screen.getByText("Mở cửa 07:30 - 17:00")).toBeTruthy();
+  expect(screen.getByLabelText("Mở nguồn 1: Ga Đà Lạt · Giờ mở cửa")).toBeEnabled();
+  expect(screen.queryByText(/Backend/i)).toBeNull();
 });
 
 it("handles unauthorized, conflict, and unavailable errors without losing draft", async () => {
@@ -352,7 +355,7 @@ it("renders trip choices with destination/dates to disambiguate duplicates and s
     })
   });
 
-  show(api, { agentSessionId: "s-ac-1" });
+  const { navigation } = show(api, { agentSessionId: "s-ac-1" });
 
   expect(await screen.findByTestId("assistant-trip-choices")).toBeTruthy();
   // Both duplicate-title trips are disambiguated by their dates + destination.
@@ -381,6 +384,11 @@ it("renders trip choices with destination/dates to disambiguate duplicates and s
   expect(api.startAssistantChatRun).not.toHaveBeenCalled();
   expect(await screen.findByTestId("assistant-selected-trip-banner")).toBeTruthy();
   expect(screen.getByText(/Đang xem: Chuyến Nha Trang/)).toBeTruthy();
+  // The used list is read-only (single-use selection turn) and shows the picked trip.
+  expect(screen.getByTestId("assistant-trip-choice-trip-3")).toBeDisabled();
+  expect(screen.getByText("Đã chọn")).toBeTruthy();
+  fireEvent.press(screen.getByTestId("assistant-open-selected-trip"));
+  expect(navigation.navigate).toHaveBeenCalledWith("ItineraryResult", { tripId: "trip-3", returnToChat: true });
 });
 
 it("shows stale selection notice on 409 conflict when trip choice expires", async () => {
@@ -417,7 +425,7 @@ it("shows stale selection notice on 409 conflict when trip choice expires", asyn
   const card = await screen.findByTestId("assistant-trip-choice-trip-1");
   fireEvent.press(card);
 
-  expect(await screen.findByText(/Danh sách chuyến đã hết hạn hoặc thay đổi/i)).toBeTruthy();
+  expect(await screen.findByText(/Danh sách này đã được dùng hoặc đã hết hạn/i)).toBeTruthy();
   expect(screen.queryByTestId("assistant-selected-trip-banner")).toBeNull();
 });
 
@@ -556,4 +564,70 @@ it("requires separate consent dialog before saving sensitive memory suggestion i
     .flatMap(([input]) => (input instanceof Request ? [input] : []))
     .filter((req) => req.url.includes("/confirm"));
   expect(confirmCalls).toHaveLength(0);
+});
+
+
+it("restores the draft after a polling interruption after POST has returned", async () => {
+  const api = makeApi({ getAssistantChatRun: jest.fn().mockRejectedValue(new ApiClientError("unexpected", "Lost run", 404)) });
+  show(api);
+  fireEvent.changeText(screen.getByTestId("companion-input"), "Chuẩn bị hành lý");
+  fireEvent.press(screen.getByTestId("companion-send"));
+  await waitFor(() => expect(api.startAssistantChatRun).toHaveBeenCalledTimes(1));
+  await act(async () => { jest.advanceTimersByTime(600); });
+  expect(screen.getByTestId("companion-input").props.value).toBe("Chuẩn bị hành lý");
+});
+
+it("recovers a running session and selected trip without starting a new turn", async () => {
+  const api = makeApi({ getAssistantChatSession: jest.fn().mockResolvedValue({
+    agent_session_id: "s-ac-1",
+    selected_trip: { trip_id: "trip-recovered", destination_id: "da-lat", title: "Chuyến khôi phục" },
+    active_run: assistantRun("running")
+  }) });
+  show(api, { agentSessionId: "s-ac-1" });
+  expect(await screen.findByTestId("assistant-selected-trip-banner")).toHaveTextContent(/Chuyến khôi phục/);
+  await act(async () => { jest.advanceTimersByTime(600); });
+  expect(api.getAssistantChatRun).toHaveBeenCalledWith("s-ac-1", "r-ac-1");
+  expect(api.startAssistantChatRun).not.toHaveBeenCalled();
+});
+
+it("loads older history without discarding the current messages", async () => {
+  const api = makeApi({ listSessionMessages: jest.fn()
+    .mockResolvedValueOnce({ items: [msg("recent", "user", "Tin mới")], has_more: true, next_cursor: "older-cursor" })
+    .mockResolvedValueOnce({ items: [msg("older", "user", "Tin cũ")], has_more: false, next_cursor: null }) });
+  show(api, { agentSessionId: "s-ac-1" });
+  fireEvent.press(await screen.findByText("Tải tin nhắn cũ"));
+  expect(await screen.findByText("Tin cũ")).toBeTruthy();
+  expect(screen.getByText("Tin mới")).toBeTruthy();
+  expect(api.listSessionMessages).toHaveBeenLastCalledWith("s-ac-1", { limit: 30, cursor: "older-cursor" });
+});
+
+
+it("follows an outgoing message even when the user was reading older history", async () => {
+  const scroll = jest.spyOn(FlatList.prototype, "scrollToEnd").mockImplementation(() => undefined);
+  show(makeApi({ listSessionMessages: jest.fn().mockResolvedValue({
+    items: [msg("old", "user", "Lịch sử")], has_more: false, next_cursor: null
+  }) }), { agentSessionId: "s-ac-1" });
+  await screen.findByText("Lịch sử");
+  const list = screen.getByTestId("assistant-chat-list");
+  fireEvent(list, "scrollBeginDrag");
+  fireEvent.scroll(list, { nativeEvent: { contentOffset: { y: 0 }, layoutMeasurement: { height: 300 }, contentSize: { height: 1200 } } });
+  fireEvent(list, "scrollEndDrag", { nativeEvent: { contentOffset: { y: 0 }, layoutMeasurement: { height: 300 }, contentSize: { height: 1200 }, velocity: { x: 0, y: 0 } } });
+  scroll.mockClear();
+  fireEvent.changeText(screen.getByTestId("companion-input"), "Câu mới");
+  fireEvent.press(screen.getByTestId("companion-send"));
+  await waitFor(() => expect(scroll).toHaveBeenCalledWith({ animated: true }));
+});
+
+it("keeps archived history readable without resuming a run or allowing a new send", async () => {
+  const recover = jest.fn().mockRejectedValue(new ApiClientError("unexpected", "Inactive", 404));
+  const api = makeApi({
+    getAgentSession: jest.fn().mockResolvedValue({ agent_session_id: "s-ac-1", status: "archived", kind: "assistant_chat" }),
+    getAssistantChatSession: recover,
+    listSessionMessages: jest.fn().mockResolvedValue({ items: [msg("archive", "user", "Tin đã lưu trữ")], has_more: false, next_cursor: null })
+  });
+  show(api, { agentSessionId: "s-ac-1" });
+  expect(await screen.findByText("Tin đã lưu trữ")).toBeTruthy();
+  expect(screen.getByTestId("companion-input")).toHaveProp("editable", false);
+  expect(recover).not.toHaveBeenCalled();
+  expect(api.startAssistantChatRun).not.toHaveBeenCalled();
 });

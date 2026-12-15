@@ -77,7 +77,16 @@ class AssistantRunResponse(BaseModel):
     memory_suggestion: MemoryProposalResultResponse | None = None
 
 
+class AssistantSessionStateResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    agent_session_id: UUID
+    selected_trip: TripChoice | None = None
+    active_run: AssistantRunResponse | None = None
+
+
 __all__ = [
+    "AssistantSessionStateResponse",
     "AssistantCitation",
     "AssistantErrorCode",
     "AssistantOutcome",

@@ -41,6 +41,7 @@ class CompanionKnowledgeTests(unittest.IsolatedAsyncioTestCase):
             citations=[
                 SimpleNamespace(
                     chunk_id="chunk-1",
+                    doc_id="da-lat:doc:synthetic:vi",
                     section="Lịch sử",
                     quote="Nguồn đã duyệt.",
                     source_url="https://example.test/source",
@@ -274,6 +275,7 @@ class CompanionKnowledgeTests(unittest.IsolatedAsyncioTestCase):
             citations=[
                 SimpleNamespace(
                     chunk_id="verified-chunk",
+                    doc_id="da-lat:doc:synthetic:vi",
                     section="Lịch sử",
                     quote="x" * 5000,
                     source_url="https://example.test/source",
