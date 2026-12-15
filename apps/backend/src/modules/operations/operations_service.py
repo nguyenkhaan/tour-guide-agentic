@@ -20,7 +20,12 @@ from src.models.audit_access_logs import AuditAccessLogModel
 from src.models.base_model import AuditOutcome, OperatorProposalStatus, UserRole
 from src.models.operator_proposals import OperatorProposalModel
 from src.models.system_configs import SystemConfigModel
+from src.models.trace_events import TraceEventModel
 from src.modules.operations.operations_dto import (
+    AdminTraceEventResponse,
+    AdminTraceListResponse,
+    AdminTraceRunGroup,
+    AdminTraceStatusType,
     AuditAccessLogListResponse,
     AuditAccessLogResponse,
     AuditOutcomeType,
@@ -43,8 +48,217 @@ from src.modules.operations.operations_dto import (
     SystemConfigListResponse,
     SystemConfigResponse,
     SystemConfigUpsertRequest,
+    TraceUseCaseType,
 )
 from src.services.destination_registry import DestinationRegistry
+
+_MAX_TRACE_EVENTS_FETCH = 4000
+_PRIMARY_TRACE_UCS: tuple[TraceUseCaseType, ...] = (
+    "UC-01",
+    "UC-02",
+    "UC-03",
+    "UC-04",
+    "UC-06",
+    "UC-07",
+)
+_TRACE_UC_NODES: dict[TraceUseCaseType, frozenset[str]] = {
+    "UC-01": frozenset(
+        {
+            "intake",
+            "intake_input",
+            "extract_profile",
+            "schema_validation",
+            "route_profile",
+            "intake_error",
+        }
+    ),
+    "UC-02": frozenset(
+        {
+            "planner",
+            "plan",
+            "gather_facts",
+            "draft_itinerary",
+            "enrich_slots",
+            "validate_draft",
+            "persist_itinerary",
+            "edit_itinerary",
+            "load_skill",
+        }
+    ),
+    "UC-03": frozenset(
+        {
+            "narrate",
+            "narration_retrieve",
+            "narration_generate",
+            "narration_check",
+            "narration_configuration",
+        }
+    ),
+    "UC-04": frozenset({"incident", "resume", "compaction"}),
+    "UC-06": frozenset(
+        {
+            "planning_review",
+            "validate",
+            "review",
+            "revise",
+            "finish",
+            "local_expert",
+            "budget_checker",
+            "safety_reviewer",
+        }
+    ),
+    "UC-07": frozenset({"memory_read", "memory_write", "confirmed_save"}),
+}
+_TRACE_MEMORY_TOOLS: frozenset[str] = frozenset(
+    {"memory_read", "memory_write", "get_user_preferences"}
+)
+
+
+def _classify_trace_event_ucs(row: TraceEventModel) -> list[TraceUseCaseType]:
+    payload = row.payload if isinstance(row.payload, dict) else {}
+    matched: list[TraceUseCaseType] = []
+    for uc in _PRIMARY_TRACE_UCS:
+        if row.node in _TRACE_UC_NODES[uc]:
+            matched.append(uc)
+            continue
+        if uc == "UC-04" and row.event_type in {"checkpoint", "compaction"}:
+            matched.append(uc)
+        elif uc == "UC-06" and row.event_type == "review_finding":
+            matched.append(uc)
+        elif uc == "UC-07" and (
+            (isinstance(payload.get("rule"), str) and str(payload["rule"]).startswith("memory_"))
+            or payload.get("tool_name") in _TRACE_MEMORY_TOOLS
+        ):
+            matched.append(uc)
+    return matched
+
+
+def _non_negative_int(value: Any) -> int:
+    return (
+        int(value) if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else 0
+    )
+
+
+def _non_negative_float(value: Any) -> float | None:
+    if isinstance(value, (int, float)) and not isinstance(value, bool) and value >= 0:
+        return float(value)
+    return None
+
+
+def _build_admin_trace_run(run_id: str, rows: list[TraceEventModel]) -> AdminTraceRunGroup:
+    ordered = sorted(rows, key=lambda item: (item.created_at, str(item.event_id)))
+    events: list[AdminTraceEventResponse] = []
+    uc_set: set[TraceUseCaseType] = set()
+    model_call_count = 0
+    tool_call_count = 0
+    error_count = 0
+    has_unavailable = False
+    total_input_tokens = 0
+    total_output_tokens = 0
+    total_cached_input_tokens = 0
+    cost_sum = 0.0
+    has_cost = False
+    duration_sum_ms = 0.0
+
+    trip_id = next((row.trip_id for row in ordered if row.trip_id is not None), None)
+    user_id = next((row.user_id for row in ordered if row.user_id is not None), None)
+    destination_id = next(
+        (row.destination_id for row in ordered if row.destination_id is not None), None
+    )
+
+    for row in ordered:
+        payload = dict(row.payload) if isinstance(row.payload, dict) else {}
+        matched_ucs = _classify_trace_event_ucs(row)
+        uc_set.update(matched_ucs)
+        if row.event_type == "model_call":
+            model_call_count += 1
+        elif row.event_type == "tool_call":
+            tool_call_count += 1
+
+        event_status = payload.get("status")
+        if event_status == "error" or row.event_type == "error":
+            error_count += 1
+        elif event_status == "unavailable":
+            has_unavailable = True
+
+        total_input_tokens += _non_negative_int(payload.get("input_tokens"))
+        total_output_tokens += _non_negative_int(payload.get("output_tokens"))
+        total_cached_input_tokens += _non_negative_int(payload.get("cached_input_tokens"))
+
+        event_cost = _non_negative_float(payload.get("api_cost_usd"))
+        if event_cost is not None:
+            cost_sum += event_cost
+            has_cost = True
+
+        event_duration = _non_negative_float(payload.get("duration_ms"))
+        if event_duration is not None:
+            duration_sum_ms += event_duration
+
+        events.append(
+            AdminTraceEventResponse(
+                event_id=row.event_id,
+                run_id=row.run_id,
+                trip_id=row.trip_id,
+                user_id=row.user_id,
+                destination_id=row.destination_id,
+                node=row.node,
+                event_type=row.event_type,
+                payload=payload,
+                created_at=row.created_at,
+                expires_at=row.expires_at,
+                matched_use_cases=matched_ucs,
+            )
+        )
+
+    use_cases: list[TraceUseCaseType] = [uc for uc in _PRIMARY_TRACE_UCS if uc in uc_set]
+    if not use_cases:
+        use_cases = ["other"]
+
+    started_at = ordered[0].created_at
+    ended_at = ordered[-1].created_at
+    wall_ms = max(0.0, (ended_at - started_at).total_seconds() * 1000.0)
+    total_duration_ms = round(wall_ms if wall_ms > 0 else duration_sum_ms, 3)
+
+    run_status: AdminTraceStatusType = "success"
+    if error_count > 0:
+        run_status = "error"
+    elif has_unavailable:
+        run_status = "unavailable"
+
+    return AdminTraceRunGroup(
+        run_id=run_id,
+        trip_id=trip_id,
+        user_id=user_id,
+        destination_id=destination_id,
+        use_cases=use_cases,
+        started_at=started_at,
+        ended_at=ended_at,
+        total_duration_ms=total_duration_ms,
+        event_count=len(events),
+        model_call_count=model_call_count,
+        tool_call_count=tool_call_count,
+        error_count=error_count,
+        total_input_tokens=total_input_tokens,
+        total_output_tokens=total_output_tokens,
+        total_cached_input_tokens=total_cached_input_tokens,
+        total_api_cost_usd=round(cost_sum, 8) if has_cost else None,
+        status=run_status,
+        events=events,
+    )
+
+
+def _matches_trace_search(run: AdminTraceRunGroup, needle: str) -> bool:
+    haystack = [
+        run.run_id,
+        str(run.trip_id) if run.trip_id else "",
+        run.user_id or "",
+        run.destination_id or "",
+        *(event.node for event in run.events),
+        *(str(event.payload.get("tool_name") or "") for event in run.events),
+        *(str(event.payload.get("rule") or "") for event in run.events),
+    ]
+    return any(needle in value.lower() for value in haystack if value)
+
 
 _CAMEL_BOUNDARY_RE = re.compile(r"([a-z0-9])([A-Z])")
 REPO_ROOT = Path(__file__).resolve().parents[5]
@@ -1140,6 +1354,54 @@ class OperationsService:
             total=total,
             limit=limit,
             offset=offset,
+        )
+
+    async def list_admin_traces(
+        self,
+        *,
+        uc: TraceUseCaseType | None = None,
+        destination_id: str | None = None,
+        search: str | None = None,
+        limit: int = 100,
+    ) -> AdminTraceListResponse:
+        stmt = (
+            select(TraceEventModel)
+            .where(TraceEventModel.expires_at > func.now())
+            .order_by(TraceEventModel.created_at.desc(), TraceEventModel.event_id.desc())
+            .limit(_MAX_TRACE_EVENTS_FETCH)
+        )
+        result = await self.db.execute(stmt)
+        rows = list(result.scalars().all())
+
+        grouped: dict[str, list[TraceEventModel]] = {}
+        for row in rows:
+            grouped.setdefault(row.run_id, []).append(row)
+
+        all_runs = [_build_admin_trace_run(run_id, items) for run_id, items in grouped.items()]
+        all_runs.sort(key=lambda item: (item.ended_at, item.run_id), reverse=True)
+
+        if destination_id:
+            all_runs = [run for run in all_runs if run.destination_id == destination_id]
+        if search and search.strip():
+            needle = search.strip().lower()
+            all_runs = [run for run in all_runs if _matches_trace_search(run, needle)]
+
+        uc_counts: dict[str, int] = {
+            "all": len(all_runs),
+            **{item: 0 for item in _PRIMARY_TRACE_UCS},
+            "other": 0,
+        }
+        for run in all_runs:
+            for tag in run.use_cases:
+                uc_counts[tag] = uc_counts.get(tag, 0) + 1
+
+        filtered = [run for run in all_runs if uc is None or uc in run.use_cases]
+        capped = filtered[:limit]
+        return AdminTraceListResponse(
+            runs=capped,
+            uc_counts=uc_counts,
+            total_runs=len(filtered),
+            total_events=sum(run.event_count for run in capped),
         )
 
     @staticmethod

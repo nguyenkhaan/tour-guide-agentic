@@ -234,3 +234,55 @@ class AuditAccessLogListResponse(BaseModel):
     total: int = Field(ge=0)
     limit: int = Field(ge=1)
     offset: int = Field(ge=0)
+
+
+TraceUseCaseType = Literal["UC-01", "UC-02", "UC-03", "UC-04", "UC-06", "UC-07", "other"]
+AdminTraceStatusType = Literal["success", "error", "unavailable"]
+
+
+class AdminTraceEventResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    event_id: UUID
+    run_id: str
+    trip_id: UUID | None = None
+    user_id: str | None = None
+    destination_id: str | None = None
+    node: str
+    event_type: str
+    payload: dict[str, Any] = Field(default_factory=dict)
+    created_at: datetime
+    expires_at: datetime
+    matched_use_cases: list[TraceUseCaseType] = Field(default_factory=list)
+
+
+class AdminTraceRunGroup(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    run_id: str
+    trip_id: UUID | None = None
+    user_id: str | None = None
+    destination_id: str | None = None
+    use_cases: list[TraceUseCaseType] = Field(default_factory=list)
+    started_at: datetime
+    ended_at: datetime
+    total_duration_ms: float = Field(ge=0)
+    event_count: int = Field(ge=0)
+    model_call_count: int = Field(ge=0)
+    tool_call_count: int = Field(ge=0)
+    error_count: int = Field(ge=0)
+    total_input_tokens: int = Field(ge=0)
+    total_output_tokens: int = Field(ge=0)
+    total_cached_input_tokens: int = Field(ge=0)
+    total_api_cost_usd: float | None = Field(default=None, ge=0)
+    status: AdminTraceStatusType = "success"
+    events: list[AdminTraceEventResponse] = Field(default_factory=list)
+
+
+class AdminTraceListResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    runs: list[AdminTraceRunGroup] = Field(default_factory=list)
+    uc_counts: dict[str, int] = Field(default_factory=dict)
+    total_runs: int = Field(ge=0)
+    total_events: int = Field(ge=0)
