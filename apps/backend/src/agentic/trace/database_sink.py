@@ -52,10 +52,10 @@ class DatabaseTraceSink:
                 text(
                     """
                     INSERT INTO trace_events (
-                        event_id, run_id, trip_id, user_id, destination_id,
+                        event_id, run_id, feature, trip_id, user_id, destination_id,
                         node, event_type, payload, created_at, expires_at
                     ) VALUES (
-                        CAST(:event_id AS uuid), :run_id, NULL, :user_id,
+                        CAST(:event_id AS uuid), :run_id, :feature, NULL, :user_id,
                         :destination_id, :node, :event_type,
                         CAST(:payload AS jsonb), :created_at, :expires_at
                     )
@@ -71,6 +71,7 @@ class DatabaseTraceSink:
                 INSERT INTO trace_events (
                     event_id,
                     run_id,
+                    feature,
                     trip_id,
                     user_id,
                     destination_id,
@@ -83,6 +84,7 @@ class DatabaseTraceSink:
                 SELECT
                     CAST(:event_id AS uuid),
                     :run_id,
+                    :feature,
                     CAST(:trip_id AS uuid),
                     CAST(:user_id AS varchar(128)),
                     CAST(:destination_id AS varchar(64)),
@@ -134,6 +136,7 @@ class DatabaseTraceSink:
                     INSERT INTO trace_events (
                         event_id,
                         run_id,
+                        feature,
                         trip_id,
                         user_id,
                         destination_id,
@@ -146,6 +149,7 @@ class DatabaseTraceSink:
                     SELECT
                         r.event_id,
                         r.run_id,
+                        r.feature,
                         NULL,
                         CAST(:user_id AS varchar(128)),
                         r.destination_id,
@@ -157,6 +161,7 @@ class DatabaseTraceSink:
                     FROM jsonb_to_recordset(CAST(:rows AS jsonb)) AS r(
                         event_id uuid,
                         run_id varchar(128),
+                        feature varchar(32),
                         trip_id uuid,
                         destination_id varchar(64),
                         node varchar(64),
@@ -177,6 +182,7 @@ class DatabaseTraceSink:
                 INSERT INTO trace_events (
                     event_id,
                     run_id,
+                    feature,
                     trip_id,
                     user_id,
                     destination_id,
@@ -189,6 +195,7 @@ class DatabaseTraceSink:
                 SELECT
                     r.event_id,
                     r.run_id,
+                    r.feature,
                     r.trip_id,
                     CAST(:user_id AS varchar(128)),
                     r.destination_id,
@@ -200,6 +207,7 @@ class DatabaseTraceSink:
                 FROM jsonb_to_recordset(CAST(:rows AS jsonb)) AS r(
                     event_id uuid,
                     run_id varchar(128),
+                    feature varchar(32),
                     trip_id uuid,
                     destination_id varchar(64),
                     node varchar(64),
@@ -231,6 +239,7 @@ class DatabaseTraceSink:
         return {
             "event_id": str(event.event_id),
             "run_id": str(event.run_id),
+            "feature": event.feature,
             "trip_id": str(event.trip_id) if event.trip_id is not None else None,
             "destination_id": event.destination_id,
             "node": event.node,
@@ -244,6 +253,7 @@ class DatabaseTraceSink:
         return {
             "event_id": str(event.event_id),
             "run_id": str(event.run_id),
+            "feature": event.feature,
             "trip_id": str(event.trip_id),
             "user_id": self._subject,
             "destination_id": event.destination_id,

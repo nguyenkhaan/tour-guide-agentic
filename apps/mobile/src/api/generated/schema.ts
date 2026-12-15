@@ -107,6 +107,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/evals/runs/cancel-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel All Eval Runs
+         * @description Stop every queued or running eval and return the runs that were stopped.
+         */
+        post: operations["cancel_all_eval_runs_api_admin_evals_runs_cancel_all_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/evals/runs/{job_id}": {
         parameters: {
             query?: never;
@@ -116,6 +136,43 @@ export interface paths {
         };
         /** Get Eval Run */
         get: operations["get_eval_run_api_admin_evals_runs__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/evals/runs/{job_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Eval Run
+         * @description Stop one eval run; an already finished run is returned unchanged.
+         */
+        post: operations["cancel_eval_run_api_admin_evals_runs__job_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/traces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Admin Traces */
+        get: operations["list_admin_traces_api_admin_traces_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1037,6 +1094,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/trips/trace-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Feature Trace Runs */
+        get: operations["list_feature_trace_runs_api_trips_trace_runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trips/trace-runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Feature Trace Run */
+        get: operations["get_feature_trace_run_api_trips_trace_runs__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/trips/trace-summary": {
         parameters: {
             query?: never;
@@ -1783,6 +1874,104 @@ export interface components {
             day_number?: number | null;
             /** Slot Ref */
             slot_ref?: string | null;
+        };
+        /** AdminTraceEventResponse */
+        AdminTraceEventResponse: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Destination Id */
+            destination_id?: string | null;
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /** Event Type */
+            event_type: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Matched Use Cases */
+            matched_use_cases?: ("UC-01" | "UC-02" | "UC-03" | "UC-04" | "UC-06" | "UC-07" | "other")[];
+            /** Node */
+            node: string;
+            /** Payload */
+            payload?: {
+                [key: string]: unknown;
+            };
+            /** Run Id */
+            run_id: string;
+            /** Trip Id */
+            trip_id?: string | null;
+            /** User Id */
+            user_id?: string | null;
+        };
+        /** AdminTraceListResponse */
+        AdminTraceListResponse: {
+            /** Runs */
+            runs?: components["schemas"]["AdminTraceRunGroup"][];
+            /** Total Events */
+            total_events: number;
+            /** Total Runs */
+            total_runs: number;
+            /** Uc Counts */
+            uc_counts?: {
+                [key: string]: number;
+            };
+        };
+        /** AdminTraceRunGroup */
+        AdminTraceRunGroup: {
+            /** Destination Id */
+            destination_id?: string | null;
+            /**
+             * Ended At
+             * Format: date-time
+             */
+            ended_at: string;
+            /** Error Count */
+            error_count: number;
+            /** Event Count */
+            event_count: number;
+            /** Events */
+            events?: components["schemas"]["AdminTraceEventResponse"][];
+            /** Model Call Count */
+            model_call_count: number;
+            /** Run Id */
+            run_id: string;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /**
+             * Status
+             * @default success
+             * @enum {string}
+             */
+            status: "success" | "error" | "unavailable";
+            /** Tool Call Count */
+            tool_call_count: number;
+            /** Total Api Cost Usd */
+            total_api_cost_usd?: number | null;
+            /** Total Cached Input Tokens */
+            total_cached_input_tokens: number;
+            /** Total Duration Ms */
+            total_duration_ms: number;
+            /** Total Input Tokens */
+            total_input_tokens: number;
+            /** Total Output Tokens */
+            total_output_tokens: number;
+            /** Trip Id */
+            trip_id?: string | null;
+            /** Use Cases */
+            use_cases?: ("UC-01" | "UC-02" | "UC-03" | "UC-04" | "UC-06" | "UC-07" | "other")[];
+            /** User Id */
+            user_id?: string | null;
         };
         /** AgentSessionPageResponse */
         AgentSessionPageResponse: {
@@ -4975,6 +5164,75 @@ export interface components {
             /** Next Cursor */
             next_cursor?: string | null;
         };
+        /** TraceRunCard */
+        TraceRunCard: {
+            /** Destination Id */
+            destination_id: string | null;
+            /**
+             * Ended At
+             * Format: date-time
+             */
+            ended_at: string;
+            /** Event Count */
+            event_count: number;
+            /**
+             * Feature
+             * @enum {string}
+             */
+            feature: "chatbot" | "trip_assistant" | "trip_companion" | "trip_profile" | "trip_suggestions" | "itinerary" | "narration" | "incident" | "booking" | "memory" | "unknown";
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "success" | "error" | "unavailable" | "unknown";
+            /** Trip Id */
+            trip_id: string | null;
+        };
+        /** TraceRunDetailResponse */
+        TraceRunDetailResponse: {
+            /**
+             * Cost Status
+             * @enum {string}
+             */
+            cost_status: "complete" | "incomplete" | "unavailable";
+            /** Destination Id */
+            destination_id: string | null;
+            /**
+             * Feature
+             * @enum {string}
+             */
+            feature: "chatbot" | "trip_assistant" | "trip_companion" | "trip_profile" | "trip_suggestions" | "itinerary" | "narration" | "incident" | "booking" | "memory" | "unknown";
+            /** Items */
+            items: components["schemas"]["TraceSummaryEvent"][];
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /** Total Api Cost Usd */
+            total_api_cost_usd?: number | null;
+            /** Trip Id */
+            trip_id: string | null;
+            /** Truncated */
+            truncated: boolean;
+        };
+        /** TraceRunListResponse */
+        TraceRunListResponse: {
+            /** Items */
+            items: components["schemas"]["TraceRunCard"][];
+            /** Next Offset */
+            next_offset?: number | null;
+        };
         /**
          * TraceSummaryEvent
          * @description Explicit public projection; never expose the persisted payload dictionary.
@@ -5014,6 +5272,12 @@ export interface components {
             event_type: "workflow_step" | "model_call" | "tool_call" | "skill_call" | "validator_run" | "review_finding" | "approval_decision" | "checkpoint" | "compaction" | "guardrail" | "error";
             /** Fallback Used */
             fallback_used?: boolean | null;
+            /**
+             * Feature
+             * @default unknown
+             * @enum {string}
+             */
+            feature: "chatbot" | "trip_assistant" | "trip_companion" | "trip_profile" | "trip_suggestions" | "itinerary" | "narration" | "incident" | "booking" | "memory" | "unknown";
             /** Input Tokens */
             input_tokens?: number | null;
             /** Model */
@@ -5083,6 +5347,12 @@ export interface components {
              * @enum {string}
              */
             event_type: "workflow_step" | "model_call" | "tool_call" | "skill_call" | "validator_run" | "review_finding" | "approval_decision" | "checkpoint" | "compaction" | "guardrail" | "error";
+            /**
+             * Feature
+             * @default unknown
+             * @enum {string}
+             */
+            feature: "chatbot" | "trip_assistant" | "trip_companion" | "trip_profile" | "trip_suggestions" | "itinerary" | "narration" | "incident" | "booking" | "memory" | "unknown";
             /** Node */
             node: string | null;
             /** Run Id */
@@ -5100,6 +5370,8 @@ export interface components {
             cost_status: "complete" | "incomplete" | "unavailable";
             /** Destination Id */
             destination_id: string;
+            /** Feature */
+            feature?: ("chatbot" | "trip_assistant" | "trip_companion" | "trip_profile" | "trip_suggestions" | "itinerary" | "narration" | "incident" | "booking" | "memory" | "unknown") | null;
             /** Items */
             items: components["schemas"]["TraceSummaryEvent"][];
             /** Run Id */
@@ -6302,6 +6574,80 @@ export interface operations {
             };
         };
     };
+    cancel_all_eval_runs_api_admin_evals_runs_cancel_all_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvalJobListResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     get_eval_run_api_admin_evals_runs__job_id__get: {
         parameters: {
             query?: never;
@@ -6320,6 +6666,161 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EvalJobStatusResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    cancel_eval_run_api_admin_evals_runs__job_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvalJobStatusResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    list_admin_traces_api_admin_traces_get: {
+        parameters: {
+            query?: {
+                uc?: ("UC-01" | "UC-02" | "UC-03" | "UC-04" | "UC-06" | "UC-07" | "other") | null;
+                destination_id?: string | null;
+                search?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminTraceListResponse"];
                 };
             };
             /** @description Unauthorized */
@@ -10481,6 +10982,115 @@ export interface operations {
                 };
             };
             /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    list_feature_trace_runs_api_trips_trace_runs_get: {
+        parameters: {
+            query: {
+                feature: "chatbot" | "trip_assistant" | "trip_companion" | "trip_profile" | "trip_suggestions" | "itinerary" | "narration" | "incident" | "booking" | "memory" | "unknown";
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TraceRunListResponse"];
+                };
+            };
+            /** @description Bearer token is missing or invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Request validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Database, authentication or agent service is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_feature_trace_run_api_trips_trace_runs__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TraceRunDetailResponse"];
+                };
+            };
+            /** @description Bearer token is missing or invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Trip or child record not found for this user */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Request validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Database, authentication or agent service is unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;

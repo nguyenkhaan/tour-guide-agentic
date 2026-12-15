@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  cancelAllEvalRuns,
+  cancelEvalRun,
   fetchCatalog,
   fetchLatestReport,
   fetchRun,
@@ -28,6 +30,8 @@ export function App() {
   const [runsList, setRunsList] = useState<EvalJobStatusResponse[]>([]);
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string>('');
+  const [cancellingJobIds, setCancellingJobIds] = useState<string[]>([]);
+  const [cancellingAll, setCancellingAll] = useState<boolean>(false);
 
   const activeJob = useMemo(
     () => runsList.find((item) => item.job_id === selectedJobId) ?? null,
@@ -114,6 +118,59 @@ export function App() {
     };
   }, [shouldPoll, selectedJobId, loadLatestReport]);
 
+  const mergeRuns = useCallback((updates: EvalJobStatusResponse[]) => {
+    if (!updates.length) return;
+    const byId = new Map(updates.map((item) => [item.job_id, item]));
+    setRunsList((prev) => prev.map((item) => byId.get(item.job_id) ?? item));
+  }, []);
+
+  const handleCancelRun = useCallback(
+    async (jobId: string) => {
+      setCancellingJobIds((prev) => [...prev, jobId]);
+      setStatusMessage('Đang dừng eval…');
+      try {
+        const job = await cancelEvalRun(jobId);
+        mergeRuns([job]);
+        setStatusMessage(
+          job.status === 'failed' ? 'Đã dừng eval.' : 'Eval này đã kết thúc trước khi dừng.'
+        );
+      } catch (error) {
+        setStatusMessage(
+          error instanceof Error && error.message
+            ? `Không dừng được eval: ${error.message}`
+            : 'Không dừng được eval. Hãy thử lại.'
+        );
+      } finally {
+        setCancellingJobIds((prev) => prev.filter((id) => id !== jobId));
+      }
+    },
+    [mergeRuns]
+  );
+
+  const handleCancelAll = useCallback(async () => {
+    if (!window.confirm('Dừng toàn bộ eval đang chạy hoặc đang chờ?')) return;
+    setCancellingAll(true);
+    setStatusMessage('Đang dừng toàn bộ eval…');
+    try {
+      const stopped = await cancelAllEvalRuns();
+      mergeRuns(stopped.items);
+      await loadRuns();
+      setStatusMessage(
+        stopped.items.length
+          ? `Đã dừng ${stopped.items.length} eval.`
+          : 'Không có eval nào đang chạy.'
+      );
+    } catch (error) {
+      setStatusMessage(
+        error instanceof Error && error.message
+          ? `Không dừng được eval: ${error.message}`
+          : 'Không dừng được eval. Hãy thử lại.'
+      );
+    } finally {
+      setCancellingAll(false);
+    }
+  }, [loadRuns, mergeRuns]);
+
   const handleTabSwitch = (tab: DashboardTab) => {
     setActiveTab(tab);
     if (tab === 'monitor') {
@@ -169,6 +226,15 @@ export function App() {
             <h2>Chất lượng &amp; Thực thi Agent</h2>
           </div>
           <div className="toolbar-actions">
+            <button
+              id="cancel-all"
+              type="button"
+              className="danger"
+              disabled={cancellingAll}
+              onClick={() => void handleCancelAll()}
+            >
+              {cancellingAll ? 'Đang dừng…' : 'Dừng tất cả eval'}
+            </button>
             <button id="refresh" type="button" className="secondary" onClick={() => void refreshAll()}>
               Cập nhật
             </button>
@@ -229,6 +295,8 @@ export function App() {
             hasRunningJob={hasRunningJob}
             onSelectJob={setSelectedJobId}
             onTriggerRun={(payload) => void handleTriggerRun(payload)}
+            cancellingJobIds={cancellingJobIds}
+            onCancelRun={(jobId) => void handleCancelRun(jobId)}
           />
         ) : (
           <TraceTab refreshToken={traceRefreshToken} />

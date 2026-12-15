@@ -227,6 +227,7 @@ class PoiImagesMigrationLifecycleTestCase(unittest.IsolatedAsyncioTestCase):
             "0011_password_reset",
             "0012_eval_history",
             "0013_assistant_chat_session_kind",
+            "0014_trace_feature",
         ]
         self.assertEqual(applied, expected)
         self.assertIn("0008_poi_images", db_state.applied)

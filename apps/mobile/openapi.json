@@ -228,6 +228,291 @@
         "title": "AdjustmentDiffItemDTO",
         "type": "object"
       },
+      "AdminTraceEventResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "destination_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination Id"
+          },
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "event_type": {
+            "title": "Event Type",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "matched_use_cases": {
+            "items": {
+              "enum": [
+                "UC-01",
+                "UC-02",
+                "UC-03",
+                "UC-04",
+                "UC-06",
+                "UC-07",
+                "other"
+              ],
+              "type": "string"
+            },
+            "title": "Matched Use Cases",
+            "type": "array"
+          },
+          "node": {
+            "title": "Node",
+            "type": "string"
+          },
+          "payload": {
+            "additionalProperties": true,
+            "title": "Payload",
+            "type": "object"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "trip_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trip Id"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          }
+        },
+        "required": [
+          "event_id",
+          "run_id",
+          "node",
+          "event_type",
+          "created_at",
+          "expires_at"
+        ],
+        "title": "AdminTraceEventResponse",
+        "type": "object"
+      },
+      "AdminTraceListResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/AdminTraceRunGroup"
+            },
+            "title": "Runs",
+            "type": "array"
+          },
+          "total_events": {
+            "minimum": 0.0,
+            "title": "Total Events",
+            "type": "integer"
+          },
+          "total_runs": {
+            "minimum": 0.0,
+            "title": "Total Runs",
+            "type": "integer"
+          },
+          "uc_counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Uc Counts",
+            "type": "object"
+          }
+        },
+        "required": [
+          "total_runs",
+          "total_events"
+        ],
+        "title": "AdminTraceListResponse",
+        "type": "object"
+      },
+      "AdminTraceRunGroup": {
+        "additionalProperties": false,
+        "properties": {
+          "destination_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination Id"
+          },
+          "ended_at": {
+            "format": "date-time",
+            "title": "Ended At",
+            "type": "string"
+          },
+          "error_count": {
+            "minimum": 0.0,
+            "title": "Error Count",
+            "type": "integer"
+          },
+          "event_count": {
+            "minimum": 0.0,
+            "title": "Event Count",
+            "type": "integer"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/AdminTraceEventResponse"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "model_call_count": {
+            "minimum": 0.0,
+            "title": "Model Call Count",
+            "type": "integer"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "status": {
+            "default": "success",
+            "enum": [
+              "success",
+              "error",
+              "unavailable"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "tool_call_count": {
+            "minimum": 0.0,
+            "title": "Tool Call Count",
+            "type": "integer"
+          },
+          "total_api_cost_usd": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Api Cost Usd"
+          },
+          "total_cached_input_tokens": {
+            "minimum": 0.0,
+            "title": "Total Cached Input Tokens",
+            "type": "integer"
+          },
+          "total_duration_ms": {
+            "minimum": 0.0,
+            "title": "Total Duration Ms",
+            "type": "number"
+          },
+          "total_input_tokens": {
+            "minimum": 0.0,
+            "title": "Total Input Tokens",
+            "type": "integer"
+          },
+          "total_output_tokens": {
+            "minimum": 0.0,
+            "title": "Total Output Tokens",
+            "type": "integer"
+          },
+          "trip_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trip Id"
+          },
+          "use_cases": {
+            "items": {
+              "enum": [
+                "UC-01",
+                "UC-02",
+                "UC-03",
+                "UC-04",
+                "UC-06",
+                "UC-07",
+                "other"
+              ],
+              "type": "string"
+            },
+            "title": "Use Cases",
+            "type": "array"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          }
+        },
+        "required": [
+          "run_id",
+          "started_at",
+          "ended_at",
+          "total_duration_ms",
+          "event_count",
+          "model_call_count",
+          "tool_call_count",
+          "error_count",
+          "total_input_tokens",
+          "total_output_tokens",
+          "total_cached_input_tokens"
+        ],
+        "title": "AdminTraceRunGroup",
+        "type": "object"
+      },
       "AgentSessionPageResponse": {
         "additionalProperties": false,
         "properties": {
@@ -9442,6 +9727,216 @@
         "title": "TracePageResponse",
         "type": "object"
       },
+      "TraceRunCard": {
+        "properties": {
+          "destination_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination Id"
+          },
+          "ended_at": {
+            "format": "date-time",
+            "title": "Ended At",
+            "type": "string"
+          },
+          "event_count": {
+            "title": "Event Count",
+            "type": "integer"
+          },
+          "feature": {
+            "enum": [
+              "chatbot",
+              "trip_assistant",
+              "trip_companion",
+              "trip_profile",
+              "trip_suggestions",
+              "itinerary",
+              "narration",
+              "incident",
+              "booking",
+              "memory",
+              "unknown"
+            ],
+            "title": "Feature",
+            "type": "string"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "success",
+              "error",
+              "unavailable",
+              "unknown"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "trip_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trip Id"
+          }
+        },
+        "required": [
+          "run_id",
+          "feature",
+          "trip_id",
+          "destination_id",
+          "started_at",
+          "ended_at",
+          "event_count",
+          "status"
+        ],
+        "title": "TraceRunCard",
+        "type": "object"
+      },
+      "TraceRunDetailResponse": {
+        "properties": {
+          "cost_status": {
+            "enum": [
+              "complete",
+              "incomplete",
+              "unavailable"
+            ],
+            "title": "Cost Status",
+            "type": "string"
+          },
+          "destination_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination Id"
+          },
+          "feature": {
+            "enum": [
+              "chatbot",
+              "trip_assistant",
+              "trip_companion",
+              "trip_profile",
+              "trip_suggestions",
+              "itinerary",
+              "narration",
+              "incident",
+              "booking",
+              "memory",
+              "unknown"
+            ],
+            "title": "Feature",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TraceSummaryEvent"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "total_api_cost_usd": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Api Cost Usd"
+          },
+          "trip_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trip Id"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "run_id",
+          "feature",
+          "trip_id",
+          "destination_id",
+          "items",
+          "truncated",
+          "cost_status"
+        ],
+        "title": "TraceRunDetailResponse",
+        "type": "object"
+      },
+      "TraceRunListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TraceRunCard"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_offset": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Offset"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "TraceRunListResponse",
+        "type": "object"
+      },
       "TraceSummaryEvent": {
         "additionalProperties": false,
         "description": "Explicit public projection; never expose the persisted payload dictionary.",
@@ -9644,6 +10139,24 @@
               }
             ],
             "title": "Fallback Used"
+          },
+          "feature": {
+            "default": "unknown",
+            "enum": [
+              "chatbot",
+              "trip_assistant",
+              "trip_companion",
+              "trip_profile",
+              "trip_suggestions",
+              "itinerary",
+              "narration",
+              "incident",
+              "booking",
+              "memory",
+              "unknown"
+            ],
+            "title": "Feature",
+            "type": "string"
           },
           "input_tokens": {
             "anyOf": [
@@ -9959,6 +10472,24 @@
             "title": "Event Type",
             "type": "string"
           },
+          "feature": {
+            "default": "unknown",
+            "enum": [
+              "chatbot",
+              "trip_assistant",
+              "trip_companion",
+              "trip_profile",
+              "trip_suggestions",
+              "itinerary",
+              "narration",
+              "incident",
+              "booking",
+              "memory",
+              "unknown"
+            ],
+            "title": "Feature",
+            "type": "string"
+          },
           "node": {
             "anyOf": [
               {
@@ -10040,6 +10571,30 @@
             "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
             "title": "Destination Id",
             "type": "string"
+          },
+          "feature": {
+            "anyOf": [
+              {
+                "enum": [
+                  "chatbot",
+                  "trip_assistant",
+                  "trip_companion",
+                  "trip_profile",
+                  "trip_suggestions",
+                  "itinerary",
+                  "narration",
+                  "incident",
+                  "booking",
+                  "memory",
+                  "unknown"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Feature"
           },
           "items": {
             "items": {
@@ -12921,6 +13476,88 @@
         ]
       }
     },
+    "/api/admin/evals/runs/cancel-all": {
+      "post": {
+        "description": "Stop every queued or running eval and return the runs that were stopped.",
+        "operationId": "cancel_all_eval_runs_api_admin_evals_runs_cancel_all_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvalJobListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Cancel All Eval Runs",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/admin/evals/runs/{job_id}": {
       "get": {
         "operationId": "get_eval_run_api_admin_evals_runs__job_id__get",
@@ -13008,6 +13645,255 @@
           }
         },
         "summary": "Get Eval Run",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/evals/runs/{job_id}/cancel": {
+      "post": {
+        "description": "Stop one eval run; an already finished run is returned unchanged.",
+        "operationId": "cancel_eval_run_api_admin_evals_runs__job_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvalJobStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Cancel Eval Run",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/traces": {
+      "get": {
+        "operationId": "list_admin_traces_api_admin_traces_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "uc",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "UC-01",
+                    "UC-02",
+                    "UC-03",
+                    "UC-04",
+                    "UC-06",
+                    "UC-07",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Uc"
+            }
+          },
+          {
+            "in": "query",
+            "name": "destination_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Destination Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 300,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminTraceListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "List Admin Traces",
         "tags": [
           "admin"
         ]
@@ -18733,6 +19619,187 @@
           }
         ],
         "summary": "Create Trip Profile",
+        "tags": [
+          "trips"
+        ]
+      }
+    },
+    "/api/trips/trace-runs": {
+      "get": {
+        "operationId": "list_feature_trace_runs_api_trips_trace_runs_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "feature",
+            "required": true,
+            "schema": {
+              "enum": [
+                "chatbot",
+                "trip_assistant",
+                "trip_companion",
+                "trip_profile",
+                "trip_suggestions",
+                "itinerary",
+                "narration",
+                "incident",
+                "booking",
+                "memory",
+                "unknown"
+              ],
+              "title": "Feature",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TraceRunListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bearer token is missing or invalid"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Database, authentication or agent service is unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Feature Trace Runs",
+        "tags": [
+          "trips"
+        ]
+      }
+    },
+    "/api/trips/trace-runs/{run_id}": {
+      "get": {
+        "operationId": "get_feature_trace_run_api_trips_trace_runs__run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TraceRunDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bearer token is missing or invalid"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Trip or child record not found for this user"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request validation failed"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Database, authentication or agent service is unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Feature Trace Run",
         "tags": [
           "trips"
         ]

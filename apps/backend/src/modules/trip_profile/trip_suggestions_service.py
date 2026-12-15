@@ -155,7 +155,10 @@ class TripSuggestionsService:
         await self.db.rollback()  # No transaction spans file I/O or model calls.
 
         context = AuthenticatedRunContext(
-            user_id=subject, trip_id=trip_id, destination_id=destination_id
+            user_id=subject,
+            trip_id=trip_id,
+            destination_id=destination_id,
+            feature="trip_suggestions",
         )
         events: list[TraceEvent] = []
 

@@ -26,11 +26,9 @@ async def run_async_command(args: argparse.Namespace) -> int:
 
     engine = get_engine()
     migrations_dir = BACKEND_ROOT / "migrations"
-    schema = (
-        getattr(args, "schema", None) or settings.test_db_schema
-        if hasattr(args, "schema")
-        else None
-    )
+    # No --schema means the database connection's default schema (public).
+    # TEST_DB_SCHEMA is only for isolated tests and must not redirect migrations.
+    schema = getattr(args, "schema", None)
 
     runner = MigrationRunner(
         engine=engine,

@@ -75,6 +75,30 @@ async def start_eval_run(
     return await OperationsService.start_eval_run(body)
 
 
+@router.post(
+    "/admin/evals/runs/cancel-all",
+    tags=["admin"],
+    response_model=EvalJobListResponse,
+    responses=ERROR_RESPONSES,
+)
+async def cancel_all_eval_runs() -> EvalJobListResponse:
+    """Stop every queued or running eval and return the runs that were stopped."""
+    return await OperationsService.cancel_all_eval_runs()
+
+
+@router.post(
+    "/admin/evals/runs/{job_id}/cancel",
+    tags=["admin"],
+    response_model=EvalJobStatusResponse,
+    responses=ERROR_RESPONSES,
+)
+async def cancel_eval_run(
+    job_id: str,
+) -> EvalJobStatusResponse:
+    """Stop one eval run; an already finished run is returned unchanged."""
+    return await OperationsService.cancel_eval_run(job_id)
+
+
 @router.get(
     "/admin/evals/runs",
     tags=["admin"],

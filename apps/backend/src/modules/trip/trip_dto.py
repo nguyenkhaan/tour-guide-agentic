@@ -14,6 +14,7 @@ from pydantic import (
 )
 
 from src.agentic.trace.events import TraceErrorCode, TraceEventType, TraceStatus
+from src.agentic.trace.features import TraceFeature, safe_trace_feature
 from src.agentic.trace.payload_filter import TOOL_PERMISSIONS, safe_trace_rule
 from src.models.trace_events import TraceEventModel
 from src.shared.destination_dto import DestinationId
@@ -31,6 +32,7 @@ class TraceSummaryEvent(BaseModel):
     event_id: UUID
     parent_event_id: UUID | None = None
     run_id: str
+    feature: TraceFeature = "unknown"
     trip_id: UUID | None
     timestamp: datetime
     node: TraceLabel
@@ -84,6 +86,34 @@ class TraceSummaryResponse(BaseModel):
     destination_id: DestinationId
     trip_id: UUID | None
     run_id: str | None
+    feature: TraceFeature | None = None
+    items: list[TraceSummaryEvent]
+    truncated: bool
+    total_api_cost_usd: float | None = Field(default=None, ge=0)
+    cost_status: Literal["complete", "incomplete", "unavailable"]
+
+
+class TraceRunCard(BaseModel):
+    run_id: UUID
+    feature: TraceFeature
+    trip_id: UUID | None
+    destination_id: DestinationId | None
+    started_at: datetime
+    ended_at: datetime
+    event_count: int
+    status: Literal["success", "error", "unavailable", "unknown"]
+
+
+class TraceRunListResponse(BaseModel):
+    items: list[TraceRunCard]
+    next_offset: int | None = None
+
+
+class TraceRunDetailResponse(BaseModel):
+    run_id: UUID
+    feature: TraceFeature
+    trip_id: UUID | None
+    destination_id: DestinationId | None
     items: list[TraceSummaryEvent]
     truncated: bool
     total_api_cost_usd: float | None = Field(default=None, ge=0)
@@ -110,6 +140,7 @@ def project_trace_summary_event(row: TraceEventModel) -> TraceSummaryEvent:
     public: dict[str, Any] = {
         "event_id": row.event_id,
         "run_id": run_id,
+        "feature": safe_trace_feature(getattr(row, "feature", None)),
         "trip_id": row.trip_id,
         "timestamp": row.created_at,
         "node": "unknown",
@@ -217,6 +248,7 @@ PUBLIC_TRACE_CODES = frozenset(
 class TraceSummaryItem(BaseModel):
     event_id: UUID
     run_id: UUID | None
+    feature: TraceFeature = "unknown"
     node: str | None
     event_type: TraceEventType
     status: TraceStatus | None
@@ -247,6 +279,7 @@ class TraceSummaryItem(BaseModel):
             {
                 "event_id": event.event_id,
                 "run_id": run_id,
+                "feature": safe_trace_feature(getattr(event, "feature", None)),
                 "node": event.node if event.node in PUBLIC_TRACE_NODES else None,
                 "event_type": event.event_type,
                 "status": status

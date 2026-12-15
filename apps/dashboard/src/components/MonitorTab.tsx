@@ -10,17 +10,26 @@ interface MonitorTabProps {
   hasRunningJob: boolean;
   onSelectJob: (jobId: string) => void;
   onTriggerRun: (payload: StartEvalRunRequest) => void;
+  cancellingJobIds: string[];
+  onCancelRun: (jobId: string) => void;
+}
+
+function isActiveRun(run: EvalJobStatusResponse): boolean {
+  return run.status === 'queued' || run.status === 'running';
+}
+
+function formatRunScope(run: EvalJobStatusResponse): string {
+  if (run.job_id === 'latest-file') return `Báo cáo gần nhất (${run.report_file || 'file'})`;
+  if (run.requested_case_ids && run.requested_case_ids.length) {
+    return `${run.suite_id} · ${run.requested_case_ids.length} case`;
+  }
+  return run.suite_id || 'Tất cả suite';
 }
 
 type StatusFilter = 'all' | 'active' | 'pass' | 'fail';
 
 function formatRunOptionLabel(run: EvalJobStatusResponse): string {
-  const scope =
-    run.job_id === 'latest-file'
-      ? `Báo cáo gần nhất (${run.report_file || 'file'})`
-      : run.requested_case_ids && run.requested_case_ids.length
-        ? `${run.suite_id} · ${run.requested_case_ids.length} case`
-        : run.suite_id || 'Tất cả suite';
+  const scope = formatRunScope(run);
   const timeLabel = new Date(run.started_at).toLocaleTimeString('vi-VN');
   const statusLabel = statusLabels[run.status] ?? run.status;
   return `[${statusLabel}] ${scope} · ${run.mode} · ${timeLabel}`;
@@ -33,6 +42,8 @@ export function MonitorTab({
   hasRunningJob,
   onSelectJob,
   onTriggerRun,
+  cancellingJobIds,
+  onCancelRun,
 }: MonitorTabProps) {
   const [suiteFilter, setSuiteFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
@@ -93,6 +104,65 @@ export function MonitorTab({
             </select>
           </label>
         </div>
+
+        {runsList.length ? (
+          <div className="table-wrap runs-table">
+            <table>
+              <thead>
+                <tr>
+                  <th>BẮT ĐẦU</th>
+                  <th>PHẠM VI</th>
+                  <th>CHẾ ĐỘ</th>
+                  <th>TRẠNG THÁI</th>
+                  <th>TIẾN ĐỘ</th>
+                  <th>THAO TÁC</th>
+                </tr>
+              </thead>
+              <tbody>
+                {runsList.map((run) => {
+                  const cancelling = cancellingJobIds.includes(run.job_id);
+                  return (
+                    <tr
+                      key={run.job_id}
+                      className={run.job_id === selectedJobId ? 'selected' : undefined}
+                      onClick={() => onSelectJob(run.job_id)}
+                    >
+                      <td>{new Date(run.started_at).toLocaleString('vi-VN')}</td>
+                      <td>
+                        <span className="suite-title">{formatRunScope(run)}</span>
+                        {run.error ? <span className="failure-text">{run.error}</span> : null}
+                      </td>
+                      <td>{run.mode === 'live' ? 'Live' : 'Offline'}</td>
+                      <td>
+                        <StatusPill status={run.status} />
+                      </td>
+                      <td>
+                        {run.completed_cases} / {run.total_cases}
+                      </td>
+                      <td>
+                        {isActiveRun(run) ? (
+                          <button
+                            type="button"
+                            className="danger btn-sm"
+                            disabled={cancelling}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              onCancelRun(run.job_id);
+                            }}
+                          >
+                            {cancelling ? 'Đang dừng…' : 'Dừng'}
+                          </button>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
 
         {!activeJob ? (
           <div id="monitor-empty" className="empty compact">

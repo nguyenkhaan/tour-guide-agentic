@@ -3,6 +3,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 
+from src.agentic.trace.features import TraceFeature
 from src.error_models import ErrorEnvelope
 from src.middlewares.auth_middleware import CurrentUser
 from src.modules.trip.cancel_on_disconnect import CLIENT_CLOSED_REQUEST, run_until_disconnected
@@ -27,6 +28,8 @@ from src.modules.trip.trip_dto import (
     ReplanItineraryRequest,
     ResolveTripAlertRequest,
     TracePageResponse,
+    TraceRunDetailResponse,
+    TraceRunListResponse,
     TraceSummaryItem,
     TraceSummaryResponse,
     TripAlertListResponse,
@@ -75,6 +78,34 @@ async def list_trips(
     return TripListResponse(
         items=[TripResponse.model_validate(trip) for trip in trips], next_cursor=next_cursor
     )
+
+
+@router.get(
+    "/trace-runs",
+    response_model=TraceRunListResponse,
+    responses=_errors(401, 422, 503),
+)
+async def list_feature_trace_runs(
+    current_user: CurrentUser,
+    service: TripServiceDep,
+    feature: TraceFeature,
+    limit: Annotated[int, Query(ge=1, le=MAX_TRIP_LIST_LIMIT)] = DEFAULT_TRIP_LIST_LIMIT,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> TraceRunListResponse:
+    return await service.list_feature_trace_runs(
+        current_user.user_id, feature, limit=limit, offset=offset
+    )
+
+
+@router.get(
+    "/trace-runs/{run_id}",
+    response_model=TraceRunDetailResponse,
+    responses=_errors(401, 404, 422, 503),
+)
+async def get_feature_trace_run(
+    run_id: UUID, current_user: CurrentUser, service: TripServiceDep
+) -> TraceRunDetailResponse:
+    return await service.get_feature_trace_run(current_user.user_id, run_id)
 
 
 @router.get(

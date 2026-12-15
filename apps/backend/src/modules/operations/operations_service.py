@@ -3,6 +3,7 @@
 import asyncio
 import importlib
 import json
+import logging
 import re
 import sys
 import threading
@@ -61,75 +62,24 @@ _PRIMARY_TRACE_UCS: tuple[TraceUseCaseType, ...] = (
     "UC-06",
     "UC-07",
 )
-_TRACE_UC_NODES: dict[TraceUseCaseType, frozenset[str]] = {
-    "UC-01": frozenset(
-        {
-            "intake",
-            "intake_input",
-            "extract_profile",
-            "schema_validation",
-            "route_profile",
-            "intake_error",
-        }
-    ),
-    "UC-02": frozenset(
-        {
-            "planner",
-            "plan",
-            "gather_facts",
-            "draft_itinerary",
-            "enrich_slots",
-            "validate_draft",
-            "persist_itinerary",
-            "edit_itinerary",
-            "load_skill",
-        }
-    ),
-    "UC-03": frozenset(
-        {
-            "narrate",
-            "narration_retrieve",
-            "narration_generate",
-            "narration_check",
-            "narration_configuration",
-        }
-    ),
-    "UC-04": frozenset({"incident", "resume", "compaction"}),
-    "UC-06": frozenset(
-        {
-            "planning_review",
-            "validate",
-            "review",
-            "revise",
-            "finish",
-            "local_expert",
-            "budget_checker",
-            "safety_reviewer",
-        }
-    ),
-    "UC-07": frozenset({"memory_read", "memory_write", "confirmed_save"}),
+_TRACE_FEATURE_UC: dict[str, TraceUseCaseType] = {
+    "trip_profile": "UC-01",
+    "itinerary": "UC-02",
+    "narration": "UC-03",
+    "incident": "UC-04",
+    "memory": "UC-07",
 }
-_TRACE_MEMORY_TOOLS: frozenset[str] = frozenset(
-    {"memory_read", "memory_write", "get_user_preferences"}
-)
+_REVIEW_NODES = frozenset({"local_expert", "budget_checker", "safety_reviewer"})
 
 
 def _classify_trace_event_ucs(row: TraceEventModel) -> list[TraceUseCaseType]:
-    payload = row.payload if isinstance(row.payload, dict) else {}
-    matched: list[TraceUseCaseType] = []
-    for uc in _PRIMARY_TRACE_UCS:
-        if row.node in _TRACE_UC_NODES[uc]:
-            matched.append(uc)
-            continue
-        if uc == "UC-04" and row.event_type in {"checkpoint", "compaction"}:
-            matched.append(uc)
-        elif uc == "UC-06" and row.event_type == "review_finding":
-            matched.append(uc)
-        elif uc == "UC-07" and (
-            (isinstance(payload.get("rule"), str) and str(payload["rule"]).startswith("memory_"))
-            or payload.get("tool_name") in _TRACE_MEMORY_TOOLS
-        ):
-            matched.append(uc)
+    feature = row.feature or "unknown"
+    primary = _TRACE_FEATURE_UC.get(feature)
+    if primary is None:
+        return []
+    matched = [primary]
+    if feature == "itinerary" and (row.event_type == "review_finding" or row.node in _REVIEW_NODES):
+        matched.append("UC-06")
     return matched
 
 
@@ -489,6 +439,30 @@ def _load_latest_report_as_job() -> EvalJobStatusResponse | None:
         return None
 
 
+logger = logging.getLogger(__name__)
+
+_ACTIVE_EVAL_RUN_STATUSES = frozenset({"queued", "running"})
+EVAL_CANCELLED_REASON = "cancelled_by_operator"
+EVAL_INTERRUPTED_REASON = "interrupted_by_restart"
+
+
+class _EvalCancelled(Exception):
+    """Raised inside the worker thread to stop a run an operator cancelled."""
+
+
+def _terminate_open_cases(job: dict[str, Any], reason: str) -> None:
+    """Close unfinished cases with the same mapping the database cancel applies."""
+    finished_at = datetime.now(UTC).isoformat()
+    for entry in job["cases"]:
+        if entry["status"] == "pending":
+            entry["status"] = "skipped"
+            entry["finished_at"] = finished_at
+        elif entry["status"] == "running":
+            entry["status"] = "error"
+            entry["failures"] = [reason]
+            entry["finished_at"] = finished_at
+
+
 class EvalJobManager:
     """In-memory background runner for admin-triggered eval suites and single cases."""
 
@@ -498,11 +472,15 @@ class EvalJobManager:
         self._lock = threading.Lock()
         self._jobs: dict[str, dict[str, Any]] = {}
         self._order: list[str] = []
+        self._cancel_events: dict[str, threading.Event] = {}
 
     def reset(self) -> None:
         with self._lock:
+            for event in self._cancel_events.values():
+                event.set()
             self._jobs.clear()
             self._order.clear()
+            self._cancel_events.clear()
 
     def list_catalog(self) -> EvalCatalogResponse:
         try:
@@ -671,12 +649,15 @@ class EvalJobManager:
             "cases": case_entries,
         }
 
+        cancel_event = threading.Event()
         with self._lock:
             self._jobs[job_id] = job_state
+            self._cancel_events[job_id] = cancel_event
             self._order.insert(0, job_id)
             while len(self._order) > self.MAX_HISTORY:
                 evicted = self._order.pop()
                 self._jobs.pop(evicted, None)
+                self._cancel_events.pop(evicted, None)
             snapshot = self._snapshot_locked(job_id)
 
         try:
@@ -684,18 +665,71 @@ class EvalJobManager:
         except Exception:
             with self._lock:
                 self._jobs.pop(job_id, None)
+                self._cancel_events.pop(job_id, None)
                 self._order.remove(job_id)
             raise
         loop = asyncio.get_running_loop()
         should_write_report = request.write_report and request.case_ids is None
         worker = threading.Thread(
             target=self._run_worker,
-            args=(job_id, execution_plan, request.mode, started_at, should_write_report, loop),
+            args=(
+                job_id,
+                execution_plan,
+                request.mode,
+                started_at,
+                should_write_report,
+                loop,
+                cancel_event,
+            ),
             daemon=True,
             name=f"eval-job-{job_id[:8]}",
         )
         worker.start()
         return snapshot
+
+    def _cancel_in_memory_locked(self, job_id: str, reason: str) -> None:
+        job = self._jobs.get(job_id)
+        if job is None or job["status"] not in _ACTIVE_EVAL_RUN_STATUSES:
+            return
+        event = self._cancel_events.get(job_id)
+        if event is not None:
+            event.set()
+        job["status"] = "failed"
+        job["error"] = reason
+        job["current_suite_id"] = None
+        job["current_case_id"] = None
+        job["finished_at"] = datetime.now(UTC).isoformat()
+        _terminate_open_cases(job, reason)
+        self._recompute_aggregates_locked(job)
+
+    async def cancel_run(self, job_id: str) -> EvalJobStatusResponse:
+        """Stop one run: signal its worker, then close it in the database.
+
+        The database update also closes runs left active by a dead process,
+        so a stuck row can always be ended from the dashboard.
+        """
+        try:
+            parsed_id = UUID(job_id)
+        except ValueError as error:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Eval run not found") from error
+        with self._lock:
+            self._cancel_in_memory_locked(str(parsed_id), EVAL_CANCELLED_REASON)
+        await _fail_active_eval_runs(EVAL_CANCELLED_REASON, job_id=parsed_id)
+        history = await _read_eval_history(str(parsed_id))
+        if not history.items:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Eval run not found")
+        return history.items[0]
+
+    async def cancel_all(self) -> EvalJobListResponse:
+        """Stop every queued or running eval, including orphaned database rows."""
+        with self._lock:
+            for job_id in list(self._jobs):
+                self._cancel_in_memory_locked(job_id, EVAL_CANCELLED_REASON)
+        stopped = {str(job_id) for job_id in await _fail_active_eval_runs(EVAL_CANCELLED_REASON)}
+        if not stopped:
+            return EvalJobListResponse(items=[])
+        history = await _read_eval_history()
+        return EvalJobListResponse(items=[item for item in history.items if item.job_id in stopped])
 
     def list_runs(self) -> EvalJobListResponse:
         with self._lock:
@@ -784,9 +818,15 @@ class EvalJobManager:
         started_at: datetime,
         should_write_report: bool,
         loop: asyncio.AbstractEventLoop,
+        cancel_event: threading.Event,
     ) -> None:
+        def ensure_not_cancelled() -> None:
+            if cancel_event.is_set():
+                raise _EvalCancelled
+
         def persist() -> None:
             with self._lock:
+                ensure_not_cancelled()
                 snapshot = self._snapshot_locked(job_id)
             asyncio.run_coroutine_threadsafe(_save_eval_snapshot(snapshot), loop).result()
 
@@ -806,6 +846,7 @@ class EvalJobManager:
                 def on_case_start(case: dict[str, Any]) -> None:
                     nonlocal case_cursor
                     with self._lock:
+                        ensure_not_cancelled()
                         job = self._jobs[job_id]
                         job["current_suite_id"] = spec.suite_id
                         job["current_case_id"] = case["case_id"]
@@ -817,6 +858,7 @@ class EvalJobManager:
 
                 def on_case_result(result: Any) -> None:
                     with self._lock:
+                        ensure_not_cancelled()
                         job = self._jobs[job_id]
                         entry = job["cases"][case_cursor - 1]
                         entry["status"] = result.status
@@ -841,6 +883,7 @@ class EvalJobManager:
                 if not result.cases:
                     # Preflight/not-ready failures occur before progress callbacks.
                     with self._lock:
+                        ensure_not_cancelled()
                         job = self._jobs[job_id]
                         for offset in range(len(cases)):
                             entry = job["cases"][suite_start + offset]
@@ -865,6 +908,7 @@ class EvalJobManager:
                 report_file = out_path.name
 
             with self._lock:
+                ensure_not_cancelled()
                 job = self._jobs[job_id]
                 job["status"] = "completed"
                 job["current_suite_id"] = None
@@ -872,18 +916,25 @@ class EvalJobManager:
                 job["report_file"] = report_file
                 job["finished_at"] = datetime.now(UTC).isoformat()
             persist()
+        except _EvalCancelled:
+            # cancel_run already closed the run in memory and in the database.
+            return
         except Exception as error:  # noqa: BLE001
             with self._lock:
-                job = self._jobs[job_id]
-                job["status"] = "failed"
-                job["current_suite_id"] = None
-                job["current_case_id"] = None
-                job["error"] = type(error).__name__
-                job["finished_at"] = datetime.now(UTC).isoformat()
+                failed_job = self._jobs.get(job_id)
+                if failed_job is None or cancel_event.is_set():
+                    return
+                failed_job["status"] = "failed"
+                failed_job["current_suite_id"] = None
+                failed_job["current_case_id"] = None
+                failed_job["error"] = type(error).__name__
+                failed_job["finished_at"] = datetime.now(UTC).isoformat()
+                _terminate_open_cases(failed_job, type(error).__name__)
+                self._recompute_aggregates_locked(failed_job)
             try:
                 persist()
             except Exception:
-                pass
+                logger.warning("Could not persist failed eval run %s", job_id, exc_info=True)
 
 
 async def _save_eval_snapshot(snapshot: EvalJobStatusResponse) -> None:
@@ -897,6 +948,22 @@ async def _save_eval_snapshot(snapshot: EvalJobStatusResponse) -> None:
     for field in ("started_at", "finished_at"):
         values[field] = datetime.fromisoformat(values[field]) if values[field] else None
     async with get_sessionmaker()() as session:
+        # A terminal row is final: a late write from a cancelled or dead worker
+        # must never move it back to running. The row lock orders this check
+        # against a concurrent cancel.
+        existing = (
+            (
+                await session.execute(
+                    text("SELECT status FROM eval_runs WHERE job_id = :job_id FOR UPDATE"),
+                    {"job_id": values["job_id"]},
+                )
+            )
+            .mappings()
+            .all()
+        )
+        if existing and existing[0]["status"] not in _ACTIVE_EVAL_RUN_STATUSES:
+            await session.rollback()
+            return
         await session.execute(
             text("""INSERT INTO eval_runs
             (job_id,status,mode,suite_id,requested_case_ids,started_at,finished_at,report_file,error,current_suite_id,current_case_id)
@@ -921,6 +988,62 @@ async def _save_eval_snapshot(snapshot: EvalJobStatusResponse) -> None:
                 row,
             )
         await session.commit()
+
+
+async def _fail_active_eval_runs(reason: str, *, job_id: UUID | None = None) -> list[UUID]:
+    """Move queued/running runs to ``failed`` and close their unfinished cases.
+
+    Returns the ids of the runs that were still active. Terminal runs are left
+    untouched, so calling this again is harmless.
+    """
+    from sqlalchemy import text
+
+    from src.db import get_sessionmaker
+
+    params: dict[str, Any] = {"reason": reason}
+    job_filter = ""
+    if job_id is not None:
+        params["job_id"] = job_id
+        job_filter = " AND job_id = :job_id"
+    async with get_sessionmaker()() as session:
+        rows = (
+            (
+                await session.execute(
+                    text(
+                        "UPDATE eval_runs SET status = 'failed', finished_at = now(), "
+                        "error = :reason, current_suite_id = NULL, current_case_id = NULL "
+                        "WHERE status IN ('queued', 'running')" + job_filter + " RETURNING job_id"
+                    ),
+                    params,
+                )
+            )
+            .mappings()
+            .all()
+        )
+        stopped = [row["job_id"] for row in rows]
+        if stopped:
+            await session.execute(
+                text(
+                    "UPDATE eval_run_cases SET "
+                    "status = CASE WHEN status = 'pending' THEN 'skipped' ELSE 'error' END, "
+                    "failures = CASE WHEN status = 'running' "
+                    "THEN CAST(:failures AS jsonb) ELSE failures END, "
+                    "finished_at = now() "
+                    "WHERE job_id = ANY(:job_ids) AND status IN ('pending', 'running')"
+                ),
+                {"job_ids": stopped, "failures": json.dumps([reason])},
+            )
+        await session.commit()
+    return stopped
+
+
+async def recover_interrupted_eval_runs() -> list[UUID]:
+    """Close runs left active by a previous process.
+
+    Eval workers are threads of a single backend process (see ``main.py``), so
+    at startup no queued or running row has a live worker behind it.
+    """
+    return await _fail_active_eval_runs(EVAL_INTERRUPTED_REASON)
 
 
 async def _read_eval_history(job_id: str | None = None) -> EvalJobListResponse:
@@ -1006,6 +1129,14 @@ class OperationsService:
     @staticmethod
     async def start_eval_run(request: StartEvalRunRequest) -> EvalJobStatusResponse:
         return await _EVAL_JOB_MANAGER.start_run(request)
+
+    @staticmethod
+    async def cancel_eval_run(job_id: str) -> EvalJobStatusResponse:
+        return await _EVAL_JOB_MANAGER.cancel_run(job_id)
+
+    @staticmethod
+    async def cancel_all_eval_runs() -> EvalJobListResponse:
+        return await _EVAL_JOB_MANAGER.cancel_all()
 
     @staticmethod
     def list_eval_runs() -> EvalJobListResponse:

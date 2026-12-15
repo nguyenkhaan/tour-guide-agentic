@@ -582,6 +582,7 @@ class ConversationService:
                 trip_id=trip_id,
                 destination_id=destination_id,
                 actor="planner",
+                feature="trip_assistant",
             )
             try:
                 runtime = create_agent_runtime(context=context, session=self.db)

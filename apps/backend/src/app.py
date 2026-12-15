@@ -1,3 +1,5 @@
+import asyncio
+import logging
 import socket
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -27,6 +29,7 @@ from src.modules.mocks.mock_router import router as mock_router
 from src.modules.narration.chat_plan_job_manager import CHAT_PLAN_JOBS
 from src.modules.narration.narration_router import router as narration_router
 from src.modules.operations.operations_router import router as operations_router
+from src.modules.operations.operations_service import recover_interrupted_eval_runs
 from src.modules.profile.profile_router import router as profile_router
 from src.modules.trip.trip_router import router as trip_router
 from src.modules.trip_companion.companion_router import trip_companion_router
@@ -92,8 +95,31 @@ def register_exception_handlers(application: FastAPI) -> None:
 settings = get_settings()
 
 
+logger = logging.getLogger(__name__)
+
+_EVAL_RECOVERY_TIMEOUT_SECONDS = 10.0
+
+
+async def _recover_eval_runs() -> None:
+    """Close eval runs whose worker died with the previous process.
+
+    Runs before the app serves requests, so it can never close a run this
+    process starts. A database outage must not block startup.
+    """
+    try:
+        recovered = await asyncio.wait_for(
+            recover_interrupted_eval_runs(), timeout=_EVAL_RECOVERY_TIMEOUT_SECONDS
+        )
+    except Exception:
+        logger.warning("Eval run recovery skipped", exc_info=True)
+        return
+    if recovered:
+        logger.info("Closed %d eval run(s) interrupted by a restart", len(recovered))
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    await _recover_eval_runs()
     CHAT_PLAN_JOBS.open_admission()
     try:
         yield

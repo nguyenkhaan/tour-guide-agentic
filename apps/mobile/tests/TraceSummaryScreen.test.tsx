@@ -5,7 +5,7 @@ import { AuthProvider } from "../src/features/auth/AuthContext";
 import { TraceSummaryScreen } from "../src/features/trace/screens/TraceSummaryScreen";
 
 const event: TraceSummaryItem = {
-  event_id: "event-1", run_id: "run-1", node: "draft_itinerary", event_type: "model_call",
+  event_id: "event-1", run_id: "run-1", feature: "itinerary", node: "draft_itinerary", event_type: "model_call",
   status: "success", duration_ms: 15, code: null, created_at: "2026-11-28T00:00:00Z"
 };
 

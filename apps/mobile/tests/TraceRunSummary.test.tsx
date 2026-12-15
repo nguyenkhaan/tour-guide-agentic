@@ -11,7 +11,7 @@ jest.mock("../src/features/auth/AuthContext", () => ({ useAuth: () => ({ api: mo
 const summary = (node = "planner"): TraceSummaryResponse => ({
   destination_id: "da-lat", trip_id: "trip-1", run_id: null,
   cost_status: "unavailable", total_api_cost_usd: null, truncated: true,
-  items: [{ event_id: "event-1", event_type: "tool_call", node, tool_name: "weather",
+  items: [{ event_id: "event-1", feature: "itinerary", event_type: "tool_call", node, tool_name: "weather",
     run_id: "run-1", trip_id: "trip-1", timestamp: "2026-11-30T00:00:00Z",
     status: "error", code: "timeout", attempt: 2, retry_count: 1,
     fallback_used: true, data_status: "cached", input_tokens: null, api_cost_usd: null }]

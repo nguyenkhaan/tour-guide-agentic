@@ -413,7 +413,10 @@ class BookingService:
                 return cached
             hold = self._hold(state, body.hold_id)
             approval_context = AuthenticatedRunContext(
-                user_id=user_id, trip_id=trip_id, destination_id=trip.destination_id
+                user_id=user_id,
+                trip_id=trip_id,
+                destination_id=trip.destination_id,
+                feature="booking",
             )
             if hold["price_vnd"] != self._option(self._destination(trip)).price_vnd:
                 raise HTTPException(
@@ -469,7 +472,10 @@ class BookingService:
             if previous["status"] != "confirmed":
                 raise HTTPException(409, "Booking is no longer confirmed")
             approval_context = AuthenticatedRunContext(
-                user_id=user_id, trip_id=trip_id, destination_id=trip.destination_id
+                user_id=user_id,
+                trip_id=trip_id,
+                destination_id=trip.destination_id,
+                feature="booking",
             )
             if state.booking_approvals.get(str(body.approval_id)) != _planned_cost(state):
                 raise HTTPException(409, "Trip cost changed; review the booking and approve again")
@@ -573,7 +579,10 @@ class BookingService:
         )
         await self._save(user_id, trip, state)
         context = AuthenticatedRunContext(
-            user_id=user_id, trip_id=trip.trip_id, destination_id=trip.destination_id
+            user_id=user_id,
+            trip_id=trip.trip_id,
+            destination_id=trip.destination_id,
+            feature="booking",
         )
         events: list[TraceEvent] = []
 

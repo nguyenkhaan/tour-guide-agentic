@@ -70,7 +70,7 @@ Nhóm phải định nghĩa **một lệnh từ root repo** chạy toàn bộ ev
 
 Chạy toàn bộ ít nhất hai lần: baseline và sau cải tiến. Cùng bộ case, phiên bản dữ liệu/model và manifest của từng địa điểm được ghi rõ. Báo cáo delta từng metric theo địa điểm và tổng hợp, số case, lý do thay đổi và ít nhất ba lỗi retrieval UC-03. Nếu thay fixture, đánh dấu thay đổi và không so sánh trực tiếp như cùng tập. Gold answers nằm ngoài quyền của agent; runner chỉ gửi input và so output với gold sau khi run kết thúc.
 
-Trang quản trị chỉ đọc tại `/admin/evals` dùng tài khoản `admin` của ứng dụng để xem báo cáo JSON mới nhất trong `evals/results/`. API `/api/admin/evals/latest` chỉ trả ngày chạy, chế độ, số case đạt/tổng và chỉ số theo suite; không trả từng case hoặc gold. Khi chưa có file kết quả, trang hiển thị trạng thái trống. Trang không khởi chạy eval; dùng lệnh harness ở trên để tạo kết quả trước khi làm mới.
+Trang quản trị chỉ đọc tại `/admin/evals` dùng tài khoản `admin` của ứng dụng để xem báo cáo JSON mới nhất trong `evals/results/`. API `/api/admin/evals/latest` chỉ trả ngày chạy, chế độ, số case đạt/tổng và chỉ số theo suite; không trả từng case hoặc gold. Khi chưa có file kết quả, trang hiển thị trạng thái trống. Dashboard eval (`apps/dashboard`) có thể khởi chạy eval, theo dõi tiến độ và dừng từng lần chạy hoặc dừng toàn bộ; lần chạy bị dừng hoặc bị gián đoạn do backend khởi động lại được ghi `failed` kèm lý do trong `error`.
 
 ## Definition of Done cho một UC
 

@@ -412,6 +412,7 @@ class TripCompanionService:
             agent_session_id=record.session_id,
             run_id=record.response.run_id,
             actor="trip_companion",
+            feature="trip_companion",
         )
         await on_stage("reading_trip", None)
         try:

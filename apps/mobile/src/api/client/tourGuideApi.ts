@@ -134,6 +134,9 @@ export type TripSummary = components["schemas"]["TripSummaryResponse"];
 export type TraceSummaryResponse = components["schemas"]["TraceSummaryResponse"];
 export type TraceSummaryEvent = components["schemas"]["TraceSummaryEvent"];
 export type TraceSummaryQuery = NonNullable<paths["/api/trips/trace-summary"]["get"]["parameters"]["query"]>;
+export type TraceFeature = components["schemas"]["TraceRunCard"]["feature"];
+export type TraceRunList = components["schemas"]["TraceRunListResponse"];
+export type TraceRunDetail = components["schemas"]["TraceRunDetailResponse"];
 type NarrationDefaults = "intent" | "poi_ids" | "preferred_language" | "language";
 export type NarrationRequest = Omit<components["schemas"]["NarrationRequest"], NarrationDefaults> & Partial<Pick<components["schemas"]["NarrationRequest"], NarrationDefaults>>;
 export type NarrationResponse = components["schemas"]["NarrationResponse"];
@@ -153,6 +156,8 @@ export type ListCompanionMessagesQuery = NonNullable<paths["/api/trips/{trip_id}
 
 export type TourGuideApi = {
   getTraceSummary?: (query: TraceSummaryQuery) => Promise<TraceSummaryResponse>;
+  listFeatureTraceRuns?: (feature: TraceFeature, limit?: number, offset?: number) => Promise<TraceRunList>;
+  getFeatureTraceRun?: (runId: string) => Promise<TraceRunDetail>;
   createTrip(body: CreateTripProfileRequest): Promise<TripProfileResponse>;
   updateTrip(tripId: string, body: UpdateTripProfileRequest): Promise<TripProfileResponse>;
   getLiveness(): Promise<Liveness>;
@@ -241,6 +246,8 @@ export type TripApi = Pick<
     Pick<
       TourGuideApi,
       | "getTraceSummary"
+      | "listFeatureTraceRuns"
+      | "getFeatureTraceRun"
       | "getTrip"
       | "updateTripTitle"
       | "listTrips"
@@ -282,6 +289,16 @@ export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideAp
   return {
     async getTraceSummary(query: TraceSummaryQuery): Promise<TraceSummaryResponse> {
       const response = await client.GET("/api/trips/trace-summary", { params: { query } });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data!;
+    },
+    async listFeatureTraceRuns(feature: TraceFeature, limit = 20, offset = 0): Promise<TraceRunList> {
+      const response = await client.GET("/api/trips/trace-runs", { params: { query: { feature, limit, offset } } });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data!;
+    },
+    async getFeatureTraceRun(runId: string): Promise<TraceRunDetail> {
+      const response = await client.GET("/api/trips/trace-runs/{run_id}", { params: { path: { run_id: runId } } });
       if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
       return response.data!;
     },

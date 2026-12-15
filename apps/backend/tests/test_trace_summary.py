@@ -4,7 +4,7 @@ import unittest
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
@@ -171,6 +171,47 @@ class TraceSummaryTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(summary.total_api_cost_usd)
         self.assertEqual(summary.cost_status, "incomplete")
 
+    async def test_feature_run_detail_scopes_owner_and_preserves_redaction(self):
+        row = self.event(raw_prompt="private-marker", api_cost_usd=0.02)
+        row.feature = "chatbot"
+        row.trip_id = None
+        row.destination_id = None
+        result = MagicMock()
+        result.all.return_value = [row]
+        self.db.scalars = AsyncMock(return_value=result)
+
+        detail = await self.service.get_feature_trace_run("user-a", UUID(self.run_id))
+        self.assertEqual(detail.feature, "chatbot")
+        self.assertIsNone(detail.trip_id)
+        self.assertIsNone(detail.destination_id)
+        self.assertNotIn("private-marker", detail.model_dump_json())
+        sql = str(self.db.scalars.call_args.args[0])
+        for field in ("user_id", "expires_at", "deleted_at", "destination_id"):
+            self.assertIn(field, sql)
+
+    async def test_feature_run_list_filters_feature_and_owner(self):
+        group = SimpleNamespace(
+            run_id=self.run_id,
+            started_at=datetime.now(UTC),
+            ended_at=datetime.now(UTC),
+            event_count=1,
+        )
+        grouped_result = MagicMock()
+        grouped_result.all.return_value = [group]
+        self.db.execute = AsyncMock(return_value=grouped_result)
+        row = self.event()
+        row.feature = "itinerary"
+        row.destination_id = "da-lat"
+        result = MagicMock()
+        result.all.return_value = [row]
+        self.db.scalars = AsyncMock(return_value=result)
+
+        page = await self.service.list_feature_trace_runs("user-a", "itinerary", limit=20, offset=0)
+        self.assertEqual(page.items[0].feature, "itinerary")
+        self.assertEqual(str(page.items[0].run_id), self.run_id)
+        self.assertIn("user_id", str(self.db.execute.call_args.args[0]))
+        self.assertIn("feature", str(self.db.execute.call_args.args[0]))
+
 
 class TraceSummaryHttpTests(unittest.TestCase):
     def setUp(self):
@@ -184,6 +225,10 @@ class TraceSummaryHttpTests(unittest.TestCase):
         response = self.client.get("/api/trips/trace-summary?destination_id=da-lat")
         self.assertEqual(response.status_code, 401)
         self.assertIn("timestamp", response.json())
+
+    def test_feature_run_routes_require_authentication(self):
+        self.assertEqual(self.client.get("/api/trips/trace-runs?feature=chatbot").status_code, 401)
+        self.assertEqual(self.client.get(f"/api/trips/trace-runs/{uuid4()}").status_code, 401)
 
     def test_openapi_has_explicit_redacted_dto(self):
         schema = self.client.get("/openapi.json").json()

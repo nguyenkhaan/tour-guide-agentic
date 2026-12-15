@@ -31,7 +31,11 @@ class TraceRecorder:
 
     def with_context(self, context: AuthenticatedRunContext) -> TraceRecorder:
         """Keep the same immutable sink and correlation ids under a scoped destination."""
-        if context.run_id != self._context.run_id or context.user_id != self._context.user_id:
+        if (
+            context.run_id != self._context.run_id
+            or context.user_id != self._context.user_id
+            or context.feature != self._context.feature
+        ):
             raise ValueError("Trace context cannot change identity or run")
         return TraceRecorder(context, self._sink)
 
@@ -61,6 +65,7 @@ class TraceRecorder:
             event_id=event_id or uuid4(),
             timestamp=started_at or datetime.now(UTC),
             run_id=self._context.run_id,
+            feature=self._context.feature,
             trip_id=self._context.trip_id,
             user_id=self._context.user_id,
             destination_id=self._context.destination_id,

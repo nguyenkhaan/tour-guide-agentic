@@ -29,6 +29,10 @@ bun run test       # kiểm tra Worker proxy
 bun run build      # kiểm tra TypeScript và build giao diện
 ```
 
+## Dừng eval
+
+Tab **Lịch sử, tiến độ & Token** liệt kê các lần chạy; lần chạy đang chờ hoặc đang chạy có nút **Dừng**. Nút **Dừng tất cả eval** trên thanh công cụ dừng mọi lần chạy còn mở, kể cả lần chạy bị kẹt trong database. Case đang chạy dở được chạy nốt nhưng kết quả bị bỏ, các case chưa chạy được đánh dấu bỏ qua. Khi backend khởi động lại, mọi lần chạy còn mở được tự động đóng.
+
 ## Deploy lên Cloudflare
 
 Thiết lập `BACKEND_URL` trong cấu hình Worker trên Cloudflare, trỏ tới backend đã host và có thể truy cập từ Cloudflare. Sau đó đăng nhập Wrangler và chạy:
@@ -44,4 +48,4 @@ bun run worker:deploy
 
 Terminal và dashboard dùng chung runner eval trong `scripts/eval_harness/runner.py`, gồm khởi tạo adapter, chấm và kiểm ngưỡng. Dashboard chỉ thêm tiến độ và lịch sử. Chọn cùng suite và mode khi đối chiếu (CLI mặc định offline, giao diện mặc định live). `completed` là job kết thúc, không bảo đảm suite PASS; lượt chạy một case chỉ là chẩn đoán và không thay báo cáo toàn suite. Xem [hướng dẫn eval](../../docs/quality/eval-harness-guide.md#terminal-và-dashboard-dùng-chung-runner).
 
-Lịch sử và tiến độ eval được lưu trong PostgreSQL qua backend. Job đang chạy bị gián đoạn nếu backend restart và không tự chạy lại; bản ghi có thể vẫn hiện trạng thái đang chạy. Các báo cáo cũ chưa được nhập vào database. Giao diện hiện theo dõi các lần chạy eval; chưa có màn hình xem toàn bộ trace của agent production.
+Lịch sử và tiến độ eval được lưu trong PostgreSQL qua backend. Job đang chạy bị gián đoạn nếu backend restart và không tự chạy lại. Các báo cáo cũ chưa được nhập vào database. Tab Trace đọc các bản ghi `trace_events` còn hạn qua FastAPI và giữ bộ lọc theo UC. Backend xác định UC từ `feature` đã lưu; UC-06 chỉ áp dụng cho bước reviewer trong feature `itinerary`. Feature chưa phân loại nằm trong tab Khác. Dữ liệu cũ cần chạy backfill riêng để có nhãn feature chính xác.

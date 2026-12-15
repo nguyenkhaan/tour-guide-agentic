@@ -22,6 +22,7 @@ import { useAuth } from "../../auth/AuthContext";
 import { errorMessages, TraceEvent, TraceRunSummary, unknown } from "./TraceRunSummary";
 import { styles } from "./TraceSummaryScreen.styles";
 import { SkeletonList } from "../../../components/Skeleton";
+import { FeatureTraceBrowser } from "./FeatureTraceBrowser";
 
 type Props = NativeStackScreenProps<RootStackParamList, "TraceSummary">;
 
@@ -310,6 +311,8 @@ function PagedTraceSummaryScreen({ navigation, route }: Props) {
 export function TraceSummaryScreen(props: Props) {
   const auth = useAuth();
   const api = auth.tripApi ?? auth.api;
-  if (props.route.params?.runId || !api?.listTripTraces) return <TraceRunSummary {...props} />;
+  if (props.route.params?.runId) return <TraceRunSummary {...props} />;
+  if (!props.route.params?.tripId && api?.listFeatureTraceRuns) return <FeatureTraceBrowser {...props} api={api} />;
+  if (!api?.listTripTraces) return <TraceRunSummary {...props} />;
   return <PagedTraceSummaryScreen {...props} />;
 }

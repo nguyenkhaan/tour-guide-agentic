@@ -2,12 +2,16 @@ import asyncio
 import json
 import sys
 import tempfile
+import threading
 import unittest
 from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 from uuid import UUID
+
+from fastapi import HTTPException
 
 from src.modules.operations.operations_dto import (
     EvalJobCaseProgress,
@@ -15,9 +19,13 @@ from src.modules.operations.operations_dto import (
     StartEvalRunRequest,
 )
 from src.modules.operations.operations_service import (
+    EVAL_CANCELLED_REASON,
+    EVAL_INTERRUPTED_REASON,
     EvalJobManager,
+    _load_eval_harness,
     _read_eval_history,
     _save_eval_snapshot,
+    recover_interrupted_eval_runs,
 )
 
 
@@ -46,8 +54,40 @@ class FakeDatabase:
     async def commit(self):
         pass
 
+    async def rollback(self):
+        pass
+
     async def execute(self, statement, values):
         sql = str(statement)
+        if sql.startswith("UPDATE eval_runs"):
+            stopped = []
+            for row in self.runs.values():
+                if row["status"] not in ("queued", "running"):
+                    continue
+                if "job_id" in values and row["job_id"] != values["job_id"]:
+                    continue
+                row.update(
+                    status="failed",
+                    finished_at=datetime.now(UTC),
+                    error=values["reason"],
+                    current_suite_id=None,
+                    current_case_id=None,
+                )
+                stopped.append({"job_id": row["job_id"]})
+            return Result(stopped)
+        if sql.startswith("UPDATE eval_run_cases"):
+            for row in self.cases.values():
+                if row["job_id"] not in values["job_ids"]:
+                    continue
+                if row["status"] == "pending":
+                    row["status"] = "skipped"
+                elif row["status"] == "running":
+                    row["status"] = "error"
+                    row["failures"] = json.loads(values["failures"])
+                else:
+                    continue
+                row["finished_at"] = datetime.now(UTC)
+            return Result([])
         if sql.startswith("INSERT INTO eval_runs"):
             row = {
                 k: values[k]
@@ -143,6 +183,163 @@ class EvalHistoryTests(unittest.IsolatedAsyncioTestCase):
             manager.reset()
             saved = await _read_eval_history(job.job_id)
         self.assertEqual(saved.items[0].cases[0].case_id, suite.cases[0].case_id)
+
+
+def stuck_run(job_id: str, case_statuses: tuple[str, ...]) -> EvalJobStatusResponse:
+    return EvalJobStatusResponse(
+        job_id=job_id,
+        status="running",
+        mode="live",
+        started_at=datetime(2026, 1, 1, tzinfo=UTC).isoformat(),
+        cases=[
+            EvalJobCaseProgress(
+                suite_id="suite", uc="UC-02", case_id=f"case-{i}", status=case_status
+            )
+            for i, case_status in enumerate(case_statuses)
+        ],
+    )
+
+
+class EvalCancelTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.db = FakeDatabase()
+        session = patch("src.db.get_sessionmaker", return_value=lambda: self.db)
+        session.start()
+        self.addCleanup(session.stop)
+
+    async def test_cancel_closes_orphaned_run_and_its_unfinished_cases(self):
+        job_id = str(UUID(int=11))
+        await _save_eval_snapshot(stuck_run(job_id, ("pass", "running", "pending")))
+
+        stopped = await EvalJobManager().cancel_run(job_id)
+
+        self.assertEqual(stopped.status, "failed")
+        self.assertEqual(stopped.error, EVAL_CANCELLED_REASON)
+        self.assertIsNotNone(stopped.finished_at)
+        self.assertEqual([c.status for c in stopped.cases], ["pass", "error", "skipped"])
+        self.assertEqual(stopped.cases[1].failures, [EVAL_CANCELLED_REASON])
+        self.assertEqual(stopped.completed_cases, 3)
+
+    async def test_cancel_is_idempotent_and_keeps_finished_runs(self):
+        job_id = str(UUID(int=12))
+        await _save_eval_snapshot(
+            EvalJobStatusResponse(
+                job_id=job_id,
+                status="completed",
+                mode="offline",
+                started_at=datetime(2026, 1, 1, tzinfo=UTC).isoformat(),
+            )
+        )
+        stopped = await EvalJobManager().cancel_run(job_id)
+        self.assertEqual(stopped.status, "completed")
+        self.assertIsNone(stopped.error)
+
+    async def test_cancel_unknown_or_malformed_run_is_not_found(self):
+        manager = EvalJobManager()
+        for job_id in (str(UUID(int=99)), "not-a-uuid"):
+            with self.assertRaises(HTTPException) as raised:
+                await manager.cancel_run(job_id)
+            self.assertEqual(raised.exception.status_code, 404)
+
+    async def test_cancel_all_stops_only_active_runs(self):
+        await _save_eval_snapshot(stuck_run(str(UUID(int=21)), ("running",)))
+        queued = stuck_run(str(UUID(int=22)), ("pending",)).model_copy(update={"status": "queued"})
+        await _save_eval_snapshot(queued)
+        done = stuck_run(str(UUID(int=23)), ("pass",)).model_copy(update={"status": "completed"})
+        await _save_eval_snapshot(done)
+
+        stopped = await EvalJobManager().cancel_all()
+
+        self.assertEqual(
+            sorted(item.job_id for item in stopped.items), [str(UUID(int=21)), str(UUID(int=22))]
+        )
+        self.assertTrue(all(item.status == "failed" for item in stopped.items))
+        self.assertEqual(self.db.runs[UUID(int=23)]["status"], "completed")
+        self.assertEqual((await EvalJobManager().cancel_all()).items, [])
+
+    async def test_startup_recovery_marks_interrupted_runs_failed(self):
+        job_id = str(UUID(int=31))
+        await _save_eval_snapshot(stuck_run(job_id, ("running", "pending")))
+
+        recovered = await recover_interrupted_eval_runs()
+
+        self.assertEqual(recovered, [UUID(int=31)])
+        saved = (await _read_eval_history(job_id)).items[0]
+        self.assertEqual(saved.status, "failed")
+        self.assertEqual(saved.error, EVAL_INTERRUPTED_REASON)
+        self.assertEqual([c.status for c in saved.cases], ["error", "skipped"])
+
+    async def test_terminal_run_is_never_overwritten_by_a_late_snapshot(self):
+        job_id = str(UUID(int=41))
+        await _save_eval_snapshot(stuck_run(job_id, ("running",)))
+        await EvalJobManager().cancel_run(job_id)
+
+        await _save_eval_snapshot(stuck_run(job_id, ("pass",)))
+
+        saved = (await _read_eval_history(job_id)).items[0]
+        self.assertEqual(saved.status, "failed")
+        self.assertEqual(saved.cases[0].status, "error")
+
+    async def test_cancel_stops_live_worker_before_its_next_case(self):
+        started = threading.Event()
+        release = threading.Event()
+        exited = threading.Event()
+        executed: list[str] = []
+
+        def blocking_run_suite(spec, mode, *, case_ids, on_case_start, on_case_result):
+            try:
+                for case_id in case_ids:
+                    on_case_start({"case_id": case_id})
+                    executed.append(case_id)
+                    started.set()
+                    release.wait(5)
+                    on_case_result(
+                        SimpleNamespace(
+                            status="pass",
+                            tokens=1,
+                            cost_usd=None,
+                            latency_ms=1.0,
+                            run_id=None,
+                            failures=[],
+                        )
+                    )
+                return SimpleNamespace(cases=case_ids)
+            finally:
+                exited.set()
+
+        adapters, contract, metrics, registry, _runner = _load_eval_harness()
+        harness = (
+            adapters,
+            contract,
+            metrics,
+            registry,
+            SimpleNamespace(run_suite=blocking_run_suite),
+        )
+        manager = EvalJobManager()
+        suite = next(s for s in manager.list_catalog().suites if s.suite_id == "uc02-itinerary")
+        case_ids = [case.case_id for case in suite.cases[:2]]
+        with patch(
+            "src.modules.operations.operations_service._load_eval_harness", return_value=harness
+        ):
+            job = await manager.start_run(
+                StartEvalRunRequest(
+                    mode="offline", suite_id=suite.suite_id, case_ids=case_ids, write_report=False
+                )
+            )
+            self.assertTrue(await asyncio.to_thread(started.wait, 5))
+
+            stopped = await manager.cancel_run(job.job_id)
+            release.set()
+            self.assertTrue(await asyncio.to_thread(exited.wait, 5))
+
+        self.assertEqual(stopped.status, "failed")
+        self.assertEqual([c.status for c in stopped.cases], ["error", "skipped"])
+        # The in-flight case finished after the cancel, but its late result is
+        # dropped and the second case never starts.
+        self.assertEqual(executed, case_ids[:1])
+        saved = (await _read_eval_history(job.job_id)).items[0]
+        self.assertEqual([c.status for c in saved.cases], ["error", "skipped"])
+        self.assertEqual(manager.get_run(job.job_id).status, "failed")
 
 
 # Use the real UC03 loader and summarizer, replacing only execution/assessment.

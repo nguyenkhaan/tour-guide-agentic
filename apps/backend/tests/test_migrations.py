@@ -237,7 +237,7 @@ class MigrationCliTestCase(unittest.TestCase):
         mock_get_settings.return_value.database_url = (
             "postgresql+asyncpg://user:pass@localhost:5432/db"
         )
-        mock_get_settings.return_value.test_db_schema = None
+        mock_get_settings.return_value.test_db_schema = "integration_test"
 
         mock_runner = MagicMock()
         mock_runner.status = AsyncMock(return_value=[])
@@ -246,6 +246,7 @@ class MigrationCliTestCase(unittest.TestCase):
         code = main_cli(["status"])
         self.assertEqual(code, 0)
         mock_runner.status.assert_called_once()
+        self.assertIsNone(mock_runner_cls.call_args.kwargs["schema"])
 
     @patch("scripts.migrate.get_engine")
     @patch("scripts.migrate.get_settings")

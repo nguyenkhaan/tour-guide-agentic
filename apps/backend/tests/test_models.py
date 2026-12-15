@@ -136,6 +136,7 @@ EXPECTED_TABLE_COLUMNS = {
     "trace_events": {
         "event_id",
         "run_id",
+        "feature",
         "trip_id",
         "user_id",
         "destination_id",

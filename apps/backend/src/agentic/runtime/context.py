@@ -4,6 +4,8 @@ from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from src.agentic.trace.features import TraceFeature
+
 Actor = Literal[
     "planner",
     "local_reviewer",
@@ -35,5 +37,6 @@ class AuthenticatedRunContext(BaseModel):
     agent_session_id: UUID | None = None
     trip_id: UUID | None
     run_id: UUID = Field(default_factory=uuid4)
+    feature: TraceFeature = "unknown"
     destination_id: DestinationId | None = None
     actor: Actor = "planner"

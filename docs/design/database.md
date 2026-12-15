@@ -129,6 +129,7 @@ erDiagram
     TRACE_EVENTS {
         uuid event_id PK
         varchar run_id
+        varchar feature "Feature chính của run; 0014"
         uuid trip_id "NULL nếu trace ngoài phạm vi trip"
         varchar user_id "NULL cho sự kiện hệ thống"
         varchar destination_id "NULL khi intake chưa rõ điểm đến"
@@ -299,6 +300,7 @@ Bảng append-only JSONB tối giản cho MVP, dùng để lưu nhật ký thự
 | :--- | :--- | :--- | :--- |
 | `event_id` | `UUID` | `PRIMARY KEY DEFAULT gen_random_uuid()` | Khóa chính của sự kiện trace. |
 | `run_id` | `VARCHAR(128)` | `NOT NULL` | Định danh phiên thực thi (execution run ID) để nhóm chuỗi bước trong 1 lượt gọi. |
+| `feature` | `VARCHAR(32)` | `NOT NULL DEFAULT 'unknown'` | Feature chính của run, do backend gắn; trace cũ không suy ra được giữ `unknown`. |
 | `trip_id` | `UUID` | `NULL` | Định danh chuyến đi liên quan (nếu có). Khi chuyến đi bị xóa, các trace gắn với `trip_id` này cũng được xóa. |
 | `user_id` | `VARCHAR(128)` | `NULL` | Chủ sở hữu phiên chạy (lọc quyền xem trace; được băm/ẩn khi xuất file báo cáo chung). |
 | `destination_id` | `VARCHAR(64)` | `NULL` | Điểm đến đang xử lý (`da-lat`, `nha-trang`, hoặc `NULL` ở bước `intake` khi chưa xác định được điểm đến). |
@@ -330,7 +332,12 @@ CREATE INDEX idx_trace_events_user_dest
 
 CREATE INDEX idx_trace_events_expiry
     ON trace_events (expires_at);
+
+CREATE INDEX idx_trace_events_owner_feature_created
+    ON trace_events (user_id, feature, created_at DESC, event_id DESC);
 ```
+
+Migration `0014_trace_feature` thêm cột/index; file `apps/backend/scripts/backfill_trace_feature.sql` được chạy thủ công sau migration để phân loại các run cũ theo node. Backfill không gán nhãn cho run thiếu bằng chứng và không sửa payload/retention.
 
 ---
 

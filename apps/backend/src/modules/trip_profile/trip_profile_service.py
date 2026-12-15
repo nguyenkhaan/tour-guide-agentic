@@ -150,6 +150,7 @@ class TripProfileService:
             trip_id=trip_id,
             destination_id=body.destination_id,
             agent_session_id=body.agent_session_id,
+            feature="trip_profile",
         )
         if body.request_text is None:
             assert body.profile_input is not None
@@ -271,6 +272,7 @@ class TripProfileService:
             trip_id=trip_id,
             destination_id=selected,
             agent_session_id=body.agent_session_id,
+            feature="trip_profile",
         )
         if body.profile is not None:
             direct_profile = body.profile

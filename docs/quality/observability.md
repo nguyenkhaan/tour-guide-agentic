@@ -8,7 +8,7 @@ Mỗi lần chạy có `run_id`, mỗi chuyến có `trip_id` và `destination_i
 
 | Trường | Ý nghĩa |
 | --- | --- |
-| `run_id`, `trip_id`, `event_id`, `parent_event_id?` | Ghép các bước và tra cứu |
+| `run_id`, `feature`, `trip_id`, `event_id`, `parent_event_id?` | Ghép các bước, phân loại feature chính của run và tra cứu |
 | `destination_id` | Xác định manifest và kiểm dữ liệu không đi chéo địa điểm |
 | `timestamp`, `duration_ms`, `node`, `event_type` | Thứ tự, thời gian, bước workflow |
 | `tool_name?`, `permission?`, `arguments_redacted?`, `result_summary?`, `status` | Tool call, quyền read/write, lỗi, retry và fallback; chỉ public POI IDs đã kiểm catalog/số lượng/trạng thái, không lưu input tự do |
@@ -29,6 +29,8 @@ Tọa độ người dùng được che hoặc làm thô tới tên thành phố
 ## Định dạng và tra cứu
 
 Supabase Postgres là trace store đã chốt; FastAPI ghi `trace_events` theo schema version và tra theo `run_id`/`trip_id`/`user_id`/`destination_id`. Có thể export JSONL từ server cho eval, một event/line, nhưng không đưa JSONL raw cho UI. Xuất một trace thành công cho mỗi UC ở cả hai địa điểm và liên kết `case_id` eval tới `run_id`. UI chỉ hiển thị bản tóm tắt an toàn, không phát tán payload raw.
+
+Dashboard quản trị giữ các tab UC hiện có. API `/api/admin/traces` phân loại từ cột `feature`: `trip_profile` → UC-01, `itinerary` → UC-02, `narration` → UC-03, `incident` → UC-04, `memory` → UC-07; các feature ứng dụng khác và `unknown` vào Khác. UC-06 là phần reviewer của `itinerary`, nên chỉ event review trong feature này được gắn thêm UC-06. Việc lọc theo UC trả toàn bộ event của run để giữ ngữ cảnh, nhưng chỉ đánh dấu event thực sự thuộc UC đang chọn. Không suy UC từ tên node, loại event hoặc payload khi feature là `unknown` hay thuộc feature khác.
 
 ## Kiểm tra trace
 

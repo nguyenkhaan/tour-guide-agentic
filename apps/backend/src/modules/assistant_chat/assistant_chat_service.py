@@ -372,6 +372,7 @@ class AssistantChatService:
             trip_id=active_trip_id,
             destination_id=active_destination,
             actor="chatbot",
+            feature="chatbot",
         )
         events: list[TraceEvent] = []
         stages = _TurnStages()

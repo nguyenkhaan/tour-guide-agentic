@@ -538,7 +538,10 @@ class TripPlanningService:
             raise HTTPException(409, "Trip destination mismatch")
 
         context = AuthenticatedRunContext(
-            user_id=user_id, trip_id=trip_id, destination_id=trip.destination_id
+            user_id=user_id,
+            trip_id=trip_id,
+            destination_id=trip.destination_id,
+            feature="itinerary",
         )
         snapshot = await self._read_user_preferences(context)
         if snapshot is None:
@@ -1097,6 +1100,7 @@ class TripPlanningService:
         context = AuthenticatedRunContext(
             user_id=user_id,
             run_id=preview.response.run_id,
+            feature="itinerary",
             trip_id=trip.trip_id,
             destination_id=preview.destination_id,
         )
@@ -1189,7 +1193,10 @@ class TripPlanningService:
             replan_ctx.must_exclude_poi_ids if replan_ctx else variation_exclusions
         )
         context = AuthenticatedRunContext(
-            user_id=user_id, trip_id=trip_id, destination_id=destination_id
+            user_id=user_id,
+            trip_id=trip_id,
+            destination_id=destination_id,
+            feature="itinerary",
         )
         user_preferences = await self._read_user_preferences(
             context,
@@ -1438,7 +1445,10 @@ class TripPlanningService:
         profile = trip_state.profile
         assert profile is not None
         context = AuthenticatedRunContext(
-            user_id=user_id, trip_id=trip_id, destination_id=destination_id
+            user_id=user_id,
+            trip_id=trip_id,
+            destination_id=destination_id,
+            feature="itinerary",
         )
         user_preferences = await self._read_user_preferences(
             context,
@@ -1530,7 +1540,10 @@ class TripPlanningService:
         assert profile is not None
 
         context = AuthenticatedRunContext(
-            user_id=user_id, trip_id=trip_id, destination_id=destination_id
+            user_id=user_id,
+            trip_id=trip_id,
+            destination_id=destination_id,
+            feature="itinerary",
         )
         user_preferences = await self._read_user_preferences(
             context, session_constraint_ids=body.session_constraint_ids, profile=profile

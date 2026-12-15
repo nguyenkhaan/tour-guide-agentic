@@ -22,6 +22,8 @@ Mọi màn hình gọi API dùng cùng tập trạng thái: `loading`, `success`
 
 Trên lịch trình, **Hỏi đáp có nguồn** chỉ dành cho kiến thức địa điểm có trích dẫn; **Trợ lý hành trình** dành cho lịch trình, thay đổi và gợi ý. Hai thẻ hiển thị mô tả ngắn; lịch sử hội thoại gắn nhãn tương ứng, gồm cả phiên đồng hành chuyến đi. Khi gửi báo sự cố hoặc xác nhận phương án, màn hình nêu rõ tác vụ đang chờ; chỉ hiển thị bước xử lý server khi có dữ liệu tiến trình thật.
 
+Từ Hồ sơ, **Minh bạch hệ thống** hiển thị các tab feature dùng chip theo theme hiện tại. Mỗi tab liệt kê các run của chủ tài khoản trong 14 ngày, kể cả chatbot không gắn chuyến đi; card cho biết thời điểm, số bước, trạng thái và có gắn chuyến đi hay không. Chạm card mở timeline trace đã che dữ liệu theo `run_id`. Lối tắt Tiến trình từ một lịch trình tiếp tục mở timeline theo trip. Cả hai luồng có trạng thái tải, trống, lỗi và thử lại; không hiển thị payload raw hoặc ID kỹ thuật trên card.
+
 ## Màn hình tối thiểu
 
 | Màn hình | Hành động chính | Trạng thái đặc biệt |

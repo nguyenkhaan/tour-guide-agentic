@@ -300,13 +300,14 @@ class AssistantChatApiTests(IsolatedSupabaseIntegrationTestCase):
                 self.assertEqual(turn[f"{role}_message"]["content"], content)
                 self.assertFalse(turn[f"{role}_message"]["citations_json"])
             trace = await self._rows(
-                "SELECT user_id, trip_id, destination_id, node, event_type, payload "
+                "SELECT user_id, trip_id, destination_id, feature, node, event_type, payload "
                 "FROM trace_events WHERE run_id = :run_id",
                 run_id=run_id,
             )
             calls = [row for row in trace if row["event_type"] == "model_call"]
             self.assertEqual(len(calls), 1)
             self.assertEqual(calls[0]["node"], "assistant_chat_respond")
+            self.assertEqual({row["feature"] for row in trace}, {"chatbot"})
             self.assertEqual(
                 (calls[0]["user_id"], calls[0]["trip_id"], calls[0]["destination_id"]),
                 (OWNER, None, None),
@@ -357,12 +358,13 @@ class AssistantChatApiTests(IsolatedSupabaseIntegrationTestCase):
         self.assertEqual(len(tool_messages), 1)
         self.assertIn('"destination_id":"da-lat"', tool_messages[0]["content"].replace(" ", ""))
         trace = await self._rows(
-            "SELECT user_id, trip_id, destination_id, node, event_type "
+            "SELECT user_id, trip_id, destination_id, feature, node, event_type "
             "FROM trace_events WHERE run_id = :run_id AND event_type = 'tool_call'",
             run_id=str(UUID(response.json()["run_id"])),
         )
         self.assertEqual(len(trace), 1)
         self.assertEqual(trace[0]["node"], "assistant_chat_tools")
+        self.assertEqual(trace[0]["feature"], "chatbot")
         self.assertEqual(
             (trace[0]["user_id"], trace[0]["trip_id"], trace[0]["destination_id"]),
             (OWNER, None, "da-lat"),

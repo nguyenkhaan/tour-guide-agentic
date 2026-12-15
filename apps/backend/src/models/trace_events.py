@@ -32,6 +32,12 @@ class TraceEventModel(Base):
             "trip_id IS NULL OR user_id IS NOT NULL",
             name="ck_trace_events_trip_owner",
         ),
+        CheckConstraint(
+            "feature IN ('chatbot', 'trip_assistant', 'trip_companion', "
+            "'trip_profile', 'trip_suggestions', 'itinerary', 'narration', "
+            "'incident', 'booking', 'memory', 'unknown')",
+            name="ck_trace_events_feature",
+        ),
         Index("idx_trace_events_run", "run_id", text("created_at ASC")),
         Index(
             "idx_trace_events_trip",
@@ -46,12 +52,22 @@ class TraceEventModel(Base):
             text("created_at DESC"),
         ),
         Index("idx_trace_events_expiry", "expires_at"),
+        Index(
+            "idx_trace_events_owner_feature_created",
+            "user_id",
+            "feature",
+            text("created_at DESC"),
+            text("event_id DESC"),
+        ),
     )
 
     event_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
     )
     run_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    feature: Mapped[str] = mapped_column(
+        String(32), nullable=False, server_default=text("'unknown'")
+    )
     trip_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     user_id: Mapped[str | None] = mapped_column(String(128))
     destination_id: Mapped[str | None] = mapped_column(String(64))

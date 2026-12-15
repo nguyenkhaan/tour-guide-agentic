@@ -36,6 +36,7 @@ schema with FK/owner/destination/role/retention integration tests before shared 
 | `0011_password_reset` | `0011_password_reset.sql` | `0011_password_reset.down.sql` | D-28 reset challenge and user revocation marker; RLS and Data API revocations. Down refuses when a used reset marker would be lost | Any PostgreSQL 15+; shared deployment requires team review |
 | `0012_eval_history` | `0012_eval_history.sql` | `0012_eval_history.down.sql` | Operational eval history and redacted case results | Any PostgreSQL 15+ |
 | `0013_assistant_chat_session_kind` | `0013_assistant_chat_session_kind.sql` | `0013_assistant_chat_session_kind.down.sql` | Adds `assistant_chat` without a trip or destination; downgrade refuses while any assistant chat remains, preserving its kind and messages | Any PostgreSQL 15+ |
+| `0014_trace_feature` | `0014_trace_feature.sql` | `0014_trace_feature.down.sql` | Adds server-owned primary feature on trace events and owner/feature time index; historical rows default to `unknown` until the separate manual backfill is run | Any PostgreSQL 15+; run `--schema public` for shared data |
 
 `0002_supabase_rls_cron` policies use `auth.uid()` and are superseded by `0005` (D-18): FastAPI is the only database client and owner filters are enforced in service code. The `pg_cron` schedule from `0002` stays valid and calls the `purge_expired_records()` defined by `0006`.
 
@@ -75,5 +76,14 @@ uv run python scripts/migrate.py downgrade --target 0001_init
 uv run python scripts/migrate.py status --schema integration_test
 uv run python scripts/migrate.py upgrade --schema integration_test
 ```
+
+For the shared application schema, select it explicitly:
+
+```sh
+uv run python scripts/migrate.py status --schema public
+uv run python scripts/migrate.py upgrade --target 0014_trace_feature --schema public
+```
+
+After `0014`, run `apps/backend/scripts/backfill_trace_feature.sql` manually in the Supabase SQL Editor with `public` selected. Existing `unknown` rows with recognizable workflow nodes are updated by run; unrecognizable rows stay `unknown`. The SQL is safe to rerun. The CLI's former implicit `integration_test` default was removed; if `0014` was applied there, it can remain as the test-schema version.
 
 Alternatively, raw SQL statements can be inspected or executed directly via `psql` or the **SQL Editor** on the Supabase Dashboard.

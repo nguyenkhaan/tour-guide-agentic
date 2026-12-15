@@ -608,6 +608,7 @@ class NarrationService:
             destination_id=body.destination_id,
             agent_session_id=body.agent_session_id,
             trip_id=trip_id,
+            feature="narration",
         )
         events: list[TraceEvent] = []
 
@@ -965,7 +966,11 @@ class NarrationService:
         recent = await self._recent_turns_for_plan(session_id, subject)
         await self._db.rollback()
         context = AuthenticatedRunContext(
-            user_id=subject, agent_session_id=session_id, trip_id=None, run_id=run_id
+            user_id=subject,
+            agent_session_id=session_id,
+            trip_id=None,
+            run_id=run_id,
+            feature="narration",
         )
 
         async def buffer(event: TraceEvent) -> None:

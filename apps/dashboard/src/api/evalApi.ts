@@ -53,3 +53,14 @@ export function startEvalRun(payload: StartEvalRunRequest): Promise<EvalJobStatu
     body: JSON.stringify(payload),
   });
 }
+
+export function cancelEvalRun(jobId: string): Promise<EvalJobStatusResponse> {
+  return requestJson<EvalJobStatusResponse>(
+    `/api/admin/evals/runs/${encodeURIComponent(jobId)}/cancel`,
+    { method: 'POST' }
+  );
+}
+
+export function cancelAllEvalRuns(): Promise<EvalJobListResponse> {
+  return requestJson<EvalJobListResponse>('/api/admin/evals/runs/cancel-all', { method: 'POST' });
+}

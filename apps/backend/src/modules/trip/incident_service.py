@@ -400,7 +400,7 @@ class IncidentService:
         self, user_id: str, trip_id: UUID, destination: str, events: list[TraceEvent]
     ) -> TripWorkflowDeps:
         context = AuthenticatedRunContext(
-            user_id=user_id, trip_id=trip_id, destination_id=destination
+            user_id=user_id, trip_id=trip_id, destination_id=destination, feature="incident"
         )
 
         async def buffer(event: TraceEvent) -> None:

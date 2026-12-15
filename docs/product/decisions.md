@@ -124,7 +124,7 @@ Chạy cùng một corpus có version cố định và bộ ≥30 câu của UC-
 | Trip state/checkpoint    | `trip_states(trip_id, user_id, destination_id, version, state_json, expires_at)`; update dùng `version` để chống resume ghi đè | 30 ngày từ `updated_at`; xóa chuyến thì ẩn ngay và hard-delete trong job ngày kế tiếp |
 | Memory thường          | `memory_items(memory_id, user_id, scope, destination_id?, sensitivity, value, source, expires_at)`                    | 90 ngày từ lần tạo/sửa; người dùng xem/sửa/xóa từng item bất kỳ lúc nào            |
 | Memory nhạy cảm        | Cùng bảng nhưng `sensitivity=sensitive`, bắt buộc `consent_at`                                                  | 30 ngày từ consent; không có consent thì chỉ dùng trong phiên, không ghi DB              |
-| Trace đã che dữ liệu | `trace_events(run_id, trip_id, user_id, destination_id, event_json, expires_at)`                                       | 14 ngày; không ghi prompt thô, vị trí chính xác, token/approval ID hoặc secret            |
+| Trace đã che dữ liệu | `trace_events(run_id, feature, trip_id, user_id, destination_id, payload, expires_at)` | 14 ngày; không ghi prompt thô, vị trí chính xác, token/approval ID hoặc secret |
 
 Mọi bảng có `user_id`, index theo `user_id` và điều kiện truy vấn bắt buộc theo owner. Bật RLS cho bất kỳ API database nào có thể bị gọi trực tiếp; với connection server, FastAPI vẫn phải kiểm JWT và gắn `user_id` vào mọi `SELECT`/`UPDATE`/`DELETE`. Job `pg_cron` chạy mỗi ngày để hard-delete row hết hạn/đã xóa; test phải gọi được cùng stored procedure. Nếu Supabase Free bị pause do không hoạt động, API trả `unavailable` và chủ project resume trên dashboard; không thay bằng database local.
 
@@ -386,6 +386,10 @@ Người dùng duyệt `hybrid_bm25_rrf_rerank`: giữ dense top 20, BM25 top 20
 
 
 Đã chạy thành công từ `apps/backend`: `uv sync --locked --extra rerank-gpu` và `uv run --locked --extra rerank-gpu python -m scripts.prepare_reranker --download`. Lệnh chuẩn bị chỉ tải revision safetensors cố định vào cache Hugging Face ngoài repo và nạp lên GPU để kiểm tra, không gọi embedding/Qdrant/LLM. Bỏ `--download` để chỉ kiểm tra cache/CUDA sẵn có. Khi dùng cấu hình 3, các lệnh `uv run` cần thêm `--extra rerank-gpu` để giữ dependency GPU; chế độ mặc định `uv sync`/`uv run` không cài extra này. Chọn `RAG_RETRIEVAL_MODE` trong tiến trình chạy, không tự sửa `.env`.
+
+### Trace theo feature (16/12/2026)
+
+Theo yêu cầu người dùng, mỗi agent run có một feature chính do FastAPI gắn khi tạo context, không nhận từ mobile/model/tool. `trace_events.feature` dùng các giá trị `chatbot`, `trip_assistant`, `trip_companion`, `trip_profile`, `trip_suggestions`, `itinerary`, `narration`, `incident`, `booking`, `memory`, `unknown`. `unknown` giữ trace cũ không đủ bằng chứng; backfill riêng suy từ node của cả run và ưu tiên feature bao ngoài (ví dụ incident chứa bước planner). Review và memory nằm trong run của feature gọi chúng, trừ run memory độc lập. API danh sách run và chi tiết chỉ trả dữ liệu đã lọc theo JWT owner, destination, expiry và trip còn hiệu lực; trace không gắn trip vẫn được tra cứu. Mobile chọn feature, xem danh sách run, rồi timeline của một run. Không đổi retention 14 ngày hoặc quyền đọc payload thô.
 
 ### UC-03 — Review evaluator và public loader (08/12/2026)
 

@@ -514,6 +514,19 @@ class CommunityOpsApiIntegrationTests(unittest.IsolatedAsyncioTestCase):
             runs_resp = await self.client.get("/api/admin/evals/runs")
             self.assertEqual(runs_resp.status_code, 200)
             self.assertTrue(any(item["job_id"] == job_id for item in runs_resp.json()["items"]))
+
+            # Cancelling a finished run leaves it unchanged; nothing is left to stop.
+            cancel_done = await self.client.post(f"/api/admin/evals/runs/{job_id}/cancel")
+            self.assertEqual(cancel_done.status_code, 200)
+            self.assertEqual(cancel_done.json()["status"], "completed")
+            cancel_all = await self.client.post("/api/admin/evals/runs/cancel-all")
+            self.assertEqual(cancel_all.status_code, 200)
+            self.assertEqual(cancel_all.json(), {"items": []})
+            cancel_missing = await self.client.post("/api/admin/evals/runs/does-not-exist/cancel")
+            self.assertEqual(cancel_missing.status_code, 404)
+            self.assert_error_envelope(
+                cancel_missing, "/api/admin/evals/runs/does-not-exist/cancel"
+            )
             _EVAL_JOB_MANAGER.reset()
 
     @staticmethod

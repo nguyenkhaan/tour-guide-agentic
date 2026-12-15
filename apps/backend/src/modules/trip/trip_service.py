@@ -5,7 +5,7 @@ import uuid
 from collections.abc import Mapping, Sequence
 from datetime import UTC, date, datetime
 from time import perf_counter
-from typing import Any
+from typing import Any, Literal, cast
 
 from fastapi import HTTPException
 from fastapi import status as http_status
@@ -25,6 +25,7 @@ from src.agentic.tools.shared.contract import ToolError
 from src.agentic.trace.database_sink import DatabaseTraceSink
 from src.agentic.trace.event_recorder import TraceRecorder
 from src.agentic.trace.events import TraceEvent
+from src.agentic.trace.features import TraceFeature, safe_trace_feature
 from src.agentic.workflows.planning.graph import get_planner_resources
 from src.agentic.workflows.planning.nodes.enrich_slots import OUTDOOR_TAGS, TOOL_MODE, travel_mode
 from src.agentic.workflows.planning.nodes.validate_draft import _restrictions
@@ -45,6 +46,9 @@ from src.modules.trip.trip_dto import (
     CompletedSlotsResponse,
     PatchItineraryRequest,
     PatchItineraryResponse,
+    TraceRunCard,
+    TraceRunDetailResponse,
+    TraceRunListResponse,
     TraceSummaryResponse,
     TripAlertClosingStatus,
     TripAlertSeverity,
@@ -358,7 +362,10 @@ class TripService:
                 raise HTTPException(409, "Trip destination mismatch")
 
         context = AuthenticatedRunContext(
-            user_id=user_id, trip_id=trip_id, destination_id=destination_id
+            user_id=user_id,
+            trip_id=trip_id,
+            destination_id=destination_id,
+            feature="itinerary",
         )
         events: list[TraceEvent] = []
 
@@ -821,9 +828,148 @@ class TripService:
             trip_id=trip.trip_id,
             destination_id=trip.destination_id,
             actor=actor,
+            feature="itinerary",
         )
 
     # ------------------------------------------------------------------ traces
+
+    @staticmethod
+    def _visible_trace_filter(user_id: str) -> ColumnElement[bool]:
+        active_trip = (
+            select(TripStateModel.trip_id)
+            .where(
+                TripStateModel.trip_id == TraceEventModel.trip_id,
+                TripStateModel.user_id == TraceEventModel.user_id,
+                TripStateModel.destination_id.is_not_distinct_from(TraceEventModel.destination_id),
+                TripStateModel.deleted_at.is_(None),
+                TripStateModel.expires_at > func.now(),
+            )
+            .exists()
+        )
+        return (
+            (TraceEventModel.user_id == user_id)
+            & (TraceEventModel.expires_at > func.now())
+            & or_(
+                TraceEventModel.destination_id.is_(None),
+                TraceEventModel.destination_id.in_(get_enabled_destination_ids()),
+            )
+            & or_(TraceEventModel.trip_id.is_(None), active_trip)
+        )
+
+    async def list_feature_trace_runs(
+        self, user_id: str, feature: TraceFeature, *, limit: int, offset: int
+    ) -> TraceRunListResponse:
+        scope = self._visible_trace_filter(user_id)
+        grouped = (
+            select(
+                TraceEventModel.run_id,
+                func.min(TraceEventModel.created_at).label("started_at"),
+                func.max(TraceEventModel.created_at).label("ended_at"),
+                func.count().label("event_count"),
+            )
+            .where(scope, TraceEventModel.feature == feature)
+            .group_by(TraceEventModel.run_id)
+            .order_by(func.max(TraceEventModel.created_at).desc(), TraceEventModel.run_id.desc())
+            .offset(offset)
+            .limit(limit + 1)
+        )
+        groups = (await self._session.execute(grouped)).all()
+        selected = groups[:limit]
+        if not selected:
+            return TraceRunListResponse(items=[])
+        run_ids = [row.run_id for row in selected]
+        rows = (
+            await self._session.scalars(
+                select(TraceEventModel)
+                .where(
+                    scope, TraceEventModel.feature == feature, TraceEventModel.run_id.in_(run_ids)
+                )
+                .order_by(TraceEventModel.created_at, TraceEventModel.event_id)
+                .execution_options(**FRESH_ROWS)
+            )
+        ).all()
+        by_run: dict[str, list[TraceEventModel]] = {}
+        for row in rows:
+            by_run.setdefault(row.run_id, []).append(row)
+        cards: list[TraceRunCard] = []
+        for group in selected:
+            try:
+                parsed_id = uuid.UUID(group.run_id)
+            except (TypeError, ValueError):
+                continue
+            events = by_run.get(group.run_id, [])
+            if not events:
+                continue
+            statuses = [
+                row.payload.get("status") if isinstance(row.payload, dict) else None
+                for row in events
+            ]
+            status = (
+                "error"
+                if "error" in statuses
+                else "unavailable"
+                if "unavailable" in statuses
+                else "success"
+                if statuses and all(item == "success" for item in statuses)
+                else "unknown"
+            )
+            cards.append(
+                TraceRunCard(
+                    run_id=parsed_id,
+                    feature=feature,
+                    trip_id=next((row.trip_id for row in events if row.trip_id is not None), None),
+                    destination_id=next(
+                        (row.destination_id for row in events if row.destination_id is not None),
+                        None,
+                    ),
+                    started_at=group.started_at,
+                    ended_at=group.ended_at,
+                    event_count=group.event_count,
+                    status=cast(Literal["success", "error", "unavailable", "unknown"], status),
+                )
+            )
+        return TraceRunListResponse(
+            items=cards,
+            next_offset=offset + limit if len(groups) > limit else None,
+        )
+
+    async def get_feature_trace_run(
+        self, user_id: str, run_id: uuid.UUID
+    ) -> TraceRunDetailResponse:
+        rows = list(
+            (
+                await self._session.scalars(
+                    select(TraceEventModel)
+                    .where(
+                        self._visible_trace_filter(user_id), TraceEventModel.run_id == str(run_id)
+                    )
+                    .order_by(TraceEventModel.created_at.desc(), TraceEventModel.event_id.desc())
+                    .limit(MAX_TRACE_EVENTS + 1)
+                    .execution_options(**FRESH_ROWS)
+                )
+            ).all()
+        )
+        if not rows:
+            raise HTTPException(status_code=404, detail="Trace not found")
+        truncated = len(rows) > MAX_TRACE_EVENTS
+        events = [_trace_summary_event(row) for row in reversed(rows[:MAX_TRACE_EVENTS])]
+        model_events = [event for event in events if event.event_type == "model_call"]
+        known_costs = [
+            event.api_cost_usd for event in model_events if event.api_cost_usd is not None
+        ]
+        complete = bool(model_events) and len(known_costs) == len(model_events) and not truncated
+        return TraceRunDetailResponse(
+            run_id=run_id,
+            feature=safe_trace_feature(rows[0].feature),
+            trip_id=next((row.trip_id for row in rows if row.trip_id is not None), None),
+            destination_id=next(
+                (row.destination_id for row in rows if row.destination_id is not None), None
+            ),
+            items=events,
+            truncated=truncated,
+            total_api_cost_usd=sum(known_costs) if complete else None,
+            cost_status="complete" if complete else "incomplete" if known_costs else "unavailable",
+        )
 
     async def get_trace_summary(
         self,
@@ -920,6 +1066,9 @@ class TripService:
             destination_id=destination_id,
             trip_id=trip_id,
             run_id=public_run_id,
+            feature=safe_trace_feature(getattr(rows[0], "feature", None))
+            if run_id is not None and rows
+            else None,
             items=items,
             truncated=truncated,
             total_api_cost_usd=sum(known_costs) if complete else None,
@@ -1424,7 +1573,20 @@ class TripWorkflowService:
             ) from None
 
         context = AuthenticatedRunContext(
-            user_id=user_id, trip_id=trip_id, destination_id=destination_id
+            user_id=user_id,
+            trip_id=trip_id,
+            destination_id=destination_id,
+            feature=cast(
+                TraceFeature,
+                {
+                    "intake": "trip_profile",
+                    "plan": "itinerary",
+                    "narrate": "narration",
+                    "incident": "incident",
+                    "approval": "booking",
+                    "resume": "incident",
+                }[command],
+            ),
         )
         events: list[TraceEvent] = []
 

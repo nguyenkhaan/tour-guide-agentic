@@ -65,7 +65,10 @@ class MemoryToolSet:
                     await proposals.memory.get(user.user_id, entry.memory_id)
                 ).destination_id
         context = AuthenticatedRunContext(
-            user_id=user.user_id, trip_id=entry.trip_id, destination_id=destination
+            user_id=user.user_id,
+            trip_id=entry.trip_id,
+            destination_id=destination,
+            feature="memory",
         )
         expires_at = min(entry.expires_at, user.expires_at) if user.expires_at else entry.expires_at
         tools = cls(proposals.memory)

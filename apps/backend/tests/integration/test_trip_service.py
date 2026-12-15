@@ -81,6 +81,47 @@ class TripServiceIntegrationTestCase(IsolatedSupabaseIntegrationTestCase):
 
     # ------------------------------------------------------------------ state CRUD
 
+    async def test_feature_trace_runs_include_no_trip_and_enforce_owner(self) -> None:
+        run = uuid.uuid4()
+        await self.execute(
+            "INSERT INTO trace_events (run_id,feature,user_id,destination_id,node,event_type,payload) "
+            "VALUES (:run,'chatbot',:owner,NULL,'assistant_chat_respond','model_call',"
+            "CAST(:payload AS jsonb))",
+            {
+                "run": str(run),
+                "owner": self.user_a,
+                "payload": json.dumps(
+                    {"status": "success", "duration_ms": 4, "raw_prompt": "private-marker"}
+                ),
+            },
+        )
+        async with self.client() as client:
+            listed = await client.get(
+                "/api/trips/trace-runs",
+                params={"feature": "chatbot"},
+                headers=self.bearer(self.user_a),
+            )
+            self.assertEqual(listed.status_code, 200, listed.text)
+            self.assertEqual([item["run_id"] for item in listed.json()["items"]], [str(run)])
+            self.assertIsNone(listed.json()["items"][0]["trip_id"])
+            self.assertIsNone(listed.json()["items"][0]["destination_id"])
+            foreign = await client.get(
+                "/api/trips/trace-runs",
+                params={"feature": "chatbot"},
+                headers=self.bearer(self.user_b),
+            )
+            self.assertEqual(foreign.json()["items"], [])
+            detail = await client.get(
+                f"/api/trips/trace-runs/{run}", headers=self.bearer(self.user_a)
+            )
+            self.assertEqual(detail.status_code, 200, detail.text)
+            self.assertEqual(detail.json()["feature"], "chatbot")
+            self.assertNotIn("private-marker", detail.text)
+            denied = await client.get(
+                f"/api/trips/trace-runs/{run}", headers=self.bearer(self.user_b)
+            )
+            self.assertEqual(denied.status_code, 404)
+
     async def test_trace_summary_filters_mixed_rows_and_authorizes_technical_reads(self) -> None:
         for destination in ("da-lat", "nha-trang"):
             trip = await self.planned_trip(self.user_a, destination)

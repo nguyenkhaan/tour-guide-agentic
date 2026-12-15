@@ -50,6 +50,7 @@ def _event(
     node: str,
     event_type: str,
     created_at: datetime,
+    feature: str = "unknown",
     destination_id: str | None = "da-lat",
     trip_id: UUID | None = None,
     user_id: str | None = "user-demo-1",
@@ -59,6 +60,7 @@ def _event(
     return TraceEventModel(
         event_id=uuid4(),
         run_id=run_id,
+        feature=feature,
         trip_id=trip_id,
         user_id=user_id,
         destination_id=destination_id,
@@ -102,6 +104,7 @@ class AdminTracesApiTests(unittest.TestCase):
                 run_id=run_plan_review,
                 trip_id=trip_id,
                 node="gather_facts",
+                feature="itinerary",
                 event_type="tool_call",
                 created_at=now - timedelta(seconds=30),
                 payload={
@@ -117,6 +120,7 @@ class AdminTracesApiTests(unittest.TestCase):
                 run_id=run_plan_review,
                 trip_id=trip_id,
                 node="safety_reviewer",
+                feature="itinerary",
                 event_type="review_finding",
                 created_at=now - timedelta(seconds=20),
                 payload={
@@ -135,6 +139,7 @@ class AdminTracesApiTests(unittest.TestCase):
                 run_id=run_chat,
                 destination_id="nha-trang",
                 node="assistant_chat_respond",
+                feature="chatbot",
                 event_type="model_call",
                 created_at=now - timedelta(seconds=10),
                 payload={
@@ -150,6 +155,7 @@ class AdminTracesApiTests(unittest.TestCase):
                 run_id=run_memory,
                 destination_id="da-lat",
                 node="validate_draft",
+                feature="memory",
                 event_type="validator_run",
                 created_at=now - timedelta(seconds=5),
                 payload={
@@ -175,7 +181,7 @@ class AdminTracesApiTests(unittest.TestCase):
         self.assertEqual(body["total_runs"], 3)
         self.assertEqual(body["total_events"], 4)
         self.assertEqual(body["uc_counts"]["all"], 3)
-        self.assertEqual(body["uc_counts"]["UC-02"], 2)
+        self.assertEqual(body["uc_counts"]["UC-02"], 1)
         self.assertEqual(body["uc_counts"]["UC-06"], 1)
         self.assertEqual(body["uc_counts"]["UC-07"], 1)
         self.assertEqual(body["uc_counts"]["other"], 1)
@@ -192,11 +198,11 @@ class AdminTracesApiTests(unittest.TestCase):
             plan_run["events"][0]["payload"]["arguments_redacted"], {"poi_id": "da-lat:poi:003"}
         )
         self.assertEqual(plan_run["events"][0]["matched_use_cases"], ["UC-02"])
-        self.assertEqual(plan_run["events"][1]["matched_use_cases"], ["UC-06"])
+        self.assertEqual(plan_run["events"][1]["matched_use_cases"], ["UC-02", "UC-06"])
         self.assertEqual(plan_run["events"][1]["payload"]["violation_refs"], ["day1-slot1"])
 
         self.assertEqual(by_run[run_chat]["use_cases"], ["other"])
-        self.assertEqual(by_run[run_memory]["use_cases"], ["UC-02", "UC-07"])
+        self.assertEqual(by_run[run_memory]["use_cases"], ["UC-07"])
 
     def test_filters_by_uc_and_destination_while_keeping_full_run_events_and_uc_counts(
         self,
@@ -210,6 +216,7 @@ class AdminTracesApiTests(unittest.TestCase):
                 run_id=run_shared,
                 destination_id="da-lat",
                 node="draft_itinerary",
+                feature="itinerary",
                 event_type="model_call",
                 created_at=now - timedelta(seconds=20),
             ),
@@ -217,6 +224,7 @@ class AdminTracesApiTests(unittest.TestCase):
                 run_id=run_shared,
                 destination_id="da-lat",
                 node="budget_checker",
+                feature="itinerary",
                 event_type="review_finding",
                 created_at=now - timedelta(seconds=15),
             ),
@@ -224,6 +232,7 @@ class AdminTracesApiTests(unittest.TestCase):
                 run_id=run_uc03,
                 destination_id="nha-trang",
                 node="narration_generate",
+                feature="narration",
                 event_type="model_call",
                 created_at=now - timedelta(seconds=10),
             ),
@@ -246,6 +255,41 @@ class AdminTracesApiTests(unittest.TestCase):
         self.assertEqual([r["run_id"] for r in nt.json()["runs"]], [run_uc03])
         self.assertEqual(nt.json()["uc_counts"]["UC-03"], 1)
         self.assertEqual(nt.json()["uc_counts"]["UC-06"], 0)
+
+    def test_feature_owns_classification_even_when_node_or_event_type_is_misleading(self) -> None:
+        now = datetime.now(UTC)
+        chatbot_run = str(uuid4())
+        incident_run = str(uuid4())
+        unknown_run = str(uuid4())
+        rows = [
+            _event(
+                run_id=chatbot_run,
+                feature="chatbot",
+                node="safety_reviewer",
+                event_type="review_finding",
+                created_at=now - timedelta(seconds=3),
+            ),
+            _event(
+                run_id=incident_run,
+                feature="incident",
+                node="memory_write",
+                event_type="compaction",
+                created_at=now - timedelta(seconds=2),
+            ),
+            _event(
+                run_id=unknown_run,
+                node="narration_generate",
+                event_type="model_call",
+                created_at=now - timedelta(seconds=1),
+            ),
+        ]
+        with self._client_with_rows(rows) as client:
+            response = client.get("/api/admin/traces")
+        self.assertEqual(response.status_code, 200, response.text)
+        by_run = {run["run_id"]: run for run in response.json()["runs"]}
+        self.assertEqual(by_run[chatbot_run]["use_cases"], ["other"])
+        self.assertEqual(by_run[incident_run]["use_cases"], ["UC-04"])
+        self.assertEqual(by_run[unknown_run]["use_cases"], ["other"])
 
 
 if __name__ == "__main__":

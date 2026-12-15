@@ -378,6 +378,7 @@ Table approval_records {
 Table trace_events {
   event_id uuid [pk, default: `gen_random_uuid()`]
   run_id varchar(128) [not null]
+  feature varchar(32) [not null, default: 'unknown']
   trip_id uuid
   user_id varchar(128)
   destination_id varchar(64)
@@ -389,12 +390,14 @@ Table trace_events {
 
   checks {
     `trip_id IS NULL OR user_id IS NOT NULL` // 0007: trace gắn trip luôn có owner
+    `feature IN ('chatbot', 'trip_assistant', 'trip_companion', 'trip_profile', 'trip_suggestions', 'itinerary', 'narration', 'incident', 'booking', 'memory', 'unknown')`
   }
 
   indexes {
     (run_id, created_at) [name: 'idx_trace_events_run']
     (trip_id, created_at) [name: 'idx_trace_events_trip', note: 'Partial index WHERE trip_id IS NOT NULL']
     (user_id, destination_id, created_at [desc]) [name: 'idx_trace_events_user_dest']
+    (user_id, feature, created_at [desc], event_id [desc]) [name: 'idx_trace_events_owner_feature_created']
     expires_at [name: 'idx_trace_events_expiry']
   }
 }

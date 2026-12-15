@@ -54,6 +54,19 @@ export const styles = StyleSheet.create({
   runHead: { alignItems: "flex-start", flexDirection: "row", gap: 10, justifyContent: "space-between" },
   runCopy: { flex: 1, gap: 2, minWidth: 0 },
   runTitle: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: 15 },
+  detailHeroTitle: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: 19, lineHeight: 26 },
+  detailCost: { borderTopColor: tokens.color.line, borderTopWidth: 1, gap: 4, marginTop: 16, paddingTop: 12 },
+  detailTimeline: { marginTop: 4 },
+  detailEventCard: {
+    backgroundColor: tokens.color.card,
+    borderRadius: tokens.radius.lg,
+    flex: 1,
+    gap: 8,
+    minWidth: 0,
+    padding: 16,
+    ...tokens.shadow.card
+  },
+  detailEventSpaced: { marginBottom: 14 },
   runMeta: { color: tokens.color.slateMuted, fontFamily: tokens.font.monoMedium, fontSize: 12, lineHeight: 16 },
   infoTiles: { flexDirection: "row", gap: 8, marginTop: 12 },
   infoTile: {
@@ -81,8 +94,11 @@ export const styles = StyleSheet.create({
   dotError: { backgroundColor: tokens.color.alertWash },
   step: { flex: 1, minWidth: 0, paddingTop: 3 },
   stepSpaced: { paddingBottom: 18 },
-  stepCopy: { gap: 2, minWidth: 0 },
-  stepTitle: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: 14 },
+  stepCopy: { gap: 5, minWidth: 0 },
+  stepTitle: { color: tokens.color.inkSoft, fontFamily: tokens.font.bold, fontSize: 15, lineHeight: 21 },
+  stepNode: { color: tokens.color.roamBlue, fontFamily: tokens.font.medium, fontSize: 13, lineHeight: 19 },
+  eventFacts: { backgroundColor: tokens.color.bg, borderRadius: tokens.radius.sm, gap: 3, marginTop: 5, padding: 10 },
+  eventMore: { gap: 3, marginTop: 4 },
   stepDetail: { color: tokens.color.slateMuted, fontFamily: tokens.font.regular, fontSize: tokens.type.small, marginTop: 2 },
   // `.banner.mist`
   alert: {

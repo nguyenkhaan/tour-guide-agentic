@@ -1150,3 +1150,26 @@ footer {
     gap: 15px;
   }
 }
+
+.danger {
+  background: transparent;
+  color: var(--red);
+  border: 1px solid var(--red);
+}
+
+.runs-table {
+  margin-bottom: 20px;
+}
+
+.runs-table tbody tr {
+  cursor: pointer;
+}
+
+.runs-table tbody tr.selected {
+  background: #eef3e6;
+}
+
+.runs-table .row-actions {
+  display: flex;
+  gap: 8px;
+}
