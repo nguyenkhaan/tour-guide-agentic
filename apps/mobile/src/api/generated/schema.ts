@@ -2342,6 +2342,22 @@ export interface components {
             /** Traveler Index */
             traveler_index?: number | null;
         };
+        /** CompanionCitation */
+        CompanionCitation: {
+            /** Evidence Id */
+            evidence_id: string;
+            /** Quote */
+            quote: string;
+            /** Section */
+            section: string;
+            /**
+             * Source Type
+             * @enum {string}
+             */
+            source_type: "trip_context" | "weather" | "route" | "poi" | "knowledge";
+            /** Source Url */
+            source_url?: string | null;
+        };
         /** CompanionRunError */
         CompanionRunError: {
             /**
@@ -2375,6 +2391,8 @@ export interface components {
              */
             agent_session_id: string;
             assistant_message?: components["schemas"]["MessageResponse"] | null;
+            /** Citations */
+            citations?: components["schemas"]["CompanionCitation"][];
             /** Destination Id */
             destination_id: string;
             error?: components["schemas"]["CompanionRunError"] | null;
@@ -2406,7 +2424,7 @@ export interface components {
              * Stage
              * @enum {string}
              */
-            stage: "queued" | "compacting" | "reading_trip" | "checking_weather" | "checking_route" | "looking_up_place" | "searching_places" | "writing";
+            stage: "retrieving_knowledge" | "queued" | "compacting" | "reading_trip" | "checking_weather" | "checking_route" | "looking_up_place" | "searching_places" | "writing";
             /**
              * Started At
              * Format: date-time

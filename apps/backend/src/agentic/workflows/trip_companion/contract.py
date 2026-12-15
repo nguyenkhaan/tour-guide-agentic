@@ -7,6 +7,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl
 
 CompanionStage = Literal[
+    "retrieving_knowledge",
     "queued",
     "compacting",
     "reading_trip",
@@ -22,6 +23,7 @@ CompanionToolName = Literal[
     "get_poi",
     "get_opening_hours",
     "search_poi",
+    "retrieve_knowledge",
 ]
 COMPANION_TOOL_NAMES: tuple[CompanionToolName, ...] = (
     "get_weather_forecast",
@@ -29,8 +31,10 @@ COMPANION_TOOL_NAMES: tuple[CompanionToolName, ...] = (
     "get_poi",
     "get_opening_hours",
     "search_poi",
+    "retrieve_knowledge",
 )
 TOOL_STAGE: dict[CompanionToolName, CompanionStage] = {
+    "retrieve_knowledge": "retrieving_knowledge",
     "get_weather_forecast": "checking_weather",
     "get_travel_time": "checking_route",
     "get_poi": "looking_up_place",
@@ -70,7 +74,7 @@ class CompanionCitation(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     evidence_id: str = Field(min_length=1, max_length=255)
-    source_type: Literal["trip_context", "weather", "route", "poi"]
+    source_type: Literal["trip_context", "weather", "route", "poi", "knowledge"]
     section: str = Field(min_length=1, max_length=255)
     quote: str = Field(min_length=1, max_length=2000)
     source_url: HttpUrl | None = None
@@ -91,6 +95,16 @@ class CompanionDecision(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
+    scope: Literal[
+        "greeting",
+        "thanks",
+        "trip_advice",
+        "trip_qa",
+        "place_knowledge",
+        "replacement_knowledge",
+        "clarification",
+        "out_of_scope",
+    ] = "trip_qa"
     action: Literal["call_tool", "answer"]
     tool: CompanionToolName | None = None
     args_json: str = Field(default="{}", max_length=1000)

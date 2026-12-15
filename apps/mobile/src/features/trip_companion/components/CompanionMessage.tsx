@@ -2,20 +2,14 @@ import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useState } from "react";
 import { Linking, Modal, Pressable, ScrollView, Text, View } from "react-native";
 
-import type { CompanionAction, CompanionStep, Message } from "../../../api/client/tourGuideApi";
+import type { CompanionAction, CompanionStep, Message, CompanionCitation } from "../../../api/client/tourGuideApi";
 import { AppButton } from "../../../components/AppButton";
 import { tokens } from "../../../theme/tokens";
 import { isPrivateInputPlaceholder, PRIVATE_INPUT_LABEL } from "../../profile/privateInput";
 import { ThinkingSteps } from "./ThinkingSteps";
 import { styles } from "./CompanionMessage.styles";
 
-type Citation = {
-  evidence_id: string;
-  source_type: "trip_context" | "weather" | "route" | "poi";
-  section: string;
-  quote: string;
-  source_url: string | null;
-};
+type Citation = CompanionCitation;
 
 const SAVED_ITINERARY = "Lịch trình đã lưu";
 
@@ -40,7 +34,7 @@ function readCitations(value: unknown): Citation[] {
   if (!Array.isArray(value)) return [];
   return value.filter((item): item is Citation => isRecord(item) && typeof item.evidence_id === "string" &&
     typeof item.section === "string" && typeof item.quote === "string" &&
-    ["trip_context", "weather", "route", "poi"].includes(String(item.source_type)));
+    ["trip_context", "weather", "route", "poi", "knowledge"].includes(String(item.source_type)));
 }
 
 export function actionLabel(action: CompanionAction): string {
@@ -73,7 +67,7 @@ function Sources({ citations }: { citations: Citation[] }) {
           <Text style={styles.sheetTitle}>Nguồn cho câu trả lời</Text>
           <ScrollView contentContainerStyle={styles.sourceList}>
             {citations.map((citation, index) => {
-              const url = safeUrl(citation.source_url);
+              const url = safeUrl(citation.source_url ?? null);
               return <View key={`${citation.evidence_id}-${index}`} style={styles.source}>
                 <Text style={styles.sourceTitle}>{citation.source_type === "trip_context" ? SAVED_ITINERARY : citation.section}</Text>
                 <Text selectable style={styles.quote}>{citation.quote}</Text>

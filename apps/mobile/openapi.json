@@ -1596,6 +1596,62 @@
         "title": "ClarificationQuestion",
         "type": "object"
       },
+      "CompanionCitation": {
+        "additionalProperties": false,
+        "properties": {
+          "evidence_id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Evidence Id",
+            "type": "string"
+          },
+          "quote": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Quote",
+            "type": "string"
+          },
+          "section": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Section",
+            "type": "string"
+          },
+          "source_type": {
+            "enum": [
+              "trip_context",
+              "weather",
+              "route",
+              "poi",
+              "knowledge"
+            ],
+            "title": "Source Type",
+            "type": "string"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "format": "uri",
+                "maxLength": 2083,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          }
+        },
+        "required": [
+          "evidence_id",
+          "source_type",
+          "section",
+          "quote"
+        ],
+        "title": "CompanionCitation",
+        "type": "object"
+      },
       "CompanionRunError": {
         "additionalProperties": false,
         "properties": {
@@ -1694,6 +1750,13 @@
               }
             ]
           },
+          "citations": {
+            "items": {
+              "$ref": "#/components/schemas/CompanionCitation"
+            },
+            "title": "Citations",
+            "type": "array"
+          },
           "destination_id": {
             "title": "Destination Id",
             "type": "string"
@@ -1778,6 +1841,7 @@
           },
           "stage": {
             "enum": [
+              "retrieving_knowledge",
               "queued",
               "compacting",
               "reading_trip",

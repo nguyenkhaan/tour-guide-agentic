@@ -633,6 +633,31 @@ class TripCompanionServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(detect_language("where next please"), "en")
         self.assertEqual(detect_language("ok"), "vi")
 
+    async def test_verified_knowledge_citations_persist_in_messages_and_poll(self):
+        from src.agentic.workflows.trip_companion.contract import CompanionCitation
+
+        citation = CompanionCitation(
+            evidence_id="knowledge:verified-chunk",
+            source_type="knowledge",
+            section="Lịch sử",
+            quote="Tư liệu đã kiểm chứng.",
+            source_url="https://example.test/knowledge",
+        )
+        service = self._service(_Graph(_answer(citations=(citation,))))
+        run = await service.start_run(self.trip.trip_id, _request("Ga trong lịch sử có gì?"))
+        await self._settle(run.run_id)
+        result = await service.get_run(self.trip.trip_id, run.run_id)
+        self.assertEqual(result.citations[0].source_type, "knowledge")
+        self.assertEqual(
+            result.assistant_message.citations_json[0]["evidence_id"], citation.evidence_id
+        )
+        self.assertEqual(
+            [m for m in self.db.rows("messages") if m.role == "assistant"][0].citations_json[0][
+                "source_type"
+            ],
+            "knowledge",
+        )
+
 
 class CompanionSessionUpdateTests(unittest.IsolatedAsyncioTestCase):
     """The generic session API must not tamper with server-owned companion state."""

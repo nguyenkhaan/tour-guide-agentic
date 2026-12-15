@@ -145,6 +145,7 @@ export type TripCompanion = components["schemas"]["TripCompanionResponse"];
 export type CompanionRun = components["schemas"]["CompanionRunResponse"];
 export type CompanionRunRequest = components["schemas"]["CompanionRunRequest"];
 export type CompanionStep = components["schemas"]["CompanionStepResponse"];
+export type CompanionCitation = components["schemas"]["CompanionCitation"];
 export type CompanionStage = CompanionStep["stage"];
 export type CompanionAction = NonNullable<CompanionRun["actions"]>[number];
 export type ListCompanionMessagesQuery = NonNullable<paths["/api/trips/{trip_id}/companion/messages"]["get"]["parameters"]["query"]>;

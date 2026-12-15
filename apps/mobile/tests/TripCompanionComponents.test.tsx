@@ -194,3 +194,21 @@ describe("CompanionMessage", () => {
     expect(screen.getByText("Ngày 2")).toBeTruthy();
   });
 });
+
+it("renders checked knowledge citations and the retrieval stage", () => {
+  expect(stageCopy("retrieving_knowledge", "Ga Đà Lạt", "vi")).toBe("Đang tra cứu nguồn cho Ga Đà Lạt…");
+  const answer = message({ citations_json: [{ evidence_id: "knowledge:chunk-1", source_type: "knowledge",
+    section: "Lịch sử địa điểm", quote: "Nội dung đã được kiểm chứng.", source_url: "https://example.test/history" }] });
+  render(<CompanionMessage message={answer} language="vi" onAction={jest.fn()} onResend={jest.fn()} />);
+  fireEvent.press(screen.getByRole("button", { name: "Nguồn: Lịch sử địa điểm" }));
+  expect(screen.getByText("Nội dung đã được kiểm chứng.")).toBeTruthy();
+  expect(screen.getByRole("link")).toBeTruthy();
+});
+
+it("does not expose an executable link from stored citation metadata", () => {
+  const answer = message({ citations_json: [{ evidence_id: "knowledge:chunk-2", source_type: "knowledge",
+    section: "Nguồn", quote: "Chỉ là văn bản.", source_url: "javascript:alert(1)" }] });
+  render(<CompanionMessage message={answer} language="vi" onAction={jest.fn()} onResend={jest.fn()} />);
+  fireEvent.press(screen.getByRole("button", { name: "Nguồn: Nguồn" }));
+  expect(screen.queryByRole("link")).toBeNull();
+});

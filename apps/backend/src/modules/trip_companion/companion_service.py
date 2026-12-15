@@ -35,7 +35,7 @@ from src.agentic.workflows.trip_companion.compaction import (
     load_summary,
 )
 from src.agentic.workflows.trip_companion.context import build_companion_context
-from src.agentic.workflows.trip_companion.contract import CompanionStage
+from src.agentic.workflows.trip_companion.contract import CompanionCitation, CompanionStage
 from src.agentic.workflows.trip_companion.graph import CompanionInput, CompanionOutput
 from src.db import get_sessionmaker
 from src.middlewares.auth_middleware import AuthenticatedUser
@@ -644,6 +644,11 @@ class TripCompanionService:
             agent_session_id=session.agent_session_id,
             status=status,
             steps=steps,
+            citations=[
+                CompanionCitation.model_validate(item) for item in assistant_row.citations_json
+            ]
+            if assistant_row is not None
+            else [],
             user_message=ConversationService._to_message_response(user_row),
             assistant_message=ConversationService._to_message_response(assistant_row)
             if assistant_row is not None
@@ -781,6 +786,11 @@ class TripCompanionService:
                 "status": status,
                 "assistant_message": assistant,
                 "actions": actions or [],
+                "citations": [
+                    CompanionCitation.model_validate(item) for item in assistant.citations_json
+                ]
+                if assistant is not None
+                else [],
                 "user_message": user_message,
                 "error": CompanionRunError(code=error[0], retryable=error[1]) if error else None,
             }
