@@ -121,6 +121,113 @@
         "title": "AddSlotItineraryRequest",
         "type": "object"
       },
+      "AdjustmentApprovalPreviewDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "costs": {
+            "$ref": "#/components/schemas/ApprovalCostsDTO"
+          },
+          "days": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ApprovalItineraryDayDTO"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "diff": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AdjustmentDiffItemDTO"
+            },
+            "title": "Diff",
+            "type": "array"
+          },
+          "review_findings": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Review Findings",
+            "type": "array"
+          },
+          "warnings": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "title": "AdjustmentApprovalPreviewDTO",
+        "type": "object"
+      },
+      "AdjustmentDiffItemDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "after": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before"
+          },
+          "change": {
+            "enum": [
+              "added",
+              "removed",
+              "changed",
+              "budget"
+            ],
+            "title": "Change",
+            "type": "string"
+          },
+          "day_number": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day Number"
+          },
+          "slot_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slot Ref"
+          }
+        },
+        "required": [
+          "change"
+        ],
+        "title": "AdjustmentDiffItemDTO",
+        "type": "object"
+      },
       "AgentSessionPageResponse": {
         "additionalProperties": false,
         "properties": {
@@ -194,7 +301,8 @@
             "default": "place_qa",
             "enum": [
               "place_qa",
-              "trip_companion"
+              "trip_companion",
+              "assistant_chat"
             ],
             "title": "Kind",
             "type": "string"
@@ -271,6 +379,327 @@
         "title": "ApplyMemoryProposalToTripRequest",
         "type": "object"
       },
+      "ApprovalCostsDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "has_incomplete_budget": {
+            "default": false,
+            "title": "Has Incomplete Budget",
+            "type": "boolean"
+          },
+          "has_unverified_cost": {
+            "default": false,
+            "title": "Has Unverified Cost",
+            "type": "boolean"
+          },
+          "total_cost_vnd": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Cost Vnd"
+          },
+          "unverified_cost_vnd": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unverified Cost Vnd"
+          }
+        },
+        "title": "ApprovalCostsDTO",
+        "type": "object"
+      },
+      "ApprovalItineraryDayDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "day_number": {
+            "minimum": 1.0,
+            "title": "Day Number",
+            "type": "integer"
+          },
+          "slots": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ApprovalItinerarySlotDTO"
+            },
+            "title": "Slots",
+            "type": "array"
+          }
+        },
+        "required": [
+          "day_number",
+          "date"
+        ],
+        "title": "ApprovalItineraryDayDTO",
+        "type": "object"
+      },
+      "ApprovalItinerarySlotDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "cost_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Source"
+          },
+          "cost_vnd": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Vnd"
+          },
+          "destination_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination Id"
+          },
+          "end_time": {
+            "title": "End Time",
+            "type": "string"
+          },
+          "opening_hours_status": {
+            "default": "unverified",
+            "enum": [
+              "verified",
+              "unverified"
+            ],
+            "title": "Opening Hours Status",
+            "type": "string"
+          },
+          "poi_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poi Id"
+          },
+          "poi_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poi Name"
+          },
+          "price_status": {
+            "default": "unverified",
+            "enum": [
+              "verified",
+              "unverified"
+            ],
+            "title": "Price Status",
+            "type": "string"
+          },
+          "slot_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Slot Id",
+            "type": "string"
+          },
+          "start_time": {
+            "title": "Start Time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slot_id",
+          "start_time",
+          "end_time"
+        ],
+        "title": "ApprovalItinerarySlotDTO",
+        "type": "object"
+      },
+      "ApprovalReferenceDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "destination_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination Id"
+          },
+          "expected_version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Version"
+          },
+          "memory_proposal_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Memory Proposal Id"
+          },
+          "trip_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trip Id"
+          }
+        },
+        "title": "ApprovalReferenceDTO",
+        "type": "object"
+      },
+      "ApprovalRequestDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "action_type": {
+            "enum": [
+              "create_itinerary",
+              "adjust_itinerary",
+              "memory_save"
+            ],
+            "title": "Action Type",
+            "type": "string"
+          },
+          "adjustment_preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdjustmentApprovalPreviewDTO"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "approval_id": {
+            "format": "uuid",
+            "title": "Approval Id",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "itinerary_preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ItineraryApprovalPreviewDTO"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "memory_preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MemoryApprovalPreviewDTO"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "references": {
+            "$ref": "#/components/schemas/ApprovalReferenceDTO"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "approved",
+              "cancelled",
+              "superseded",
+              "expired",
+              "conflict"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "summary": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Summary",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "approval_id",
+          "action_type",
+          "status",
+          "title",
+          "summary",
+          "expires_at"
+        ],
+        "title": "ApprovalRequestDTO",
+        "type": "object"
+      },
       "ApprovalResponse": {
         "additionalProperties": false,
         "description": "The approval_id is the short-lived single-use token; it is only issued\nafter this explicit request from the authenticated owner.",
@@ -342,6 +771,60 @@
           "expires_at"
         ],
         "title": "ApprovalResponse",
+        "type": "object"
+      },
+      "AssistantApprovalDecisionResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "approval": {
+            "$ref": "#/components/schemas/ApprovalRequestDTO"
+          },
+          "created_plans": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PlanBoardCardDTO"
+            },
+            "title": "Created Plans",
+            "type": "array"
+          },
+          "memory_item": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MemoryItemResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "approval"
+        ],
+        "title": "AssistantApprovalDecisionResponse",
+        "type": "object"
+      },
+      "AssistantChatTurnResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "assistant_message": {
+            "$ref": "#/components/schemas/MessageResponse"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "user_message": {
+            "$ref": "#/components/schemas/MessageResponse"
+          }
+        },
+        "required": [
+          "run_id",
+          "user_message",
+          "assistant_message"
+        ],
+        "title": "AssistantChatTurnResponse",
         "type": "object"
       },
       "AuditAccessLogListResponse": {
@@ -719,6 +1202,13 @@
           }
         },
         "title": "BudgetVnd",
+        "type": "object"
+      },
+      "CancelAssistantApprovalRequest": {
+        "additionalProperties": false,
+        "description": "Cancellation carries no authority; the path and JWT own the decision.",
+        "properties": {},
+        "title": "CancelAssistantApprovalRequest",
         "type": "object"
       },
       "CancelBookingRequest": {
@@ -1420,6 +1910,26 @@
         "title": "ComponentHealth",
         "type": "object"
       },
+      "ConfirmAssistantApprovalRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "consent_to_sensitive_storage": {
+            "default": false,
+            "title": "Consent To Sensitive Storage",
+            "type": "boolean"
+          },
+          "idempotency_key": {
+            "pattern": "^[a-z0-9-]{8,64}$",
+            "title": "Idempotency Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "idempotency_key"
+        ],
+        "title": "ConfirmAssistantApprovalRequest",
+        "type": "object"
+      },
       "ConfirmBookingRequest": {
         "additionalProperties": false,
         "properties": {
@@ -1537,6 +2047,26 @@
           }
         },
         "title": "CreateAgentSessionRequest",
+        "type": "object"
+      },
+      "CreateAssistantChatSessionRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "CreateAssistantChatSessionRequest",
         "type": "object"
       },
       "CreateItineraryRequest": {
@@ -4758,6 +5288,40 @@
         "title": "IssueApprovalRequest",
         "type": "object"
       },
+      "ItineraryApprovalPreviewDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "costs": {
+            "$ref": "#/components/schemas/ApprovalCostsDTO"
+          },
+          "days": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ApprovalItineraryDayDTO"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "review_findings": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Review Findings",
+            "type": "array"
+          },
+          "warnings": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "title": "ItineraryApprovalPreviewDTO",
+        "type": "object"
+      },
       "ItineraryDTO": {
         "additionalProperties": false,
         "properties": {
@@ -5297,6 +5861,27 @@
         "title": "MediaFileResponse",
         "type": "object"
       },
+      "MemoryApprovalPreviewDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "requires_sensitive_consent": {
+            "default": false,
+            "title": "Requires Sensitive Consent",
+            "type": "boolean"
+          },
+          "statement": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Statement",
+            "type": "string"
+          }
+        },
+        "required": [
+          "statement"
+        ],
+        "title": "MemoryApprovalPreviewDTO",
+        "type": "object"
+      },
       "MemoryItemResponse": {
         "additionalProperties": false,
         "properties": {
@@ -5712,6 +6297,13 @@
             "title": "Agent Session Id",
             "type": "string"
           },
+          "approval_requests": {
+            "items": {
+              "$ref": "#/components/schemas/ApprovalRequestDTO"
+            },
+            "title": "Approval Requests",
+            "type": "array"
+          },
           "citations_json": {
             "items": {
               "additionalProperties": true,
@@ -5788,6 +6380,16 @@
               }
             ],
             "title": "Run Id"
+          },
+          "trip_selection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TripSelectionDTO"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -7209,8 +7811,8 @@
             "anyOf": [
               {
                 "enum": [
-                  "none",
                   "auto",
+                  "none",
                   "selected"
                 ],
                 "type": "string"
@@ -7860,6 +8462,18 @@
             ],
             "title": "Accommodation Poi Id"
           },
+          "budget_total_vnd": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget Total Vnd"
+          },
           "drop_off_or_checkin_before_sightseeing": {
             "anyOf": [
               {
@@ -8365,6 +8979,49 @@
           "items"
         ],
         "title": "SearchAvailabilityResponse",
+        "type": "object"
+      },
+      "SelectAssistantTripRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "trip_id": {
+            "format": "uuid",
+            "title": "Trip Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "trip_id"
+        ],
+        "title": "SelectAssistantTripRequest",
+        "type": "object"
+      },
+      "SendAssistantChatMessageRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "client_turn_id": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9-]{8,64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Turn Id"
+          },
+          "content": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Content",
+            "type": "string"
+          }
+        },
+        "required": [
+          "content"
+        ],
+        "title": "SendAssistantChatMessageRequest",
         "type": "object"
       },
       "SessionCreatedPlansItem": {
@@ -10477,6 +11134,121 @@
           "expires_at"
         ],
         "title": "TripResponse",
+        "type": "object"
+      },
+      "TripSelectionDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/TripSelectionItemDTO"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "selected_trip_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selected Trip Id"
+          },
+          "selection_id": {
+            "format": "uuid",
+            "title": "Selection Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "selected",
+              "superseded",
+              "expired"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "selection_id",
+          "status"
+        ],
+        "title": "TripSelectionDTO",
+        "type": "object"
+      },
+      "TripSelectionItemDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "destination_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination Id"
+          },
+          "end_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "trip_id": {
+            "format": "uuid",
+            "title": "Trip Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "trip_id",
+          "status"
+        ],
+        "title": "TripSelectionItemDTO",
         "type": "object"
       },
       "TripSuggestion": {
@@ -13027,6 +13799,461 @@
         "summary": "Get Session Plan State",
         "tags": [
           "conversations"
+        ]
+      }
+    },
+    "/api/assistant-chat/sessions": {
+      "post": {
+        "operationId": "create_assistant_chat_session_api_assistant_chat_sessions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAssistantChatSessionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentSessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Assistant Chat Session",
+        "tags": [
+          "assistant-chat"
+        ]
+      }
+    },
+    "/api/assistant-chat/sessions/{agent_session_id}/approvals/{approval_id}/cancel": {
+      "post": {
+        "operationId": "cancel_assistant_approval_api_assistant_chat_sessions__agent_session_id__approvals__approval_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "agent_session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Agent Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "approval_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Approval Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/CancelAssistantApprovalRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantApprovalDecisionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Cancel Assistant Approval",
+        "tags": [
+          "assistant-chat"
+        ]
+      }
+    },
+    "/api/assistant-chat/sessions/{agent_session_id}/approvals/{approval_id}/confirm": {
+      "post": {
+        "operationId": "confirm_assistant_approval_api_assistant_chat_sessions__agent_session_id__approvals__approval_id__confirm_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "agent_session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Agent Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "approval_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Approval Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmAssistantApprovalRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantApprovalDecisionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Confirm Assistant Approval",
+        "tags": [
+          "assistant-chat"
+        ]
+      }
+    },
+    "/api/assistant-chat/sessions/{agent_session_id}/messages": {
+      "post": {
+        "operationId": "send_assistant_chat_message_api_assistant_chat_sessions__agent_session_id__messages_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "agent_session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Agent Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendAssistantChatMessageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantChatTurnResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Send Assistant Chat Message",
+        "tags": [
+          "assistant-chat"
+        ]
+      }
+    },
+    "/api/assistant-chat/sessions/{agent_session_id}/trip-selections/{selection_id}/select": {
+      "post": {
+        "operationId": "select_assistant_trip_api_assistant_chat_sessions__agent_session_id__trip_selections__selection_id__select_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "agent_session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Agent Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "selection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Selection Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SelectAssistantTripRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripSelectionDTO"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Select Assistant Trip",
+        "tags": [
+          "assistant-chat"
         ]
       }
     },

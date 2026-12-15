@@ -8,9 +8,26 @@ from src.shared.destination_dto import DestinationId
 
 
 class TravelTimeArguments(ToolPayload):
-    from_poi_id: str = Field(min_length=1)
-    to_poi_id: str = Field(min_length=1)
-    mode: Literal["walking", "driving"]
+    from_poi_id: str = Field(
+        min_length=1,
+        description=(
+            "Namespaced origin POI id from the authenticated destination catalog. "
+            "Never guess an id or use a POI from another destination."
+        ),
+    )
+    to_poi_id: str = Field(
+        min_length=1,
+        description=(
+            "Namespaced destination POI id for the same destination. "
+            "Use the next consecutive stop only and never invent a route endpoint."
+        ),
+    )
+    mode: Literal["walking", "driving"] = Field(
+        description=(
+            "Transport mode requested by the traveler or trip profile. "
+            "Use walking or driving only; do not assume another mode or a straight-line estimate."
+        )
+    )
 
 
 class TravelTimeRequest(TravelTimeArguments):

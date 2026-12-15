@@ -138,6 +138,7 @@ class TripService:
         self,
         user_id: str,
         *,
+        trip_id: uuid.UUID | None = None,
         destination_id: str | None = None,
         requested_destination: str | None = None,
         title: str | None = None,
@@ -158,6 +159,8 @@ class TripService:
             version=1,
             state_json=dict(state_json or {}),
         )
+        if trip_id is not None:
+            trip.trip_id = trip_id
         try:
             async with self._session.begin_nested():
                 self._session.add(trip)
@@ -171,12 +174,17 @@ class TripService:
         await self._session.commit()
         return trip
 
-    async def get_trip(self, user_id: str, trip_id: uuid.UUID) -> TripStateModel:
-        trip = await self._session.scalar(
-            select(TripStateModel)
-            .where(*_owned_active_trip(user_id, trip_id))
-            .execution_options(**FRESH_ROWS)
-        )
+    async def get_trip(
+        self, user_id: str, trip_id: uuid.UUID, *, destination_id: str | None = None
+    ) -> TripStateModel:
+        scope = _owned_active_trip(user_id, trip_id)
+        if destination_id is not None:
+            scope += (TripStateModel.destination_id == destination_id,)
+        statement = select(TripStateModel).where(*scope).execution_options(**FRESH_ROWS)
+        if hasattr(self._session, "scalar"):
+            trip = await self._session.scalar(statement)
+        else:
+            trip = (await self._session.execute(statement)).scalar_one_or_none()
         if trip is None:
             raise HTTPException(
                 status_code=http_status.HTTP_404_NOT_FOUND,

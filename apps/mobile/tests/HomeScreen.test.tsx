@@ -107,10 +107,13 @@ it("opens general chat from the Home search prompt", async () => {
   render(<HomeScreen navigation={{ navigate: jest.fn(), getParent: jest.fn(() => ({ dispatch })) } as never} route={{ key: "home", name: "Home" } as never} />);
 
   fireEvent.press(await screen.findByTestId("home-quick-assistant"));
-  expect(dispatch.mock.calls[0][0]).toEqual({
+  expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({
     type: "JUMP_TO",
-    payload: { name: "SessionsTab", params: { screen: "NarrationChat", params: { chatIntent: "auto" }, initial: false } }
-  });
+    payload: expect.objectContaining({
+      name: "SessionsTab",
+      params: expect.objectContaining({ screen: "AssistantChat", initial: false })
+    })
+  }));
 });
 
 it("refreshes quietly on return without a loader, a duplicate mount fetch or losing content on failure", async () => {

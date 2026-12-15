@@ -204,6 +204,18 @@ Nếu có ít nhất một bản nháp được lưu thì kết quả là `compl
 
 Job `running|completed|failed|cancelled` chỉ chứa stage thực tế và kết quả khi có. Kết quả `needs_clarification` có lựa chọn POI hoặc điểm đến. `generation_failed` biểu thị lỗi kỹ thuật. `NarrationResponse.error_code` là trường tùy chọn `"timeout" | null`, chỉ đánh dấu timeout generation được xác định từ lỗi backend; client không suy ra hết quota từ `provider_unavailable`. Mảng citation giữ `chunk_id`, `doc_id`, `section`, `source_url`, `quote`, `source_type`. Narration chỉ chấp nhận nguồn `knowledge` có URL công khai đã kiểm và dùng quyền chỉ đọc. Giới hạn job trong process và chi tiết trạng thái tại [thiết kế RAG](rag.md#câu-trả-lời).
 
+### Chat tổng
+
+`POST /api/assistant-chat/sessions` nhận `{}` hoặc `title` tùy chọn và trả `201 AgentSessionResponse` với `kind='assistant_chat'`, không gắn chuyến đi hoặc điểm đến.
+Tạo phiên không chạy model, và giao diện chỉ tạo phiên khi gửi tin nhắn đầu tiên.
+`POST /api/assistant-chat/sessions/{agent_session_id}/messages` nhận `content` (1 đến 2000 ký tự sau khi cắt khoảng trắng) và `client_turn_id` tùy chọn (8 đến 64 ký tự thường, số hoặc gạch nối).
+Route gửi yêu cầu đúng owner từ JWT và đúng kind (404); phiên đã lưu trữ trả 409.
+Gửi lại mã lượt đã lưu với cùng nội dung sau lọc trả lại cùng `AssistantChatTurnResponse {run_id, user_message, assistant_message}` (201), còn nội dung khác trả 409.
+Graph dùng tối đa 20 tin nhắn gần nhất trong ngân sách ngữ cảnh, không gọi công cụ, RAG hoặc memory.
+Lỗi model trả 503 và không lưu một phần của lượt, còn trace `model_call` không chứa nội dung hội thoại.
+Đọc lịch sử, đổi tên, lưu trữ, khôi phục và xóa dùng các route `/api/agent-sessions` hiện có.
+Route ghi tin nhắn cũ và narration không chấp nhận kind mới.
+
 ### Trợ lý hành trình (D-27)
 
 Mỗi trip có tối đa một session `agent_sessions.kind='trip_companion'` đang active; session hỏi đáp địa điểm có `kind='place_qa'` và không đọc lẫn nhau. `POST /api/trips/{trip_id}/companion/runs` nhận `CompanionRunRequest {content 1..1000 đã trim, language auto|vi|en, client_turn_id 8..64}`, redact nội dung như endpoint trip assistant cũ, lưu tin nhắn user, trả `202 CompanionRunResponse` và chạy agent nền. Cùng `client_turn_id` + cùng nội dung trả lại run cũ, kể cả sau restart (server dựng lại từ tin nhắn đã lưu `metadata_json.client_turn_id`); khác nội dung → 409; đã có run đang chạy trong trip → 409; vượt 2 run/user hoặc 32 run toàn hệ thống → 503. `CompanionRunResponse.status ∈ running|completed|cancelled|failed`, `steps[≤12]` là các stage `queued|compacting|reading_trip|checking_weather|checking_route|looking_up_place|searching_places|writing` (label chỉ là tên POI từ catalog), `error.code ∈ provider_unavailable|insufficient_context|generation_failed|interrupted`, `actions` chỉ gồm điều hướng `open_itinerary_day|open_slot` đã kiểm thuộc trip/destination, `memory_suggestion` như UC-07. `cancel` idempotent: run đã xong trả nguyên kết quả; đang chạy thì hủy tác vụ, đánh dấu `metadata_json.run_status='cancelled'` và không lưu câu trả lời dở. Run giữ trong process 15 phút sau khi kết thúc; quá hạn, khác owner/trip, trip hết hạn hoặc session đã xóa → 404. `memory_suggestion` chỉ trả cho đúng phiên đăng nhập đã nhận và khi chưa hết hạn xác nhận. Ngữ cảnh chuyến đi do server nạp sẵn (`get_trip_context`, không phải tool model gọi); model chỉ gọi được tool đọc (thời tiết, đường đi, POI), tối đa 4 vòng tool; run quá 150 giây bị dừng và báo `provider_unavailable`, citation chỉ lấy từ kết quả tool, và nén hội thoại vào `agent_sessions.summary` theo D-13 (không trả summary này ra API; `PATCH` session sửa `summary` của phiên companion → 422; khôi phục phiên companion thứ hai của cùng trip → 409).

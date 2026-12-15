@@ -40,6 +40,8 @@ def coerce_kind(turn: PlanTurn, state: PlanIntakeState | None, now: datetime) ->
     if kind == "saved_trip":
         return kind
     if not draft_is_active(state, now):
+        if kind == "approve":
+            return "knowledge"
         return "knowledge" if kind == "knowledge" else "plan"
     assert state is not None
     if kind == "plan":
@@ -47,7 +49,11 @@ def coerce_kind(turn: PlanTurn, state: PlanIntakeState | None, now: datetime) ->
     if kind == "knowledge":
         return "answer" if answers_awaiting_field(turn, state) else "knowledge"
     if kind == "approve":
-        return "approve" if proposal_is_open(state, now) else "answer"
+        if proposal_is_open(state, now):
+            return "approve"
+        if state.proposal is not None and state.proposal.status != "awaiting_approval":
+            return "knowledge"
+        return "answer"
     return kind
 
 

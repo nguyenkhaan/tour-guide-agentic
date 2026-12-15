@@ -1,5 +1,6 @@
 # Nạp và kiểm tra skill declarative từ allowlist, từ chối file hoặc nội dung có thể thực thi.
 import re
+from collections.abc import Sequence
 from pathlib import Path
 
 from pydantic import ValidationError
@@ -8,7 +9,8 @@ from src.agentic.skills.contract import SkillContract
 from src.agentic.tools.shared.contract import ToolError
 
 DEFAULT_SKILLS_ROOT = Path(__file__).resolve().parents[5] / "skills"
-SKILL_ALLOWLIST = frozenset({"itinerary-planning", "itinerary-adjustment"})
+CHATBOT_SKILL_NAMES = frozenset({"itinerary-planning", "itinerary-adjustment", "location-qa"})
+SKILL_ALLOWLIST = CHATBOT_SKILL_NAMES
 ALLOWED_SKILL_TOOLS = frozenset(
     {
         "search_poi",
@@ -38,6 +40,13 @@ EXECUTABLE_CONTENT = re.compile(
     r"<script|subprocess|os\.system|eval\(|exec\(",
     re.IGNORECASE,
 )
+
+
+def render_skill_prompt_catalog(contracts: Sequence[SkillContract]) -> str:
+    return "\n".join(
+        f"{contract.name}: {contract.description} Use: {contract.when_to_use}"
+        for contract in contracts
+    )
 
 
 class SkillRegistry:
@@ -84,5 +93,6 @@ class SkillRegistry:
     def check_all(self) -> tuple[SkillContract, ...]:
         return tuple(self.load(name) for name in sorted(SKILL_ALLOWLIST))
 
-
-## Kết quả: chỉ trả skill itinerary-planning hợp lệ, không có script hoặc tool ngoài quyền.
+    def render_prompt_catalog(self, names: Sequence[str] | None = None) -> str:
+        selected = sorted(CHATBOT_SKILL_NAMES) if names is None else names
+        return render_skill_prompt_catalog(tuple(self.load(name) for name in selected))

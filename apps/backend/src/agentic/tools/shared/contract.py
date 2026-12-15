@@ -1,5 +1,8 @@
 # contract dungf chung
+from dataclasses import dataclass
+from datetime import datetime
 from typing import Literal
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
 
@@ -42,6 +45,14 @@ class ToolError(Exception):
             "retryable": self.retryable,
             "source": self.source,
         }
+
+
+@dataclass(frozen=True, slots=True)
+class ApprovalStageOutcome:
+    """Server-issued approval identity returned to a preview-only tool call."""
+
+    approval_id: UUID
+    expires_at: datetime
 
 
 ## Kết quả: cung cấp ToolPayload bất biến và ToolError chuẩn dùng chung cho agentic tools.

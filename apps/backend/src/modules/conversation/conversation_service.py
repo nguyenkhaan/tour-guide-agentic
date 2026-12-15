@@ -28,6 +28,7 @@ from src.models.agent_sessions import AgentSessionModel
 from src.models.messages import MessageModel
 from src.models.trip_alerts import TripAlertModel
 from src.models.trip_states import TripStateModel
+from src.modules.assistant_chat.approval_dto import ApprovalRequestDTO, TripSelectionDTO
 from src.modules.conversation.conversation_dto import (
     AgentSessionPageResponse,
     AgentSessionResponse,
@@ -66,6 +67,14 @@ from src.shared.trip_profile_dto import get_enabled_destination_ids
 from src.shared.trip_state_dto import TripState
 
 _REDACTED = "[REDACTED]"
+_COORDINATE_LATITUDE = r"[+-]?(?:90(?:\.0+)?|[0-8]?\d(?:\.\d+)?)"
+_COORDINATE_LONGITUDE = r"[+-]?(?:180(?:\.0+)?|(?:1[0-7]\d|[0-9]?\d)(?:\.\d+)?)"
+_COORDINATE_LATITUDE_PRECISE = r"[+-]?(?:90\.0{3,}|[0-8]?\d\.\d{3,})"
+_COORDINATE_LONGITUDE_PRECISE = r"[+-]?(?:180\.0{3,}|(?:1[0-7]\d|[0-9]?\d)\.\d{3,})"
+_COORDINATE_EXPLICIT_SEPARATOR = r"\s*[:=]\s*"
+_COORDINATE_WHITESPACE_SEPARATOR = r"\s+"
+_LATITUDE_LABEL = r"lat(?:itude)?"
+_LONGITUDE_LABEL = r"lon(?:gitude)?|lng|long"
 _SENSITIVE_KEY_EXACT = frozenset({"lat", "lon", "lng", "auth"})
 _SENSITIVE_KEY_FRAGMENTS = (
     "authorization",
@@ -115,6 +124,42 @@ _TEXT_REDACTION_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}", re.IGNORECASE), _REDACTED),
     (re.compile(r"(?<!\d)(?:\+?84|0)(?:[ .-]?\d){9}(?!\d)"), _REDACTED),
     (re.compile(r"(?<!\d)0\d{11}(?!\d)"), _REDACTED),
+    (
+        re.compile(rf"(?i)\bgeo:{_COORDINATE_LATITUDE},{_COORDINATE_LONGITUDE}(?=$|[;?\s])"),
+        f"geo:{_REDACTED},{_REDACTED}",
+    ),
+    (
+        re.compile(
+            rf"(?i)\b({_LATITUDE_LABEL})"
+            rf"({_COORDINATE_EXPLICIT_SEPARATOR})"
+            rf"({_COORDINATE_LATITUDE})(?![\d.])"
+        ),
+        rf"\1\2{_REDACTED}",
+    ),
+    (
+        re.compile(
+            rf"(?i)\b({_LONGITUDE_LABEL})"
+            rf"({_COORDINATE_EXPLICIT_SEPARATOR})"
+            rf"({_COORDINATE_LONGITUDE})(?![\d.])"
+        ),
+        rf"\1\2{_REDACTED}",
+    ),
+    (
+        re.compile(
+            rf"(?i)\b({_LATITUDE_LABEL})"
+            rf"({_COORDINATE_WHITESPACE_SEPARATOR})"
+            rf"({_COORDINATE_LATITUDE_PRECISE})(?![\d.])"
+        ),
+        rf"\1\2{_REDACTED}",
+    ),
+    (
+        re.compile(
+            rf"(?i)\b({_LONGITUDE_LABEL})"
+            rf"({_COORDINATE_WHITESPACE_SEPARATOR})"
+            rf"({_COORDINATE_LONGITUDE_PRECISE})(?![\d.])"
+        ),
+        rf"\1\2{_REDACTED}",
+    ),
     (
         re.compile(r"(?<!\d)[+-]?\d{1,2}\.\d{4,}\s*,\s*[+-]?\d{1,3}\.\d{4,}(?!\d)"),
         _REDACTED,
@@ -904,14 +949,30 @@ class ConversationService:
         metadata.pop(PLAN_APPROVAL_INTERRUPTED, None)
         raw_state = metadata.pop("plan_chat_state", None)
         raw_cards = metadata.pop("created_plans", ())
+        metadata.pop("created_plan_versions", None)
+        raw_approvals = metadata.pop("approval_requests", ())
+        raw_selection = metadata.pop("trip_selection", None)
         raw_proposal = metadata.pop("plan_proposal", None)
         proposal = None
         cards: tuple[PlanBoardCardDTO, ...] = ()
+        approvals: tuple[ApprovalRequestDTO, ...] = ()
+        selection: TripSelectionDTO | None = None
         if role == "assistant":
             try:
                 cards = TypeAdapter(tuple[PlanBoardCardDTO, ...]).validate_python(raw_cards)
             except ValidationError:
                 pass
+            try:
+                approvals = TypeAdapter(tuple[ApprovalRequestDTO, ...]).validate_python(
+                    raw_approvals
+                )
+            except ValidationError:
+                approvals = ()
+            try:
+                if raw_selection is not None:
+                    selection = TripSelectionDTO.model_validate(raw_selection)
+            except ValidationError:
+                selection = None
             try:
                 if raw_proposal is not None:
                     proposal = PlanProposalDTO.model_validate(raw_proposal)
@@ -940,6 +1001,8 @@ class ConversationService:
             metadata_json=metadata,
             plan_proposal=proposal,
             created_plans=cards,
+            approval_requests=approvals,
+            trip_selection=selection,
             run_id=row.run_id,
             created_at=row.created_at,
         )

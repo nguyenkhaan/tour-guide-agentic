@@ -8,8 +8,19 @@ from src.shared.destination_dto import DestinationId
 
 
 class OpeningHoursArguments(ToolPayload):
-    poi_id: str = Field(min_length=1)
-    date: Date
+    poi_id: str = Field(
+        min_length=1,
+        description=(
+            "POI id from the authenticated destination catalog whose sourced hours "
+            "should be checked; never guess or query a foreign POI."
+        ),
+    )
+    date: Date = Field(
+        description=(
+            "Exact visit date in ISO format. Use the itinerary day being checked and "
+            "never reuse a different date or assume hours are identical every day."
+        )
+    )
 
 
 class OpeningHoursRequest(OpeningHoursArguments):

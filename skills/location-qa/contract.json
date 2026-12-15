@@ -1,0 +1,28 @@
+{
+  "name": "location-qa",
+  "version": "1.0.0",
+  "description": "Answer local questions with reviewed citations.",
+  "when_to_use": "Local facts: require destination; poi_id must match it. Do NOT use for planning, edits or general advice.",
+  "input_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {"question": {"type": "string", "minLength": 1}, "poi_id": {"type": "string"}},
+    "required": ["question"]
+  },
+  "output_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "status": {"enum": ["answered", "insufficient_evidence"]},
+      "citations": {"type": "array", "items": {"type": "string"}}
+    },
+    "required": ["status", "citations"]
+  },
+  "steps": ["Sanitize the public question.", "Retrieve reviewed destination evidence.", "Cite supported claims."],
+  "constraints": ["Do not cross destination boundaries or invent missing facts."],
+  "examples": [{"question": "What is this site known for?"}],
+  "final_check": ["Citations support the answer or insufficient evidence is explicit."],
+  "allowed_tools": ["retrieve_knowledge"],
+  "max_planner_rounds": 1,
+  "max_review_rounds": 1
+}

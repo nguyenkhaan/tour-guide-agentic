@@ -1,8 +1,8 @@
 {
   "name": "itinerary-adjustment",
   "version": "1.0.0",
-  "description": "Safely plan targeted day-level itinerary adjustments while preserving locked completed slots and untouched days.",
-  "when_to_use": "An existing itinerary requires scoped replanning over specific target days or must_include/must_exclude POI adjustments.",
+  "description": "Adjust a saved itinerary preview; preserve locked slots.",
+  "when_to_use": "Edit trip: use server trip_id and valid target_days; preserve dates. Do NOT use for new trips or Q&A.",
   "input_schema": {
     "type": "object",
     "additionalProperties": false,

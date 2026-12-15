@@ -1,6 +1,6 @@
 # Khởi tạo chat model LangChain theo provider và model được chọn trong môi trường.
 import asyncio
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from contextvars import ContextVar
 from dataclasses import replace
 from time import perf_counter
@@ -8,11 +8,13 @@ from typing import Any, cast
 
 from langchain.chat_models import init_chat_model
 from langchain_core.language_models.chat_models import BaseChatModel
+from langchain_core.messages import AIMessage
 from langchain_core.runnables import Runnable, RunnableLambda
+from langchain_core.tools import BaseTool
 
 from src.agentic.model.config import AgentModelConfig
-from src.agentic.model.contract import Output, StructuredRunnable
-from src.agentic.model.structured_output import strict_json_schema
+from src.agentic.model.contract import ChatRunnable, Output, StructuredRunnable
+from src.agentic.model.structured_output import StructuredOutputError, strict_json_schema
 from src.agentic.model.token_counter import LangChainTokenCounter
 from src.agentic.runtime.errors import map_model_error
 
@@ -29,38 +31,38 @@ model_attempt_observer: ContextVar[AttemptObserver | None] = ContextVar(
 )
 
 
-def with_transient_retry(
-    runnable: Runnable[Any, Any],
+def with_transient_retry[Input, Result](
+    runnable: Runnable[Input, Result],
     *,
     max_retries: int,
     attempt_timeout_seconds: float | None = None,
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     delay_seconds: float = RETRY_DELAY_SECONDS,
-) -> StructuredRunnable:
+) -> Runnable[Input, Result]:
     """Bound every attempt by a hard timeout and retry only transient provider failures."""
     attempts = max_retries + 1
 
-    async def invoke(value: Any) -> Any:
+    async def invoke(value: Input) -> Result:
         observer = model_attempt_observer.get()
         for attempt in range(1, attempts + 1):
             started = perf_counter()
-            result: Any = None
             failure: Exception | asyncio.CancelledError | None = None
             try:
                 async with asyncio.timeout(attempt_timeout_seconds):
                     result = await runnable.ainvoke(value)
             except (Exception, asyncio.CancelledError) as error:
                 failure = error
-            # Observer failures must never trigger another provider request.
+            else:
+                if observer is not None:
+                    await observer(attempt, started, result, None)
+                return result
             if observer is not None:
                 try:
-                    await observer(attempt, started, result, failure)
+                    await observer(attempt, started, None, failure)
                 except BaseException:
                     if isinstance(failure, asyncio.CancelledError):
                         raise failure
                     raise
-            if failure is None:
-                return result
             if (
                 isinstance(failure, asyncio.CancelledError)
                 or attempt >= attempts
@@ -70,7 +72,7 @@ def with_transient_retry(
             await sleep(delay_seconds)
         raise RuntimeError("unreachable")
 
-    return cast(StructuredRunnable, RunnableLambda(invoke, name="transient_retry"))
+    return RunnableLambda(invoke, name="transient_retry")
 
 
 class LangChainModelFactory:
@@ -145,9 +147,38 @@ class LangChainModelFactory:
             attempt_timeout_seconds=self._config.timeout_ms / 1000,
         )
 
+    def chat(self) -> ChatRunnable:
+        return with_transient_retry(
+            self._chat_model(),
+            max_retries=self._config.max_retries,
+            attempt_timeout_seconds=self._config.timeout_ms / 1000,
+        )
+
     def token_counter(self) -> LangChainTokenCounter:
         """Count prompt tokens with the same chat model and provider that will answer."""
         return LangChainTokenCounter(self._chat_model(), provider=self._config.provider)
+
+    def bind_tools(
+        self, tools: Sequence[BaseTool | dict[str, Any]], *, tool_choice: str | None = None
+    ) -> Runnable[Any, AIMessage]:
+        chat = self._chat_model()
+        bound = (
+            chat.bind_tools(tools)
+            if tool_choice is None
+            else chat.bind_tools(tools, tool_choice=tool_choice)
+        )
+
+        async def invoke(value: Any) -> AIMessage:
+            message = await bound.ainvoke(value)
+            if not isinstance(message, AIMessage):
+                raise StructuredOutputError("tool_message_shape_error")
+            return message
+
+        return with_transient_retry(
+            RunnableLambda(invoke),
+            max_retries=self._config.max_retries,
+            attempt_timeout_seconds=self._config.timeout_ms / 1000,
+        )
 
 
 ## Kết quả: mỗi lần gọi model dừng đúng AGENT_TIMEOUT_MS, SDK không tự retry, tổng số lần gọi tối đa hai.

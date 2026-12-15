@@ -4,24 +4,28 @@ Version: 1.0.0
 
 ## Description
 
-Perform scoped multi-day itinerary adjustments while strictly preserving locked completed slots and untouched days.
+Adjust an existing itinerary preview for targeted days while preserving locked completed slots and untouched days.
 All state updates and version bumps remain owned by deterministic FastAPI services after validation succeeds.
 Its machine-readable contract is `contract.json`.
 
 ## When to use
 
-Use when the user requests targeted day edits or must-include/must-exclude POI adjustments on an existing itinerary without discarding completed slots or untouched days.
+Edit a saved trip, change pacing or budget, or include/exclude a POI: inspect the server-selected trip before proposing targeted changes.
+Do NOT use for a new trip, changed trip dates or duration, location Q&A, booking, or direct persistence.
 
 ## Input
 
 A validated list of `target_days` plus server-owned `must_include_poi_ids`, `must_exclude_poi_ids`, and saved trip context.
+Use only a server-provided `trip_id`; `target_days` must exist in the trip and an empty list alone is a no-op.
+Keep inclusion/exclusion IDs disjoint and destination-matching; send `budget_total_vnd` only for an explicit budget change.
+Preserve trip dates and `max_trip_days=5`; `lodging_mode="none"` means explicit opt-out, not missing information.
 Ownership (`user_id`, `destination_id`, `trip_id`) is injected only by the server.
 Input schema is in `contract.json`.
 
 ## Output
 
 Return `destination_id`, `preserved_completed_slots`, and `status=requires_planner_validation`.
-Adjusted drafts are always saved as `draft` until explicitly confirmed by the user.
+In Chat tong, stage the preview without writing the trip and commit only after the user clicks its approval card.
 Output schema is in `contract.json`.
 
 ## Steps

@@ -61,10 +61,9 @@ def parse_structured_output(result: dict[str, Any] | BaseModel, schema: type[Out
         raise StructuredOutputError("structured_shape_error") from None
 
 
-def usage_metadata(result: dict[str, Any] | BaseModel) -> dict[str, object]:
-    if not isinstance(result, dict):
-        return {"token_source": "unavailable"}
-    usage = getattr(result.get("raw"), "usage_metadata", None)
+def usage_metadata(result: object) -> dict[str, object]:
+    raw = result.get("raw") if isinstance(result, dict) else result
+    usage = getattr(raw, "usage_metadata", None)
     if not isinstance(usage, Mapping):
         return {"token_source": "unavailable"}
     input_tokens = usage.get("input_tokens")
@@ -82,8 +81,8 @@ def usage_metadata(result: dict[str, Any] | BaseModel) -> dict[str, object]:
     }
 
 
-def provider_metadata(result: dict[str, Any] | BaseModel, provider: str) -> dict[str, object]:
-    raw = result.get("raw") if isinstance(result, dict) else None
+def provider_metadata(result: object, provider: str) -> dict[str, object]:
+    raw = result.get("raw") if isinstance(result, dict) else result
     metadata = getattr(raw, "response_metadata", None)
     if not isinstance(metadata, Mapping):
         return {"cost_status": "unavailable"}

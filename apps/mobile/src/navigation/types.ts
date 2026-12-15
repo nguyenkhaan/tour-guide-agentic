@@ -12,6 +12,7 @@ export type RootStackParamList = {
     language?: "vi" | "en";
   };
   NarrationChat: { destinationId?: string; poiId?: string; language?: "vi" | "en"; agentSessionId?: string; title?: string; tripId?: string; initialQuestion?: string; chatIntent?: "auto" | "knowledge" } | undefined;
+  AssistantChat: { agentSessionId?: string } | undefined;
   TripAssistant: { tripId: string; destinationId: string; agentSessionId?: string; poiId?: string };
   TripCompanion: { tripId: string; destinationId: string };
   PlansList:

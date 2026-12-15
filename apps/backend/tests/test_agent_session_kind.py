@@ -20,7 +20,7 @@ def _session(kind: str, *, trip_id: UUID | None = TRIP_ID) -> AgentSessionModel:
     return AgentSessionModel(
         agent_session_id=uuid4(),
         user_id=USER,
-        destination_id="da-lat",
+        destination_id=None if kind == "assistant_chat" else "da-lat",
         trip_id=trip_id,
         kind=kind,
         title="t",
@@ -74,16 +74,17 @@ class AgentSessionKindTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(caught.exception.status_code, 404)
 
-    async def test_list_sessions_returns_both_kinds(self) -> None:
+    async def test_list_sessions_returns_all_kinds(self) -> None:
         companion = _session("trip_companion")
         place = _session("place_qa", trip_id=None)
-        service = ConversationService(self._db(companion, place))  # type: ignore[arg-type]
+        assistant = _session("assistant_chat", trip_id=None)
+        service = ConversationService(self._db(companion, place, assistant))
 
         page = await service.list_sessions(USER)
 
         self.assertEqual(
             {item.kind for item in page.items},
-            {"trip_companion", "place_qa"},
+            {"trip_companion", "place_qa", "assistant_chat"},
         )
 
 

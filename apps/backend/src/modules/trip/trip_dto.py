@@ -154,6 +154,8 @@ MAX_TRIP_LIST_LIMIT = 50
 
 PUBLIC_TRACE_NODES = frozenset(
     {
+        "assistant_chat_respond",
+        "assistant_chat_tools",
         "guard_context",
         "validate",
         "review",
@@ -418,6 +420,7 @@ class ReplanItineraryRequest(BaseModel):
     drop_off_or_checkin_before_sightseeing: bool | None = None
 
     expected_version: int = Field(ge=1, strict=True)
+    budget_total_vnd: int | None = Field(default=None, ge=1, strict=True)
     session_constraint_ids: tuple[UUID, ...] = Field(default_factory=tuple, max_length=20)
     instruction: str | None = Field(default=None, max_length=1000)
     preferences: tuple[ReplanPreference, ...] = Field(default_factory=tuple, max_length=8)
@@ -456,6 +459,7 @@ class ReplanItineraryRequest(BaseModel):
             and self.lodging_mode is None
             and self.accommodation_poi_id is None
             and self.drop_off_or_checkin_before_sightseeing is None
+            and self.budget_total_vnd is None
         ):
             raise ValueError("At least one replan constraint or instruction is required")
         if self.lodging_mode == "selected" and not self.accommodation_poi_id:

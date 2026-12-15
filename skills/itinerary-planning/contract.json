@@ -1,8 +1,8 @@
 {
   "name": "itinerary-planning",
   "version": "1.2.0",
-  "description": "Prepare public destination facts, consented user preferences, and candidate validation for the UC-02 planner.",
-  "when_to_use": "An enabled destination and server run/trip context exist; collect POIs, preferences, forecast, and validate candidates before planning.",
+  "description": "Plan a new itinerary preview; validate facts first.",
+  "when_to_use": "New trip: require dates, max_trip_days=5; lodging_mode=\"none\" opts out. Do NOT use for edits or Q&A.",
   "input_schema": {
     "type": "object",
     "additionalProperties": false,
