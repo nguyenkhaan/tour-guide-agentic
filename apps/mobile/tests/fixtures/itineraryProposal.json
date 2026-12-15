@@ -1,0 +1,129 @@
+{
+  "proposal_id": "b24fa353-f3bb-4dc8-803a-96cdcd7c0b14",
+  "session_id": "2823bafd-2be7-4a8a-b238-147d66a27c95",
+  "operation": "create",
+  "destination_id": "da-lat",
+  "revision": 1,
+  "digest": "278dded0bdfab1bc9e9ca51d3c1d5b400b9676ee0c7e646642238a5b4a886ae7",
+  "status": "awaiting_confirmation",
+  "title": "Đà Lạt 1 ngày",
+  "profile": {
+    "lodging": null,
+    "destination_id": "da-lat",
+    "requested_destination": null,
+    "start_date": "2026-07-10",
+    "end_date": "2026-07-10",
+    "travelers": {
+      "adults": 2,
+      "children": [],
+      "child_heights_cm": [],
+      "mobility_notes": null
+    },
+    "budget_vnd": {
+      "total": 3000000,
+      "includes": []
+    },
+    "interests": [
+      "nature"
+    ],
+    "pace": "moderate",
+    "transport": null,
+    "language": "vi",
+    "hard_constraints": [],
+    "preferred_poi_ids": [],
+    "missing_info": [],
+    "route": "plan"
+  },
+  "itinerary": {
+    "trip_id": "9b75aa74-5c5b-47f4-9f44-aaa0b9e2e77e",
+    "destination_id": "da-lat",
+    "days": [
+      {
+        "day_number": 1,
+        "date": "2026-07-10",
+        "slots": [
+          {
+            "slot_role": null,
+            "slot_id": "day1-slot1",
+            "poi_id": "da-lat:poi:ho-xuan-huong",
+            "poi_name": "Hồ Xuân Hương",
+            "destination_id": "da-lat",
+            "start_time": "08:30:00",
+            "end_time": "10:00:00",
+            "travel_minutes_from_prev": 0,
+            "travel_status": "verified",
+            "travel_mode": null,
+            "walking_distance_m_from_prev": null,
+            "travel_distance_m_from_prev": null,
+            "cost_vnd": 100000,
+            "cost_source": "poi_catalog",
+            "price_status": "verified",
+            "is_outdoor": true,
+            "opening_hours": null,
+            "opening_hours_status": "verified",
+            "note": null
+          }
+        ],
+        "weather": null
+      }
+    ]
+  },
+  "diff": {
+    "has_changes": true,
+    "added_count": 1,
+    "removed_count": 0,
+    "modified_count": 0,
+    "changed_days": [
+      1
+    ],
+    "changes": [
+      {
+        "change_type": "added",
+        "day_number": 1,
+        "slot_id": "day1-slot1",
+        "before_poi_id": null,
+        "after_poi_id": "da-lat:poi:ho-xuan-huong",
+        "before_start_time": null,
+        "after_start_time": "08:30:00",
+        "before_end_time": null,
+        "after_end_time": "10:00:00",
+        "before_cost_vnd": null,
+        "after_cost_vnd": 100000
+      }
+    ],
+    "cost_delta_vnd": 100000,
+    "cost_delta_status": "verified"
+  },
+  "validation": {
+    "is_valid": true,
+    "status": "valid",
+    "violations": [],
+    "summary": {
+      "total_cost_vnd": 100000,
+      "has_incomplete_budget": false,
+      "total_activity_minutes": {
+        "1": 90
+      },
+      "total_walking_distance_m": {
+        "1": 500
+      },
+      "unverified_walking_legs": 0
+    }
+  },
+  "review": {
+    "review_round": 1,
+    "review_complete": true,
+    "requires_user_attention": false,
+    "has_high_findings": false,
+    "reports": [],
+    "missing_reviewers": []
+  },
+  "target_trip_id": null,
+  "base_version": null,
+  "result_trip_id": null,
+  "result_trip_version": null,
+  "created_at": "2026-12-14T20:41:53.819584Z",
+  "expires_at": "2026-12-14T21:11:53.819586Z",
+  "applied_at": null,
+  "cancelled_at": null
+}

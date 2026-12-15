@@ -56,6 +56,27 @@ class ItineraryProposalService:
         self._memory_proposals = memory_proposals or MemoryProposalService(MemoryService(db))
         self._now = now_fn or (lambda: datetime.now(UTC))
 
+    async def supersede_pending(self, user: AuthenticatedUser, session_id: UUID) -> None:
+        """Invalidate previous previews before preparing a changed draft."""
+        try:
+            await self._lock_owned_session(session_id, user.user_id)
+            rows = await self._lock_session_proposal_messages(session_id, user.user_id)
+            for row in rows:
+                parsed = parse_proposal_storage(
+                    row.metadata_json.get(ITINERARY_PROPOSAL_STORAGE_KEY)
+                )
+                if parsed is not None and parsed.status == "awaiting_confirmation":
+                    row.metadata_json = {
+                        **row.metadata_json,
+                        ITINERARY_PROPOSAL_STORAGE_KEY: parsed.model_copy(
+                            update={"status": "superseded"}
+                        ).model_dump(mode="json"),
+                    }
+            await self._db.commit()
+        except Exception:
+            await self._db.rollback()
+            raise
+
     async def issue(
         self,
         user: AuthenticatedUser,

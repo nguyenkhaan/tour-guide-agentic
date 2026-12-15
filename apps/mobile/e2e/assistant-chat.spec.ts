@@ -29,5 +29,14 @@ test.describe("AssistantChatScreen route & trip selection contracts (pre-cutover
       }
     );
     expect(unauthSelect.status()).toBe(401);
+
+    const fakeProposal = "00000000-0000-4000-8000-000000000077";
+    const proposalBase = `${apiBase}/api/agent-sessions/${fakeSession}/itinerary-proposals/${fakeProposal}`;
+    expect((await request.get(proposalBase)).status()).toBe(401);
+    expect((await request.post(`${proposalBase}/confirm`, { data: {
+      revision: 1, digest: "a".repeat(64), idempotency_key: "e2e-preview-confirm"
+    } })).status()).toBe(401);
+    expect((await request.post(`${proposalBase}/cancel`)).status()).toBe(401);
+
   });
 });

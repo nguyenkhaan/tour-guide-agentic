@@ -7,7 +7,10 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator
 
+from src.modules.itinerary_proposal.itinerary_proposal_dto import ItineraryProposalResponse
+
 AssistantOutcome = Literal[
+    "planning",
     "greeting",
     "thanks",
     "general_travel_advice",
@@ -19,6 +22,7 @@ AssistantOutcome = Literal[
 ]
 
 AssistantStage = Literal[
+    "preparing_preview",
     "queued",
     "understanding",
     "searching_places",
@@ -146,3 +150,4 @@ class AssistantTurnResult(BaseModel):
     selected_trip: TripChoice | None = None
     error_code: Literal["provider_unavailable", "generation_failed"] | None = None
     insufficient_evidence: bool = False
+    itinerary_proposal: ItineraryProposalResponse | None = None

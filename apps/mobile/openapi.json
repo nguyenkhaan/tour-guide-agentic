@@ -567,6 +567,7 @@
             "anyOf": [
               {
                 "enum": [
+                  "planning",
                   "greeting",
                   "thanks",
                   "general_travel_advice",
@@ -657,6 +658,7 @@
           },
           "stage": {
             "enum": [
+              "preparing_preview",
               "queued",
               "understanding",
               "searching_places",
@@ -8145,8 +8147,8 @@
             "anyOf": [
               {
                 "enum": [
-                  "auto",
                   "none",
+                  "auto",
                   "selected"
                 ],
                 "type": "string"
@@ -8828,8 +8830,8 @@
             "anyOf": [
               {
                 "enum": [
-                  "auto",
                   "none",
+                  "auto",
                   "selected"
                 ],
                 "type": "string"

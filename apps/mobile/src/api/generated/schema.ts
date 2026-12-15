@@ -1961,7 +1961,7 @@ export interface components {
             error?: components["schemas"]["AssistantRunError"] | null;
             memory_suggestion?: components["schemas"]["MemoryProposalResultResponse"] | null;
             /** Outcome */
-            outcome?: ("greeting" | "thanks" | "general_travel_advice" | "destination_facts" | "trip_qa" | "clarification" | "out_of_scope" | "unsupported_destination") | null;
+            outcome?: ("planning" | "greeting" | "thanks" | "general_travel_advice" | "destination_facts" | "trip_qa" | "clarification" | "out_of_scope" | "unsupported_destination") | null;
             /**
              * Run Id
              * Format: uuid
@@ -1986,7 +1986,7 @@ export interface components {
              * Stage
              * @enum {string}
              */
-            stage: "queued" | "understanding" | "searching_places" | "looking_up_place" | "checking_weather" | "checking_route" | "retrieving_knowledge" | "checking_restrictions" | "writing";
+            stage: "preparing_preview" | "queued" | "understanding" | "searching_places" | "looking_up_place" | "checking_weather" | "checking_route" | "retrieving_knowledge" | "checking_restrictions" | "writing";
             /**
              * Started At
              * Format: date-time
@@ -4519,7 +4519,7 @@ export interface components {
              */
             interests: string[];
             /** Lodging Mode */
-            lodging_mode?: ("auto" | "none" | "selected") | null;
+            lodging_mode?: ("none" | "auto" | "selected") | null;
             /** Notes */
             notes?: string | null;
             /**
@@ -4783,7 +4783,7 @@ export interface components {
             /** Instruction */
             instruction?: string | null;
             /** Lodging Mode */
-            lodging_mode?: ("auto" | "none" | "selected") | null;
+            lodging_mode?: ("none" | "auto" | "selected") | null;
             /** Must Exclude Poi Ids */
             must_exclude_poi_ids?: string[];
             /** Must Include Poi Ids */

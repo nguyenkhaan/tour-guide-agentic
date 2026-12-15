@@ -562,3 +562,103 @@ class AssistantChatApiIntegrationTests(IsolatedSupabaseIntegrationTestCase):
             self.assertIsNone(row.destination_id)
             self.assertIsNotNone(row.summary)
             self.assertIn(str(t3_id), row.summary or "")
+
+    async def test_create_preview_persists_proposal_but_no_trip(self) -> None:
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock, patch
+
+        from src.modules.trip.trip_dto import CandidatePreparationResult
+        from tests.test_itinerary_proposal import _make_candidate
+
+        session_id = (await self.client.post("/api/assistant-chat/sessions", json={})).json()[
+            "agent_session_id"
+        ]
+        candidate = _make_candidate(session_id=UUID(session_id))
+        self.stub_graph.result = AssistantTurnResult(
+            status="completed", outcome="planning", answer="Preparing"
+        )
+        intake = SimpleNamespace(kind="plan", state=None, spec=object(), question=None)
+        prefix = "src.modules.assistant_chat.assistant_chat_service."
+        with (
+            patch(prefix + "run_plan_intake", AsyncMock(return_value=intake)),
+            patch(prefix + "proposal_profile", return_value=candidate.profile),
+            patch(prefix + "TripPlanningService") as planner,
+        ):
+            planner.return_value.prepare_candidate = AsyncMock(
+                return_value=CandidatePreparationResult(status="ready", candidate=candidate)
+            )
+            start = await self.client.post(
+                f"/api/assistant-chat/sessions/{session_id}/runs",
+                json={"content": "Tạo chuyến mới", "client_turn_id": "preview-create-001"},
+            )
+            self.assertEqual(start.status_code, 202, start.text)
+            settled = await self._poll_settled(session_id, start.json()["run_id"])
+            self.assertEqual(settled["status"], "completed", settled)
+            proposal = settled["assistant_message"]["itinerary_proposal"]
+            self.assertEqual(proposal["status"], "awaiting_confirmation")
+            async with self.test_sessionmaker() as db:
+                self.assertEqual(len((await db.execute(select(TripStateModel))).scalars().all()), 0)
+            cancel = await self.client.post(
+                f"/api/agent-sessions/{session_id}/itinerary-proposals/{proposal['proposal_id']}/cancel"
+            )
+            self.assertEqual(cancel.status_code, 200, cancel.text)
+            self.assertEqual(cancel.json()["status"], "cancelled")
+            ac_mod.ASSISTANT_RUNS.clear()  # Simulate losing the worker run registry.
+            replay = await self.client.post(
+                f"/api/assistant-chat/sessions/{session_id}/runs",
+                json={"content": "Tạo chuyến mới", "client_turn_id": "preview-create-001"},
+            )
+            self.assertEqual(replay.status_code, 202)
+            planner.return_value.prepare_candidate.assert_awaited_once()
+
+    async def test_preview_confirm_and_replay_create_exactly_one_trip(self) -> None:
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock, patch
+
+        from src.modules.trip.trip_dto import CandidatePreparationResult
+        from tests.test_itinerary_proposal import _make_candidate
+
+        session_id = (await self.client.post("/api/assistant-chat/sessions", json={})).json()[
+            "agent_session_id"
+        ]
+        candidate = _make_candidate(session_id=UUID(session_id))
+        self.stub_graph.result = AssistantTurnResult(
+            status="completed", outcome="planning", answer="Preparing"
+        )
+        prefix = "src.modules.assistant_chat.assistant_chat_service."
+        intake = SimpleNamespace(kind="plan", state=None, spec=object(), question=None)
+        with (
+            patch(prefix + "run_plan_intake", AsyncMock(return_value=intake)),
+            patch(prefix + "proposal_profile", return_value=candidate.profile),
+            patch(prefix + "TripPlanningService") as planner,
+        ):
+            planner.return_value.prepare_candidate = AsyncMock(
+                return_value=CandidatePreparationResult(status="ready", candidate=candidate)
+            )
+            started = await self.client.post(
+                f"/api/assistant-chat/sessions/{session_id}/runs",
+                json={"content": "Tạo chuyến", "client_turn_id": "preview-confirm-001"},
+            )
+            self.assertEqual(started.status_code, 202, started.text)
+            settled = await self._poll_settled(session_id, started.json()["run_id"])
+            self.assertEqual(settled["status"], "completed", settled)
+            proposal = settled["assistant_message"]["itinerary_proposal"]
+            url = f"/api/agent-sessions/{session_id}/itinerary-proposals/{proposal['proposal_id']}/confirm"
+            body = dict(
+                revision=proposal["revision"],
+                digest=proposal["digest"],
+                idempotency_key="preview-save-once-001",
+            )
+            confirmed = await self.client.post(url, json=body)
+            self.assertEqual(confirmed.status_code, 200, confirmed.text)
+            replay = await self.client.post(url, json=body)
+            self.assertEqual(replay.status_code, 200, replay.text)
+            self.assertEqual(confirmed.json()["trip"]["trip_id"], replay.json()["trip"]["trip_id"])
+            async with self.test_sessionmaker() as db:
+                trips = (await db.execute(select(TripStateModel))).scalars().all()
+                self.assertEqual(len(trips), 1)
+                self.assertEqual(
+                    trips[0].state_json["itinerary"]["itinerary"],
+                    candidate.itinerary.model_dump(mode="json"),
+                )
+            planner.return_value.prepare_candidate.assert_awaited_once()

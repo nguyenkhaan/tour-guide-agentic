@@ -28,9 +28,11 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.agentic.memory.contract import UserPreferenceSnapshot
 from src.agentic.runtime.context import AuthenticatedRunContext
 from src.agentic.runtime.dependencies import AgentRuntime, create_agent_runtime
 from src.agentic.tools.get_trip_context.tool import GetTripContextTool
+from src.agentic.tools.get_user_preferences.tool import GetUserPreferencesTool
 from src.agentic.tools.shared.contract import ToolError
 from src.agentic.trace.database_sink import DatabaseTraceSink, write_trace_events
 from src.agentic.trace.events import TraceEvent
@@ -43,6 +45,10 @@ from src.agentic.workflows.assistant_chat.contract import (
     TripChoice,
     TripChoicePage,
 )
+from src.agentic.workflows.plan_chat.contract import PlanIntakeState
+from src.agentic.workflows.plan_chat.graph import run_plan_intake
+from src.agentic.workflows.plan_chat.merge import draft_is_active
+from src.agentic.workflows.plan_chat.nodes import pending_question_for, proposal_profile
 from src.db import get_sessionmaker
 from src.middlewares.auth_middleware import AuthenticatedUser
 from src.models.agent_sessions import AgentSessionModel
@@ -59,10 +65,13 @@ from src.modules.conversation.conversation_service import (
     ConversationService,
     redact_sensitive_text,
 )
+from src.modules.itinerary_proposal.itinerary_proposal_service import ItineraryProposalService
 from src.modules.memory_proposal.memory_proposal_service import (
     PRIVATE_INPUT_PLACEHOLDER,
     prepare_memory_input,
 )
+from src.modules.trip.trip_dto import PrepareItineraryRequest
+from src.modules.trip.trip_planning_service import TripPlanningService
 from src.modules.trip.trip_service import TripChoiceSummary, TripService
 from src.services.destination_registry import DestinationRegistry
 
@@ -108,6 +117,7 @@ class AssistantRunRecord:
     touched: float
     task: asyncio.Task[None] | None = None
     persisting: bool = False
+    user: AuthenticatedUser | None = None
 
 
 ASSISTANT_RUNS: dict[UUID, AssistantRunRecord] = {}
@@ -582,7 +592,7 @@ class AssistantChatService:
 
         RESERVED[key] = body.client_turn_id
         try:
-            return await self._start_reserved(owner, session_id, body, fingerprint)
+            return await self._start_reserved(owner, session_id, body, fingerprint, user)
         finally:
             RESERVED.pop(key, None)
 
@@ -592,6 +602,7 @@ class AssistantChatService:
         session_id: UUID,
         body: AssistantRunRequest,
         fingerprint: str,
+        user: AuthenticatedUser,
     ) -> AssistantRunResponse:
         prepared = prepare_memory_input(body.content, None, redact=redact_sensitive_text)
         fully_redacted = _is_fully_redacted(prepared.safe_text)
@@ -701,6 +712,7 @@ class AssistantChatService:
             memory_suggestion=None,
         )
         record = AssistantRunRecord(
+            user=user,
             owner=owner,
             session_id=session_id,
             client_turn_id=body.client_turn_id,
@@ -891,6 +903,13 @@ class AssistantChatService:
                 "language": language,
             }
             params = inspect.signature(graph.run).parameters
+            raw_intake = session_state.get("create_intake")
+            if raw_intake and "pending_plan_question" in params:
+                intake_state = PlanIntakeState.model_validate(raw_intake)
+                if draft_is_active(intake_state, datetime.now(UTC)):
+                    run_kwargs["pending_plan_question"] = pending_question_for(
+                        intake_state, registry, language
+                    )
             if "selected_trip_context" in params:
                 run_kwargs["selected_trip_context"] = selected_trip_context
             if "trip_finder" in params:
@@ -898,6 +917,20 @@ class AssistantChatService:
             if "trip_context_loader" in params:
                 run_kwargs["trip_context_loader"] = graph_trip_loader
             output = await graph.run(safe_request, **run_kwargs)
+
+        pending_intake = None
+        processed_intake = output.outcome == "planning"
+        if processed_intake:
+            await on_stage("preparing_preview", None)
+            output, pending_intake = await self._prepare_create_preview(
+                db,
+                runtime,
+                record,
+                safe_request.content,
+                language,
+                history,
+                session_state.get("create_intake"),
+            )
 
         duration_ms = int((monotonic() - started) * 1000)
         steps = [step.model_dump(mode="json") for step in record.response.steps]
@@ -913,6 +946,12 @@ class AssistantChatService:
 
             updated_state = _load_session_state(session.summary)
             state_changed = False
+            if processed_intake:
+                if pending_intake is None:
+                    updated_state.pop("create_intake", None)
+                else:
+                    updated_state["create_intake"] = pending_intake.model_dump(mode="json")
+                state_changed = True
             if selected_trip_cleared:
                 updated_state.pop("selected_trip", None)
                 state_changed = True
@@ -959,7 +998,15 @@ class AssistantChatService:
                     run_id=str(record.response.run_id),
                     created_at=datetime.now(UTC),
                 )
-                db.add(assistant_row)
+                if output.itinerary_proposal is not None:
+                    issued = await db.get(MessageModel, output.itinerary_proposal.proposal_id)
+                    if issued is None:
+                        raise ValueError("Issued proposal message missing")
+                    issued.run_id = str(record.response.run_id)
+                    issued.metadata_json = {**issued.metadata_json, **assistant_meta}
+                    assistant_row = issued
+                else:
+                    db.add(assistant_row)
             else:
                 await self._set_user_metadata(db, record, "failed")
             session.updated_at = datetime.now(UTC)
@@ -986,6 +1033,92 @@ class AssistantChatService:
         else:
             code: AssistantErrorCode = output.error_code or "generation_failed"
             self._settle(record, status="failed", error=(code, True))
+
+    async def _prepare_create_preview(
+        self,
+        db: AsyncSession,
+        runtime: AgentRuntime,
+        record: AssistantRunRecord,
+        content: str,
+        language: Literal["vi", "en"],
+        history: tuple[BaseMessage, ...],
+        raw_state: dict[str, Any] | None,
+    ) -> tuple[AssistantTurnResult, PlanIntakeState | None]:
+        state = PlanIntakeState.model_validate(raw_state) if raw_state else None
+
+        async def preferences(destination: str | None) -> UserPreferenceSnapshot:
+            try:
+                return await GetUserPreferencesTool(db)(
+                    runtime.context.model_copy(update={"destination_id": destination})
+                )
+            finally:
+                await db.rollback()
+
+        recent: list[tuple[Literal["user", "assistant"], str]] = [
+            ("user" if isinstance(item, HumanMessage) else "assistant", str(item.content))
+            for item in history[-6:]
+        ]
+        intake = await run_plan_intake(
+            runtime,
+            DestinationRegistry(),
+            content,
+            state,
+            recent,
+            language,
+            preferences,
+            datetime.now(UTC),
+        )
+        answer = intake.question or (
+            "Use the confirmation button on the preview to save your trip."
+            if language == "en"
+            else "Hãy dùng nút xác nhận trên bản xem trước để lưu chuyến đi."
+        )
+        output = AssistantTurnResult(status="completed", outcome="clarification", answer=answer)
+        if intake.kind == "cancel":
+            if record.user is not None:
+                await db.rollback()
+                await ItineraryProposalService(db).supersede_pending(record.user, record.session_id)
+            return output.model_copy(
+                update={
+                    "answer": "Planning cancelled."
+                    if language == "en"
+                    else "Đã dừng lập chuyến. Chưa lưu chuyến đi."
+                }
+            ), None
+        if intake.kind not in {"plan", "answer"}:
+            return output, intake.state
+        if record.user is not None:
+            await db.rollback()
+            await ItineraryProposalService(db).supersede_pending(record.user, record.session_id)
+        if intake.spec is None:
+            return output, intake.state
+        if record.user is None:
+            raise ValueError("Authenticated identity required for candidate preparation")
+        await db.rollback()
+        prepared = await TripPlanningService(db, session_jti=record.user.jti).prepare_candidate(
+            record.user,
+            PrepareItineraryRequest(
+                operation="create", profile=proposal_profile(intake.spec, language)
+            ),
+            session_id=record.session_id,
+        )
+        if prepared.status != "ready":
+            return output.model_copy(update={"answer": prepared.message}), intake.state
+        assert prepared.candidate is not None
+        proposal = await ItineraryProposalService(db).issue(
+            record.user, record.session_id, prepared.candidate
+        )
+        return AssistantTurnResult(
+            status="completed",
+            outcome="planning",
+            answer=(
+                "Here is your preview. The trip is only saved when you confirm."
+                if language == "en"
+                else "Đây là bản xem trước. Chuyến đi chỉ được lưu khi bạn bấm xác nhận."
+            ),
+            destination_id=proposal.destination_id,
+            itinerary_proposal=proposal,
+        ), intake.state
 
     async def _fail_turn(self, record: AssistantRunRecord) -> None:
         if record.response.status != "running":

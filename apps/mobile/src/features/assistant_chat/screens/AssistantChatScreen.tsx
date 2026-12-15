@@ -23,6 +23,7 @@ import type {
   TripChoice,
   TripChoicePage
 } from "../../../api/client/tourGuideApi";
+import { ItineraryProposalCard } from "../../../components/conversation/ItineraryProposalCard";
 import { AppButton } from "../../../components/AppButton";
 import { AppScreen } from "../../../components/AppScreen";
 import { RetryState, ScreenLoader } from "../../../components/AsyncState";
@@ -48,6 +49,7 @@ const QUICK_PROMPTS: Array<{ label: string; question: string }> = [
 ];
 
 const STAGE_LABEL: Record<AssistantStage, string> = {
+  preparing_preview: "Đang chuẩn bị bản xem trước lịch trình…",
   queued: "Đang xếp hàng xử lý…",
   understanding: "Đang hiểu yêu cầu của bạn…",
   searching_places: "Đang tìm địa điểm phù hợp…",
@@ -658,6 +660,7 @@ export function AssistantChatScreen({ route, navigation }: Props) {
                   ? meta.trip_choices.selection_turn_id
                   : null;
               return (
+                <View>
                 <AssistantMessageRow
                   loadingMoreChoices={loadingMoreChoices}
                   message={item}
@@ -668,6 +671,8 @@ export function AssistantChatScreen({ route, navigation }: Props) {
                   selectingTrip={selectingTrip}
                   tripChoicesOverride={turnId ? choicePages[turnId] ?? null : null}
                 />
+                {item.itinerary_proposal ? <ItineraryProposalCard proposal={item.itinerary_proposal} api={api} onOpen={(tripId) => navigation.navigate("ItineraryResult", { tripId, returnToChat: true })} /> : null}
+                </View>
               );
             }}
             testID="assistant-chat-list"
