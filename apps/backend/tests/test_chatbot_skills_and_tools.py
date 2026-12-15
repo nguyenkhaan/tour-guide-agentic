@@ -527,6 +527,13 @@ class ChatbotBoundWorkflowTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(raised.exception.code, "invalid_data")
         self.create.assert_not_awaited()
 
+    async def test_pinned_chatbot_rejects_a_mismatched_trip_id(self) -> None:
+        bundle = self._fixture()
+        with self.assertRaises(ToolError) as raised:
+            await self._invoke(bundle, "adjust_itinerary", ADJUST_ARGS | {"trip_id": str(uuid4())})
+        self.assertEqual(raised.exception.code, "invalid_data")
+        self.adjust.assert_not_awaited()
+
     async def test_unpinned_chatbot_resolves_the_owned_trip_and_scopes_adjustment(self) -> None:
         trip_id = uuid4()
         calls: list[tuple[str, object]] = []
