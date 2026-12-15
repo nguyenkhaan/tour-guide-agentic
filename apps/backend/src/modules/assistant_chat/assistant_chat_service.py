@@ -687,25 +687,27 @@ class AssistantChatService:
                 )
                 self.db.add(assistant_row)
                 await self.db.flush()
+                user_msg_dto = ConversationService._to_message_response(user_row)
+                assistant_msg_dto = ConversationService._to_message_response(assistant_row)
                 await self.db.commit()
                 suggestion = await self._suggest_memory_after_answer(
                     self.db, user, prepared, trip_id=selected_trip_uuid
                 )
                 response = AssistantRunResponse(
                     run_id=run_id,
-                    agent_session_id=session.agent_session_id,
+                    agent_session_id=session_id,
                     status="completed",
                     outcome="clarification",
                     destination_id=None,
                     steps=ack_steps,
-                    user_message=ConversationService._to_message_response(user_row),
-                    assistant_message=ConversationService._to_message_response(assistant_row),
+                    user_message=user_msg_dto,
+                    assistant_message=assistant_msg_dto,
                     citations=[],
                     memory_suggestion=suggestion,
                 )
                 ASSISTANT_RUNS[run_id] = AssistantRunRecord(
                     owner=owner,
-                    session_id=session.agent_session_id,
+                    session_id=session_id,
                     client_turn_id=body.client_turn_id,
                     fingerprint=fingerprint,
                     response=response,
@@ -1081,6 +1083,7 @@ class AssistantChatService:
             raise
 
         if assistant_row is not None:
+            assistant_msg_dto = ConversationService._to_message_response(assistant_row)
             active_trip_uuid: UUID | None = None
             if active_trip_id is not None:
                 try:
@@ -1101,7 +1104,7 @@ class AssistantChatService:
                 status="completed",
                 outcome=output.outcome,
                 destination_id=output.destination_id,
-                assistant=ConversationService._to_message_response(assistant_row),
+                assistant=assistant_msg_dto,
                 citations=list(output.citations),
                 trip_choices=output.trip_choices,
                 selected_trip=output.selected_trip,

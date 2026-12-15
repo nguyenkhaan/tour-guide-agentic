@@ -312,8 +312,8 @@ class NarrationService:
         is_legacy_session = (
             body.agent_session_id is not None
             and session is not None
-            and session.trip_id is None
-            and (session.kind or "place_qa") == "place_qa"
+            and getattr(session, "trip_id", None) is None
+            and (getattr(session, "kind", None) or "place_qa") == "place_qa"
             and await self._is_legacy_general_session(body.agent_session_id, subject)
         )
         if not is_legacy_action and not is_legacy_session:

@@ -12,8 +12,12 @@ from types import SimpleNamespace
 from typing import Any
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
+SCRIPTS_ROOT = REPOSITORY_ROOT / "scripts"
 BACKEND_ROOT = REPOSITORY_ROOT / "apps" / "backend"
-sys.path.insert(0, str(BACKEND_ROOT))
+if str(SCRIPTS_ROOT) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_ROOT))
+if str(BACKEND_ROOT) not in sys.path:
+    sys.path.insert(0, str(BACKEND_ROOT))
 
 from fastapi.testclient import TestClient  # noqa: E402
 from langchain_core.runnables import RunnableLambda  # noqa: E402

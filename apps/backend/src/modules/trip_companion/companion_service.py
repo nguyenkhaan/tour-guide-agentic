@@ -528,11 +528,12 @@ class TripCompanionService:
             await db.rollback()
             raise
         if assistant_row is not None:
+            assistant_msg_dto = ConversationService._to_message_response(assistant_row)
             suggestion = await self._suggest_memory_after_answer(db, record)
             self._settle(
                 record,
                 status="completed",
-                assistant=ConversationService._to_message_response(assistant_row),
+                assistant=assistant_msg_dto,
                 actions=list(output.actions),
                 memory_suggestion=suggestion,
             )
