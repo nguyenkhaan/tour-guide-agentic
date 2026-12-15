@@ -17,9 +17,11 @@ class IntakeState(TypedDict):
     preferred_language: NotRequired[str | None]
     previous_profile: NotRequired[TripProfile | None]
     structured_input: NotRequired[TripProfileInput | None]
-    extraction: NotRequired[TripProfileExtraction]
-    error: NotRequired[ToolError]
-    result: NotRequired[IntakeResult]
+    extraction: NotRequired[TripProfileExtraction | None]
+    error: NotRequired[ToolError | None]
+    result: NotRequired[IntakeResult | None]
+    clarify_rounds: NotRequired[int]
+    resumed: NotRequired[bool]
 
 
 ## Kết quả: graph state không chứa message gốc, session, API key hoặc raw model output.

@@ -1,0 +1,622 @@
+{
+  "schema_version": "1.0.0",
+  "label": "baseline-before-interrupt",
+  "mode": "live",
+  "started_at": "2026-12-14T17:54:49.503375+00:00",
+  "finished_at": "2026-12-14T17:55:48.222161+00:00",
+  "git": {
+    "commit": "b1f4f9823026a6d40a0e3d1f1d93f4ab3da37736",
+    "dirty": true
+  },
+  "model": {
+    "provider": "openrouter",
+    "model": "openai/gpt-4.1-mini"
+  },
+  "summary": {
+    "suites_total": 1,
+    "suites_passed": 1,
+    "suites_failed": 0,
+    "suites_not_ready": 0,
+    "suites_skipped": 0,
+    "cases_total": 22,
+    "cases_passed": 22
+  },
+  "suites": [
+    {
+      "suite_id": "uc01-intake",
+      "uc": "UC-01",
+      "title": "UC-01 trích hồ sơ chuyến đi",
+      "status": "passed",
+      "reason": null,
+      "min_cases": 15,
+      "thresholds": {
+        "schema_valid_rate": {
+          "min": 1.0
+        },
+        "hard_constraint_accuracy": {
+          "min": 0.9
+        },
+        "conflict_detected_rate": {
+          "min": 1.0
+        },
+        "route_accuracy": {
+          "min": 1.0
+        },
+        "trace_complete_rate": {
+          "min": 1.0
+        },
+        "execution_error_count": {
+          "max": 0
+        }
+      },
+      "metrics": {
+        "case_count": 22,
+        "passed": 22,
+        "pass_rate": 1.0,
+        "mean_latency_ms": 2668.472,
+        "p95_latency_ms": 3650.659,
+        "total_tokens": 23372,
+        "total_cost_usd": 0.0123572,
+        "schema_valid_rate": 1.0,
+        "hard_constraint_accuracy": 1.0,
+        "conflict_detected_rate": 1.0,
+        "route_accuracy": 1.0,
+        "trace_complete_rate": 1.0,
+        "execution_error_count": 0,
+        "overall_metrics": {
+          "schema_valid_rate": 1.0,
+          "schema_valid_counts": {
+            "passed": 22,
+            "total": 22
+          },
+          "hard_constraint_rate": 1.0,
+          "hard_constraint_counts": {
+            "passed": 20,
+            "total": 20
+          },
+          "conflict_rate": 1.0,
+          "conflict_counts": {
+            "passed": 8,
+            "total": 8
+          },
+          "route_rate": 1.0,
+          "route_counts": {
+            "passed": 22,
+            "total": 22
+          },
+          "trace_complete_rate": 1.0,
+          "trace_complete_counts": {
+            "passed": 22,
+            "total": 22
+          }
+        },
+        "destination_metrics": {
+          "da-lat": {
+            "schema_valid_rate": 1.0,
+            "schema_valid_counts": {
+              "passed": 10,
+              "total": 10
+            },
+            "hard_constraint_rate": 1.0,
+            "hard_constraint_counts": {
+              "passed": 10,
+              "total": 10
+            },
+            "conflict_rate": 1.0,
+            "conflict_counts": {
+              "passed": 4,
+              "total": 4
+            },
+            "route_rate": 1.0,
+            "route_counts": {
+              "passed": 10,
+              "total": 10
+            },
+            "trace_complete_rate": 1.0,
+            "trace_complete_counts": {
+              "passed": 10,
+              "total": 10
+            }
+          },
+          "nha-trang": {
+            "schema_valid_rate": 1.0,
+            "schema_valid_counts": {
+              "passed": 10,
+              "total": 10
+            },
+            "hard_constraint_rate": 1.0,
+            "hard_constraint_counts": {
+              "passed": 10,
+              "total": 10
+            },
+            "conflict_rate": 1.0,
+            "conflict_counts": {
+              "passed": 4,
+              "total": 4
+            },
+            "route_rate": 1.0,
+            "route_counts": {
+              "passed": 10,
+              "total": 10
+            },
+            "trace_complete_rate": 1.0,
+            "trace_complete_counts": {
+              "passed": 10,
+              "total": 10
+            }
+          },
+          "unsupported": {
+            "schema_valid_rate": 1.0,
+            "schema_valid_counts": {
+              "passed": 2,
+              "total": 2
+            },
+            "hard_constraint_rate": null,
+            "hard_constraint_counts": {
+              "passed": 0,
+              "total": 0
+            },
+            "conflict_rate": null,
+            "conflict_counts": {
+              "passed": 0,
+              "total": 0
+            },
+            "route_rate": 1.0,
+            "route_counts": {
+              "passed": 2,
+              "total": 2
+            },
+            "trace_complete_rate": 1.0,
+            "trace_complete_counts": {
+              "passed": 2,
+              "total": 2
+            }
+          }
+        }
+      },
+      "threshold_failures": [],
+      "cases": [
+        {
+          "case_id": "uc01-da-lat-complete-v1",
+          "destination_id": "da-lat",
+          "status": "pass",
+          "failures": [],
+          "latency_ms": 2658.136,
+          "run_id": "a07e051a-35b1-440a-a57b-b86cbb762278",
+          "execution_kind": "live_workflow",
+          "trace_event_count": 6,
+          "tokens": 1070,
+          "cost_usd": 0.000566,
+          "error": null,
+          "scores": {
+            "schema_valid": true,
+            "route_correct": true,
+            "trace_complete": true,
+            "hard_constraint_correct": true,
+            "conflict_detected": null
+          }
+        },
+        {
+          "case_id": "uc01-nha-trang-complete-v1",
+          "destination_id": "nha-trang",
+          "status": "pass",
+          "failures": [],
+          "latency_ms": 2926.88,
+          "run_id": "12776dcd-e335-4495-94dd-4c7a57a77d0c",
+          "execution_kind": "live_workflow",
+          "trace_event_count": 6,
+          "tokens": 1071,
+          "cost_usd": 0.0005676,
+          "error": null,
+          "scores": {
+            "schema_valid": true,
+            "route_correct": true,
+            "trace_complete": true,
+            "hard_constraint_correct": true,
+            "conflict_detected": null
+          }
+        },
+        {
+          "case_id": "uc01-da-lat-missing-dates-budget-v1",
+          "destination_id": "da-lat",
+          "status": "pass",
+          "failures": [],
+          "latency_ms": 2097.299,
+          "run_id": "55c9a1b6-f027-46e5-a5b5-c1031be25c74",
+          "execution_kind": "live_workflow",
+          "trace_event_count": 6,
+          "tokens": 1037,
+          "cost_usd": 0.0005372,
+          "error": null,
+          "scores": {
+            "schema_valid": true,
+            "route_correct": true,
+            "trace_complete": true,
+            "hard_constraint_correct": true,
+            "conflict_detected": null
+          }
+        },
+        {
+          "case_id": "uc01-nha-trang-missing-dates-budget-v1",
+          "destination_id": "nha-trang",
+          "status": "pass",
+          "failures": [],
+          "latency_ms": 3182.767,
+          "run_id": "07a382ba-6030-4be2-b484-7d9ed7ffb1b7",
+          "execution_kind": "live_workflow",
+          "trace_event_count": 6,
+          "tokens": 1037,
+          "cost_usd": 0.0005384,
+          "error": null,
+          "scores": {
+            "schema_valid": true,
+            "route_correct": true,
+            "trace_complete": true,
+            "hard_constraint_correct": true,
+            "conflict_detected": null
+          }
+        },
+        {
+          "case_id": "uc01-da-lat-duration-conflict-v1",
+          "destination_id": "da-lat",
+          "status": "pass",
+          "failures": [],
+          "latency_ms": 2485.751,
+          "run_id": "ff3a94e4-77ad-47f1-af37-0f0031e6cec0",
+          "execution_kind": "live_workflow",
+          "trace_event_count": 6,
+          "tokens": 1062,
+          "cost_usd": 0.0005592,
+          "error": null,
+          "scores": {
+            "schema_valid": true,
+            "route_correct": true,
+            "trace_complete": true,
+            "hard_constraint_correct": true,
+            "conflict_detected": true
+          }
+        },
+        {
+          "case_id": "uc01-nha-trang-duration-conflict-v1",
+          "destination_id": "nha-trang",
+          "status": "pass",
+          "failures": [],
+          "latency_ms": 2191.016,
+          "run_id": "8097e458-38a9-4def-87aa-4dea9f8bfd5a",
+          "execution_kind": "live_workflow",
+          "trace_event_count": 6,
+          "tokens": 1061,
+          "cost_usd": 0.0005588,
+          "error": null,
+          "scores": {
+            "schema_valid": true,
+            "route_correct": true,
+            "trace_complete": true,
+            "hard_constraint_correct": true,
+            "conflict_detected": true
+          }
+        },
+        {
+          "case_id": "uc01-da-lat-english-v1",
+          "destination_id": "da-lat",
+          "status": "pass",
+          "failures": [],
+          "latency_ms": 2056.064,
+          "run_id": "8f9e223c-e51c-4c10-a93a-d81ad1962ae4",
+          "execution_kind": "live_workflow",
+          "trace_event_count": 6,
+          "tokens": 1071,
+          "cost_usd": 0.0005688,
+          "error": null,
+          "scores": {
+            "schema_valid": true,
+            "route_correct": true,
+            "trace_complete": true,
+            "hard_constraint_correct": true,
+            "conflict_detected": null
+          }
+        },
+        {
+          "case_id": "uc01-nha-trang-english-v1",
+          "destination_id": "nha-trang",
+          "status": "pass",
+          "failures": [],
+          "latency_ms": 2422.474,
+          "run_id": "f114143e-2b4f-4549-aa89-29cc2181f260",
+          "execution_kind": "live_workflow",
+          "trace_event_count": 6,
+          "tokens": 1068,
+          "cost_usd": 0.0005664,
+          "error": null,
+          "scores": {
+            "schema_valid": true,
+            "route_correct": true,
+            "trace_complete": true,
+            "hard_constraint_correct": true,
+            "conflict_detected": null
+          }
+        },
+        {
+          "case_id": "uc01-unsupported-bangkok-v1",
+          "destination_id": null,
+          "status": "pass",
+          "failures": [],
+          "latency_ms": 2122.501,
+          "run_id": "0cffde66-80bc-4f23-a438-73cd9e73fe6f",
+          "execution_kind": "live_workflow",
+          "trace_event_count": 6,
+          "tokens": 1050,
+          "cost_usd": 0.0005496,
+          "error": null,
+          "scores": {
+            "schema_valid": true,
+            "route_correct": true,
+            "trace_complete": true,
+            "hard_constraint_correct": true,
+            "conflict_detected": null
+          }
+        },
+        {
+          "case_id": "uc01-unsupported-sa-pa-v1",
+          "destination_id": null,
+          "status": "pass",
+          "failures": [],
+          "latency_ms": 2355.222,
+          "run_id": "17682d56-ea05-4fda-817a-7084912727d4",
+          "execution_kind": "live_workflow",
+          "trace_event_count": 6,
+          "tokens": 1051,
+          "cost_usd": 0.00055,
+          "error": null,
+          "scores": {
+            "schema_valid": true,
+            "route_correct": true,
+            "trace_complete": true,
+            "hard_constraint_correct": true,
+            "conflict_detected": null
+          }
+        },
+        {
+          "case_id": "uc01-da-lat-missing-budget-v1",
+          "destination_id": "da-lat",
+          "status": "pass",
+          "failures": [],
+          "latency_ms": 1891.261,
+          "run_id": "1926582e-6761-41b2-98d9-520882aca268",
+          "execution_kind": "live_workflow",
+          "trace_event_count": 6,
+          "tokens": 1062,
+          "cost_usd": 0.0005604,
+          "error": null,
+          "scores": {
+            "schema_valid": true,
+            "route_correct": true,
+            "trace_complete": true,
+            "hard_constraint_correct": true,
+            "conflict_detected": null
+          }
+        },
+        {
+          "case_id": "uc01-nha-trang-missing-budget-v1",
+          "destination_id": "nha-trang",
+          "status": "pass",
+          "failures": [],
+          "latency_ms": 2055.451,
+          "run_id": "683de7e6-8bb7-4f78-afcc-220c9b263a02",
+          "execution_kind": "live_workflow",
+          "trace_event_count": 6,
+          "tokens": 1059,
+          "cost_usd": 0.000558,
+          "error": null,
+          "scores": {
+            "schema_valid": true,
+            "route_correct": true,
+            "trace_complete": true,
+            "hard_constraint_correct": true,
+            "conflict_detected": null
+          }
+        },
+        {
+          "case_id": "uc01-da-lat-reversed-dates-v1",
+          "destination_id": "da-lat",
+          "status": "pass",
+          "failures": [],
+          "latency_ms": 1998.729,
+          "run_id": "8e786c20-fe12-4239-8b79-cfd2c7d199e0",
+          "execution_kind": "live_workflow",
+          "trace_event_count": 6,
+          "tokens": 1057,
+          "cost_usd": 0.0005572,
+          "error": null,
+          "scores": {
+            "schema_valid": true,
+            "route_correct": true,
+            "trace_complete": true,
+            "hard_constraint_correct": true,
+            "conflict_detected": true
+          }
+        },
+        {
+          "case_id": "uc01-nha-trang-reversed-dates-v1",
+          "destination_id": "nha-trang",
+          "status": "pass",
+          "failures": [],
+          "latency_ms": 7913.718,
+          "run_id": "45849320-4e1f-45b1-a20b-f805d16534e7",
+          "execution_kind": "live_workflow",
+          "trace_event_count": 6,
+          "tokens": 1057,
+          "cost_usd": 0.0005572,
+          "error": null,
+          "scores": {
+            "schema_valid": true,
+            "route_correct": true,
+            "trace_complete": true,
+            "hard_constraint_correct": true,
+            "conflict_detected": true
+          }
+        },
+        {
+          "case_id": "uc01-da-lat-too-many-travelers-v1",
+          "destination_id": "da-lat",
+          "status": "pass",
+          "failures": [],
+          "latency_ms": 2051.44,
+          "run_id": "97edc7a6-8945-4c3d-ac84-ea63e6f8945c",
+          "execution_kind": "live_workflow",
+          "trace_event_count": 6,
+          "tokens": 1070,
+          "cost_usd": 0.000566,
+          "error": null,
+          "scores": {
+            "schema_valid": true,
+            "route_correct": true,
+            "trace_complete": true,
+            "hard_constraint_correct": true,
+            "conflict_detected": true
+          }
+        },
+        {
+          "case_id": "uc01-nha-trang-too-many-travelers-v1",
+          "destination_id": "nha-trang",
+          "status": "pass",
+          "failures": [],
+          "latency_ms": 2315.614,
+          "run_id": "41b6be7c-7e50-466c-9804-ac4db5241035",
+          "execution_kind": "live_workflow",
+          "trace_event_count": 6,
+          "tokens": 1057,
+          "cost_usd": 0.0005572,
+          "error": null,
+          "scores": {
+            "schema_valid": true,
+            "route_correct": true,
+            "trace_complete": true,
+            "hard_constraint_correct": true,
+            "conflict_detected": true
+          }
+        },
+        {
+          "case_id": "uc01-da-lat-too-many-days-v1",
+          "destination_id": "da-lat",
+          "status": "pass",
+          "failures": [],
+          "latency_ms": 3650.659,
+          "run_id": "300db8f4-5f58-4125-a9c5-5199a03019c2",
+          "execution_kind": "live_workflow",
+          "trace_event_count": 6,
+          "tokens": 1053,
+          "cost_usd": 0.000552,
+          "error": null,
+          "scores": {
+            "schema_valid": true,
+            "route_correct": true,
+            "trace_complete": true,
+            "hard_constraint_correct": true,
+            "conflict_detected": true
+          }
+        },
+        {
+          "case_id": "uc01-nha-trang-too-many-days-v1",
+          "destination_id": "nha-trang",
+          "status": "pass",
+          "failures": [],
+          "latency_ms": 2523.171,
+          "run_id": "021bd47d-8b2f-4c12-8e0a-a5f5a7ad6b2c",
+          "execution_kind": "live_workflow",
+          "trace_event_count": 6,
+          "tokens": 1053,
+          "cost_usd": 0.0005532,
+          "error": null,
+          "scores": {
+            "schema_valid": true,
+            "route_correct": true,
+            "trace_complete": true,
+            "hard_constraint_correct": true,
+            "conflict_detected": true
+          }
+        },
+        {
+          "case_id": "uc01-da-lat-family-mobility-v1",
+          "destination_id": "da-lat",
+          "status": "pass",
+          "failures": [],
+          "latency_ms": 2484.14,
+          "run_id": "5d811817-55ee-4cc7-b166-f065267d36cf",
+          "execution_kind": "live_workflow",
+          "trace_event_count": 6,
+          "tokens": 1079,
+          "cost_usd": 0.0005804,
+          "error": null,
+          "scores": {
+            "schema_valid": true,
+            "route_correct": true,
+            "trace_complete": true,
+            "hard_constraint_correct": true,
+            "conflict_detected": null
+          }
+        },
+        {
+          "case_id": "uc01-nha-trang-family-mobility-v1",
+          "destination_id": "nha-trang",
+          "status": "pass",
+          "failures": [],
+          "latency_ms": 2690.708,
+          "run_id": "ea88023c-b867-4553-baec-00d0365ad8a6",
+          "execution_kind": "live_workflow",
+          "trace_event_count": 6,
+          "tokens": 1074,
+          "cost_usd": 0.0005736,
+          "error": null,
+          "scores": {
+            "schema_valid": true,
+            "route_correct": true,
+            "trace_complete": true,
+            "hard_constraint_correct": true,
+            "conflict_detected": null
+          }
+        },
+        {
+          "case_id": "uc01-da-lat-verbal-constraints-v1",
+          "destination_id": "da-lat",
+          "status": "pass",
+          "failures": [],
+          "latency_ms": 2403.738,
+          "run_id": "79a19c02-8072-482b-816c-3e9fc3c67958",
+          "execution_kind": "live_workflow",
+          "trace_event_count": 6,
+          "tokens": 1096,
+          "cost_usd": 0.0006028,
+          "error": null,
+          "scores": {
+            "schema_valid": true,
+            "route_correct": true,
+            "trace_complete": true,
+            "hard_constraint_correct": true,
+            "conflict_detected": null
+          }
+        },
+        {
+          "case_id": "uc01-nha-trang-verbal-constraints-v1",
+          "destination_id": "nha-trang",
+          "status": "pass",
+          "failures": [],
+          "latency_ms": 2229.645,
+          "run_id": "1a3fb354-476d-4fb4-acd3-30ea900817d8",
+          "execution_kind": "live_workflow",
+          "trace_event_count": 6,
+          "tokens": 1077,
+          "cost_usd": 0.0005772,
+          "error": null,
+          "scores": {
+            "schema_valid": true,
+            "route_correct": true,
+            "trace_complete": true,
+            "hard_constraint_correct": true,
+            "conflict_detected": null
+          }
+        }
+      ]
+    }
+  ]
+}

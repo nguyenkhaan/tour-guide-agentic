@@ -11,7 +11,7 @@
 ## 1. Luồng xử lý (`TripProfileService` & `IntakeAgent`)
 
 1. **Xác thực & Ngữ cảnh:** FastAPI xác thực Bearer JWT (`auth_middleware` → `CurrentUser`) để lấy `user_id` bất biến từ claim `sub` và khởi tạo `AsyncSession` theo request (`get_db()`).
-2. **Trích xuất có cấu trúc:** `IntakeAgent` (`src/modules/trip_profile/`) gọi lớp LangChain multi-provider (`src/agentic/model/`) để trích xuất điểm đến, `start_date`, `end_date`, `travelers` (`adults`, `children`, `mobility_notes`), `budget_vnd` (`total`, `includes`), `interests`, `pace` (`relaxed` | `moderate` | `packed`), `language` (`vi` | `en`) và `hard_constraints`.
+2. **Trích xuất có cấu trúc:** `IntakeAgent` (LangGraph `extract_profile → route_profile → ask_user`, `src/agentic/workflows/intake/`; `TripProfileService` ở `src/modules/trip_profile/` chỉ gọi nó qua `TripWorkflow`) gọi lớp LangChain multi-provider (`src/agentic/model/`) để trích xuất điểm đến, `start_date`, `end_date`, `travelers` (`adults`, `children`, `mobility_notes`), `budget_vnd` (`total`, `includes`), `interests`, `pace` (`relaxed` | `moderate` | `packed`), `language` (`vi` | `en`) và `hard_constraints`.
    Form/calendar có thể gửi `profile_input` gồm ngày ISO, người đi/tuổi trẻ em, sở thích, pace và phương tiện. Giữ tương thích với client gửi `start_date`/`end_date` ở cấp request: phải gửi đủ cặp, validate 1–5 ngày và không mâu thuẫn với ngày trong `profile_input`. Backend dùng ngày đã chọn thay cho ngày model trích lại, vẫn hỏi nếu số ngày phát biểu mâu thuẫn. Không thay đổi schema database.
 3. **Chuẩn hóa & Kiểm tra Ràng buộc Bằng Mã (`TripProfile` DTO):**
    - Đối chiếu điểm đến với `DestinationRegistry` (chỉ chấp nhận `da-lat` và `nha-trang`).
@@ -24,13 +24,14 @@
    - Nếu model trả về JSON lệch schema, hệ thống thử sửa tối đa **2 lần** trước khi trả lỗi `503`/`422`; không bao giờ đẩy object sai sang bước lập lịch UC-02.
    - Lưu hồ sơ vào `trip_states.state_json` (trạng thái bảng ở mức `draft`, kiểm soát đồng thời qua `version` và `expected_version` — lệch version trả `409 Conflict`).
    - Ghi nhận sự kiện đã che mờ PII vào `trace_events` qua `DatabaseTraceSink`.
+6. **Human-in-the-loop (`ask_user` + `interrupt`):** khi `route = "ask_user"` và `IntakeAgent` được tạo với checkpointer, node `ask_user` gọi LangGraph `interrupt()` kèm các câu hỏi; `IntakeAgent.resume(thread_id, answer)` nối câu trả lời (đã che PII) vào message, trích lại và định tuyến lại, tối đa **3 vòng**. Không có checkpointer thì node không làm gì và `collect()` trả ngay kết quả `ask_user`. **Hiện trạng:** `TripProfileService` chưa truyền checkpointer, nên API vẫn hỏi lại qua nhiều request `PATCH` với state trong `trip_states` (bước 5). Dùng `interrupt` trong API cần checkpoint bền vững (bảng mới), phải được duyệt và ghi vào `docs/product/decisions.md` trước.
 
 ---
 
 ## 2. Điều kiện chấp nhận (Acceptance Criteria)
 
 - **100% output** vượt qua kiểm tra Pydantic schema `TripProfileResponse`; số lần thử sửa lỗi schema tối đa không quá **2 lần**.
-- Trích xuất đúng ràng buộc cứng (`hard_constraints`, ngày, ngân sách, số khách) đạt **≥90%** trên bộ **≥15 yêu cầu chuyến đi** chuẩn (bộ cũ để tham khảo: `evals/legacy/fixtures/uc01-trip-requests.json`; bộ mới thuộc suite `uc01-intake` trong `evals/suites.json`).
+- Trích xuất đúng ràng buộc cứng (`hard_constraints`, ngày, ngân sách, số khách) đạt **≥90%** trên bộ **≥15 yêu cầu chuyến đi** chuẩn (bằng chứng live 2026-12-14: 22/22 case đạt mọi ngưỡng, xem `evals/results/baselines/2026-12-14-uc01-intake-live.json`; bộ cũ để tham khảo: `evals/legacy/fixtures/uc01-trip-requests.json`; bộ mới thuộc suite `uc01-intake` trong `evals/suites.json`).
 - **100% ca mâu thuẫn** (sai lệch số ngày, vượt 6 khách) được chuyển sang `ask_user` để hỏi lại; mỗi lượt hỏi tối đa **3 câu**.
 - **100% điểm đến ngoài phạm vi** đi vào nhánh `unsupported` (`destination_id = null`) và được ghi vết quyết định rõ ràng trong `trace_events`.
 
