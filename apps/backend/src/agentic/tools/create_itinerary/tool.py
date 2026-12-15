@@ -281,28 +281,25 @@ class CreateItineraryTool:
                 issues=("invalid_trip_profile",),
             )
 
-        async def plan(_: UUID) -> ItineraryResponse:
-            created = await self._create(call_context, profile, args)
-            return created.response if isinstance(created, StagedPlanPreview) else created
+        async def plan(_: UUID) -> StagedPlanPreview | ItineraryResponse:
+            return await self._create(call_context, profile, args)
 
         staged: StagedPlanPreview | None = None
         approval: ApprovalStageOutcome | None = None
         try:
-            if self._preview_stager is not None:
+            if skills is None:
                 created = await self._create(call_context, profile, args)
+            else:
+                skill = await skills.require("itinerary-planning", node=NAME)
+                created = await skills.run(skill, plan, node=NAME)
+
+            if self._preview_stager is not None:
                 if not isinstance(created, StagedPlanPreview):
                     raise ToolError("unavailable", NAME)
                 staged = created
                 draft = staged.response
                 approval = await self._preview_stager(args, staged)
-            elif skills is None:
-                created = await self._create(call_context, profile, args)
-                if isinstance(created, StagedPlanPreview):
-                    raise ToolError("invalid_data", NAME)
-                draft = created
             else:
-                skill = await skills.require("itinerary-planning", node=NAME)
-                created = await skills.run(skill, plan, node=NAME)
                 if isinstance(created, StagedPlanPreview):
                     raise ToolError("invalid_data", NAME)
                 draft = created

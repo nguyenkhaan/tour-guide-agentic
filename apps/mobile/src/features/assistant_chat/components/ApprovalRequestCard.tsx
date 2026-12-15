@@ -35,6 +35,12 @@ function formatVnd(value: number | null | undefined): string | null {
   return `${Math.round(value).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".")} ₫`;
 }
 
+function formatBudgetValue(value: string | number | null | undefined): string {
+  if (value == null) return "chưa có";
+  if (typeof value === "string" && value.trim() === "") return "chưa có";
+  return formatVnd(Number(value)) ?? "chưa có";
+}
+
 function formatCompactVnd(value: number): string {
   if (value >= 1_000) return `${Math.round(value / 1_000).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".")}k ₫`;
   return `${value} ₫`;
@@ -44,7 +50,7 @@ export function ApprovalRequestCard({ approval, onConfirm, onCancel, busy = fals
   const [sensitiveConsent, setSensitiveConsent] = useState(false);
   const preview = approval.itinerary_preview ?? approval.adjustment_preview;
   const sensitiveRequired = approval.memory_preview?.requires_sensitive_consent === true;
-  const closed = ["approved", "cancelled", "superseded", "expired"].includes(approval.status);
+  const closed = ["approved", "cancelled", "superseded", "expired", "conflict"].includes(approval.status);
   const disabled = busy || closed;
   const confirmDisabled = disabled || (sensitiveRequired && !sensitiveConsent);
   const warningLabel = preview?.costs?.has_unverified_cost || (preview?.costs?.unverified_cost_vnd ?? 0) > 0
@@ -93,7 +99,7 @@ export function ApprovalRequestCard({ approval, onConfirm, onCancel, busy = fals
           {approval.adjustment_preview.diff.map((item, index) => (
             <Text key={`${approval.approval_id}-diff-${index}`} style={styles.diffRow}>
               {item.change === "budget"
-                ? `Ngân sách: ${formatVnd(Number(item.before)) ?? "chưa có"} → ${formatVnd(Number(item.after)) ?? "chưa có"}`
+                ? `Ngân sách: ${formatBudgetValue(item.before)} → ${formatBudgetValue(item.after)}`
                 : `${item.change === "added" ? "Thêm" : item.change === "removed" ? "Bỏ" : "Đổi"}: ${item.before ?? "trống"} → ${item.after ?? "trống"}`}
             </Text>
           ))}

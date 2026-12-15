@@ -28,6 +28,43 @@ type FailedAction = { message: string } & (
 );
 const MAX_MESSAGE_LENGTH = 2000;
 const messageKey = (message: Message) => message.message_id;
+const replacesItinerary = (action: string) => action === "create_itinerary" || action === "adjust_itinerary";
+
+function metadataIds(value: unknown) {
+  return new Set(Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : []);
+}
+
+function reconcileSupersededCards(messages: Message[], incoming: Message): Message[] {
+  const approvalIds = metadataIds(incoming.metadata_json?.superseded_approval_ids);
+  const selectionIds = metadataIds(incoming.metadata_json?.superseded_selection_ids);
+  const replacesApproval = incoming.approval_requests?.some((approval) => (
+    approval.status === "pending" && replacesItinerary(approval.action_type)
+  ));
+  const replacesSelection = incoming.trip_selection?.status === "active";
+  if (!approvalIds.size && !selectionIds.size && !replacesApproval && !replacesSelection) return messages;
+
+  return messages.map((message) => {
+    const shouldSupersede = (approval: NonNullable<Message["approval_requests"]>[number]) => (
+      approval.status === "pending" && (
+        approvalIds.has(approval.approval_id) || (replacesApproval && replacesItinerary(approval.action_type))
+      )
+    );
+    const approvals = message.approval_requests;
+    const selection = message.trip_selection;
+    const updateApprovals = approvals?.some(shouldSupersede);
+    const updateSelection = selection?.status === "active" && (
+      selectionIds.has(selection.selection_id) || replacesSelection
+    );
+    if (!updateApprovals && !updateSelection) return message;
+    return {
+      ...message,
+      approval_requests: updateApprovals ? approvals?.map((approval) => (
+        shouldSupersede(approval) ? { ...approval, status: "superseded" } : approval
+      )) : approvals,
+      trip_selection: updateSelection ? { ...selection, status: "superseded" } : selection,
+    };
+  });
+}
 
 export function AssistantChatScreen(props: Props) {
   const sessionId = props.route.params?.agentSessionId;
@@ -151,7 +188,14 @@ function AssistantConversation({ navigation, route }: Props) {
       const active = session ?? await api.createAssistantChatSession();
       setSession(active);
       const turn = await api.sendAssistantChatMessage(active.agent_session_id, request);
-      setMessages((previous) => [...previous, turn.user_message, turn.assistant_message]);
+      setMessages((previous) => {
+        if (previous.some((message) => message.message_id === turn.assistant_message.message_id)) return previous;
+        return [
+          ...reconcileSupersededCards(previous, turn.assistant_message),
+          turn.user_message,
+          turn.assistant_message,
+        ];
+      });
       setDraft("");
     } catch (error) {
       setFailure({ action: "send", message: sendErrorCopy(asApiClientError(error)), request });
@@ -200,10 +244,13 @@ function AssistantConversation({ navigation, route }: Props) {
       updateApproval(approvalId, decision?.approval?.status ?? "approved", decision?.created_plans ?? []);
     } catch (error) {
       const apiError = asApiClientError(error);
+      if (apiError.status === 409) {
+        updateApproval(approvalId, "conflict");
+      }
       setApprovalErrors((previous) => ({
         ...previous,
         [approvalId]: apiError.status === 409
-          ? "Xung đột phiên bản: lịch trình đã thay đổi. Vui lòng xem lại kế hoạch mới nhất."
+          ? "Phiên bản lịch trình không còn khớp. Vui lòng xem lại kế hoạch mới nhất."
           : apiError.message
       }));
     } finally {
@@ -220,10 +267,13 @@ function AssistantConversation({ navigation, route }: Props) {
       updateApproval(approvalId, decision?.approval?.status ?? "cancelled");
     } catch (error) {
       const apiError = asApiClientError(error);
+      if (apiError.status === 409) {
+        updateApproval(approvalId, "conflict");
+      }
       setApprovalErrors((previous) => ({
         ...previous,
         [approvalId]: apiError.status === 409
-          ? "Xung đột phiên bản: lịch trình đã thay đổi. Vui lòng xem lại kế hoạch mới nhất."
+          ? "Phiên bản lịch trình không còn khớp. Vui lòng xem lại kế hoạch mới nhất."
           : apiError.message
       }));
     } finally {

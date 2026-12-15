@@ -406,6 +406,43 @@ def _build_itinerary_response(
     )
 
 
+def protected_slots(
+    state: TripState,
+    itinerary: ItineraryDTO,
+    *,
+    catalog: dict[str, dict[str, Any]] | None = None,
+) -> set[str]:
+    """Return slot IDs protected by completion or confirmed bookings."""
+    protected = set(state.completed_slot_ids)
+    confirmed = [booking for booking in state.bookings if booking.get("status") == "confirmed"]
+    if not confirmed:
+        return protected
+    poi_catalog = (
+        catalog
+        if catalog is not None
+        else {
+            poi["poi_id"]: poi for poi in DestinationRegistry().list_pois(itinerary.destination_id)
+        }
+    )
+    slots_by_id = {slot.slot_id: slot for day in itinerary.days for slot in day.slots}
+    for booking in confirmed:
+        slot_id = booking.get("slot_id")
+        poi_id = booking.get("poi_id")
+        if isinstance(slot_id, str):
+            protected.add(slot_id)
+        if isinstance(poi_id, str):
+            protected.update(slot.slot_id for slot in slots_by_id.values() if slot.poi_id == poi_id)
+        if not slot_id and not poi_id:
+            # Existing synthetic stay bookings have no slot reference; lock every lodging slot.
+            protected.update(
+                slot.slot_id
+                for slot in slots_by_id.values()
+                if slot.slot_role in LODGING_ROLES
+                or poi_catalog.get(slot.poi_id, {}).get("category") == "accommodation"
+            )
+    return protected
+
+
 @dataclass(frozen=True)
 class _PreparedReplanContext:
     profile: TripProfile
@@ -568,6 +605,26 @@ class TripPlanningService:
         allow_completed_slots: bool = False,
         expected_destination_id: str | None = None,
     ) -> tuple[str, TripState, int]:
+        try:
+            return await self._read_plan_preconditions(
+                user_id,
+                trip_id,
+                expected_version,
+                allow_completed_slots=allow_completed_slots,
+                expected_destination_id=expected_destination_id,
+            )
+        finally:
+            await self.db.rollback()
+
+    async def _read_plan_preconditions(
+        self,
+        user_id: str,
+        trip_id: uuid.UUID,
+        expected_version: int,
+        *,
+        allow_completed_slots: bool,
+        expected_destination_id: str | None,
+    ) -> tuple[str, TripState, int]:
         trip = (
             await self._trips.get_trip(user_id, trip_id, destination_id=expected_destination_id)
             if expected_destination_id is not None
@@ -577,12 +634,10 @@ class TripPlanningService:
         destination_id = trip.destination_id
         raw_state = dict(trip.state_json or {})
         if version != expected_version:
-            await self.db.rollback()
             raise HTTPException(http_status.HTTP_409_CONFLICT, "Trip version conflict")
         try:
             trip_state = TripState.model_validate(raw_state)
         except ValidationError:
-            await self.db.rollback()
             raise HTTPException(
                 http_status.HTTP_409_CONFLICT, "Trip state is incompatible"
             ) from None
@@ -591,25 +646,20 @@ class TripPlanningService:
             or trip_state.profile.route != "plan"
             or destination_id is None
         ):
-            await self.db.rollback()
             raise HTTPException(
                 http_status.HTTP_409_CONFLICT, "Trip profile is not ready for planning"
             )
         if trip_state.pending_decision is not None or (
             trip_state.completed_slot_ids and not allow_completed_slots
         ):
-            await self.db.rollback()
             raise HTTPException(409, "Trip has completed slots or a pending decision")
         if trip_state.profile.destination_id != destination_id:
-            await self.db.rollback()
             raise HTTPException(409, "Trip destination mismatch")
         try:
             profile, _ = profile_from_client(trip_state.profile)
         except ValueError:
-            await self.db.rollback()
             raise HTTPException(422, "Invalid accommodation or selected POI") from None
         trip_state = trip_state.model_copy(update={"profile": profile})
-        await self.db.rollback()  # No transaction stays open across model/tool calls.
         return destination_id, trip_state, version
 
     async def _read_user_preferences(
@@ -738,7 +788,11 @@ class TripPlanningService:
         sanitized_locked_slots: dict[int, tuple[SlotDTO, ...]] = {}
         target_days: tuple[int, ...] = ()
 
+        registry = DestinationRegistry()
+        catalog = {item["poi_id"]: item for item in registry.list_pois(destination_id)}
         completed_set = set(trip_state.completed_slot_ids)
+        protected_set = protected_slots(trip_state, saved, catalog=catalog)
+        booking_protected_set = protected_set - completed_set
         if body.target_days:
             target_days = tuple(sorted(body.target_days))
             target_day_set = set(target_days)
@@ -749,13 +803,18 @@ class TripPlanningService:
         for day in saved.days:
             day_locked: list[SlotDTO] = []
             for slot in day.slots:
-                if slot.slot_id in completed_set:
+                if slot.slot_id in protected_set:
                     if slot.poi_id in body.must_exclude_poi_ids and (
                         not target_days or day.day_number in target_days
                     ):
+                        detail = (
+                            "Cannot exclude a completed slot POI"
+                            if slot.slot_id in completed_set
+                            else "Cannot exclude a confirmed booking slot POI"
+                        )
                         raise HTTPException(
                             http_status.HTTP_409_CONFLICT,
-                            "Cannot exclude a completed slot POI",
+                            detail,
                         )
                     full_locked_slots[slot.slot_id] = slot
                     day_locked.append(slot.model_copy(update={"note": None}))
@@ -779,8 +838,6 @@ class TripPlanningService:
                 for day in saved.days
             ]
         )
-        registry = DestinationRegistry()
-        catalog = {item["poi_id"]: item for item in registry.list_pois(destination_id)}
         profile = trip_state.profile
         if body.budget_total_vnd is not None:
             profile = profile.model_copy(
@@ -810,7 +867,7 @@ class TripPlanningService:
             accommodation_id = None
         elif accommodation_id:
             mode = "selected"
-        anchored_hotels = {
+        anchored_by_completed_or_day = {
             slot.poi_id
             for day in saved.days
             for slot in day.slots
@@ -818,10 +875,22 @@ class TripPlanningService:
             and slot.slot_role in LODGING_ROLES
             and catalog.get(slot.poi_id, {}).get("category") == "accommodation"
         }
+        anchored_by_booking = {
+            slot.poi_id
+            for day in saved.days
+            for slot in day.slots
+            if slot.slot_id in booking_protected_set
+            and slot.slot_role in LODGING_ROLES
+            and catalog.get(slot.poi_id, {}).get("category") == "accommodation"
+        }
+        anchored_hotels = anchored_by_completed_or_day | anchored_by_booking
         if anchored_hotels and (mode == "none" or anchored_hotels != {accommodation_id}):
-            raise HTTPException(
-                409, "Cannot change accommodation anchored by completed slots or preserved days"
+            detail = (
+                "Cannot change accommodation anchored by confirmed bookings"
+                if anchored_by_booking and not anchored_by_completed_or_day
+                else "Cannot change accommodation anchored by completed slots or preserved days"
             )
+            raise HTTPException(409, detail)
         if accommodation_id in body.must_exclude_poi_ids:
             raise HTTPException(409, "Cannot exclude the locked accommodation")
         lodging = LodgingPreference(
@@ -1006,7 +1075,7 @@ class TripPlanningService:
         return staged[0]
 
     async def commit_staged_create(
-        self, user_id: str, preview: StagedPlanPreview
+        self, user_id: str, preview: StagedPlanPreview, *, commit: bool = False
     ) -> ItineraryResponse:
         if not preview.is_new or preview.user_id != user_id:
             raise HTTPException(409, "Approval cannot be committed")
@@ -1019,6 +1088,10 @@ class TripPlanningService:
             end_date=preview.end_date,
             status="draft",
             state_json=preview.state.model_dump(mode="json"),
+            commit=commit,
+        )
+        response = preview.response.model_copy(
+            update={"trip_id": trip.trip_id, "version": trip.version}
         )
         events: list[TraceEvent] = []
         context = AuthenticatedRunContext(
@@ -1042,17 +1115,24 @@ class TripPlanningService:
                 "state_version": trip.version,
             },
         )
-        await self._persist_trace(events, user_id)
-        return preview.response.model_copy(
-            update={"trip_id": trip.trip_id, "version": trip.version}
-        )
+        try:
+            async with self.db.begin_nested():
+                sink = DatabaseTraceSink(session=self.db, authenticated_subject=user_id)
+                await write_trace_events(sink, events)
+            if commit:
+                await self.db.commit()
+        except Exception as exc:
+            if commit:
+                await self.db.rollback()
+            logger.warning("Could not persist staged itinerary trace (%s)", type(exc).__name__)
+        return response
 
     async def commit_staged_adjust(
-        self, user_id: str, preview: StagedPlanPreview
+        self, user_id: str, preview: StagedPlanPreview, *, commit: bool = False
     ) -> ItineraryResponse:
         if preview.is_new or preview.user_id != user_id:
             raise HTTPException(409, "Approval cannot be committed")
-        await self._validate_plan_preconditions(
+        await self._read_plan_preconditions(
             user_id,
             preview.trip_id,
             preview.expected_version,
@@ -1065,6 +1145,7 @@ class TripPlanningService:
             expected_version=preview.expected_version,
             state_json=preview.state.model_dump(mode="json"),
             destination_id=preview.destination_id,
+            commit=commit,
         )
         return preview.response.model_copy(update={"version": updated.version})
 

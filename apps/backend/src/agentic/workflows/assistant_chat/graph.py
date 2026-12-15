@@ -215,6 +215,7 @@ class AssistantChatGraph:
         answer = result["answer"]
         if self._capabilities is None:
             return answer
+        # AssistantChatService hydrates approval_requests, trip_selection, and created_plans.
         return AssistantChatResult(
             answer=answer,
             citations=tuple(result.get("citations", ())),

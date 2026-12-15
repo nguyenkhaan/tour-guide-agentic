@@ -38,7 +38,9 @@ CONFLICT_ISSUES = {
     "Trip state has changed; reload it and try again": "stale_trip_version",
     "Trip has completed slots or a pending decision": "completed_slots_or_pending_decision",
     "Cannot exclude a completed slot POI": "completed_slot_conflict",
+    "Cannot exclude a confirmed booking slot POI": "confirmed_booking_conflict",
     "Cannot change accommodation anchored by completed slots or preserved days": "locked_accommodation_conflict",
+    "Cannot change accommodation anchored by confirmed bookings": "locked_accommodation_conflict",
     "Cannot exclude the locked accommodation": "locked_accommodation_conflict",
 }
 AdjustItineraryRunner = Callable[
@@ -351,26 +353,23 @@ class AdjustItineraryTool:
                 request.model_dump() | {"expected_version": version}
             )
 
-            async def plan(_: UUID) -> ItineraryResponse:
-                adjusted = await self._adjust(call_context, request)
-                return adjusted.response if isinstance(adjusted, StagedPlanPreview) else adjusted
+            async def plan(_: UUID) -> StagedPlanPreview | ItineraryResponse:
+                return await self._adjust(call_context, request)
 
             staged: StagedPlanPreview | None = None
             approval: ApprovalStageOutcome | None = None
-            if self._preview_stager is not None:
+            if skills is None:
                 adjusted = await self._adjust(call_context, request)
+            else:
+                skill = await skills.require("itinerary-adjustment", node=NAME)
+                adjusted = await skills.run(skill, plan, node=NAME)
+
+            if self._preview_stager is not None:
                 if not isinstance(adjusted, StagedPlanPreview):
                     raise ToolError("unavailable", NAME)
                 staged = adjusted
                 draft = staged.response
-            elif skills is None:
-                adjusted = await self._adjust(call_context, request)
-                if isinstance(adjusted, StagedPlanPreview):
-                    raise ToolError("invalid_data", NAME)
-                draft = adjusted
             else:
-                skill = await skills.require("itinerary-adjustment", node=NAME)
-                adjusted = await skills.run(skill, plan, node=NAME)
                 if isinstance(adjusted, StagedPlanPreview):
                     raise ToolError("invalid_data", NAME)
                 draft = adjusted

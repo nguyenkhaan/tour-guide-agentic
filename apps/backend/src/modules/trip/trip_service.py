@@ -146,6 +146,7 @@ class TripService:
         end_date: date | None = None,
         status: TripStatus = "draft",
         state_json: Mapping[str, Any] | None = None,
+        commit: bool = True,
     ) -> TripStateModel:
         _ensure_supported_destination(destination_id)
         trip = TripStateModel(
@@ -171,7 +172,8 @@ class TripService:
                 detail="Trip data is invalid",
             ) from None
         await self._session.refresh(trip)
-        await self._session.commit()
+        if commit:
+            await self._session.commit()
         return trip
 
     async def get_trip(
