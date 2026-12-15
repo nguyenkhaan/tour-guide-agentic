@@ -10,9 +10,10 @@ import { tokens } from "../../../theme/tokens";
 import { isDemoMessage } from "../conversation.demo";
 import { citationLabel, type ProgressStep, type Suggestion } from "../conversationCopy";
 import { styles } from "./ChatParts.styles";
+import { RichChatText } from "./RichChatText";
 
 /** One chat bubble (`.bub.me` ink on the right, `.bub.ai` white on the left) with source badges. */
-export function ChatBubble({ message }: { message: Message }) {
+export function ChatBubble({ message, rich = false }: { message: Message; rich?: boolean }) {
   const user = message.role === "user";
   const citations = (message.citations_json ?? []).map(citationLabel);
   return (
@@ -20,8 +21,8 @@ export function ChatBubble({ message }: { message: Message }) {
       {!user && isDemoMessage(message) ? (
         <View style={styles.demoTag}><FlaskConical color={tokens.color.greenDark} size={12} /><Text style={styles.demoTagText}>Minh hoạ</Text></View>
       ) : null}
-      <Text style={user ? styles.userText : styles.assistantText}>{message.content}</Text>
-      {citations.length ? <View style={styles.citations}>
+      {!user && rich ? <RichChatText message={message} /> : <Text style={user ? styles.userText : styles.assistantText}>{message.content}</Text>}
+      {!rich && citations.length ? <View style={styles.citations}>
         {citations.map((label, index) => <Badge key={`${label}-${index}`} label={`[${index + 1}] ${label}`} style={styles.citationBadge} tone="green" />)}
       </View> : null}
     </View>

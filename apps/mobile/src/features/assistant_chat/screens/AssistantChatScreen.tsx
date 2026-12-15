@@ -135,7 +135,7 @@ function AssistantConversation({ navigation, route }: Props) {
   const covers = useDestinationCovers(api, planCards.flatMap((card) => card.destination_id ? [card.destination_id] : []));
   const renderMessage = ({ item }: { item: Message }) => (
     <View style={styles.message}>
-      <ChatBubble message={item} />
+      <ChatBubble message={item} rich />
       {item.created_plans?.length ? (
         <View style={styles.createdPlans} testID="assistant-chat-created-plans">
           {item.created_plans.map((card) => (

@@ -24,6 +24,8 @@ Trên lịch trình, **Hỏi đáp có nguồn** chỉ dành cho kiến thức �
 
 Từ Hồ sơ, **Minh bạch hệ thống** hiển thị các tab feature dùng chip theo theme hiện tại. Mỗi tab liệt kê các run của chủ tài khoản trong 14 ngày, kể cả chatbot không gắn chuyến đi; card cho biết thời điểm, số bước, trạng thái và có gắn chuyến đi hay không. Chạm card mở timeline trace đã che dữ liệu theo `run_id`. Lối tắt Tiến trình từ một lịch trình tiếp tục mở timeline theo trip. Cả hai luồng có trạng thái tải, trống, lỗi và thử lại; không hiển thị payload raw hoặc ID kỹ thuật trên card.
 
+Chat tổng hiển thị câu trả lời assistant theo Markdown (đoạn, xuống dòng, nhấn mạnh, danh sách, trích dẫn khối, liên kết và mã), còn nội dung user giữ nguyên văn. Marker citation được đổi sang số thứ tự xanh biển theo nguồn đã trả về; chạm marker hoặc chip nguồn mở chi tiết trích dẫn như Cẩm nang. Không tự tạo nguồn cho marker không khớp và chỉ mở liên kết `http`/`https` an toàn.
+
 ## Màn hình tối thiểu
 
 | Màn hình | Hành động chính | Trạng thái đặc biệt |
