@@ -389,7 +389,7 @@ export function AssistantChatScreen({ route, navigation }: Props) {
   const [attempt, setAttempt] = useState(0);
   const [messages, setMessages] = useState<Message[]>([]);
   const [pending, setPending] = useState<Message | null>(null);
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useState(route.params?.initialQuestion ?? "");
   const [notice, setNotice] = useState<{ text: string; login?: boolean } | null>(null);
   const [selectedTrip, setSelectedTrip] = useState<TripChoice | null>(null);
   const [choicePages, setChoicePages] = useState<Record<string, TripChoicePage>>({});

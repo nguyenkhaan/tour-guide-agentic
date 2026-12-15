@@ -109,7 +109,7 @@ it("opens general chat from the Home search prompt", async () => {
   fireEvent.press(await screen.findByTestId("home-quick-assistant"));
   expect(dispatch.mock.calls[0][0]).toEqual({
     type: "JUMP_TO",
-    payload: { name: "SessionsTab", params: { screen: "NarrationChat", params: { chatIntent: "auto" }, initial: false } }
+    payload: { name: "SessionsTab", params: { screen: "AssistantChat", params: undefined, initial: false } }
   });
 });
 

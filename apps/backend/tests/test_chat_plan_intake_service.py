@@ -130,6 +130,7 @@ class IntakeHarness(unittest.IsolatedAsyncioTestCase):
         )
         self.reserve = Mock(side_effect=AssertionError("no job expected"))
         for name, replacement in (
+            ("LEGACY_CHAT_PLAN_CUTOVER", False),
             ("NARRATION_RUNS", {}),
             ("get_sessionmaker", lambda: worker_database),
             ("create_agent_runtime", runtime),

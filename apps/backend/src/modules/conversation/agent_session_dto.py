@@ -56,6 +56,7 @@ class AgentSessionResponse(BaseModel):
     trip_id: UUID | None = None
     destination_id: DestinationId | None = None
     kind: AgentSessionKind = "place_qa"
+    legacy_general_chat: bool = False
     title: str | None = None
     summary: str | None = None
     status: AgentSessionStatus = "active"

@@ -200,6 +200,11 @@
             "title": "Kind",
             "type": "string"
           },
+          "legacy_general_chat": {
+            "default": false,
+            "title": "Legacy General Chat",
+            "type": "boolean"
+          },
           "status": {
             "default": "active",
             "enum": [

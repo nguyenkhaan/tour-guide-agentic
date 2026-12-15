@@ -212,9 +212,11 @@ export function HomeScreen({ navigation }: Props) {
   const weather = useTodayWeather(state === "ready" ? api : null, featuredDestination?.destination_id ?? null);
   const featuredPois = useFeaturedPois(state === "ready" ? api : null, featuredDestination?.destination_id ?? null);
 
-  const openAssistant = (initialQuestion?: string, chatIntent: "auto" | "knowledge" = "knowledge") =>
+  const openAssistant = (initialQuestion?: string) =>
     navigation.getParent()?.dispatch(TabActions.jumpTo("SessionsTab", {
-      screen: "NarrationChat", params: { ...(initialQuestion ? { initialQuestion } : {}), chatIntent }, initial: false
+      screen: "AssistantChat",
+      params: initialQuestion ? { initialQuestion } : undefined,
+      initial: false
     }));
 
   const openIncidentOrPlans = () => {
@@ -258,7 +260,7 @@ export function HomeScreen({ navigation }: Props) {
           <Pressable
             accessibilityLabel={en ? "Ask anything about your trip" : "Hỏi bất cứ điều gì về chuyến đi"}
             accessibilityRole="button"
-            onPress={() => openAssistant(undefined, "auto")}
+            onPress={() => openAssistant()}
             style={({ pressed }) => [styles.searchBar, pressed && styles.pressed]}
             testID="home-quick-assistant"
           >

@@ -376,20 +376,29 @@ class ConversationService:
         rows = list(result.scalars().all())
         has_more = len(rows) > limit
         page_rows = rows[:limit]
+        legacy_ids = await self._legacy_general_chat_session_ids(subject, page_rows)
         next_cursor = (
             _encode_cursor("sessions", page_rows[-1].created_at, page_rows[-1].agent_session_id)
             if has_more and page_rows
             else None
         )
         return AgentSessionPageResponse(
-            items=[self._to_session_response(row) for row in page_rows],
+            items=[
+                self._to_session_response(
+                    row, legacy_general_chat=row.agent_session_id in legacy_ids
+                )
+                for row in page_rows
+            ],
             next_cursor=next_cursor,
             has_more=has_more,
         )
 
     async def get_session(self, agent_session_id: UUID, subject: str) -> AgentSessionResponse:
         row = await self._get_owned_session(agent_session_id, subject)
-        return self._to_session_response(row)
+        legacy_ids = await self._legacy_general_chat_session_ids(subject, [row])
+        return self._to_session_response(
+            row, legacy_general_chat=row.agent_session_id in legacy_ids
+        )
 
     async def update_session(
         self,
@@ -437,7 +446,10 @@ class ConversationService:
         except Exception:
             await self.db.rollback()
             raise
-        return self._to_session_response(row)
+        legacy_ids = await self._legacy_general_chat_session_ids(subject, [row])
+        return self._to_session_response(
+            row, legacy_general_chat=row.agent_session_id in legacy_ids
+        )
 
     async def _ensure_no_active_companion(self, row: AgentSessionModel, subject: str) -> None:
         active = await self.db.execute(
@@ -921,14 +933,43 @@ class ConversationService:
                 detail=f"Unsupported or disabled destination_id: {destination_id}",
             )
 
+    async def _legacy_general_chat_session_ids(
+        self, subject: str, rows: list[AgentSessionModel]
+    ) -> set[UUID]:
+        """Project legacy_general_chat strictly from verified message metadata, never from title."""
+        candidate_ids = [
+            row.agent_session_id
+            for row in rows
+            if (row.kind or "place_qa") == "place_qa" and row.trip_id is None
+        ]
+        if not candidate_ids:
+            return set()
+        metadata = MessageModel.metadata_json
+        stmt = select(MessageModel).where(
+            MessageModel.user_id == subject,
+            MessageModel.agent_session_id.in_(candidate_ids),
+            or_(
+                metadata["request_intent"].astext == "auto",
+                metadata["intent"].astext == "trip",
+                metadata["plan_chat_state"].astext.is_not(None),
+            ),
+        )
+        result = await self.db.execute(stmt)
+        return {row.agent_session_id for row in result.scalars().all()}
+
     @staticmethod
-    def _to_session_response(row: AgentSessionModel) -> AgentSessionResponse:
+    def _to_session_response(
+        row: AgentSessionModel, *, legacy_general_chat: bool = False
+    ) -> AgentSessionResponse:
         return AgentSessionResponse.model_validate(
             {
                 "agent_session_id": row.agent_session_id,
                 "trip_id": row.trip_id,
                 "destination_id": row.destination_id,
                 "kind": row.kind or "place_qa",
+                "legacy_general_chat": legacy_general_chat
+                and (row.kind or "place_qa") == "place_qa"
+                and row.trip_id is None,
                 "title": row.title,
                 # Companion and assistant_chat summaries are server-owned compaction state.
                 "summary": None
@@ -964,18 +1005,25 @@ class ConversationService:
             try:
                 if raw_proposal is not None:
                     proposal = PlanProposalDTO.model_validate(raw_proposal)
-                    if proposal.status == "awaiting_approval" and raw_state is not None:
-                        state = read_plan_state(raw_state)
-                        now = datetime.now(UTC)
-                        expired = (
-                            isinstance(state, PlanIntakeState)
-                            and (
-                                state.proposal_expires_at is None
-                                or state.proposal_expires_at <= now
-                            )
-                        ) or (isinstance(state, LegacyPlanState) and state.expires_at <= now)
+                    if proposal.status == "awaiting_approval":
+                        expired = False
+                        if raw_state is not None:
+                            state = read_plan_state(raw_state)
+                            now = datetime.now(UTC)
+                            expired = (
+                                isinstance(state, PlanIntakeState)
+                                and (
+                                    state.proposal_expires_at is None
+                                    or state.proposal_expires_at <= now
+                                )
+                            ) or (isinstance(state, LegacyPlanState) and state.expires_at <= now)
                         if expired:
                             proposal = proposal.model_copy(update={"status": "expired"})
+                        else:
+                            from src.modules.narration import narration_service
+
+                            if narration_service.LEGACY_CHAT_PLAN_CUTOVER:
+                                proposal = proposal.model_copy(update={"status": "superseded"})
             except ValidationError:
                 proposal = None
             itinerary_proposal = project_public_proposal(raw_itinerary_proposal)

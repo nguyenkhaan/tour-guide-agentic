@@ -122,7 +122,8 @@ export function NarrationChatScreen({ route, navigation }: Props) {
     focused={focused}
     onBack={root ? undefined : () => navigation.goBack()}
     onHistory={() => navigation.navigate("AgentSessions")}
-    onNew={(destinationId, initialQuestion) => navigation.push("NarrationChat", { destinationId, initialQuestion, chatIntent: route.params?.chatIntent })}
+    onNew={(destinationId, initialQuestion) => navigation.push("NarrationChat", { destinationId, initialQuestion, chatIntent: "knowledge" })}
+    onOpenAssistant={() => navigation.push("AssistantChat")}
     onOpenPlan={(tripId) => navigation.navigate("ItineraryResult", { tripId, returnToChat: true })}
     footer={root ? <BottomNavigator activeTab="sessions" onSelect={(tab) => navigateFooterTab(navigation, tab, "sessions")} /> : undefined} />;
 }
@@ -133,9 +134,9 @@ export function TripNarrationScreen({ route, navigation }: NativeStackScreenProp
     onNew={(destinationId, initialQuestion) => navigation.push("NarrationChat", { destinationId, initialQuestion })} />;
 }
 
-export function NarrationConversation({ options, onBack, onHistory, onNew, onOpenPlan, footer, focused = true }: {
+export function NarrationConversation({ options, onBack, onHistory, onNew, onOpenAssistant, onOpenPlan, footer, focused = true }: {
   options: NarrationOptions; onBack?: () => void; onHistory?: () => void;
-  onNew?: (destinationId?: string, initialQuestion?: string) => void; onOpenPlan?: (tripId: string) => void; footer?: ReactNode; focused?: boolean;
+  onNew?: (destinationId?: string, initialQuestion?: string) => void; onOpenAssistant?: () => void; onOpenPlan?: (tripId: string) => void; footer?: ReactNode; focused?: boolean;
 }) {
   const [historyKnowledgeOnly, setHistoryKnowledgeOnly] = useState(false);
   const chatIntent = options.poiId || options.tripId || historyKnowledgeOnly ? "knowledge" : (options.chatIntent ?? "knowledge");
@@ -529,14 +530,15 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
   const destinationName = destinations.find((item) => item.destination_id === destination)?.name_vi ?? "Chọn điểm đến";
   const contextLabel = selected.length ? `${selected.map((item) => item.name_vi).join(" và ")} · ${destinationName}` : `Khám phá · ${destinationName}`;
   const archived = session?.status === "archived";
+  const isLegacyGeneral = Boolean(options.legacyGeneralChat || session?.legacy_general_chat);
   const locked = busy || Boolean(pendingRequest.current);
-  const voice = useVoiceInput({ value: question, onChange: setQuestion, maxLength: 500, disabled: locked || loading || initializationFailed || archived, language: language === "en" ? "en-US" : language === "vi" ? "vi-VN" : preferredLanguage.current === "en" ? "en-US" : "vi-VN" });
-  const coverIds = chatIntent === "auto" ? [...messages.flatMap((message) => message.created_plans ?? []), ...(lastTurn?.result.created_plans ?? [])]
+  const voice = useVoiceInput({ value: question, onChange: setQuestion, maxLength: 500, disabled: locked || loading || initializationFailed || archived || isLegacyGeneral, language: language === "en" ? "en-US" : language === "vi" ? "vi-VN" : preferredLanguage.current === "en" ? "en-US" : "vi-VN" });
+  const coverIds = (chatIntent === "auto" || isLegacyGeneral) ? [...messages.flatMap((message) => message.created_plans ?? []), ...(lastTurn?.result.created_plans ?? [])]
     .filter((card) => !card.is_deleted && card.destination_id !== destination).map((card) => card.destination_id) : [];
   const covers = useDestinationCovers(api, coverIds);
   const currentCover = pois.find((poi) => Boolean(poi.primary_image?.image_url));
   const renderProposal = (proposal: PlanningFields["plan_proposal"]) => {
-    if (chatIntent !== "auto" || proposal?.status !== "awaiting_approval") return null;
+    if (isLegacyGeneral || chatIntent !== "auto" || proposal?.status !== "awaiting_approval") return null;
     const disabled = locked || archived || resolvedProposalIds.has(proposal.proposal_id) || staleProposalIds.has(proposal.proposal_id);
     return (
       <View style={styles.proposalActions}>
@@ -562,7 +564,7 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
       </View>
     );
   };
-  const renderCreatedPlans = (cards: PlanningFields["created_plans"]) => chatIntent === "auto"
+  const renderCreatedPlans = (cards: PlanningFields["created_plans"]) => (chatIntent === "auto" || isLegacyGeneral)
     ? cards?.map((card) => <PlanBoardCard key={card.trip_id} trip={card}
         destinationName={destinations.find((item) => item.destination_id === card.destination_id)?.name_vi}
         cover={card.destination_id === destination && currentCover?.primary_image
@@ -627,12 +629,13 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
     [decisions, messages, session?.agent_session_id]
   );
   const showWelcome = !loading && !initializationFailed && !messages.length && !lastTurn;
-  const showQuickPoiChips = !archived && Boolean(selected.length) && !locked;
-  const hasListHeader = loading || archived || showWelcome;
+  const showQuickPoiChips = !archived && !isLegacyGeneral && Boolean(selected.length) && !locked;
+  const hasListHeader = loading || archived || isLegacyGeneral || showWelcome;
   const listHeader = hasListHeader ? (
     <View style={styles.transcriptSection}>
       {loading ? <ActivityIndicator accessibilityLabel="Đang tải hội thoại" color={tokens.color.roamBlue} /> : null}
       {archived ? <View style={styles.archived}><MaterialIcons color={tokens.color.cautionAmber} name="archive" size={20} /><View style={styles.archivedCopy}><Text style={styles.archivedTitle}>Hội thoại đã lưu trữ</Text><Text style={styles.archivedText}>Khôi phục hội thoại để mở lại.</Text></View></View> : null}
+      {isLegacyGeneral ? <View style={styles.archived} testID="legacy-general-chat-banner"><MaterialIcons color={tokens.color.roamBlue} name="history" size={20} /><View style={styles.archivedCopy}><Text style={styles.archivedTitle}>Phiên trợ lý cũ (chỉ đọc)</Text><Text style={styles.archivedText}>Lịch sử cũ vẫn được giữ nguyên. Để hỏi tiếp hoặc lập/sửa lịch trình có xem trước, hãy mở Trợ lý du lịch mới.</Text></View></View> : null}
       {showWelcome ? <View style={styles.welcome}><View style={styles.welcomeIcon}><MaterialIcons color={tokens.color.roamBlue} name="travel-explore" size={26} /></View><Text style={styles.welcomeTitle}>{selected.length ? `Bạn muốn biết gì về ${selected.map((item) => item.name_vi).join(" và ")}?` : "Bạn muốn khám phá điều gì?"}</Text><Text style={styles.welcomeText}>{chatIntent === "auto"
         ? "Hỏi về điểm đến hoặc cho tôi biết bạn muốn đi đâu để cùng lên kế hoạch."
         : "Hỏi về lịch sử, văn hóa, kiến trúc hoặc so sánh các địa điểm. Không cần tạo chuyến đi để hỏi."}</Text><View style={[styles.row, styles.rowCenter]}><ChoiceChip Icon={LocateIcon} label="Tôi đang ở đây" onPress={openLocationFlow} selected={false} /><ChoiceChip Icon={SearchIcon} label="Tìm địa điểm" onPress={() => openSheet("scope")} selected={false} /></View></View> : null}
@@ -694,7 +697,16 @@ export function NarrationConversation({ options, onBack, onHistory, onNew, onOpe
       }}
       testID="narration-transcript"
     />
-    {archived ? <AppButton icon={RestoreIcon} label="Khôi phục hội thoại" loading={restoring} onPress={() => void restore()} style={[styles.restore, !footer && { marginBottom: Math.max(insets.bottom, 14) }]} /> : <View style={[styles.composerWrap, !footer && { paddingBottom: keyboardOpen ? 8 : Math.max(insets.bottom, 14) }]} testID="narration-composer">
+    {isLegacyGeneral ? (
+      <View style={[styles.composerWrap, !footer && { paddingBottom: Math.max(insets.bottom, 14) }]} testID="legacy-general-chat-cta">
+        <AppButton
+          accessibilityLabel="Mở Trợ lý du lịch mới"
+          label="Mở Trợ lý du lịch mới"
+          onPress={() => onOpenAssistant?.()}
+          testID="open-new-assistant-chat"
+        />
+      </View>
+    ) : archived ? <AppButton icon={RestoreIcon} label="Khôi phục hội thoại" loading={restoring} onPress={() => void restore()} style={[styles.restore, !footer && { marginBottom: Math.max(insets.bottom, 14) }]} /> : <View style={[styles.composerWrap, !footer && { paddingBottom: keyboardOpen ? 8 : Math.max(insets.bottom, 14) }]} testID="narration-composer">
       {background.interrupted && <ChatPlanInterruption onDismiss={background.dismissInterruption} />}
       {displayedJob && <ChatPlanProgressBanner
         job={displayedJob} cancelling={background.cancelling} cancelFailed={background.cancelFailed}

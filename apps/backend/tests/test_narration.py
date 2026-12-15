@@ -417,5 +417,5 @@ class NarrationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(assistant.citations_json, response.json()["citations"])
         self.assertEqual(assistant.metadata_json["language"], "en")
         self.assertEqual(assistant.metadata_json["status"], "completed")
-        self.assertGreaterEqual(db.execute.await_count, 6)
+        self.assertGreaterEqual(db.execute.await_count, 5)
         db.commit.assert_awaited_once()

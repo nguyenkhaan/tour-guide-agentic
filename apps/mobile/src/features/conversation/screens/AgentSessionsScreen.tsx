@@ -132,7 +132,25 @@ export function AgentSessionsScreen({ navigation }: Props) {
     else navigation.navigate("NarrationChat", params);
   };
 
+  const openAssistantChat = (params?: RootStackParamList["AssistantChat"], fresh = false) => {
+    const tabs = navigation.getParent?.();
+    const state = tabs?.getState();
+    if (tabs && state?.routeNames.includes("SessionsTab") && state.routes[state.index]?.name !== "SessionsTab") {
+      tabs.dispatch(CommonActions.navigate({ name: "SessionsTab", params: { screen: "AssistantChat", params, initial: false } }));
+      return;
+    }
+    if (fresh) navigation.push("AssistantChat", params);
+    else navigation.navigate("AssistantChat", params);
+  };
+
   const openSession = (session: AgentSession) => {
+    if (session.kind === "assistant_chat") {
+      openAssistantChat({
+        agentSessionId: session.agent_session_id,
+        ...(session.title ? { title: session.title } : {})
+      });
+      return;
+    }
     if (session.kind === "trip_companion" && session.status === "archived") {
       // The companion screen always shows the trip's active conversation.
       setActionError(language === "en" ? "Restore the conversation to reopen it." : "Khôi phục hội thoại để mở lại.");
@@ -142,14 +160,29 @@ export function AgentSessionsScreen({ navigation }: Props) {
       navigation.navigate("TripCompanion", { tripId: session.trip_id, destinationId: session.destination_id });
       return;
     }
+    if (session.legacy_general_chat) {
+      openChat({
+        chatIntent: "knowledge",
+        legacyGeneralChat: true,
+        agentSessionId: session.agent_session_id,
+        title: session.title ?? "Trợ lý du lịch",
+        ...(session.destination_id ? { destinationId: session.destination_id } : {})
+      });
+      return;
+    }
     if (session.trip_id && session.destination_id && session.status === "active") {
       navigation.navigate("TripAssistant", { tripId: session.trip_id, destinationId: session.destination_id, agentSessionId: session.agent_session_id });
       return;
     }
-    openChat({ chatIntent: session.trip_id ? "knowledge" : "auto", agentSessionId: session.agent_session_id, title: session.title ?? "Trợ lý du lịch", ...(session.destination_id ? { destinationId: session.destination_id } : {}) });
+    openChat({
+      chatIntent: "knowledge",
+      agentSessionId: session.agent_session_id,
+      title: session.title ?? "Hỏi đáp địa điểm",
+      ...(session.destination_id ? { destinationId: session.destination_id } : {})
+    });
   };
 
-  const create = () => openChat({ chatIntent: "auto" }, true);
+  const create = () => openAssistantChat(undefined, true);
 
   const setStatus = async (session: AgentSession, status: Filter) => {
     setActionError(null);
@@ -348,7 +381,9 @@ export function AgentSessionsScreen({ navigation }: Props) {
 }
 
 function sessionKindLabel(session: AgentSession, language: UiLanguage = "vi"): string {
+  if (session.kind === "assistant_chat") return language === "en" ? "Travel assistant" : "Trợ lý du lịch";
   if (session.kind === "trip_companion") return language === "en" ? "Trip assistant" : "Trợ lý hành trình";
+  if (session.legacy_general_chat) return language === "en" ? "Assistant (legacy)" : "Trợ lý (phiên cũ)";
   return session.trip_id ? (language === "en" ? "Questions with sources" : "Hỏi đáp có nguồn") : (language === "en" ? "Place questions" : "Hỏi đáp địa điểm");
 }
 
@@ -358,9 +393,10 @@ function sessionDisplayName(session: AgentSession, language: UiLanguage): string
   return session.title && session.title !== sessionKindLabel(session) && session.title !== kindLabel ? session.title : kindLabel;
 }
 
-/** Kind → `.itile` icon and tone: blue `smart_toy` for the trip companion, lagoon for sourced Q&A and chats. */
+/** Kind → `.itile` icon and tone: blue for assistants, lagoon for sourced place Q&A. */
 function sessionIcon(session: AgentSession): MaterialIconName {
   if (session.kind === "trip_companion") return "smart-toy";
+  if (session.kind === "assistant_chat") return "forum";
   return session.trip_id || session.destination_id ? "menu-book" : "forum";
 }
 
@@ -369,10 +405,13 @@ function SessionCard({ session, onOpen, onLongPress, onRename, onArchive }: { se
   const active = session.status === "active";
   const kindLabel = sessionKindLabel(session, language);
   const companion = session.kind === "trip_companion";
+  const generalAssistant = session.kind === "assistant_chat";
   const hasPlace = Boolean(session.trip_id || session.destination_id);
   const title = session.title && session.title !== sessionKindLabel(session) && session.title !== kindLabel ? session.title : null;
-  const preview = title ?? session.summary ?? (language === "en" ? (companion ? "A conversation for your trip." : "No summary yet.") : (companion ? "Trò chuyện xuyên suốt chuyến đi." : "Chưa có tóm tắt."));
-  const iconColor = !active ? tokens.color.slate : companion ? tokens.color.roamBlue : tokens.color.lagoonInk;
+  const preview = title ?? session.summary ?? (language === "en"
+    ? (companion ? "A conversation for your trip." : generalAssistant ? "General travel chat and planning." : "No summary yet.")
+    : (companion ? "Trò chuyện xuyên suốt chuyến đi." : generalAssistant ? "Hỏi đáp du lịch và lên lịch trình." : "Chưa có tóm tắt."));
+  const iconColor = !active ? tokens.color.slate : (companion || generalAssistant) ? tokens.color.roamBlue : tokens.color.lagoonInk;
   return <Pressable
     accessibilityActions={active
       ? [{ name: "rename", label: language === "en" ? "Rename conversation" : "Đổi tên hội thoại" }, { name: "archive", label: language === "en" ? "Archive conversation" : "Lưu trữ hội thoại" }]
@@ -389,7 +428,7 @@ function SessionCard({ session, onOpen, onLongPress, onRename, onArchive }: { se
     onPress={onOpen}
     style={({ pressed }) => [styles.card, !active && styles.cardArchived, pressed && styles.pressed]}
   >
-    <View style={[styles.icon, !active ? styles.iconMist : companion ? styles.iconBlue : styles.iconLagoon]}>
+    <View style={[styles.icon, !active ? styles.iconMist : (companion || generalAssistant) ? styles.iconBlue : styles.iconLagoon]}>
       <MaterialIcons color={iconColor} name={sessionIcon(session)} size={22} />
     </View>
     <View style={styles.cardCopy}>

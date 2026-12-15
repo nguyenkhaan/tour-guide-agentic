@@ -154,27 +154,40 @@ it("TripAssistant sends knowledge intent and hides proposal controls", async () 
   expect(api.createTripAssistantSession).toHaveBeenCalledWith("saved-trip", expect.any(Object));
 });
 
-it.each(["new", "resumed"] as const)("AgentSessions %s general chat sends auto intent", async (kind) => {
+it("AgentSessions routes new general chat to AssistantChat and legacy general chat to read-only history", async () => {
   const api = makeApi();
-  if (kind === "resumed") {
-    api.listSessionMessages.mockResolvedValue({ items: [{
+  api.listAgentSessions.mockResolvedValue({
+    items: [{ ...session, kind: "place_qa", legacy_general_chat: true }]
+  });
+  api.getAgentSession.mockResolvedValue({ ...session, kind: "place_qa", legacy_general_chat: true });
+  api.listSessionMessages.mockResolvedValue({
+    items: [{
       message_id: "prior-general-question", agent_session_id: session.agent_session_id, role: "user",
       content: "Synthetic previous question", created_at: stamp, citations_json: [],
-      metadata_json: { request_intent: "auto" },
-    }] });
-  }
+      metadata_json: { request_intent: "auto" }
+    }]
+  });
+
   const nav = navigation();
   const sourceView = mount(api, <AgentSessionsScreen route={{ key: "sessions", name: "AgentSessions" }}
     navigation={nav as unknown as ComponentProps<typeof AgentSessionsScreen>["navigation"]} />);
-  fireEvent.press(kind === "new"
-    ? await screen.findByRole("button", { name: "Cuộc trò chuyện mới" })
-    : await screen.findByText(session.title));
-  const destination = kind === "new" ? nav.push : nav.navigate;
-  expect(destination).toHaveBeenCalledWith("NarrationChat", expect.objectContaining({ chatIntent: "auto" }));
-  const [, params] = destination.mock.lastCall as [string, ChatProps["route"]["params"]];
+
+  fireEvent.press(await screen.findByRole("button", { name: "Cuộc trò chuyện mới" }));
+  expect(nav.push).toHaveBeenCalledWith("AssistantChat", undefined);
+
+  fireEvent.press(await screen.findByText(session.title));
+  expect(nav.navigate).toHaveBeenCalledWith(
+    "NarrationChat",
+    expect.objectContaining({ chatIntent: "knowledge", legacyGeneralChat: true })
+  );
+  const [, params] = nav.navigate.mock.lastCall as [string, ChatProps["route"]["params"]];
   sourceView.unmount();
+
   mount(api, chat(params));
-  await assertChatIntent(api, "auto");
+  expect(await screen.findByText("Synthetic previous question")).toBeTruthy();
+  expect(await screen.findByTestId("legacy-general-chat-banner")).toBeTruthy();
+  expect(screen.getByTestId("open-new-assistant-chat")).toBeTruthy();
+  expect(screen.queryByTestId("narration-send")).toBeNull();
 });
 
 it.each([

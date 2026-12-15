@@ -246,10 +246,85 @@ def _proposal_summary(
     )
 
 
+LEGACY_CHAT_PLAN_CUTOVER: bool = True
+_LEGACY_CUTOVER_DETAIL_VI = (
+    "Luồng trò chuyện chung và xác nhận bản nháp cũ đã được thay thế. "
+    "Vui lòng mở cuộc trò chuyện Trợ lý du lịch mới để lập hoặc sửa lịch trình có xem trước."
+)
+_LEGACY_CUTOVER_DETAIL_EN = (
+    "This legacy general chat and draft approval flow has been replaced. "
+    "Please open a new Travel Assistant conversation to plan or update trips with a preview."
+)
+
+
 class NarrationService:
     def __init__(self, db: AsyncSession, *, user: AuthenticatedUser | None = None) -> None:
         self._db = db
         self._user = user
+
+    async def _is_legacy_general_session(self, session_id: UUID, subject: str) -> bool:
+        metadata = MessageModel.metadata_json
+        stmt = select(MessageModel).where(
+            MessageModel.agent_session_id == session_id,
+            MessageModel.user_id == subject,
+            or_(
+                metadata["request_intent"].astext == "auto",
+                metadata["intent"].astext == "trip",
+                metadata["plan_chat_state"].astext.is_not(None),
+            ),
+        )
+        row = await self._db.scalar(stmt.limit(1))
+        return isinstance(row, MessageModel)
+
+    async def _supersede_pending_legacy_proposal(
+        self, session_id: UUID, subject: str, destination_id: str
+    ) -> bool:
+        session = await self._session(
+            session_id,
+            subject,
+            destination_id,
+            for_update=True,
+            general_chat=True,
+        )
+        if session is None:
+            return False
+        row, state = await self._latest_plan_state(session_id, subject)
+        if (
+            row is not None
+            and state is not None
+            and state.proposal is not None
+            and state.proposal.status == "awaiting_approval"
+        ):
+            superseded = state.proposal.model_copy(update={"status": "superseded"})
+            self._resolve_proposal(row, state, superseded)
+            await self._db.commit()
+            return True
+        await self._db.rollback()
+        return False
+
+    async def _enforce_legacy_cutover(
+        self, body: NarrationRequest, subject: str, *, session: AgentSessionModel | None
+    ) -> None:
+        if not LEGACY_CHAT_PLAN_CUTOVER:
+            return
+        explicit_legacy_intent = "intent" in body.model_fields_set and body.intent == "auto"
+        is_legacy_action = body.action is not None or explicit_legacy_intent
+        is_legacy_session = (
+            body.agent_session_id is not None
+            and session is not None
+            and session.trip_id is None
+            and (session.kind or "place_qa") == "place_qa"
+            and await self._is_legacy_general_session(body.agent_session_id, subject)
+        )
+        if not is_legacy_action and not is_legacy_session:
+            return
+        if body.agent_session_id is not None:
+            await self._supersede_pending_legacy_proposal(
+                body.agent_session_id, subject, body.destination_id
+            )
+        reply_language = body.preferred_language if body.language == "auto" else body.language
+        detail = _LEGACY_CUTOVER_DETAIL_EN if reply_language == "en" else _LEGACY_CUTOVER_DETAIL_VI
+        raise HTTPException(409, detail)
 
     async def start_run(self, body: NarrationRequest, subject: str) -> NarrationRunResponse:
         try:
@@ -264,6 +339,9 @@ class NarrationService:
         session = await self._session(
             body.agent_session_id, subject, body.destination_id, general_chat=general_chat
         )
+        await self._enforce_legacy_cutover(body, subject, session=session)
+        if LEGACY_CHAT_PLAN_CUTOVER:
+            general_chat = False
         trip_id = session.trip_id if session is not None else None
         if (
             body.action is not None
@@ -529,6 +607,12 @@ class NarrationService:
         if any(not poi.startswith(f"{body.destination_id}:poi:") for poi in scope):
             raise HTTPException(422, "POI does not belong to the destination")
         general_chat = _general_chat(body)
+        if LEGACY_CHAT_PLAN_CUTOVER:
+            checked_session = await self._session(
+                body.agent_session_id, subject, body.destination_id, general_chat=general_chat
+            )
+            await self._enforce_legacy_cutover(body, subject, session=checked_session)
+            general_chat = False
         reminder: str | None = None
         plan_text = question
         if plan_text is None and prepared.only_preferences and prepared.safe_text:

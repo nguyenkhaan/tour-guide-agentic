@@ -1847,6 +1847,11 @@ export interface components {
              */
             kind: "place_qa" | "trip_companion" | "assistant_chat";
             /**
+             * Legacy General Chat
+             * @default false
+             */
+            legacy_general_chat: boolean;
+            /**
              * Status
              * @default active
              * @enum {string}

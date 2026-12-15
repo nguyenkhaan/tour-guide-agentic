@@ -85,6 +85,26 @@ def _clone_trip(row: TripStateModel) -> TripStateModel:
     )
 
 
+def _extract_left(expr: Any, row: Any) -> Any:
+    if isinstance(getattr(expr, "key", None), str):
+        return getattr(row, expr.key)
+    # JSONB subscript / .astext (BinaryExpression with json_getitem_op / json_path_getitem_op)
+    if isinstance(expr, BinaryExpression) and isinstance(getattr(expr.left, "key", None), str):
+        mapping = getattr(row, expr.left.key)
+        key = getattr(expr.right, "value", None)
+        if isinstance(mapping, dict) and key is not None:
+            val = mapping.get(key)
+            if val is None:
+                return None
+            return val if isinstance(val, str) else json.dumps(val)
+        return None
+    if hasattr(expr, "element"):
+        return _extract_left(expr.element, row)
+    if hasattr(expr, "clause"):
+        return _extract_left(expr.clause, row)
+    raise NotImplementedError(f"Unsupported expression left: {type(expr)}")
+
+
 def _eval_clause(clause: Any, row: Any) -> bool:
     if clause is None:
         return True
@@ -97,15 +117,26 @@ def _eval_clause(clause: Any, row: Any) -> bool:
             return any(_eval_clause(c, row) for c in clause.clauses)
         raise NotImplementedError(f"Unsupported BooleanClauseList operator: {clause.operator}")
     if isinstance(clause, BinaryExpression):
-        col_name = clause.left.key
-        actual = getattr(row, col_name)
-        expected = clause.right.value
+        if getattr(clause.operator, "opstring", None) == "?" or getattr(
+            clause.operator, "__name__", ""
+        ) in {"has_key", "json_has_key"}:
+            mapping = getattr(row, clause.left.key)
+            key = getattr(clause.right, "value", None)
+            return isinstance(mapping, dict) and key in mapping
+        actual = _extract_left(clause.left, row)
+        expected = getattr(clause.right, "value", None)
         if clause.operator is eq:
             return bool(actual == expected)
         if clause.operator is lt:
             return bool(actual < expected)
         if clause.operator is gt:
             return bool(actual > expected)
+        if clause.operator is operators.in_op:
+            return actual in (expected or ())
+        if clause.operator is operators.is_not:
+            return actual is not expected
+        if clause.operator is operators.is_:
+            return actual is expected
         raise NotImplementedError(f"Unsupported BinaryExpression operator: {clause.operator}")
     raise NotImplementedError(f"Unsupported clause node: {type(clause)}")
 
@@ -1039,7 +1070,8 @@ class ConversationPlanStateHistoryTests(unittest.TestCase):
         )
         assert expired.plan_proposal is not None and live.plan_proposal is not None
         self.assertEqual(expired.plan_proposal.status, "expired")
-        self.assertEqual(live.plan_proposal.status, "awaiting_approval")
+        # After Task 13 cutover, unexpired legacy awaiting_approval proposals project as superseded.
+        self.assertEqual(live.plan_proposal.status, "superseded")
 
     def test_history_keeps_legacy_proposal_card_as_expired(self) -> None:
         legacy = {

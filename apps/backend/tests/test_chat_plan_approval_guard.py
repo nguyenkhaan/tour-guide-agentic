@@ -79,6 +79,7 @@ class ChatPlanApprovalGuardTests(unittest.IsolatedAsyncioTestCase):
         self.session_lookup = self.enterContext(
             patch.object(self.service, "_session", return_value=self.session)
         )
+        self.enterContext(patch.object(narration_service, "LEGACY_CHAT_PLAN_CUTOVER", False))
         self.enterContext(patch.object(self.service, "_knowledge_only_session", return_value=False))
         self.enterContext(patch.object(narration_service, "get_sessionmaker"))
         self.jobs = narration_service.CHAT_PLAN_JOBS

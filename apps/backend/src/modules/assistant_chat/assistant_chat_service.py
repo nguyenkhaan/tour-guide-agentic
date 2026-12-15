@@ -1443,12 +1443,8 @@ class AssistantChatService:
             if row.message_id == current_id:
                 continue
             row_trip_id = (row.metadata_json or {}).get("context_trip_id")
-            # Switching trips drops previous trip's messages from active prompt while preserving DB history.
-            if (
-                isinstance(row_trip_id, str)
-                and current_trip_id is not None
-                and row_trip_id != current_trip_id
-            ):
+            # Switching or clearing selected trip drops previous trip's messages from active prompt while preserving DB history.
+            if isinstance(row_trip_id, str) and row_trip_id != current_trip_id:
                 continue
             safe_content = redact_sensitive_text(row.content)
             if row.role == "user":
