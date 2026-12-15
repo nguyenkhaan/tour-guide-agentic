@@ -28,6 +28,9 @@ function setup(savedId?: string) {
     getAgentSession: jest.fn().mockResolvedValue(session),
     createAssistantChatSession: jest.fn().mockResolvedValue(session),
     sendAssistantChatMessage: jest.fn().mockResolvedValue(turn),
+    confirmAssistantApproval: jest.fn().mockResolvedValue(undefined),
+    cancelAssistantApproval: jest.fn().mockResolvedValue(undefined),
+    selectAssistantTrip: jest.fn().mockResolvedValue({ selection_id: "selection-1", status: "selected", selected_trip_id: "trip-a", items: [] }),
     listSessionMessages: jest.fn().mockResolvedValue({ items: [] }),
     updateAgentSession: jest.fn().mockResolvedValue(session),
     getDestinations: jest.fn().mockResolvedValue({ items: [] }),
@@ -141,4 +144,108 @@ it("renders clickable draft plan cards and opens the owned trip", async () => {
   expect(card).toHaveAccessibleName(/Mở kế hoạch/);
   fireEvent.press(card);
   expect(openTrip).toHaveBeenCalledWith(expect.anything(), plan.trip_id);
+});
+
+it("exposes the standardized approval client entrypoints", () => {
+  const { api } = setup();
+  expect(typeof (api as { confirmAssistantApproval?: unknown }).confirmAssistantApproval).toBe("function");
+  expect(typeof (api as { cancelAssistantApproval?: unknown }).cancelAssistantApproval).toBe("function");
+  expect(typeof (api as { selectAssistantTrip?: unknown }).selectAssistantTrip).toBe("function");
+});
+
+const approval = {
+  approval_id: "approval-create-1",
+  action_type: "create_itinerary" as const,
+  status: "pending" as const,
+  title: "Xác nhận lịch trình Đà Lạt",
+  summary: "Bản nháp 2 ngày đã sẵn sàng để lưu.",
+  references: { destination_id: "da-lat", trip_id: null, expected_version: null, memory_proposal_id: null },
+  itinerary_preview: {
+    days: [{
+      day_number: 1,
+      date: "2026-12-20",
+      slots: [{
+        slot_id: "day-1-slot-1",
+        poi_id: "da-lat:poi:002",
+        poi_name: "Ga Đà Lạt",
+        destination_id: "da-lat",
+        start_time: "08:30:00",
+        end_time: "10:00:00",
+        cost_vnd: 850000,
+        cost_source: "synthetic-source",
+        price_status: "unverified",
+        opening_hours_status: "unverified"
+      }]
+    }],
+    costs: { total_cost_vnd: 850000, unverified_cost_vnd: 850000, has_incomplete_budget: false, has_unverified_cost: true },
+    warnings: ["lodging_hours_unverified"],
+    review_findings: ["Khoảng cách di chuyển đã được kiểm tra."]
+  },
+  adjustment_preview: null,
+  memory_preview: null,
+  expires_at: timestamp
+};
+
+function turnWith(assistant: Record<string, unknown>): AssistantChatTurnResponse {
+  return {
+    ...turn,
+    assistant_message: { ...turn.assistant_message, ...assistant }
+  } as unknown as AssistantChatTurnResponse;
+}
+
+it("renders a pending approval card and confirms with a single-use idempotency key", async () => {
+  const { api, mount } = setup();
+  api.sendAssistantChatMessage.mockResolvedValueOnce(turnWith({ approval_requests: [approval] }));
+  mount();
+  submit("Lập kế hoạch Đà Lạt");
+
+  expect(await screen.findByTestId("assistant-approval-confirm-approval-create-1")).toBeTruthy();
+  expect(screen.getByText("Xác nhận lịch trình Đà Lạt")).toBeTruthy();
+  expect(screen.getAllByText(/850\.000|850,000/).length).toBeGreaterThan(0);
+  fireEvent.press(screen.getByTestId("assistant-approval-confirm-approval-create-1"));
+
+  expect(api.confirmAssistantApproval).toHaveBeenCalledWith(
+    session.agent_session_id,
+    "approval-create-1",
+    { idempotency_key: expect.stringMatching(/^[a-z0-9-]{8,64}$/), consent_to_sensitive_storage: false }
+  );
+  expect(await screen.findByText(/Đã xác nhận|Đã lưu/)).toBeTruthy();
+});
+
+it("renders trip-selection chips and binds the chosen owned trip to the session", async () => {
+  const { api, mount } = setup();
+  const selection = {
+    selection_id: "selection-1",
+    status: "active" as const,
+    selected_trip_id: null,
+    items: [
+      { trip_id: "trip-a", title: "Đà Lạt cuối tuần", destination_id: "da-lat", start_date: "2026-12-20", end_date: "2026-12-21", status: "draft" },
+      { trip_id: "trip-b", title: "Nha Trang", destination_id: "nha-trang", start_date: "2027-01-02", end_date: "2027-01-04", status: "draft" }
+    ]
+  };
+  api.sendAssistantChatMessage.mockResolvedValueOnce(turnWith({ trip_selection: selection }));
+  mount();
+  submit("Tôi có những chuyến đi nào?");
+
+  expect(await screen.findByTestId("assistant-trip-select-trip-a")).toBeTruthy();
+  expect(screen.getByText("Đà Lạt cuối tuần")).toBeTruthy();
+  expect(screen.getByText("Nha Trang")).toBeTruthy();
+  fireEvent.press(screen.getByTestId("assistant-trip-select-trip-a"));
+
+  const call = (api.selectAssistantTrip as jest.Mock).mock.calls[0];
+  expect(call[0]).toBe(session.agent_session_id);
+  expect(call.flat(Infinity)).toEqual(expect.arrayContaining(["selection-1", "trip-a"]));
+  expect(await screen.findByText(/Đang hoạt động|Đã chọn/)).toBeTruthy();
+});
+
+it("shows a 409 conflict inline without hiding the approval card", async () => {
+  const { api, mount } = setup();
+  api.sendAssistantChatMessage.mockResolvedValueOnce(turnWith({ approval_requests: [approval] }));
+  api.confirmAssistantApproval.mockRejectedValueOnce(new ApiClientError("conflict", "stale version", 409));
+  mount();
+  submit("Lập kế hoạch Đà Lạt");
+  fireEvent.press(await screen.findByTestId("assistant-approval-confirm-approval-create-1"));
+
+  expect(await screen.findByText(/xung đột|thay đổi|409/i)).toBeTruthy();
+  expect(screen.getByTestId("assistant-approval-confirm-approval-create-1")).toBeTruthy();
 });
