@@ -3,6 +3,23 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
+from src.modules.assistant_chat.approval_dto import (
+    AdjustmentApprovalPreviewDTO,
+    AdjustmentDiffItemDTO,
+    ApprovalCostsDTO,
+    ApprovalItineraryDayDTO,
+    ApprovalItinerarySlotDTO,
+    ApprovalReferenceDTO,
+    ApprovalRequestDTO,
+    AssistantApprovalDecisionResponse,
+    CancelAssistantApprovalRequest,
+    ConfirmAssistantApprovalRequest,
+    ItineraryApprovalPreviewDTO,
+    MemoryApprovalPreviewDTO,
+    SelectAssistantTripRequest,
+    TripSelectionDTO,
+    TripSelectionItemDTO,
+)
 from src.modules.conversation.message_dto import MessageResponse
 
 
@@ -28,3 +45,25 @@ class AssistantChatTurnResponse(BaseModel):
     run_id: UUID
     user_message: MessageResponse
     assistant_message: MessageResponse
+
+
+__all__ = [
+    "AdjustmentApprovalPreviewDTO",
+    "AdjustmentDiffItemDTO",
+    "ApprovalCostsDTO",
+    "ApprovalItineraryDayDTO",
+    "ApprovalItinerarySlotDTO",
+    "ApprovalReferenceDTO",
+    "ApprovalRequestDTO",
+    "AssistantApprovalDecisionResponse",
+    "AssistantChatTurnResponse",
+    "CancelAssistantApprovalRequest",
+    "ConfirmAssistantApprovalRequest",
+    "CreateAssistantChatSessionRequest",
+    "ItineraryApprovalPreviewDTO",
+    "MemoryApprovalPreviewDTO",
+    "SelectAssistantTripRequest",
+    "SendAssistantChatMessageRequest",
+    "TripSelectionDTO",
+    "TripSelectionItemDTO",
+]

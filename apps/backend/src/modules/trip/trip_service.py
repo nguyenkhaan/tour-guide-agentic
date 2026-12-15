@@ -177,9 +177,11 @@ class TripService:
         scope = _owned_active_trip(user_id, trip_id)
         if destination_id is not None:
             scope += (TripStateModel.destination_id == destination_id,)
-        trip = await self._session.scalar(
-            select(TripStateModel).where(*scope).execution_options(**FRESH_ROWS)
-        )
+        statement = select(TripStateModel).where(*scope).execution_options(**FRESH_ROWS)
+        if hasattr(self._session, "scalar"):
+            trip = await self._session.scalar(statement)
+        else:
+            trip = (await self._session.execute(statement)).scalar_one_or_none()
         if trip is None:
             raise HTTPException(
                 status_code=http_status.HTTP_404_NOT_FOUND,

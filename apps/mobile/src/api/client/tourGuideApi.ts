@@ -113,6 +113,11 @@ export type CreateAssistantChatSessionRequest = components["schemas"]["CreateAss
 export type SendAssistantChatMessageRequest = components["schemas"]["SendAssistantChatMessageRequest"];
 export type AssistantChatTurnResponse = components["schemas"]["AssistantChatTurnResponse"];
 export type Message = components["schemas"]["MessageResponse"];
+export type ApprovalRequest = components["schemas"]["ApprovalRequestDTO"];
+export type ConfirmAssistantApprovalRequest = components["schemas"]["ConfirmAssistantApprovalRequest"];
+export type SelectAssistantTripRequest = components["schemas"]["SelectAssistantTripRequest"];
+export type AssistantApprovalDecisionResponse = components["schemas"]["AssistantApprovalDecisionResponse"];
+export type TripSelection = components["schemas"]["TripSelectionDTO"];
 export type MessagePage = components["schemas"]["MessagePageResponse"];
 export type SessionPlanState = components["schemas"]["SessionPlanStateResponse"];
 export type TripAssistantMessageRequest = components["schemas"]["TripAssistantMessageRequest"];
@@ -206,6 +211,9 @@ export type TourGuideApi = {
   createAgentSession(body: CreateAgentSessionRequest): Promise<AgentSession>;
   createAssistantChatSession(body?: CreateAssistantChatSessionRequest): Promise<AgentSession>;
   sendAssistantChatMessage(agentSessionId: string, body: SendAssistantChatMessageRequest): Promise<AssistantChatTurnResponse>;
+  confirmAssistantApproval?: (agentSessionId: string, approvalId: string, body: ConfirmAssistantApprovalRequest) => Promise<AssistantApprovalDecisionResponse>;
+  cancelAssistantApproval?: (agentSessionId: string, approvalId: string) => Promise<AssistantApprovalDecisionResponse>;
+  selectAssistantTrip?: (agentSessionId: string, selectionId: string, tripId: string) => Promise<TripSelection>;
   getAgentSession(agentSessionId: string): Promise<AgentSession>;
   updateAgentSession(agentSessionId: string, body: UpdateAgentSessionRequest): Promise<AgentSession>;
   deleteAgentSession(agentSessionId: string): Promise<void>;
@@ -641,6 +649,28 @@ export function createTourGuideApi(options: HttpClientOptions = {}): TourGuideAp
       });
       if (!response.response.ok || !response.data) return throwForApiError(response.response, response.error);
       return response.data;
+    },
+    async confirmAssistantApproval(agentSessionId: string, approvalId: string, body: ConfirmAssistantApprovalRequest): Promise<AssistantApprovalDecisionResponse> {
+      const response = await agentClient.POST("/api/assistant-chat/sessions/{agent_session_id}/approvals/{approval_id}/confirm", {
+        params: { path: { agent_session_id: agentSessionId, approval_id: approvalId } }, body
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as AssistantApprovalDecisionResponse;
+    },
+    async cancelAssistantApproval(agentSessionId: string, approvalId: string): Promise<AssistantApprovalDecisionResponse> {
+      const response = await agentClient.POST("/api/assistant-chat/sessions/{agent_session_id}/approvals/{approval_id}/cancel", {
+        params: { path: { agent_session_id: agentSessionId, approval_id: approvalId } }
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as AssistantApprovalDecisionResponse;
+    },
+    async selectAssistantTrip(agentSessionId: string, selectionId: string, tripId: string): Promise<TripSelection> {
+      const response = await agentClient.POST("/api/assistant-chat/sessions/{agent_session_id}/trip-selections/{selection_id}/select", {
+        params: { path: { agent_session_id: agentSessionId, selection_id: selectionId } },
+        body: { trip_id: tripId }
+      });
+      if (!response.response.ok || !response.data) await throwForApiError(response.response, response.error);
+      return response.data as TripSelection;
     },
     async updateAgentSession(agentSessionId: string, body: UpdateAgentSessionRequest): Promise<AgentSession> {
       const response = await client.PATCH("/api/agent-sessions/{agent_session_id}", {

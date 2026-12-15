@@ -28,6 +28,7 @@ from src.models.agent_sessions import AgentSessionModel
 from src.models.messages import MessageModel
 from src.models.trip_alerts import TripAlertModel
 from src.models.trip_states import TripStateModel
+from src.modules.assistant_chat.approval_dto import ApprovalRequestDTO, TripSelectionDTO
 from src.modules.conversation.conversation_dto import (
     AgentSessionPageResponse,
     AgentSessionResponse,
@@ -949,14 +950,29 @@ class ConversationService:
         raw_state = metadata.pop("plan_chat_state", None)
         raw_cards = metadata.pop("created_plans", ())
         metadata.pop("created_plan_versions", None)
+        raw_approvals = metadata.pop("approval_requests", ())
+        raw_selection = metadata.pop("trip_selection", None)
         raw_proposal = metadata.pop("plan_proposal", None)
         proposal = None
         cards: tuple[PlanBoardCardDTO, ...] = ()
+        approvals: tuple[ApprovalRequestDTO, ...] = ()
+        selection: TripSelectionDTO | None = None
         if role == "assistant":
             try:
                 cards = TypeAdapter(tuple[PlanBoardCardDTO, ...]).validate_python(raw_cards)
             except ValidationError:
                 pass
+            try:
+                approvals = TypeAdapter(tuple[ApprovalRequestDTO, ...]).validate_python(
+                    raw_approvals
+                )
+            except ValidationError:
+                approvals = ()
+            try:
+                if raw_selection is not None:
+                    selection = TripSelectionDTO.model_validate(raw_selection)
+            except ValidationError:
+                selection = None
             try:
                 if raw_proposal is not None:
                     proposal = PlanProposalDTO.model_validate(raw_proposal)
@@ -985,6 +1001,8 @@ class ConversationService:
             metadata_json=metadata,
             plan_proposal=proposal,
             created_plans=cards,
+            approval_requests=approvals,
+            trip_selection=selection,
             run_id=row.run_id,
             created_at=row.created_at,
         )

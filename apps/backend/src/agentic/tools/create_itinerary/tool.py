@@ -13,10 +13,11 @@ from src.agentic.tools.create_itinerary.contract import (
     CreateItineraryToolOutput,
     summarize_days,
 )
-from src.agentic.tools.shared.contract import ToolError
+from src.agentic.tools.shared.contract import ApprovalStageOutcome, ToolError
 from src.agentic.tools.shared.poi_catalog import require_poi
 from src.services.destination_registry import DestinationRegistry
 from src.shared.itinerary_dto import ItineraryResponse
+from src.shared.planning_preview import StagedPlanPreview
 from src.shared.trip_profile_dto import (
     MAX_TRAVELERS,
     MAX_TRIP_DAYS,
@@ -30,6 +31,10 @@ from src.shared.trip_profile_dto import (
 NAME = "create_itinerary"
 CreateItineraryRunner = Callable[
     [AuthenticatedRunContext, TripProfile, CreateItineraryToolInput], Awaitable[ItineraryResponse]
+]
+CreateItineraryStager = Callable[
+    [CreateItineraryToolInput | CreateItineraryChatbotToolInput, StagedPlanPreview],
+    Awaitable[ApprovalStageOutcome],
 ]
 
 
@@ -149,15 +154,17 @@ class CreateItineraryTool:
         session: AsyncSession | None = None,
         runner: CreateItineraryRunner | None = None,
         skills: SkillRunner | None = None,
+        preview_stager: CreateItineraryStager | None = None,
     ) -> None:
         self._destinations = destinations
         self._session = session
         self._runner = runner
         self._skills = skills
+        self._preview_stager = preview_stager
 
     async def _create(
         self, context: AuthenticatedRunContext, profile: TripProfile, args: CreateItineraryToolInput
-    ) -> ItineraryResponse:
+    ) -> ItineraryResponse | StagedPlanPreview:
         if self._runner is not None:
             return await self._runner(context, profile, args)
         if self._session is None:
@@ -167,6 +174,15 @@ class CreateItineraryTool:
         async def on_review() -> None:
             return None
 
+        if self._preview_stager is not None:
+            return await TripPlanningService(self._session).preview_draft_plan_for_chat(
+                context.user_id,
+                profile,
+                title=args.title,
+                feedback=list(args.feedback),
+                must_exclude_poi_ids=args.must_exclude_poi_ids,
+                must_include_poi_ids=args.must_include_poi_ids,
+            )
         return await TripPlanningService(self._session).create_draft_plan_for_chat(
             context.user_id,
             profile,
@@ -266,14 +282,30 @@ class CreateItineraryTool:
             )
 
         async def plan(_: UUID) -> ItineraryResponse:
-            return await self._create(call_context, profile, args)
+            created = await self._create(call_context, profile, args)
+            return created.response if isinstance(created, StagedPlanPreview) else created
 
+        staged: StagedPlanPreview | None = None
+        approval: ApprovalStageOutcome | None = None
         try:
-            if skills is None:
-                draft = await self._create(call_context, profile, args)
+            if self._preview_stager is not None:
+                created = await self._create(call_context, profile, args)
+                if not isinstance(created, StagedPlanPreview):
+                    raise ToolError("unavailable", NAME)
+                staged = created
+                draft = staged.response
+                approval = await self._preview_stager(args, staged)
+            elif skills is None:
+                created = await self._create(call_context, profile, args)
+                if isinstance(created, StagedPlanPreview):
+                    raise ToolError("invalid_data", NAME)
+                draft = created
             else:
                 skill = await skills.require("itinerary-planning", node=NAME)
-                draft = await skills.run(skill, plan, node=NAME)
+                created = await skills.run(skill, plan, node=NAME)
+                if isinstance(created, StagedPlanPreview):
+                    raise ToolError("invalid_data", NAME)
+                draft = created
         except HTTPException as error:
             if error.status_code != 422:
                 raise map_workflow_error(error, NAME) from None
@@ -290,7 +322,7 @@ class CreateItineraryTool:
                 issues=("itinerary_validation_failed",),
             )
         return CreateItineraryToolOutput(
-            status="draft_created",
+            status="preview_ready" if approval is not None else "draft_created",
             destination_id=destination,
             trip_id=str(draft.trip_id),
             version=draft.version,
@@ -300,4 +332,6 @@ class CreateItineraryTool:
             if draft.requires_user_attention
             else ("reviewed" if draft.review_complete else "incomplete"),
             days=summarize_days(draft),
+            approval_id=str(approval.approval_id) if approval is not None else None,
+            expires_at=approval.expires_at if approval is not None else None,
         )

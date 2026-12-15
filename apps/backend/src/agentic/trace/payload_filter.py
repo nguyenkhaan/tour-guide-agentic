@@ -31,10 +31,23 @@ TOOL_PERMISSIONS = {
     "create_itinerary": "write",
     "adjust_itinerary": "write",
     "query_location_knowledge": "read",
+    "list_user_trips": "read",
+    "get_user_trip_detail": "read",
 }
 _CHATBOT_WORKFLOW_OUTCOMES = {
-    "create_itinerary": ("draft_created", "needs_clarification", "validation_failed"),
-    "adjust_itinerary": ("draft_adjusted", "needs_clarification", "conflict", "validation_failed"),
+    "create_itinerary": (
+        "preview_ready",
+        "draft_created",
+        "needs_clarification",
+        "validation_failed",
+    ),
+    "adjust_itinerary": (
+        "preview_ready",
+        "draft_adjusted",
+        "needs_clarification",
+        "conflict",
+        "validation_failed",
+    ),
     "query_location_knowledge": ("answered", "insufficient_evidence", "unavailable"),
 }
 _POI_TOOLS = frozenset({"get_poi", "get_opening_hours", "check_restricted_area"})

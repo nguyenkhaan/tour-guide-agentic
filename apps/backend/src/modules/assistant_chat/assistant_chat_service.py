@@ -25,13 +25,14 @@ from src.agentic.runtime.dependencies import (
 from src.agentic.tools.chatbot_bundle import ChatbotCapabilities, build_chatbot_capabilities
 from src.agentic.tools.get_travel_time.tool import TravelTimeTool
 from src.agentic.tools.get_weather_forecast.tool import WeatherForecastTool
+from src.agentic.tools.list_user_trips.contract import UserTripSummary
 from src.agentic.tools.retrieve_knowledge.tool import (
     COLLECTION_NAME,
     COLLECTION_VERSION,
     RetrieveKnowledgeTool,
 )
 from src.agentic.tools.search_poi.tool import PoiSearchTool
-from src.agentic.tools.shared.contract import ToolError
+from src.agentic.tools.shared.contract import ApprovalStageOutcome, ToolError
 from src.agentic.tools.shared.http_client import ProviderHttpClient
 from src.agentic.trace.database_sink import DatabaseTraceSink, write_trace_events
 from src.agentic.trace.events import TraceEvent
@@ -44,24 +45,96 @@ from src.agentic.workflows.assistant_chat.contract import (
 from src.agentic.workflows.assistant_chat.graph import AssistantChatGraph
 from src.core.qdrant import get_qdrant_client
 from src.core.setting import get_settings
+from src.middlewares.auth_middleware import AuthenticatedUser
 from src.models.agent_sessions import AgentSessionModel
 from src.models.messages import MessageModel
+from src.modules.assistant_chat.approval_dto import (
+    ApprovalReferenceDTO,
+    ApprovalRequestDTO,
+    AssistantApprovalDecisionResponse,
+    MemoryApprovalPreviewDTO,
+    TripSelectionDTO,
+    TripSelectionItemDTO,
+)
+from src.modules.assistant_chat.approval_preview import (
+    adjustment_approval_preview,
+    itinerary_approval_preview,
+)
+from src.modules.assistant_chat.approval_stage_store import (
+    ASSISTANT_APPROVALS,
+    ASSISTANT_TRIP_SELECTIONS,
+    ApprovalStageStore,
+    StagedApprovalRecord,
+    TripSelectionStore,
+)
 from src.modules.assistant_chat.assistant_chat_dto import (
     AssistantChatTurnResponse,
+    CancelAssistantApprovalRequest,
+    ConfirmAssistantApprovalRequest,
     CreateAssistantChatSessionRequest,
+    SelectAssistantTripRequest,
     SendAssistantChatMessageRequest,
 )
 from src.modules.conversation.agent_session_dto import AgentSessionResponse
 from src.modules.conversation.conversation_service import ConversationService, redact_sensitive_text
+from src.modules.memory.memory_service import MemoryService
+from src.modules.memory_proposal.memory_proposal_service import (
+    MemoryProposalService,
+    prepare_memory_input,
+)
 from src.modules.narration.narration_dto import PlanBoardCardDTO, plan_board_preview
+from src.modules.trip.trip_planning_service import TripPlanningService
 from src.modules.trip.trip_service import TripService
 from src.services.destination_registry import DestinationRegistry
 from src.services.rag_embedding import GeminiEmbedder
 from src.shared.itinerary_dto import ItineraryDTO
+from src.shared.memory_dto import ConfirmMemoryProposalRequest
+from src.shared.planning_preview import StagedPlanPreview
 from src.shared.trip_state_dto import TripState
 
 CapabilitiesFactory = Callable[[AgentRuntime, RetrieveKnowledgeTool | None], ChatbotCapabilities]
 KnowledgeFactory = Callable[[], AbstractAsyncContextManager[RetrieveKnowledgeTool | None]]
+_DECISION_LOCKS: dict[UUID, asyncio.Lock] = {}
+
+
+def _decision_lock(approval_id: UUID) -> asyncio.Lock:
+    return _DECISION_LOCKS.setdefault(approval_id, asyncio.Lock())
+
+
+def _authenticated(user: AuthenticatedUser) -> AuthenticatedUser:
+    if isinstance(user, AuthenticatedUser):
+        return user
+    return AuthenticatedUser(user_id=str(user), role="user", jti="synthetic-chat-session")
+
+
+def _persisted_approval(request: ApprovalRequestDTO) -> ApprovalRequestDTO:
+    """Persist only non-secret card state; pending memory statements stay in RAM."""
+    if request.action_type != "memory_save" or request.memory_preview is None:
+        return request
+    return request.model_copy(
+        update={
+            "summary": "Một thông tin ghi nhớ đang chờ bạn xác nhận; nội dung chỉ lưu sau khi đồng ý.",
+            "memory_preview": MemoryApprovalPreviewDTO(
+                statement="Nội dung ghi nhớ đang chờ xác nhận.",
+                requires_sensitive_consent=request.memory_preview.requires_sensitive_consent,
+            ),
+        }
+    )
+
+
+def _with_turn_context(
+    response: AssistantChatTurnResponse,
+    *,
+    approvals: tuple[ApprovalRequestDTO, ...],
+    selection: TripSelectionDTO | None,
+) -> AssistantChatTurnResponse:
+    assistant = response.assistant_message.model_copy(
+        update={
+            "approval_requests": approvals,
+            "trip_selection": selection,
+        }
+    )
+    return response.model_copy(update={"assistant_message": assistant})
 
 
 def _prompt(
@@ -106,11 +179,19 @@ class AssistantChatService:
         destinations: DestinationRegistry | None = None,
         capabilities_factory: CapabilitiesFactory | None = None,
         knowledge_factory: KnowledgeFactory | None = None,
+        approval_stage_store: ApprovalStageStore | None = None,
+        trip_selection_store: TripSelectionStore | None = None,
+        memory_proposals: MemoryProposalService | None = None,
     ) -> None:
         self._db = db
         self._destinations = destinations or DestinationRegistry()
         self._capabilities_factory = capabilities_factory
         self._knowledge_factory = knowledge_factory
+        self._approval_stage_store = approval_stage_store or ASSISTANT_APPROVALS
+        self._trip_selection_store = trip_selection_store or ASSISTANT_TRIP_SELECTIONS
+        self._memory_proposals = memory_proposals or MemoryProposalService(
+            MemoryService(db, destinations=self._destinations)
+        )
 
     async def create_session(
         self, body: CreateAssistantChatSessionRequest, subject: str
@@ -166,11 +247,69 @@ class AssistantChatService:
             yield knowledge
 
     def _capabilities(
-        self, runtime: AgentRuntime, knowledge: RetrieveKnowledgeTool | None
+        self,
+        runtime: AgentRuntime,
+        knowledge: RetrieveKnowledgeTool | None,
+        *,
+        session_id: UUID,
+        user: AuthenticatedUser,
+        approvals: list[ApprovalRequestDTO],
+        selections: list[TripSelectionDTO],
     ) -> ChatbotCapabilities:
         if self._capabilities_factory is not None:
             return self._capabilities_factory(runtime, knowledge)
         http = ProviderHttpClient()
+
+        async def publish_selection(owner: str, items: tuple[UserTripSummary, ...]) -> None:
+            if owner != user.user_id or not items:
+                return
+            now = datetime.now(UTC)
+            if len(items) == 1:
+                self._trip_selection_store.bind_active(
+                    user.user_id, session_id, items[0].trip_id, now
+                )
+                return
+            record = self._trip_selection_store.put(
+                uuid4(),
+                user.user_id,
+                session_id,
+                tuple(
+                    TripSelectionItemDTO(
+                        trip_id=item.trip_id,
+                        title=item.title,
+                        destination_id=item.destination_id,
+                        start_date=item.start_date,
+                        end_date=item.end_date,
+                        status=item.status,
+                    )
+                    for item in items
+                ),
+                now=now,
+            )
+            selections.append(record.dto())
+
+        async def stage_create(
+            _arguments: object, preview: StagedPlanPreview
+        ) -> ApprovalStageOutcome:
+            return await self._stage_plan(
+                user=user,
+                session_id=session_id,
+                preview=preview,
+                action_type="create_itinerary",
+                approvals=approvals,
+            )
+
+        async def stage_adjust(
+            _arguments: object, preview: StagedPlanPreview
+        ) -> ApprovalStageOutcome:
+            return await self._stage_plan(
+                user=user,
+                session_id=session_id,
+                preview=preview,
+                action_type="adjust_itinerary",
+                approvals=approvals,
+            )
+
         return build_chatbot_capabilities(
             runtime,
             destinations=self._destinations,
@@ -179,29 +318,47 @@ class AssistantChatService:
             travel=TravelTimeTool(self._destinations, http),
             knowledge=knowledge,
             session=self._db,
+            trip_selection_publisher=publish_selection,
+            create_itinerary_stager=stage_create,
+            adjust_itinerary_stager=stage_adjust,
         )
 
     async def send_message(
-        self, session_id: UUID, body: SendAssistantChatMessageRequest, subject: str
+        self, session_id: UUID, body: SendAssistantChatMessageRequest, user: AuthenticatedUser
     ) -> AssistantChatTurnResponse:
+        authenticated = _authenticated(user)
+        subject = authenticated.user_id
         content = redact_sensitive_text(body.content)
+        active_trip_id: UUID | None = None
+        active_destination: str | None = None
         try:
             await self._active_session(session_id, subject)
             replay = await self._replay(session_id, subject, body.client_turn_id, content)
             if replay is not None:
                 return replay
             history = await self._history(session_id, subject)
+            active_trip_id = self._trip_selection_store.active_trip(
+                subject, session_id, datetime.now(UTC)
+            )
+            if active_trip_id is not None:
+                try:
+                    trip = await TripService(self._db).get_trip(subject, active_trip_id)
+                    active_destination = trip.destination_id
+                except HTTPException:
+                    active_trip_id = None
         finally:
             await self._db.rollback()
 
         context = AuthenticatedRunContext(
             user_id=subject,
             agent_session_id=session_id,
-            trip_id=None,
-            destination_id=None,
+            trip_id=active_trip_id,
+            destination_id=active_destination,
             actor="chatbot",
         )
         events: list[TraceEvent] = []
+        approvals: list[ApprovalRequestDTO] = []
+        selections: list[TripSelectionDTO] = []
 
         async def buffer(event: TraceEvent) -> None:
             events.append(event)
@@ -210,7 +367,14 @@ class AssistantChatService:
         try:
             runtime = create_agent_runtime(context=context, session=self._db, trace_sink=buffer)
             async with self._knowledge() as knowledge:
-                capabilities = self._capabilities(runtime, knowledge)
+                capabilities = self._capabilities(
+                    runtime,
+                    knowledge,
+                    session_id=session_id,
+                    user=authenticated,
+                    approvals=approvals,
+                    selections=selections,
+                )
                 system_prompt = build_assistant_chat_system_prompt(
                     capabilities.skill_prompt_catalog, self._destinations
                 )
@@ -237,12 +401,23 @@ class AssistantChatService:
             cards = await self._created_plan_cards(subject, result.created_trip_ids)
             await self._db.rollback()
 
+        if self._capabilities_factory is None:
+            approvals.extend(
+                await self._memory_approvals(authenticated, content, session_id, active_trip_id)
+            )
+
         metadata_json: dict[str, object] = {}
         if cards:
             metadata_json["created_plans"] = [card.model_dump(mode="json") for card, _ in cards]
             metadata_json["created_plan_versions"] = [
                 {"trip_id": str(card.trip_id), "version": version} for card, version in cards
             ]
+        if approvals:
+            metadata_json["approval_requests"] = [
+                _persisted_approval(request).model_dump(mode="json") for request in approvals
+            ]
+        if selections:
+            metadata_json["trip_selection"] = selections[-1].model_dump(mode="json")
 
         async with self._db.begin():
             session = await self._active_session(session_id, subject, lock=True)
@@ -278,7 +453,264 @@ class AssistantChatService:
             self._db.add_all([user_message, assistant_message])
             session.updated_at = assistant_message.created_at
             await self._write_trace(subject, events)
-            return self._turn_response(context.run_id, user_message, assistant_message)
+            response = self._turn_response(context.run_id, user_message, assistant_message)
+        return _with_turn_context(
+            response,
+            approvals=tuple(approvals),
+            selection=selections[-1] if selections else None,
+        )
+
+    async def _stage_plan(
+        self,
+        *,
+        user: AuthenticatedUser,
+        session_id: UUID,
+        preview: StagedPlanPreview,
+        action_type: str,
+        approvals: list[ApprovalRequestDTO],
+    ) -> ApprovalStageOutcome:
+        now = datetime.now(UTC)
+        self._approval_stage_store.supersede_pending(
+            user.user_id, session_id, ("create_itinerary", "adjust_itinerary")
+        )
+        approval_id = uuid4()
+        expires_at = now + timedelta(minutes=15)
+        destination_name = preview.destination_id
+        try:
+            destination_name = self._destinations.get(preview.destination_id).name_vi
+        except ValueError:
+            pass
+        if action_type == "create_itinerary":
+            request = ApprovalRequestDTO(
+                approval_id=approval_id,
+                action_type="create_itinerary",
+                status="pending",
+                title=f"Xác nhận lịch trình {destination_name}",
+                summary="Bản nháp đã được lập và kiểm tra, sẵn sàng để lưu sau khi bạn xác nhận.",
+                references=ApprovalReferenceDTO(destination_id=preview.destination_id),
+                itinerary_preview=itinerary_approval_preview(preview.response),
+                expires_at=expires_at,
+            )
+        else:
+            request = ApprovalRequestDTO(
+                approval_id=approval_id,
+                action_type="adjust_itinerary",
+                status="pending",
+                title="Xác nhận điều chỉnh lịch trình",
+                summary="Các thay đổi đã được tính toán trên máy chủ và chờ bạn xác nhận.",
+                references=ApprovalReferenceDTO(
+                    destination_id=preview.destination_id,
+                    trip_id=preview.trip_id,
+                    expected_version=preview.expected_version,
+                ),
+                adjustment_preview=adjustment_approval_preview(
+                    preview.response, preview.previous_state
+                ),
+                expires_at=expires_at,
+            )
+        approvals.append(request)
+        self._approval_stage_store.put(
+            StagedApprovalRecord(
+                approval_id=approval_id,
+                user_id=user.user_id,
+                session_id=session_id,
+                action_type=action_type,
+                status="pending",
+                expires_at=expires_at,
+                request=request,
+                payload=preview,
+            )
+        )
+        return ApprovalStageOutcome(approval_id=approval_id, expires_at=expires_at)
+
+    async def _memory_approvals(
+        self,
+        user: AuthenticatedUser,
+        content: str,
+        session_id: UUID,
+        trip_id: UUID | None,
+    ) -> list[ApprovalRequestDTO]:
+        prepared = prepare_memory_input(content)
+        try:
+            result = await self._memory_proposals.suggest_for_input(user, prepared, trip_id=trip_id)
+        except Exception:
+            return []
+        if result is None or result.status != "proposed":
+            return []
+        approvals: list[ApprovalRequestDTO] = []
+        now = datetime.now(UTC)
+        for proposal in result.proposals:
+            approval_id = uuid4()
+            expires_at = min(now + timedelta(minutes=15), proposal.confirmation_expires_at)
+            request = ApprovalRequestDTO(
+                approval_id=approval_id,
+                action_type="memory_save",
+                status="pending",
+                title="Lưu thông tin cho chuyến đi",
+                summary="Một thông tin bạn vừa nêu có thể được ghi nhớ sau khi bạn xác nhận.",
+                references=ApprovalReferenceDTO(
+                    destination_id=proposal.destination_id,
+                    trip_id=proposal.trip_id,
+                    memory_proposal_id=proposal.proposal_id,
+                ),
+                memory_preview=MemoryApprovalPreviewDTO(
+                    statement=proposal.source,
+                    requires_sensitive_consent=proposal.requires_sensitive_consent,
+                ),
+                expires_at=expires_at,
+            )
+            approvals.append(request)
+            self._approval_stage_store.put(
+                StagedApprovalRecord(
+                    approval_id=approval_id,
+                    user_id=user.user_id,
+                    session_id=session_id,
+                    action_type="memory_save",
+                    status="pending",
+                    expires_at=expires_at,
+                    request=request,
+                    payload=proposal.proposal_id,
+                )
+            )
+        return approvals
+
+    async def confirm_approval(
+        self,
+        session_id: UUID,
+        approval_id: UUID,
+        body: ConfirmAssistantApprovalRequest,
+        user: AuthenticatedUser,
+    ) -> AssistantApprovalDecisionResponse:
+        authenticated = _authenticated(user)
+        subject = authenticated.user_id
+        try:
+            await self._active_session(session_id, subject)
+        finally:
+            await self._db.rollback()
+        now = datetime.now(UTC)
+        record = self._approval_stage_store.find(approval_id, subject, session_id, now)
+        if record is None:
+            raise HTTPException(404, "Approval not found")
+        cached = record.idempotency_keys.get(body.idempotency_key)
+        if isinstance(cached, AssistantApprovalDecisionResponse):
+            return cached
+
+        async with _decision_lock(approval_id):
+            record = self._approval_stage_store.find(
+                approval_id, subject, session_id, datetime.now(UTC)
+            )
+            if record is None:
+                raise HTTPException(404, "Approval not found")
+            cached = record.idempotency_keys.get(body.idempotency_key)
+            if isinstance(cached, AssistantApprovalDecisionResponse):
+                return cached
+            if record.status != "pending":
+                raise HTTPException(409, "Approval is no longer pending")
+            plans: tuple[PlanBoardCardDTO, ...] = ()
+            memory_item = None
+            try:
+                if record.action_type == "memory_save":
+                    proposal_id = record.payload
+                    if not isinstance(proposal_id, UUID):
+                        raise HTTPException(409, "Approval payload is invalid")
+                    memory_item = await self._memory_proposals.confirm(
+                        subject,
+                        authenticated.jti,
+                        proposal_id,
+                        ConfirmMemoryProposalRequest(
+                            consent_to_sensitive_storage=body.consent_to_sensitive_storage
+                        ),
+                    )
+                elif record.action_type in {"create_itinerary", "adjust_itinerary"}:
+                    preview = record.payload
+                    if not isinstance(preview, StagedPlanPreview):
+                        raise HTTPException(409, "Approval payload is invalid")
+                    planning = TripPlanningService(self._db)
+                    if record.action_type == "create_itinerary":
+                        committed = await planning.commit_staged_create(subject, preview)
+                    else:
+                        committed = await planning.commit_staged_adjust(subject, preview)
+                    cards = await self._created_plan_cards(subject, (committed.trip_id,))
+                    await self._db.rollback()
+                    plans = tuple(card for card, _version in cards)
+                else:
+                    raise HTTPException(409, "Unsupported approval action")
+            except HTTPException as error:
+                if error.status_code == 409:
+                    self._mark_approval(record, "conflict")
+                raise
+            approved = record.request.model_copy(update={"status": "approved"})
+            self._approval_stage_store.mark(approval_id, "approved", request=approved)
+            decision = AssistantApprovalDecisionResponse(
+                approval=approved,
+                created_plans=plans,
+                memory_item=memory_item,
+            )
+            record.idempotency_keys[body.idempotency_key] = decision
+            return decision
+
+    async def cancel_approval(
+        self,
+        session_id: UUID,
+        approval_id: UUID,
+        body: CancelAssistantApprovalRequest,
+        user: AuthenticatedUser,
+    ) -> AssistantApprovalDecisionResponse:
+        authenticated = _authenticated(user)
+        subject = authenticated.user_id
+        try:
+            await self._active_session(session_id, subject)
+        finally:
+            await self._db.rollback()
+        async with _decision_lock(approval_id):
+            record = self._approval_stage_store.find(
+                approval_id, subject, session_id, datetime.now(UTC)
+            )
+            if record is None:
+                raise HTTPException(404, "Approval not found")
+            if record.status == "cancelled":
+                return AssistantApprovalDecisionResponse(approval=record.request)
+            if record.status != "pending":
+                raise HTTPException(409, "Approval is no longer pending")
+            if record.action_type == "memory_save" and isinstance(record.payload, UUID):
+                self._memory_proposals.decline(subject, authenticated.jti, record.payload)
+            cancelled = record.request.model_copy(update={"status": "cancelled"})
+            self._approval_stage_store.mark(approval_id, "cancelled", request=cancelled)
+            return AssistantApprovalDecisionResponse(approval=cancelled)
+
+    async def select_trip(
+        self,
+        session_id: UUID,
+        selection_id: UUID,
+        body: SelectAssistantTripRequest,
+        user: AuthenticatedUser,
+    ) -> TripSelectionDTO:
+        authenticated = _authenticated(user)
+        subject = authenticated.user_id
+        try:
+            await self._active_session(session_id, subject)
+        finally:
+            await self._db.rollback()
+        now = datetime.now(UTC)
+        selection = self._trip_selection_store.get(selection_id, subject, session_id, now)
+        if selection is None:
+            raise HTTPException(404, "Trip selection not found")
+        if selection.status != "active":
+            raise HTTPException(409, "Trip selection is no longer active")
+        if body.trip_id not in {item.trip_id for item in selection.items}:
+            raise HTTPException(404, "Trip not found")
+        try:
+            await TripService(self._db).get_trip(subject, body.trip_id)
+        finally:
+            await self._db.rollback()
+        selected = self._trip_selection_store.select(
+            selection_id, subject, session_id, body.trip_id, now
+        )
+        return selected.dto()
+
+    def _mark_approval(self, record: StagedApprovalRecord, status: str) -> None:
+        request = record.request.model_copy(update={"status": status})
+        self._approval_stage_store.mark(record.approval_id, status, request=request)
 
     async def _created_plan_cards(
         self, subject: str, trip_ids: tuple[UUID, ...]

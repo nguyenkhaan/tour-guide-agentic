@@ -163,7 +163,10 @@ class AssistantChatGraph:
                     for citation in getattr(result, "citations", ()):
                         if citation.chunk_id not in {item.chunk_id for item in citations}:
                             citations.append(citation)
-                if name in WRITE_TOOLS:
+                if name in WRITE_TOOLS and getattr(result, "status", None) in {
+                    "draft_created",
+                    "draft_adjusted",
+                }:
                     trip_id = getattr(result, "trip_id", None)
                     if isinstance(trip_id, str):
                         try:

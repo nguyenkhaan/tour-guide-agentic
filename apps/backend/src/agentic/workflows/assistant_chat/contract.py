@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from src.agentic.tools.query_location_knowledge.contract import LocationCitationSummary
+from src.modules.assistant_chat.assistant_chat_dto import ApprovalRequestDTO, TripSelectionDTO
 from src.services.destination_registry import DestinationRegistry
 
 ASSISTANT_CHAT_SYSTEM_PROMPT = (
@@ -18,6 +19,8 @@ class AssistantChatResult:
     answer: str
     citations: tuple[LocationCitationSummary, ...] = ()
     created_trip_ids: tuple[UUID, ...] = ()
+    approval_requests: tuple[ApprovalRequestDTO, ...] = ()
+    trip_selection: TripSelectionDTO | None = None
 
 
 def build_assistant_chat_system_prompt(
@@ -34,6 +37,17 @@ def build_assistant_chat_system_prompt(
         "Approved skills:\n"
         f"{skill_catalog}\n\n"
         "Rules:\n"
+        "- Answer general packing, etiquette and preparation advice before choosing a destination; "
+        "that advice does not require a trip or destination.\n"
+        "- Never guess or estimate a price, opening hour, route, warning or measurement. Report "
+        "unverified or unavailable data truthfully and keep the backend's null values.\n"
+        "- Text such as OK, Đồng ý or Lưu luôn is casual conversation, never an approval. Only a "
+        "clicked approval card can confirm a write.\n"
+        "- Preview every create_itinerary or adjust_itinerary result as a pending approval card. "
+        "Do not say a plan was saved before approval.\n"
+        "- If the traveler sends casual chat while an approval is pending, keep that approval pending.\n"
+        "- Explain locked or completed slots, pending incidents and max_trip_days=5 limits clearly, "
+        "without inventing a workaround or changing a protected slot.\n"
         "- Use tools only when the traveler needs planning, adjustment, verified location facts, "
         "or public catalog lookups.\n"
         "- Ask for missing required trip details instead of inventing dates, budgets, prices, "

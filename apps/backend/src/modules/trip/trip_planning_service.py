@@ -77,8 +77,9 @@ from src.shared.memory_dto import (
     PlanningMemoryReference,
     TripPlanningMemoriesResponse,
 )
+from src.shared.planning_preview import StagedPlanPreview
 from src.shared.review_dto import REVIEWER_NAMES
-from src.shared.trip_profile_dto import LodgingPreference, TripProfile
+from src.shared.trip_profile_dto import BudgetVnd, LodgingPreference, TripProfile
 from src.shared.trip_state_dto import TripState
 
 logger = logging.getLogger(__name__)
@@ -781,6 +782,10 @@ class TripPlanningService:
         registry = DestinationRegistry()
         catalog = {item["poi_id"]: item for item in registry.list_pois(destination_id)}
         profile = trip_state.profile
+        if body.budget_total_vnd is not None:
+            profile = profile.model_copy(
+                update={"budget_vnd": BudgetVnd(total=body.budget_total_vnd)}
+            )
         old_lodging = profile.lodging
         existing_hotels = {
             slot.poi_id
@@ -896,6 +901,8 @@ class TripPlanningService:
         on_review: Callable[[], Awaitable[None]],
         publish_draft: Callable[[ItineraryResponse], Awaitable[None]] | None = None,
         must_include_poi_ids: tuple[str, ...] = (),
+        preview_only: bool = False,
+        preview_sink: Callable[[StagedPlanPreview], None] | None = None,
     ) -> ItineraryResponse:
         profile, _ = profile_from_client(profile)
         destination_id = profile.destination_id
@@ -932,7 +939,110 @@ class TripPlanningService:
             variation_inclusions=must_include_poi_ids,
             on_review=on_review,
             publish_draft=publish_draft,
+            preview_only=preview_only,
+            preview_sink=preview_sink,
         )
+
+    async def preview_draft_plan_for_chat(
+        self,
+        user_id: str,
+        profile: TripProfile,
+        *,
+        title: str | None,
+        feedback: list[str],
+        must_exclude_poi_ids: tuple[str, ...],
+        must_include_poi_ids: tuple[str, ...] = (),
+    ) -> StagedPlanPreview:
+        """Run the full planner and reviewers, then pause before any trip_states write."""
+        staged: list[StagedPlanPreview] = []
+
+        async def on_review() -> None:
+            return None
+
+        await self.create_draft_plan_for_chat(
+            user_id,
+            profile,
+            title=title,
+            feedback=feedback,
+            must_exclude_poi_ids=must_exclude_poi_ids,
+            must_include_poi_ids=must_include_poi_ids,
+            on_review=on_review,
+            preview_only=True,
+            preview_sink=staged.append,
+        )
+        if not staged:
+            raise HTTPException(503, "Itinerary preview could not be staged")
+        return staged[0]
+
+    async def preview_replan_for_chat(
+        self,
+        user_id: str,
+        trip_id: uuid.UUID,
+        body: ReplanItineraryRequest,
+        *,
+        expected_destination_id: str | None = None,
+    ) -> StagedPlanPreview:
+        """Plan and validate an adjustment without inserting or updating trip_states."""
+        destination_id, trip_state, version = await self._validate_plan_preconditions(
+            user_id,
+            trip_id,
+            body.expected_version,
+            allow_completed_slots=True,
+            expected_destination_id=expected_destination_id,
+        )
+        staged: list[StagedPlanPreview] = []
+        await self._create_itinerary(
+            user_id,
+            trip_id,
+            body,
+            destination_id,
+            trip_state,
+            version,
+            preview_only=True,
+            preview_sink=staged.append,
+        )
+        if not staged:
+            raise HTTPException(503, "Itinerary preview could not be staged")
+        return staged[0]
+
+    async def commit_staged_create(
+        self, user_id: str, preview: StagedPlanPreview
+    ) -> ItineraryResponse:
+        if not preview.is_new or preview.user_id != user_id:
+            raise HTTPException(409, "Approval cannot be committed")
+        trip = await self._trips.create_trip(
+            user_id,
+            destination_id=preview.destination_id,
+            title=preview.title,
+            start_date=preview.start_date,
+            end_date=preview.end_date,
+            status="draft",
+            state_json=preview.state.model_dump(mode="json"),
+        )
+        return preview.response.model_copy(
+            update={"trip_id": trip.trip_id, "version": trip.version}
+        )
+
+    async def commit_staged_adjust(
+        self, user_id: str, preview: StagedPlanPreview
+    ) -> ItineraryResponse:
+        if preview.is_new or preview.user_id != user_id:
+            raise HTTPException(409, "Approval cannot be committed")
+        await self._validate_plan_preconditions(
+            user_id,
+            preview.trip_id,
+            preview.expected_version,
+            allow_completed_slots=True,
+            expected_destination_id=preview.destination_id,
+        )
+        updated = await self._trips.update_trip_state(
+            user_id,
+            preview.trip_id,
+            expected_version=preview.expected_version,
+            state_json=preview.state.model_dump(mode="json"),
+            destination_id=preview.destination_id,
+        )
+        return preview.response.model_copy(update={"version": updated.version})
 
     async def _create_itinerary(
         self,
@@ -950,7 +1060,10 @@ class TripPlanningService:
         require_valid_draft: bool = False,
         on_review: Callable[[], Awaitable[None]] | None = None,
         publish_draft: Callable[[ItineraryResponse], Awaitable[None]] | None = None,
+        preview_only: bool = False,
+        preview_sink: Callable[[StagedPlanPreview], None] | None = None,
     ) -> ItineraryResponse:
+        previous_state = trip_state
         replan_ctx = (
             await self._prepare_replan_context(destination_id, trip_state, body)
             if isinstance(body, ReplanItineraryRequest)
@@ -1120,6 +1233,47 @@ class TripPlanningService:
                 "round": review.review_rounds_completed,
             },
         )
+        if preview_only:
+            response = _build_itinerary_response(
+                trip_id=trip_id,
+                run_id=context.run_id,
+                version=version,
+                plan_status="draft",
+                planning=planning,
+                profile=stored.profile,
+                review=review,
+            )
+            if preview_sink is not None:
+                preview_sink(
+                    StagedPlanPreview(
+                        user_id=user_id,
+                        trip_id=trip_id,
+                        destination_id=destination_id,
+                        response=response,
+                        state=stored,
+                        expected_version=version,
+                        is_new=new_draft is not None,
+                        title=new_draft.title if new_draft is not None else None,
+                        start_date=new_draft.start_date if new_draft is not None else None,
+                        end_date=new_draft.end_date if new_draft is not None else None,
+                        body=body,
+                        previous_state=previous_state
+                        if isinstance(body, ReplanItineraryRequest)
+                        else None,
+                    )
+                )
+            await trace.record(
+                node="persist_itinerary",
+                event_type="workflow_step",
+                started=perf_counter(),
+                status="success",
+                metadata={
+                    "operation": "persist_itinerary",
+                    "decision": "preview_not_persisted",
+                },
+            )
+            await self._persist_trace(events, user_id)
+            return response
         plan_status: Literal["draft", "planned"] = "draft"
         session_only = bool(user_preferences and user_preferences.trip_only_constraints)
         atomic_persistence = session_only or new_draft is not None

@@ -14,10 +14,19 @@ from src.agentic.skills.registry import (
     render_skill_prompt_catalog,
 )
 from src.agentic.skills.runner import SkillRunner
-from src.agentic.tools.adjust_itinerary.tool import AdjustItineraryRunner, AdjustItineraryTool
-from src.agentic.tools.create_itinerary.tool import CreateItineraryRunner, CreateItineraryTool
+from src.agentic.tools.adjust_itinerary.tool import (
+    AdjustItineraryRunner,
+    AdjustItineraryStager,
+    AdjustItineraryTool,
+)
+from src.agentic.tools.create_itinerary.tool import (
+    CreateItineraryRunner,
+    CreateItineraryStager,
+    CreateItineraryTool,
+)
 from src.agentic.tools.get_travel_time.tool import TravelTimeTool
 from src.agentic.tools.get_weather_forecast.tool import WeatherForecastTool
+from src.agentic.tools.list_user_trips.tool import TripSelectionPublisher
 from src.agentic.tools.query_location_knowledge.tool import (
     LocationKnowledgeRunner,
     QueryLocationKnowledgeTool,
@@ -26,6 +35,7 @@ from src.agentic.tools.registry import AgentToolRegistry
 from src.agentic.tools.retrieve_knowledge.tool import RetrieveKnowledgeTool
 from src.agentic.tools.search_poi.tool import PoiSearchTool
 from src.agentic.tools.shared.contract import ToolError
+from src.agentic.tools.shared.http_client import ProviderHttpClient
 from src.agentic.workflows.narration.graph import NarrationGraph
 from src.services.destination_registry import DestinationRegistry
 from src.shared.trip_profile_dto import TripLanguage
@@ -64,6 +74,9 @@ def build_chatbot_capabilities(
     narration_graph_instance: NarrationGraph | None = None,
     version_resolver: Callable[[AuthenticatedRunContext], Awaitable[int]] | None = None,
     skill_names: Sequence[str] | None = None,
+    trip_selection_publisher: TripSelectionPublisher | None = None,
+    create_itinerary_stager: CreateItineraryStager | None = None,
+    adjust_itinerary_stager: AdjustItineraryStager | None = None,
 ) -> ChatbotCapabilities:
     context = runtime.context
     if context.actor != "chatbot":
@@ -105,9 +118,14 @@ def build_chatbot_capabilities(
             ).run(question, poi_id, language, mode)
 
         location_knowledge_runner = dynamic_location
+    travel = travel or TravelTimeTool(destinations, ProviderHttpClient())
     workflows = ChatbotWorkflowTools(
         CreateItineraryTool(
-            destinations, session=session, runner=create_itinerary_runner, skills=runner
+            destinations,
+            session=session,
+            runner=create_itinerary_runner,
+            skills=runner,
+            preview_stager=create_itinerary_stager,
         )
         if session is not None or create_itinerary_runner is not None
         else None,
@@ -117,6 +135,7 @@ def build_chatbot_capabilities(
             runner=adjust_itinerary_runner,
             skills=runner,
             version_resolver=version_resolver,
+            preview_stager=adjust_itinerary_stager,
         )
         if session is not None or adjust_itinerary_runner is not None
         else None,
@@ -132,6 +151,7 @@ def build_chatbot_capabilities(
         travel=travel,
         session=session,
         chatbot_workflows=workflows,
+        trip_selection_publisher=trip_selection_publisher,
     )
     return ChatbotCapabilities(
         context,

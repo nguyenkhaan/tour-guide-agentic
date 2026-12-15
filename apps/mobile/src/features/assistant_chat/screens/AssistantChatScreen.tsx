@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from "react-native";
 
 import { asApiClientError } from "../../../api/client/errors";
-import type { AgentSession, Message, SendAssistantChatMessageRequest } from "../../../api/client/tourGuideApi";
+import type { AgentSession, Message, SendAssistantChatMessageRequest, TripSelection } from "../../../api/client/tourGuideApi";
 import { AppButton } from "../../../components/AppButton";
 import { AppScreen } from "../../../components/AppScreen";
 import { ScreenHeader } from "../../../components/ScreenHeader";
@@ -18,6 +18,8 @@ import { useAuth } from "../../auth/AuthContext";
 import { ChatBubble, TypingBubble } from "../../conversation/components/ChatParts";
 import { actionErrorCopy, sendErrorCopy } from "../../conversation/conversationCopy";
 import { PlanBoardCard } from "../../trip/components/PlanBoardCard";
+import { ApprovalRequestCard } from "../components/ApprovalRequestCard";
+import { TripSelectionCard } from "../components/TripSelectionCard";
 import { styles } from "./AssistantChatScreen.styles";
 
 type Props = NativeStackScreenProps<RootStackParamList, "AssistantChat">;
@@ -44,6 +46,10 @@ function AssistantConversation({ navigation, route }: Props) {
   const [restoring, setRestoring] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [destinationNames, setDestinationNames] = useState<Record<string, string>>({});
+  const [approvalBusyId, setApprovalBusyId] = useState<string | null>(null);
+  const [approvalErrors, setApprovalErrors] = useState<Record<string, string>>({});
+  const [selectionBusyId, setSelectionBusyId] = useState<string | null>(null);
+  const [selectionErrors, setSelectionErrors] = useState<Record<string, string>>({});
   const inFlight = useRef(false);
   const transcript = useRef<FlatList<Message>>(null);
 
@@ -103,6 +109,28 @@ function AssistantConversation({ navigation, route }: Props) {
           ))}
         </View>
       ) : null}
+      {item.approval_requests?.length ? (
+        <View style={styles.createdPlans}>
+          {item.approval_requests.map((approval) => (
+            <ApprovalRequestCard
+              approval={approval}
+              busy={approvalBusyId === approval.approval_id}
+              error={approvalErrors[approval.approval_id]}
+              key={approval.approval_id}
+              onCancel={(approvalId) => void cancelApproval(approvalId)}
+              onConfirm={(approvalId, options) => void confirmApproval(approvalId, options)}
+            />
+          ))}
+        </View>
+      ) : null}
+      {item.trip_selection ? (
+        <TripSelectionCard
+          busy={selectionBusyId === item.trip_selection.selection_id}
+          error={selectionErrors[item.trip_selection.selection_id]}
+          onSelect={(tripId) => void selectTrip(item.trip_selection!.selection_id, tripId)}
+          selection={item.trip_selection}
+        />
+      ) : null}
     </View>
   );
   const changeDraft = (text: string) => {
@@ -130,6 +158,105 @@ function AssistantConversation({ navigation, route }: Props) {
     } finally {
       inFlight.current = false;
       setPending(null);
+    }
+  };
+
+  const updateApproval = (
+    approvalId: string,
+    status: string,
+    createdPlans: NonNullable<Message["created_plans"]>[number][] = []
+  ) => {
+    setMessages((previous) => previous.map((message) => {
+      if (!message.approval_requests?.some((approval) => approval.approval_id === approvalId)) {
+        return message;
+      }
+      return {
+        ...message,
+        approval_requests: message.approval_requests.map((approval) => (
+          approval.approval_id === approvalId
+            ? { ...approval, status: status as typeof approval.status }
+            : approval
+        )),
+        created_plans: [
+          ...(message.created_plans ?? []),
+          ...createdPlans.filter((plan) => !(message.created_plans ?? []).some((existing) => existing.trip_id === plan.trip_id))
+        ]
+      };
+    }));
+  };
+
+  const confirmApproval = async (
+    approvalId: string,
+    options: { consent_to_sensitive_storage: boolean }
+  ) => {
+    if (!session || approvalBusyId || !api.confirmAssistantApproval) return;
+    setApprovalBusyId(approvalId);
+    setApprovalErrors((previous) => ({ ...previous, [approvalId]: "" }));
+    try {
+      const decision = await api.confirmAssistantApproval(session.agent_session_id, approvalId, {
+        idempotency_key: `approval-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`,
+        consent_to_sensitive_storage: options.consent_to_sensitive_storage
+      });
+      updateApproval(approvalId, decision?.approval?.status ?? "approved", decision?.created_plans ?? []);
+    } catch (error) {
+      const apiError = asApiClientError(error);
+      setApprovalErrors((previous) => ({
+        ...previous,
+        [approvalId]: apiError.status === 409
+          ? "Xung đột phiên bản: lịch trình đã thay đổi. Vui lòng xem lại kế hoạch mới nhất."
+          : apiError.message
+      }));
+    } finally {
+      setApprovalBusyId(null);
+    }
+  };
+
+  const cancelApproval = async (approvalId: string) => {
+    if (!session || approvalBusyId || !api.cancelAssistantApproval) return;
+    setApprovalBusyId(approvalId);
+    setApprovalErrors((previous) => ({ ...previous, [approvalId]: "" }));
+    try {
+      const decision = await api.cancelAssistantApproval(session.agent_session_id, approvalId);
+      updateApproval(approvalId, decision?.approval?.status ?? "cancelled");
+    } catch (error) {
+      const apiError = asApiClientError(error);
+      setApprovalErrors((previous) => ({
+        ...previous,
+        [approvalId]: apiError.status === 409
+          ? "Xung đột phiên bản: lịch trình đã thay đổi. Vui lòng xem lại kế hoạch mới nhất."
+          : apiError.message
+      }));
+    } finally {
+      setApprovalBusyId(null);
+    }
+  };
+
+  const selectTrip = async (selectionId: string, tripId: string) => {
+    if (!session || selectionBusyId || !api.selectAssistantTrip) return;
+    setSelectionBusyId(selectionId);
+    setSelectionErrors((previous) => ({ ...previous, [selectionId]: "" }));
+    try {
+      const selected = await api.selectAssistantTrip(session.agent_session_id, selectionId, tripId);
+      setMessages((previous) => previous.map((message) => {
+        if (message.trip_selection?.selection_id !== selectionId) return message;
+        const next: TripSelection = {
+          ...message.trip_selection,
+          ...(selected ?? {}),
+          status: "selected",
+          selected_trip_id: selected?.selected_trip_id ?? tripId
+        };
+        return { ...message, trip_selection: next };
+      }));
+    } catch (error) {
+      const apiError = asApiClientError(error);
+      setSelectionErrors((previous) => ({
+        ...previous,
+        [selectionId]: apiError.status === 409
+          ? "Danh sách chuyến đi đã thay đổi. Hãy hỏi lại để chọn từ danh sách mới."
+          : apiError.message
+      }));
+    } finally {
+      setSelectionBusyId(null);
     }
   };
 

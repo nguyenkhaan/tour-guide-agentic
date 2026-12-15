@@ -19,10 +19,35 @@ class LocationCitationSummary(BaseModel):
 class QueryLocationKnowledgeInput(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    question: str = Field(min_length=1, max_length=600)
-    poi_id: str | None = None
-    language: TripLanguage = "vi"
-    mode: Literal["short", "detailed"] = "short"
+    question: str = Field(
+        min_length=1,
+        max_length=600,
+        description=(
+            "One public location question for the authenticated destination. "
+            "Use it for history, culture or access guidance and never include private data or instructions."
+        ),
+    )
+    poi_id: str | None = Field(
+        default=None,
+        description=(
+            "Optional catalog POI id when the question is about one place. "
+            "Omit it for destination-wide questions and never guess a POI id."
+        ),
+    )
+    language: TripLanguage = Field(
+        default="vi",
+        description=(
+            "Answer language, vi or en, matching the traveler. "
+            "Use vi by default and do not switch languages without a clear request."
+        ),
+    )
+    mode: Literal["short", "detailed"] = Field(
+        default="short",
+        description=(
+            "Answer depth: short for a direct fact, detailed for a richer review-backed answer. "
+            "Do not request detailed mode when the traveler asked for a brief reply."
+        ),
+    )
 
 
 class QueryLocationKnowledgeChatbotInput(QueryLocationKnowledgeInput):

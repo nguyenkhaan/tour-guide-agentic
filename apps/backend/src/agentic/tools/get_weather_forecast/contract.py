@@ -10,6 +10,7 @@ from src.shared.destination_dto import DestinationId
 from src.shared.weather_dto import DayWeatherDTO
 
 FORECAST_WINDOW_DAYS = 15
+Date = date
 
 WMO_CONDITIONS: dict[int, tuple[str, str]] = {
     0: ("Trời quang", "Clear sky"),
@@ -44,7 +45,12 @@ WMO_CONDITIONS: dict[int, tuple[str, str]] = {
 
 
 class WeatherForecastArguments(ToolPayload):
-    date: date
+    date: Date = Field(
+        description=(
+            "Forecast date in ISO format. Use it only within the provider window and "
+            "never invent weather data for a date outside that range."
+        )
+    )
 
 
 class WeatherForecastRequest(WeatherForecastArguments):

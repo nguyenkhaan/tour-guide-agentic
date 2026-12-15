@@ -4,6 +4,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from src.modules.assistant_chat.approval_dto import ApprovalRequestDTO, TripSelectionDTO
 from src.modules.narration.narration_dto import PlanBoardCardDTO, PlanProposalDTO
 from src.shared.memory_dto import MemoryProposalResultResponse
 from src.shared.trip_profile_dto import NonEmptyStr, validate_non_blank
@@ -54,6 +55,8 @@ class MessageResponse(BaseModel):
     memory_suggestion: MemoryProposalResultResponse | None = None
     plan_proposal: PlanProposalDTO | None = None
     created_plans: tuple[PlanBoardCardDTO, ...] = Field(default_factory=tuple)
+    approval_requests: tuple[ApprovalRequestDTO, ...] = Field(default_factory=tuple)
+    trip_selection: TripSelectionDTO | None = None
 
     @field_validator("content")
     @classmethod

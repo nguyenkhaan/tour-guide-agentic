@@ -16,10 +16,40 @@ from src.shared.destination_dto import (
 
 
 class SearchPoiArguments(ToolPayload):
-    query: str = Field(default="", max_length=200)
-    category: str | None = Field(default=None, max_length=50)
-    tags: tuple[str, ...] = Field(default=(), max_length=20)
-    limit: int = Field(default=10, ge=1, le=30, strict=True)
+    query: str = Field(
+        default="",
+        max_length=200,
+        description=(
+            "Short public place name or keyword. Use it to narrow discovered POIs; "
+            "leave blank to browse the category and never put private data here."
+        ),
+    )
+    category: str | None = Field(
+        default=None,
+        max_length=50,
+        description=(
+            "Optional catalog category such as attraction, food or accommodation. "
+            "Use only a category returned by destination data; omit it when unsure."
+        ),
+    )
+    tags: tuple[str, ...] = Field(
+        default=(),
+        max_length=20,
+        description=(
+            "Optional reviewed POI tags. Use them only to narrow a public search; "
+            "do not use free-form model guesses that the catalog does not define."
+        ),
+    )
+    limit: int = Field(
+        default=10,
+        ge=1,
+        le=30,
+        strict=True,
+        description=(
+            "Maximum number of POIs to return, from 1 to 30. Use a small limit for "
+            "a focused lookup; do not raise it to probe the whole destination."
+        ),
+    )
 
 
 class SearchPoiRequest(SearchPoiArguments):

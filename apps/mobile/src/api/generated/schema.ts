@@ -213,6 +213,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/assistant-chat/sessions/{agent_session_id}/approvals/{approval_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Assistant Approval */
+        post: operations["cancel_assistant_approval_api_assistant_chat_sessions__agent_session_id__approvals__approval_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assistant-chat/sessions/{agent_session_id}/approvals/{approval_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm Assistant Approval */
+        post: operations["confirm_assistant_approval_api_assistant_chat_sessions__agent_session_id__approvals__approval_id__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/assistant-chat/sessions/{agent_session_id}/messages": {
         parameters: {
             query?: never;
@@ -224,6 +258,23 @@ export interface paths {
         put?: never;
         /** Send Assistant Chat Message */
         post: operations["send_assistant_chat_message_api_assistant_chat_sessions__agent_session_id__messages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assistant-chat/sessions/{agent_session_id}/trip-selections/{selection_id}/select": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Select Assistant Trip */
+        post: operations["select_assistant_trip_api_assistant_chat_sessions__agent_session_id__trip_selections__selection_id__select_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1693,6 +1744,46 @@ export interface components {
              */
             start_time: string;
         };
+        /** AdjustmentApprovalPreviewDTO */
+        AdjustmentApprovalPreviewDTO: {
+            costs?: components["schemas"]["ApprovalCostsDTO"];
+            /**
+             * Days
+             * @default []
+             */
+            days: components["schemas"]["ApprovalItineraryDayDTO"][];
+            /**
+             * Diff
+             * @default []
+             */
+            diff: components["schemas"]["AdjustmentDiffItemDTO"][];
+            /**
+             * Review Findings
+             * @default []
+             */
+            review_findings: string[];
+            /**
+             * Warnings
+             * @default []
+             */
+            warnings: string[];
+        };
+        /** AdjustmentDiffItemDTO */
+        AdjustmentDiffItemDTO: {
+            /** After */
+            after?: string | null;
+            /** Before */
+            before?: string | null;
+            /**
+             * Change
+             * @enum {string}
+             */
+            change: "added" | "removed" | "changed" | "budget";
+            /** Day Number */
+            day_number?: number | null;
+            /** Slot Ref */
+            slot_ref?: string | null;
+        };
         /** AgentSessionPageResponse */
         AgentSessionPageResponse: {
             /**
@@ -1750,6 +1841,111 @@ export interface components {
             /** Expected Version */
             expected_version: number;
         };
+        /** ApprovalCostsDTO */
+        ApprovalCostsDTO: {
+            /**
+             * Has Incomplete Budget
+             * @default false
+             */
+            has_incomplete_budget: boolean;
+            /**
+             * Has Unverified Cost
+             * @default false
+             */
+            has_unverified_cost: boolean;
+            /** Total Cost Vnd */
+            total_cost_vnd?: number | null;
+            /** Unverified Cost Vnd */
+            unverified_cost_vnd?: number | null;
+        };
+        /** ApprovalItineraryDayDTO */
+        ApprovalItineraryDayDTO: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Day Number */
+            day_number: number;
+            /**
+             * Slots
+             * @default []
+             */
+            slots: components["schemas"]["ApprovalItinerarySlotDTO"][];
+        };
+        /** ApprovalItinerarySlotDTO */
+        ApprovalItinerarySlotDTO: {
+            /** Cost Source */
+            cost_source?: string | null;
+            /** Cost Vnd */
+            cost_vnd?: number | null;
+            /** Destination Id */
+            destination_id?: string | null;
+            /** End Time */
+            end_time: string;
+            /**
+             * Opening Hours Status
+             * @default unverified
+             * @enum {string}
+             */
+            opening_hours_status: "verified" | "unverified";
+            /** Poi Id */
+            poi_id?: string | null;
+            /** Poi Name */
+            poi_name?: string | null;
+            /**
+             * Price Status
+             * @default unverified
+             * @enum {string}
+             */
+            price_status: "verified" | "unverified";
+            /** Slot Id */
+            slot_id: string;
+            /** Start Time */
+            start_time: string;
+        };
+        /** ApprovalReferenceDTO */
+        ApprovalReferenceDTO: {
+            /** Destination Id */
+            destination_id?: string | null;
+            /** Expected Version */
+            expected_version?: number | null;
+            /** Memory Proposal Id */
+            memory_proposal_id?: string | null;
+            /** Trip Id */
+            trip_id?: string | null;
+        };
+        /** ApprovalRequestDTO */
+        ApprovalRequestDTO: {
+            /**
+             * Action Type
+             * @enum {string}
+             */
+            action_type: "create_itinerary" | "adjust_itinerary" | "memory_save";
+            adjustment_preview?: components["schemas"]["AdjustmentApprovalPreviewDTO"] | null;
+            /**
+             * Approval Id
+             * Format: uuid
+             */
+            approval_id: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            itinerary_preview?: components["schemas"]["ItineraryApprovalPreviewDTO"] | null;
+            memory_preview?: components["schemas"]["MemoryApprovalPreviewDTO"] | null;
+            references?: components["schemas"]["ApprovalReferenceDTO"];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "approved" | "cancelled" | "superseded" | "expired" | "conflict";
+            /** Summary */
+            summary: string;
+            /** Title */
+            title: string;
+        };
         /**
          * ApprovalResponse
          * @description The approval_id is the short-lived single-use token; it is only issued
@@ -1779,6 +1975,16 @@ export interface components {
             expires_at: string;
             /** Hold Id */
             hold_id: string | null;
+        };
+        /** AssistantApprovalDecisionResponse */
+        AssistantApprovalDecisionResponse: {
+            approval: components["schemas"]["ApprovalRequestDTO"];
+            /**
+             * Created Plans
+             * @default []
+             */
+            created_plans: components["schemas"]["PlanBoardCardDTO"][];
+            memory_item?: components["schemas"]["MemoryItemResponse"] | null;
         };
         /** AssistantChatTurnResponse */
         AssistantChatTurnResponse: {
@@ -1937,6 +2143,11 @@ export interface components {
             /** Total */
             total?: number | null;
         };
+        /**
+         * CancelAssistantApprovalRequest
+         * @description Cancellation carries no authority; the path and JWT own the decision.
+         */
+        CancelAssistantApprovalRequest: Record<string, never>;
         /** CancelBookingRequest */
         CancelBookingRequest: {
             /**
@@ -2190,6 +2401,16 @@ export interface components {
              * @enum {string}
              */
             status: "ok" | "unavailable" | "unconfigured";
+        };
+        /** ConfirmAssistantApprovalRequest */
+        ConfirmAssistantApprovalRequest: {
+            /**
+             * Consent To Sensitive Storage
+             * @default false
+             */
+            consent_to_sensitive_storage: boolean;
+            /** Idempotency Key */
+            idempotency_key: string;
         };
         /** ConfirmBookingRequest */
         ConfirmBookingRequest: {
@@ -3194,6 +3415,25 @@ export interface components {
             /** Idempotency Key */
             idempotency_key: string;
         };
+        /** ItineraryApprovalPreviewDTO */
+        ItineraryApprovalPreviewDTO: {
+            costs?: components["schemas"]["ApprovalCostsDTO"];
+            /**
+             * Days
+             * @default []
+             */
+            days: components["schemas"]["ApprovalItineraryDayDTO"][];
+            /**
+             * Review Findings
+             * @default []
+             */
+            review_findings: string[];
+            /**
+             * Warnings
+             * @default []
+             */
+            warnings: string[];
+        };
         /** ItineraryDTO */
         ItineraryDTO: {
             /** Days */
@@ -3420,6 +3660,16 @@ export interface components {
             /** Url */
             url?: string | null;
         };
+        /** MemoryApprovalPreviewDTO */
+        MemoryApprovalPreviewDTO: {
+            /**
+             * Requires Sensitive Consent
+             * @default false
+             */
+            requires_sensitive_consent: boolean;
+            /** Statement */
+            statement: string;
+        };
         /** MemoryItemResponse */
         MemoryItemResponse: {
             /** Consent At */
@@ -3589,6 +3839,8 @@ export interface components {
              * Format: uuid
              */
             agent_session_id: string;
+            /** Approval Requests */
+            approval_requests?: components["schemas"]["ApprovalRequestDTO"][];
             /** Citations Json */
             citations_json?: {
                 [key: string]: unknown;
@@ -3620,6 +3872,7 @@ export interface components {
             role: "user" | "assistant" | "system" | "tool";
             /** Run Id */
             run_id?: string | null;
+            trip_selection?: components["schemas"]["TripSelectionDTO"] | null;
         };
         /**
          * MobilityMemoryValue
@@ -4370,6 +4623,8 @@ export interface components {
         ReplanItineraryRequest: {
             /** Accommodation Poi Id */
             accommodation_poi_id?: string | null;
+            /** Budget Total Vnd */
+            budget_total_vnd?: number | null;
             /** Drop Off Or Checkin Before Sightseeing */
             drop_off_or_checkin_before_sightseeing?: boolean | null;
             /** Expected Version */
@@ -4546,6 +4801,14 @@ export interface components {
             items: components["schemas"]["BookingOptionResponse"][];
             /** Total Planned Cost Vnd */
             total_planned_cost_vnd?: number | null;
+            /**
+             * Trip Id
+             * Format: uuid
+             */
+            trip_id: string;
+        };
+        /** SelectAssistantTripRequest */
+        SelectAssistantTripRequest: {
             /**
              * Trip Id
              * Format: uuid
@@ -5161,6 +5424,44 @@ export interface components {
             weather_status?: {
                 [key: string]: "available" | "unavailable";
             } | null;
+        };
+        /** TripSelectionDTO */
+        TripSelectionDTO: {
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["TripSelectionItemDTO"][];
+            /** Selected Trip Id */
+            selected_trip_id?: string | null;
+            /**
+             * Selection Id
+             * Format: uuid
+             */
+            selection_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "selected" | "superseded" | "expired";
+        };
+        /** TripSelectionItemDTO */
+        TripSelectionItemDTO: {
+            /** Destination Id */
+            destination_id?: string | null;
+            /** End Date */
+            end_date?: string | null;
+            /** Start Date */
+            start_date?: string | null;
+            /** Status */
+            status: string;
+            /** Title */
+            title?: string | null;
+            /**
+             * Trip Id
+             * Format: uuid
+             */
+            trip_id: string;
         };
         /** TripSuggestion */
         TripSuggestion: {
@@ -6669,6 +6970,132 @@ export interface operations {
             };
         };
     };
+    cancel_assistant_approval_api_assistant_chat_sessions__agent_session_id__approvals__approval_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agent_session_id: string;
+                approval_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CancelAssistantApprovalRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantApprovalDecisionResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    confirm_assistant_approval_api_assistant_chat_sessions__agent_session_id__approvals__approval_id__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agent_session_id: string;
+                approval_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmAssistantApprovalRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantApprovalDecisionResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     send_assistant_chat_message_api_assistant_chat_sessions__agent_session_id__messages_post: {
         parameters: {
             query?: never;
@@ -6731,6 +7158,69 @@ export interface operations {
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    select_assistant_trip_api_assistant_chat_sessions__agent_session_id__trip_selections__selection_id__select_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agent_session_id: string;
+                selection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SelectAssistantTripRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripSelectionDTO"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

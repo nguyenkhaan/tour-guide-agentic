@@ -23,10 +23,11 @@ from src.agentic.tools.create_itinerary.tool import (
     scoped_skill_runner,
     validate_poi_constraints,
 )
-from src.agentic.tools.shared.contract import ToolError
+from src.agentic.tools.shared.contract import ApprovalStageOutcome, ToolError
 from src.modules.trip.trip_dto import ReplanItineraryRequest
 from src.services.destination_registry import DestinationRegistry
 from src.shared.itinerary_dto import ItineraryDTO, ItineraryResponse
+from src.shared.planning_preview import StagedPlanPreview
 from src.shared.trip_state_dto import TripState
 
 NAME = "adjust_itinerary"
@@ -42,6 +43,10 @@ CONFLICT_ISSUES = {
 }
 AdjustItineraryRunner = Callable[
     [AuthenticatedRunContext, ReplanItineraryRequest], Awaitable[ItineraryResponse]
+]
+AdjustItineraryStager = Callable[
+    [AdjustItineraryToolInput | AdjustItineraryChatbotToolInput, StagedPlanPreview],
+    Awaitable[ApprovalStageOutcome],
 ]
 
 _NUMBER = (
@@ -152,22 +157,31 @@ class AdjustItineraryTool:
         runner: AdjustItineraryRunner | None = None,
         skills: SkillRunner | None = None,
         version_resolver: Callable[[AuthenticatedRunContext], Awaitable[int]] | None = None,
+        preview_stager: AdjustItineraryStager | None = None,
     ) -> None:
         self._destinations = destinations
         self._session = session
         self._runner = runner
         self._skills = skills
         self._version_resolver = version_resolver
+        self._preview_stager = preview_stager
 
     async def _adjust(
         self, context: AuthenticatedRunContext, request: ReplanItineraryRequest
-    ) -> ItineraryResponse:
+    ) -> ItineraryResponse | StagedPlanPreview:
         if self._runner is not None:
             return await self._runner(context, request)
         if self._session is None or context.trip_id is None:
             raise ToolError("unavailable", NAME)
         from src.modules.trip.trip_planning_service import TripPlanningService
 
+        if self._preview_stager is not None:
+            return await TripPlanningService(self._session).preview_replan_for_chat(
+                context.user_id,
+                context.trip_id,
+                request,
+                expected_destination_id=context.destination_id,
+            )
         return await TripPlanningService(self._session).replan_itinerary(
             context.user_id,
             context.trip_id,
@@ -289,6 +303,7 @@ class AdjustItineraryTool:
                 must_exclude_poi_ids=args.must_exclude_poi_ids,
                 lodging_mode=args.lodging_mode,
                 accommodation_poi_id=args.accommodation_poi_id,
+                budget_total_vnd=args.budget_total_vnd,
             )
         except ValidationError:
             return AdjustItineraryToolOutput(
@@ -302,6 +317,7 @@ class AdjustItineraryTool:
                 args.expected_version if args.expected_version is not None else resolved_version
             )
             before_snapshot: tuple[DaySnapshot, ...] | None = None
+            before_budget: int | None = None
             if self._session is not None and self._runner is None:
                 from src.modules.trip.trip_service import TripService
 
@@ -311,6 +327,11 @@ class AdjustItineraryTool:
                     )
                     version = active.version if version is None else version
                     active_state = TripState.model_validate(active.state_json)
+                    if (
+                        active_state.profile is not None
+                        and active_state.profile.budget_vnd is not None
+                    ):
+                        before_budget = active_state.profile.budget_vnd.total
                     if not completed:
                         completed = frozenset(active_state.completed_slot_ids)
                     if active_state.itinerary is not None:
@@ -331,13 +352,28 @@ class AdjustItineraryTool:
             )
 
             async def plan(_: UUID) -> ItineraryResponse:
-                return await self._adjust(call_context, request)
+                adjusted = await self._adjust(call_context, request)
+                return adjusted.response if isinstance(adjusted, StagedPlanPreview) else adjusted
 
-            if skills is None:
-                draft = await self._adjust(call_context, request)
+            staged: StagedPlanPreview | None = None
+            approval: ApprovalStageOutcome | None = None
+            if self._preview_stager is not None:
+                adjusted = await self._adjust(call_context, request)
+                if not isinstance(adjusted, StagedPlanPreview):
+                    raise ToolError("unavailable", NAME)
+                staged = adjusted
+                draft = staged.response
+            elif skills is None:
+                adjusted = await self._adjust(call_context, request)
+                if isinstance(adjusted, StagedPlanPreview):
+                    raise ToolError("invalid_data", NAME)
+                draft = adjusted
             else:
                 skill = await skills.require("itinerary-adjustment", node=NAME)
-                draft = await skills.run(skill, plan, node=NAME)
+                adjusted = await skills.run(skill, plan, node=NAME)
+                if isinstance(adjusted, StagedPlanPreview):
+                    raise ToolError("invalid_data", NAME)
+                draft = adjusted
         except ValidationError:
             return AdjustItineraryToolOutput(
                 status="conflict", destination_id=destination, issues=("invalid_active_trip_state",)
@@ -378,13 +414,19 @@ class AdjustItineraryTool:
                 issues=("itinerary_validation_failed",),
             )
         warnings: tuple[str, ...] = ()
-        if (
+        unchanged = (
             before_snapshot is not None
             and _snapshot_days(draft.itinerary, args.target_days) == before_snapshot
-        ):
+            and (args.budget_total_vnd is None or args.budget_total_vnd == before_budget)
+            and args.lodging_mode is None
+            and args.accommodation_poi_id is None
+        )
+        if unchanged:
             warnings = (NO_ITINERARY_CHANGES,)
+        elif self._preview_stager is not None and staged is not None:
+            approval = await self._preview_stager(args, staged)
         return AdjustItineraryToolOutput(
-            status="draft_adjusted",
+            status="preview_ready" if approval is not None else "draft_adjusted",
             destination_id=destination,
             trip_id=str(draft.trip_id),
             version=draft.version,
@@ -392,4 +434,6 @@ class AdjustItineraryTool:
             preserved_completed_slots=True,
             warnings=warnings,
             days=summarize_days(draft, completed_slot_ids=completed),
+            approval_id=str(approval.approval_id) if approval is not None else None,
+            expires_at=approval.expires_at if approval is not None else None,
         )

@@ -43,7 +43,10 @@ EXECUTABLE_CONTENT = re.compile(
 
 
 def render_skill_prompt_catalog(contracts: Sequence[SkillContract]) -> str:
-    return "\n".join(f"- {contract.name}: {contract.description}" for contract in contracts)
+    return "\n".join(
+        f"- {contract.name}: {contract.description} When to use: {contract.when_to_use}"
+        for contract in contracts
+    )
 
 
 class SkillRegistry:
