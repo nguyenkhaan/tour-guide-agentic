@@ -81,6 +81,7 @@ from src.modules.conversation.agent_session_dto import AgentSessionResponse
 from src.modules.conversation.conversation_service import ConversationService, redact_sensitive_text
 from src.modules.memory.memory_service import MemoryService
 from src.modules.memory_proposal.memory_proposal_service import (
+    MemoryProposalConflict,
     MemoryProposalService,
     prepare_memory_input,
 )
@@ -687,15 +688,19 @@ class AssistantChatService:
                         target_approval_id=approval_id,
                     )
 
-                memory_item = await self._memory_proposals.confirm(
-                    subject,
-                    authenticated.jti,
-                    proposal_id,
-                    ConfirmMemoryProposalRequest(
-                        consent_to_sensitive_storage=body.consent_to_sensitive_storage
-                    ),
-                    before_commit=sync_memory_card,
-                )
+                try:
+                    memory_item = await self._memory_proposals.confirm(
+                        subject,
+                        authenticated.jti,
+                        proposal_id,
+                        ConfirmMemoryProposalRequest(
+                            consent_to_sensitive_storage=body.consent_to_sensitive_storage
+                        ),
+                        before_commit=sync_memory_card,
+                    )
+                except MemoryProposalConflict:
+                    await self._persist_approval_conflict(record)
+                    raise
             else:
                 try:
                     async with self._db.begin():
@@ -719,13 +724,7 @@ class AssistantChatService:
                         )
                 except HTTPException as error:
                     if error.status_code == 409:
-                        async with self._db.begin():
-                            await self._sync_message_card_metadata(
-                                session_id,
-                                subject,
-                                approval_updates={str(approval_id): "conflict"},
-                            )
-                        self._mark_approval(record, "conflict")
+                        await self._persist_approval_conflict(record)
                     raise
             approved = record.request.model_copy(update={"status": "approved"})
             self._approval_stage_store.mark(approval_id, "approved", request=approved)
@@ -919,6 +918,15 @@ class AssistantChatService:
 
             if changed:
                 row.metadata_json = metadata
+
+    async def _persist_approval_conflict(self, record: StagedApprovalRecord) -> None:
+        async with self._db.begin():
+            await self._sync_message_card_metadata(
+                record.session_id,
+                record.user_id,
+                approval_updates={str(record.approval_id): "conflict"},
+            )
+        self._mark_approval(record, "conflict")
 
     def _mark_approval(self, record: StagedApprovalRecord, status: str) -> None:
         request = record.request.model_copy(update={"status": status})

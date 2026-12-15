@@ -97,6 +97,10 @@ _PACE_PHRASES = {
 }
 
 
+class MemoryProposalConflict(HTTPException):
+    """A deterministic confirmation conflict, not a failure in caller writes or commit."""
+
+
 class _UnsupportedMemoryDestination(HTTPException):
     def __init__(self) -> None:
         super().__init__(422, "Please specify a supported destination for the preference")
@@ -518,12 +522,14 @@ class MemoryProposalStore:
             if entry.state == "saving":
                 raise HTTPException(409, "Memory proposal confirmation is already running")
             if entry.state == "trip_only":
-                raise HTTPException(
+                raise MemoryProposalConflict(
                     409, "Trip-only decision cannot be changed into storage consent"
                 )
             if entry.state == "confirmed":
                 if digest != entry.confirm_digest:
-                    raise HTTPException(409, "Memory proposal was confirmed with another decision")
+                    raise MemoryProposalConflict(
+                        409, "Memory proposal was confirmed with another decision"
+                    )
                 return copy(entry)
             entry.state = "saving"
             entry.confirm_digest = digest
@@ -933,15 +939,20 @@ class MemoryProposalService:
         entry = self.store.claim(proposal_id, owner, self._session(jti), digest, self.clock())
         claimed = entry.state == "saving"
         try:
-            if claimed:
-                result = await self._save_claimed(
-                    owner, proposal_id, body, entry, commit=before_commit is None
-                )
-            else:
-                assert entry.memory_id is not None
-                result = await self.memory.get(owner, entry.memory_id)
-                if result.updated_at != entry.updated_at:
-                    raise HTTPException(409, "Memory has changed; load the latest version")
+            try:
+                if claimed:
+                    result = await self._save_claimed(
+                        owner, proposal_id, body, entry, commit=before_commit is None
+                    )
+                else:
+                    assert entry.memory_id is not None
+                    result = await self.memory.get(owner, entry.memory_id)
+                    if result.updated_at != entry.updated_at:
+                        raise HTTPException(409, "Memory has changed; load the latest version")
+            except HTTPException as error:
+                if error.status_code == 409:
+                    raise MemoryProposalConflict(409, error.detail, error.headers) from error
+                raise
             if before_commit is not None:
                 await before_commit()
                 await self.db.commit()

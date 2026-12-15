@@ -51,6 +51,7 @@ from src.modules.assistant_chat.assistant_chat_service import (
     AssistantChatService,
 )
 from src.modules.conversation.conversation_service import ConversationService
+from src.modules.memory.memory_dto import CreateMemoryRequest
 from src.modules.memory.memory_service import MemoryService
 from src.modules.memory_proposal.memory_proposal_service import (
     MemoryProposalService,
@@ -66,6 +67,7 @@ from src.shared.trip_profile_dto import BudgetVnd, LodgingPreference, Travelers,
 from src.shared.trip_state_dto import TripState
 from tests.test_assistant_chat_graph import _ScriptedToolModel, _tool_call
 from tests.test_memory_api import MemorySession
+from tests.test_memory_dtos import content as memory_content
 
 START = date(2026, 12, 20)
 OWNER = "reviewer-fix-owner"
@@ -547,6 +549,8 @@ class _MemoryAssistantSession(_InMemoryAssistantSession):
         text = str(statement)
         if "memory_items" in text or "pg_advisory_xact_lock" in text:
             return await self.memory.execute(statement, *args)
+        if "FROM agent_sessions" in text:
+            return _ScalarResult([self.session_row])
         return await super().execute(statement)
 
 
@@ -567,11 +571,12 @@ class MemoryTurnTransactionTests(unittest.IsolatedAsyncioTestCase):
         )
         self.approvals = InMemoryApprovalStageStore()
         self.proposals = MemoryProposalStore()
+        self.memory_service = MemoryService(self.db)
         self.service = AssistantChatService(
             self.db,
             approval_stage_store=self.approvals,
             trip_selection_store=InMemoryTripSelectionStore(),
-            memory_proposals=MemoryProposalService(MemoryService(self.db), store=self.proposals),
+            memory_proposals=MemoryProposalService(self.memory_service, store=self.proposals),
             knowledge_factory=TurnCommitTests._no_knowledge,
         )
         self.request = SendAssistantChatMessageRequest(
@@ -607,23 +612,60 @@ class MemoryTurnTransactionTests(unittest.IsolatedAsyncioTestCase):
             self.proposals._items[approval.references.memory_proposal_id].state, "pending"
         )
 
-    async def _fail_metadata(self, approval: ApprovalRequestDTO) -> None:
+    async def _fail_metadata(self, approval: ApprovalRequestDTO, failure: Exception) -> None:
         sync = self.service._sync_message_card_metadata
 
         async def fail_after_sync(*args, **kwargs) -> None:
             await sync(*args, **kwargs)
-            raise RuntimeError("card update failed")
+            raise failure
 
         with patch.object(self.service, "_sync_message_card_metadata", side_effect=fail_after_sync):
-            with self.assertRaisesRegex(RuntimeError, "card update failed"):
+            with self.assertRaises(type(failure)) as raised:
                 await self.service.confirm_approval(
                     self.session_id, approval.approval_id, self.confirm, self.user
                 )
+        self.assertIs(raised.exception, failure)
         self._assert_pending(approval)
+
+    async def test_memory_write_conflict_persists_after_reload(self) -> None:
+        approval = await self._stage()
+        existing = await self.memory_service.create(
+            OWNER,
+            CreateMemoryRequest.model_validate(
+                {**memory_content(), "value": {"preferred_pace": "packed"}}
+            ),
+            "existing-memory",
+        )
+
+        with self.assertRaises(HTTPException) as raised:
+            await self.service.confirm_approval(
+                self.session_id, approval.approval_id, self.confirm, self.user
+            )
+
+        self.assertEqual(raised.exception.status_code, 409)
+        self.assertIn("Conflicting memory exists", raised.exception.detail)
+        await self.db.rollback()
+        self.assertEqual(await self.memory_service.get(OWNER, existing.memory_id), existing)
+        self.assertEqual(len(self.db.memory.saved), 1)
+        record = self.approvals.find(
+            approval.approval_id, OWNER, self.session_id, datetime.now(UTC)
+        )
+        assert record is not None
+        self.assertEqual(record.status, "conflict")
+        self.assertEqual(record.request.status, "conflict")
+        self.assertEqual(
+            self.proposals._items[approval.references.memory_proposal_id].state, "pending"
+        )
+        (message,) = (row for row in self.db.messages if row.role == "assistant")
+        self.assertEqual(message.metadata_json["approval_requests"][0]["status"], "conflict")
+        history = await ConversationService(self.db).list_messages(self.session_id, OWNER)
+        (reloaded,) = (card for item in history.items for card in item.approval_requests)
+        self.assertEqual(reloaded.approval_id, approval.approval_id)
+        self.assertEqual(reloaded.status, "conflict")
 
     async def test_memory_metadata_failure_rolls_back_and_allows_cancel(self) -> None:
         approval = await self._stage()
-        await self._fail_metadata(approval)
+        await self._fail_metadata(approval, RuntimeError("card update failed"))
 
         decision = await self.service.cancel_approval(
             self.session_id, approval.approval_id, CancelAssistantApprovalRequest(), self.user
@@ -638,7 +680,7 @@ class MemoryTurnTransactionTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_memory_metadata_failure_allows_same_key_confirm_and_replay(self) -> None:
         approval = await self._stage()
-        await self._fail_metadata(approval)
+        await self._fail_metadata(approval, HTTPException(409, "card update failed"))
         proposal = self.proposals._items[approval.references.memory_proposal_id]
         commit = self.db.commit
 
