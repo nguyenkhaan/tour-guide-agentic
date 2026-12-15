@@ -50,6 +50,16 @@ def state(*, open_proposal: bool, awaiting: PlanField | None = "dates") -> PlanI
 
 
 class CoerceKindTests(unittest.TestCase):
+    def test_acknowledgment_after_resolved_proposal_returns_to_knowledge(self) -> None:
+        for status in ("approved", "cancelled"):
+            with self.subTest(status=status):
+                resolved = state(open_proposal=True)
+                assert resolved.proposal is not None
+                resolved = resolved.model_copy(
+                    update={"proposal": resolved.proposal.model_copy(update={"status": status})}
+                )
+                self.assertEqual(coerce_kind(PlanTurn(kind="approve"), resolved, NOW), "knowledge")
+
     def test_kind_coercion_table(self) -> None:
         inactive = None
         expired = state(open_proposal=False).model_copy(
@@ -64,7 +74,7 @@ class CoerceKindTests(unittest.TestCase):
             "answer": ("plan", "answer", "answer"),
             "knowledge": ("knowledge", "knowledge", "knowledge"),
             "saved_trip": ("saved_trip", "saved_trip", "saved_trip"),
-            "approve": ("plan", "answer", "approve"),
+            "approve": ("knowledge", "answer", "approve"),
             "cancel": ("plan", "cancel", "cancel"),
         }
         for kind, (when_inactive, when_active, when_open) in table.items():

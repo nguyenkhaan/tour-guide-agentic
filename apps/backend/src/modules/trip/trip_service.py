@@ -138,6 +138,7 @@ class TripService:
         self,
         user_id: str,
         *,
+        trip_id: uuid.UUID | None = None,
         destination_id: str | None = None,
         requested_destination: str | None = None,
         title: str | None = None,
@@ -158,6 +159,8 @@ class TripService:
             version=1,
             state_json=dict(state_json or {}),
         )
+        if trip_id is not None:
+            trip.trip_id = trip_id
         try:
             async with self._session.begin_nested():
                 self._session.add(trip)

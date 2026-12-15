@@ -2,15 +2,18 @@
 
 ## Description
 
-Answer questions about the pinned destination using reviewed sources and explicit citations.
+Answer local questions using reviewed destination evidence and explicit citations; report insufficient evidence honestly.
 
 ## When to use
 
-The traveler asks for local context, attractions, or cultural information.
+Local facts, attraction history, or cultural context: retrieve evidence for the server-selected enabled destination before answering.
+Do NOT use for itinerary creation or adjustment, saved-trip lookup, general packing advice, booking, or writes.
 
 ## Input
 
 A public question and an optional point of interest within the pinned destination.
+Require a nonempty public `question`; an optional `poi_id` must belong to the selected destination.
+Ask for a destination when missing; omit private details and precise coordinates from retrieval inputs.
 
 ## Output
 

@@ -6,18 +6,45 @@ from uuid import uuid4
 
 from fastapi import HTTPException
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage
+from langchain_core.messages.utils import count_tokens_approximately
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.agentic.model.config import AgentModelConfig
+from src.agentic.model.token_counter import ESTIMATED_CHARS_PER_TOKEN
+from src.agentic.skills.registry import SkillRegistry
 from src.agentic.tools.shared.contract import ToolError
+from src.agentic.workflows.assistant_chat.contract import build_assistant_chat_system_prompt
 from src.models.agent_sessions import AgentSessionModel
 from src.modules.assistant_chat.assistant_chat_dto import SendAssistantChatMessageRequest
 from src.modules.assistant_chat.assistant_chat_service import AssistantChatService, _prompt
+from src.services.destination_registry import DestinationRegistry
 
 MODULE = "src.modules.assistant_chat.assistant_chat_service"
 
 
 class AssistantChatPromptTests(unittest.TestCase):
+    def test_full_skill_prompt_keeps_recent_history_in_small_context_window(self) -> None:
+        config = AgentModelConfig(
+            "openai",
+            "test-model",
+            "synthetic-test-only",
+            1000,
+            0,
+            0,
+            1024,
+            context_window_tokens=2048,
+        )
+        prompt = build_assistant_chat_system_prompt(
+            SkillRegistry().render_prompt_catalog(), DestinationRegistry()
+        )
+        history = [HumanMessage(content="Tôi thích bảo tàng."), AIMessage(content="Đã hiểu.")]
+        with patch(f"{MODULE}.agent_model_config", return_value=config):
+            messages = _prompt(history, "Cần mang gì?", system_prompt=prompt)
+        self.assertEqual(messages[1:-1], history)
+        self.assertLessEqual(
+            count_tokens_approximately(messages, chars_per_token=ESTIMATED_CHARS_PER_TOKEN), 900
+        )
+
     def test_uses_default_budget_without_context_window(self) -> None:
         config = AgentModelConfig(
             "openai",

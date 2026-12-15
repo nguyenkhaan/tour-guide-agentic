@@ -1,8 +1,8 @@
 {
   "name": "location-qa",
   "version": "1.0.0",
-  "description": "Answer questions about the pinned destination using reviewed sources and explicit citations.",
-  "when_to_use": "The traveler asks for local context, attractions, or cultural information.",
+  "description": "Answer local questions with reviewed citations.",
+  "when_to_use": "Local facts: require destination; poi_id must match it. Do NOT use for planning, edits or general advice.",
   "input_schema": {
     "type": "object",
     "additionalProperties": false,

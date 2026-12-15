@@ -2,8 +2,10 @@ import asyncio
 import json
 import os
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
 from uuid import UUID, uuid4
 
 import httpx
@@ -13,22 +15,26 @@ from sqlalchemy.exc import IntegrityError
 from src.agentic.model import config as model_config
 from src.agentic.runtime.context import AuthenticatedRunContext
 from src.agentic.runtime.dependencies import AgentRuntime
+from src.agentic.skills.registry import SkillRegistry
 from src.agentic.tools.chatbot_bundle import ChatbotCapabilities, build_chatbot_capabilities
+from src.agentic.tools.registry import AgentToolRegistry
 from src.agentic.tools.retrieve_knowledge.tool import RetrieveKnowledgeTool
+from src.agentic.tools.search_poi.tool import PoiSearchTool
 from src.agentic.tools.shared.contract import ToolError
 from src.app import app
 from src.modules.assistant_chat.assistant_chat_dependency import get_assistant_chat_service
 from src.modules.assistant_chat.assistant_chat_service import AssistantChatService
 from src.modules.narration.narration_dto import CitationResponse, NarrationResponse
 from src.modules.trip.trip_dto import ReplanItineraryRequest
+from src.modules.trip.trip_planning_service import TripPlanningService
 from src.services.destination_registry import DestinationRegistry
 from src.shared.itinerary_dto import ItineraryResponse
-from src.shared.trip_profile_dto import TripProfile
+from src.shared.trip_profile_dto import BudgetVnd, LodgingPreference, Travelers, TripProfile
 from tests.assistant_chat_provider import AssistantChatProvider
 from tests.auth_helpers import make_access_token, use_synthetic_auth
 from tests.integration.base import IsolatedSupabaseIntegrationTestCase
 from tests.test_agentic_tool_registry import _PoiHandler, _WeatherHandler
-from tests.test_planner_graph import START, _Travel
+from tests.test_planner_graph import START, _draft, _Model, _Travel, _valid_day, _Weather
 
 OWNER = "assistant-owner"
 OTHER = "assistant-other"
@@ -58,6 +64,8 @@ CHATBOT_TOOL_NAMES = frozenset(
         "get_opening_hours",
         "get_weather_forecast",
         "get_travel_time",
+        "list_user_trips",
+        "get_user_trip_detail",
     }
 )
 
@@ -920,9 +928,7 @@ class AssistantChatApiTests(IsolatedSupabaseIntegrationTestCase):
         )
         self.assertEqual(second.status_code, 201, second.text)
         refused = second.json()["assistant_message"]["created_plans"]
-        self.assertEqual(len(refused), 1)
-        self.assertEqual(refused[0]["trip_id"], trip_id)
-        self.assertEqual((refused[0]["status"], refused[0]["day_count"]), ("draft", 2))
+        self.assertEqual(refused, [])
         tool_messages = [
             message
             for message in self.provider.requests[-1]["messages"]
@@ -1000,6 +1006,125 @@ class AssistantChatApiTests(IsolatedSupabaseIntegrationTestCase):
         self.assertEqual(len(persisted), 3)
         self.assertEqual(
             [[plan["trip_id"] for plan in plans] for plans in persisted],
-            [[trip_id], [trip_id], [trip_id]],
+            [[trip_id], [], [trip_id]],
         )
-        self.assertEqual([plans[0]["day_count"] for plans in persisted], [2, 2, 2])
+        self.assertEqual([plans[0]["day_count"] for plans in (persisted[0], persisted[2])], [2, 2])
+
+    async def test_staged_create_preview_and_commit_persist_traces_without_runner_override(
+        self,
+    ) -> None:
+        from src.agentic.workflows.planning.graph import build_planner_agent
+
+        destinations = DestinationRegistry()
+        profile = TripProfile(
+            destination_id="da-lat",
+            start_date=START,
+            end_date=START + timedelta(days=1),
+            travelers=Travelers(adults=2, children=[]),
+            budget_vnd=BudgetVnd(total=5_000_000),
+            lodging=LodgingPreference(mode="none"),
+            route="plan",
+        )
+        draft_plan = _draft(_valid_day(), _valid_day())
+        planning_module = "src.modules.trip.trip_planning_service"
+
+        def fake_planner(runtime: AgentRuntime, **_kwargs: object):
+            planner_runtime = replace(runtime, model=_Model([draft_plan]))  # type: ignore[arg-type]
+            tools = AgentToolRegistry(
+                destinations,
+                PoiSearchTool(destinations),
+                _Weather(),
+                travel=_Travel(),  # type: ignore[arg-type]
+            )
+            return build_planner_agent(planner_runtime, tools, SkillRegistry(), destinations)
+
+        fake_review = SimpleNamespace(
+            coordinate=AsyncMock(
+                return_value=SimpleNamespace(
+                    review_results=(),
+                    review_rounds_completed=1,
+                    requires_user_attention=False,
+                    unresolved_high_findings=False,
+                )
+            )
+        )
+
+        assert self.test_sessionmaker is not None
+        with (
+            patch(f"{planning_module}.create_planner_agent", side_effect=fake_planner),
+            patch(f"{planning_module}.create_planning_review_agent", return_value=fake_review),
+        ):
+            async with self.test_sessionmaker() as database:
+                service = TripPlanningService(database)
+                preview = await service.preview_draft_plan_for_chat(
+                    OWNER,
+                    profile,
+                    title="Staged Da Lat trip",
+                    feedback=[],
+                    must_exclude_poi_ids=(),
+                )
+
+            self.assertTrue(preview.is_new)
+            self.assertEqual(preview.response.status, "draft")
+            self.assertEqual(preview.response.validation_status, "valid")
+            self.assertEqual(await self._rows("SELECT trip_id FROM trip_states"), [])
+
+            preview_traces = await self._rows(
+                "SELECT user_id, trip_id, destination_id, node, event_type, payload "
+                "FROM trace_events WHERE run_id = :run_id",
+                run_id=str(preview.response.run_id),
+            )
+            self.assertGreater(len(preview_traces), 0)
+            self.assertTrue(
+                all(
+                    row["user_id"] == OWNER
+                    and row["trip_id"] is None
+                    and row["destination_id"] == "da-lat"
+                    for row in preview_traces
+                )
+            )
+            self.assertTrue(
+                any(
+                    row["node"] == "persist_itinerary"
+                    and row["payload"].get("decision") == "preview_not_persisted"
+                    for row in preview_traces
+                )
+            )
+
+            async with self.test_sessionmaker() as database:
+                committed = await TripPlanningService(database).commit_staged_create(OWNER, preview)
+
+        self.assertEqual(committed.trip_id, preview.trip_id)
+        self.assertEqual(committed.version, 1)
+        trips = await self._rows(
+            "SELECT trip_id, user_id, destination_id, status, version FROM trip_states "
+            "WHERE trip_id = :trip_id",
+            trip_id=committed.trip_id,
+        )
+        self.assertEqual(len(trips), 1)
+        self.assertEqual(
+            (
+                trips[0]["user_id"],
+                trips[0]["destination_id"],
+                trips[0]["status"],
+                trips[0]["version"],
+            ),
+            (OWNER, "da-lat", "draft", 1),
+        )
+        committed_traces = await self._rows(
+            "SELECT user_id, trip_id, destination_id, node, event_type, payload "
+            "FROM trace_events WHERE trip_id = :trip_id",
+            trip_id=committed.trip_id,
+        )
+        self.assertEqual(len(committed_traces), 1)
+        self.assertEqual(
+            (
+                committed_traces[0]["user_id"],
+                committed_traces[0]["trip_id"],
+                committed_traces[0]["destination_id"],
+                committed_traces[0]["node"],
+                committed_traces[0]["event_type"],
+            ),
+            (OWNER, committed.trip_id, "da-lat", "persist_itinerary", "workflow_step"),
+        )
+        self.assertEqual(committed_traces[0]["payload"].get("operation"), "commit_staged_create")

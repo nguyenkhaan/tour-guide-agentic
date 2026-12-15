@@ -1012,6 +1012,7 @@ class TripPlanningService:
             raise HTTPException(409, "Approval cannot be committed")
         trip = await self._trips.create_trip(
             user_id,
+            trip_id=preview.trip_id,
             destination_id=preview.destination_id,
             title=preview.title,
             start_date=preview.start_date,
@@ -1019,6 +1020,29 @@ class TripPlanningService:
             status="draft",
             state_json=preview.state.model_dump(mode="json"),
         )
+        events: list[TraceEvent] = []
+        context = AuthenticatedRunContext(
+            user_id=user_id,
+            run_id=preview.response.run_id,
+            trip_id=trip.trip_id,
+            destination_id=preview.destination_id,
+        )
+
+        async def buffer(event: TraceEvent) -> None:
+            events.append(event)
+
+        await TraceRecorder(context, buffer).record(
+            node="persist_itinerary",
+            event_type="workflow_step",
+            started=perf_counter(),
+            status="success",
+            metadata={
+                "operation": "commit_staged_create",
+                "decision": "persisted",
+                "state_version": trip.version,
+            },
+        )
+        await self._persist_trace(events, user_id)
         return preview.response.model_copy(
             update={"trip_id": trip.trip_id, "version": trip.version}
         )
@@ -1097,6 +1121,10 @@ class TripPlanningService:
         events: list[TraceEvent] = []
 
         async def buffer(event: TraceEvent) -> None:
+            # Preview drafts are not yet persisted to trip_states; omit uncommitted trip_id
+            # so DatabaseTraceSink records the preview trace cleanly under user + destination.
+            if preview_only and new_draft is not None and event.trip_id is not None:
+                event = event.model_copy(update={"trip_id": None})
             events.append(event)
 
         try:
