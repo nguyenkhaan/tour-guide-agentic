@@ -61,6 +61,8 @@ class SafetyReviewReport(
     ModelReviewReport[
         Literal[
             "age_suitability",
+            "child_safety",
+            "elderly_safety",
             "active_restriction",
             "mobility_unverified",
             "weather_hazard_rain",

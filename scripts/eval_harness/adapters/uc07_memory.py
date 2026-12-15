@@ -16,7 +16,7 @@ from datetime import UTC, datetime, time, timedelta
 from time import perf_counter
 from typing import Any, cast
 from unittest.mock import patch
-from uuid import uuid4
+from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
 from fastapi.testclient import TestClient
@@ -57,8 +57,14 @@ from src.agentic.workflows.planning.graph import build_planner_agent
 from src.app import app
 from src.db import get_db
 from src.models.memory_items import MemoryItemModel
+from src.models.trip_states import TripStateModel
+from src.modules.auth.auth_service import decode_access_token
 from src.modules.memory.memory_dependency import get_memory_service
-from src.modules.memory.memory_service import MemoryService, MemoryWriteReceipts
+from src.modules.memory.memory_service import (
+    MemoryService,
+    MemoryWriteReceipts,
+    has_private_health_context,
+)
 from src.modules.memory_proposal.memory_proposal_dependency import get_memory_proposal_service
 from src.modules.memory_proposal.memory_proposal_service import (
     MemoryProposalService,
@@ -145,6 +151,7 @@ class _MemorySession:
         self.now = datetime.now(UTC)
         self.memories: list[MemoryItemModel] = []
         self.profiles: list[Any] = []
+        self.trips: list[TripStateModel] = []
         self.saved: list[MemoryItemModel] = []
 
     def _rows(self, statement: Any) -> list[Any]:
@@ -154,6 +161,8 @@ class _MemorySession:
             if "memory_items" in names
             else self.profiles
             if "user_profiles" in names
+            else self.trips
+            if "trip_states" in names
             else []
         )
         where = getattr(statement, "whereclause", None)
@@ -267,8 +276,9 @@ class Uc07MemoryAdapter(SuiteAdapter):
             clock=lambda: session.now,
             receipts=MemoryWriteReceipts(),
         )
+        proposal_store = MemoryProposalStore()
         proposal_service = MemoryProposalService(
-            service, store=MemoryProposalStore(), clock=lambda: session.now
+            service, store=proposal_store, clock=lambda: session.now
         )
         previous_overrides = app.dependency_overrides.copy()
 
@@ -286,7 +296,7 @@ class Uc07MemoryAdapter(SuiteAdapter):
             try:
                 with TestClient(app, raise_server_exceptions=False) as client:
                     actual, tokens, cost = await self._execute(
-                        client, case, session, service, events
+                        client, case, session, service, proposal_store, events
                     )
             finally:
                 app.dependency_overrides.clear()
@@ -335,6 +345,7 @@ class Uc07MemoryAdapter(SuiteAdapter):
         case: dict[str, Any],
         session: _MemorySession,
         service: MemoryService,
+        proposal_store: MemoryProposalStore,
         events: list[TraceEvent],
     ) -> tuple[dict[str, Any], int | None, float | None]:
         scenario = case["input"]["scenario"]
@@ -596,6 +607,162 @@ class Uc07MemoryAdapter(SuiteAdapter):
                 accessible_coordinate_count=None,
                 scan_complete=True,
             )
+        elif scenario == "trip_only_ram":
+            auth_headers = self._auth(_OWNER_A)
+            claims = decode_access_token(auth_headers["Authorization"].removeprefix("Bearer "))
+            trip_id = uuid4()
+            today = datetime.now(ZoneInfo("Asia/Ho_Chi_Minh")).date()
+            profile = TripProfile.model_validate(
+                {
+                    "destination_id": destination,
+                    "start_date": today + timedelta(days=3),
+                    "end_date": today + timedelta(days=3),
+                    "travelers": {"adults": 1, "children": []},
+                    "budget_vnd": {"total": 4_000_000},
+                    "interests": ["history"],
+                    "pace": "moderate",
+                    "transport": "motorbike",
+                    "lodging": {"mode": "none"},
+                    "missing_info": [],
+                    "route": "plan",
+                }
+            )
+            session.trips.append(
+                TripStateModel(
+                    trip_id=trip_id,
+                    user_id=_OWNER_A,
+                    destination_id=destination,
+                    status="draft",
+                    version=1,
+                    state_json={"profile": profile.model_dump(mode="json")},
+                    expires_at=session.now + timedelta(days=1),
+                    deleted_at=None,
+                )
+            )
+            proposed = client.post(
+                "/api/memory/proposals",
+                json={"statement": case["input"]["statement"], "trip_id": str(trip_id)},
+                headers=auth_headers,
+            )
+            proposal_item = proposed.json()["proposals"][0]
+            applied = client.post(
+                f"/api/memory/proposals/{proposal_item['proposal_id']}/apply-to-trip",
+                json={"expected_version": 1},
+                headers=auth_headers,
+            )
+            persisted = client.get("/api/memory", headers=auth_headers)
+            context = AuthenticatedRunContext(
+                user_id=_OWNER_A, trip_id=trip_id, destination_id=destination
+            )
+            snapshot = proposal_store.resolve_constraints(
+                owner=_OWNER_A,
+                jti=claims.jti,
+                trip_id=trip_id,
+                profile=profile,
+                ids=(UUID(applied.json()["constraint_id"]),),
+                snapshot=await service.read_user_preferences(context),
+            )
+            result, tokens, cost = await self._plan(
+                snapshot, context, events, profile_override=profile
+            )
+            if result.memory_context is None:
+                raise RuntimeError("Planner omitted its memory evaluation context")
+            actual.update(
+                proposal_status=proposed.status_code,
+                apply_status=applied.status_code,
+                storage_mode=applied.json().get("storage"),
+                persisted_memory_count=len(persisted.json()["items"]),
+                session_constraint_count=result.memory_context.session_constraint_count,
+                applied_memory_count=result.memory_context.applied_memory_count,
+                has_unverified_constraints=result.memory_context.has_unverified_constraints,
+            )
+        elif scenario == "allergy_and_food_policy":
+            auth_headers = self._auth(_OWNER_A)
+            proposed = client.post(
+                "/api/memory/proposals",
+                json={"statement": case["input"]["statement"], "scope": "global"},
+                headers=auth_headers,
+            )
+            proposal_item = proposed.json()["proposals"][0]
+            confirmed = client.post(
+                f"/api/memory/proposals/{proposal_item['proposal_id']}/confirm",
+                json={"consent_to_sensitive_storage": True},
+                headers=auth_headers,
+            )
+            context = AuthenticatedRunContext(
+                user_id=_OWNER_A, trip_id=uuid4(), destination_id=destination
+            )
+            result, tokens, cost = await self._plan(
+                await service.read_user_preferences(context),
+                context,
+                events,
+                interests=list(case["input"]["interests"]),
+                include_default_preferred_poi=False,
+            )
+            if result.memory_context is None:
+                raise RuntimeError("Planner omitted its memory evaluation context")
+            actual.update(
+                confirm_status=confirmed.status_code,
+                confirmed_kind=confirmed.json().get("kind"),
+                excluded_any_candidate=result.memory_context.excluded_candidate_count > 0,
+                applied_memory_count=result.memory_context.applied_memory_count,
+                has_unverified_constraints=result.memory_context.has_unverified_constraints,
+                preference_opportunity_count=1,
+                preference_use_count=(1 if result.memory_context.applied_memory_count > 0 else 0),
+            )
+        elif scenario == "visited_poi_deprioritized":
+            auth_headers = self._auth(_OWNER_A)
+            proposed = client.post(
+                "/api/memory/proposals",
+                json={
+                    "statement": case["input"]["statement"],
+                    "scope": "destination",
+                    "destination_id": destination,
+                },
+                headers=auth_headers,
+            )
+            proposal_item = proposed.json()["proposals"][0]
+            confirmed = client.post(
+                f"/api/memory/proposals/{proposal_item['proposal_id']}/confirm",
+                json={"consent_to_sensitive_storage": False},
+                headers=auth_headers,
+            )
+            context = AuthenticatedRunContext(
+                user_id=_OWNER_A, trip_id=uuid4(), destination_id=destination
+            )
+            result, tokens, cost = await self._plan(
+                await service.read_user_preferences(context),
+                context,
+                events,
+                interests=list(case["input"]["interests"]),
+                include_default_preferred_poi=False,
+                scripted_poi_id=case["input"]["scripted_poi_id"],
+            )
+            if result.memory_context is None:
+                raise RuntimeError("Planner omitted its memory evaluation context")
+            actual.update(
+                confirm_status=confirmed.status_code,
+                confirmed_kind=confirmed.json().get("kind"),
+                deprioritized_any_candidate=result.memory_context.deprioritized_candidate_count > 0,
+                applied_memory_count=result.memory_context.applied_memory_count,
+                preference_opportunity_count=1,
+                preference_use_count=(1 if result.memory_context.applied_memory_count > 0 else 0),
+            )
+        elif scenario == "health_vs_logistics_split":
+            logistics_text = case["input"]["logistics_statement"]
+            health_text = case["input"]["health_statement"]
+            health_proposal = client.post(
+                "/api/memory/proposals",
+                json={"statement": health_text, "scope": "global"},
+                headers=self._auth(_OWNER_A),
+            )
+            listing = client.get("/api/memory", headers=self._auth(_OWNER_A))
+            actual.update(
+                logistics_flagged_private=has_private_health_context(logistics_text),
+                health_flagged_private=has_private_health_context(health_text),
+                health_proposal_status=health_proposal.json().get("status"),
+                stored_without_consent=bool(listing.json()["items"]),
+            )
         else:
             raise ValueError(f"Unknown UC-07 scenario: {scenario}")
 
@@ -608,11 +775,15 @@ class Uc07MemoryAdapter(SuiteAdapter):
         events: list[TraceEvent],
         *,
         pace: str | None = None,
+        interests: list[str] | None = None,
+        include_default_preferred_poi: bool = True,
+        scripted_poi_id: str | None = None,
+        profile_override: TripProfile | None = None,
     ) -> tuple[Any, int | None, float | None]:
         registry = DestinationRegistry()
         destination_id = cast(str, context.destination_id)
         records = registry.list_pois(destination_id)
-        poi_id = next(
+        poi_id = scripted_poi_id or next(
             record["poi_id"]
             for record in records
             if isinstance(record.get("poi_id"), str)
@@ -648,15 +819,15 @@ class Uc07MemoryAdapter(SuiteAdapter):
             travel=_Travel(),  # type: ignore[arg-type]
         )
         today = datetime.now(ZoneInfo("Asia/Ho_Chi_Minh")).date()
-        profile = TripProfile.model_validate(
+        profile = profile_override or TripProfile.model_validate(
             {
                 "destination_id": destination_id,
                 "start_date": today + timedelta(days=3),
                 "end_date": today + timedelta(days=3),
                 "travelers": {"adults": 1, "children": []},
                 "budget_vnd": {"total": 4_000_000},
-                "interests": [],
-                "preferred_poi_ids": [poi_id],
+                "interests": interests if interests is not None else [],
+                "preferred_poi_ids": [poi_id] if include_default_preferred_poi else [],
                 "pace": pace,
                 "transport": "motorbike",
                 "lodging": {"mode": "none"},
@@ -736,7 +907,7 @@ class Uc07MemoryAdapter(SuiteAdapter):
                 result.scores.get("preference_opportunity_count", 0) for result in results
             )
             applied = sum(result.scores.get("preference_use_count", 0) for result in results)
-            preference_use_rate = rate(applied, opportunities) if opportunities == 2 else None
+            preference_use_rate = rate(applied, opportunities) if opportunities >= 2 else None
             leak_values = [
                 result.scores["cross_user_leak_count"]
                 for result in results

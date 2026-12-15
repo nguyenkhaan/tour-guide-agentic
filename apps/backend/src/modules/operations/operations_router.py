@@ -11,6 +11,7 @@ from src.middlewares.role_middleware import role_middleware
 from src.models.base_model import UserRole
 from src.modules.operations.operations_dependency import get_operations_service
 from src.modules.operations.operations_dto import (
+    AdminTraceListResponse,
     AuditAccessLogListResponse,
     CreateOperatorProposalRequest,
     EvalCatalogResponse,
@@ -25,6 +26,7 @@ from src.modules.operations.operations_dto import (
     SystemConfigListResponse,
     SystemConfigResponse,
     SystemConfigUpsertRequest,
+    TraceUseCaseType,
 )
 from src.modules.operations.operations_service import OperationsService, _read_eval_history
 
@@ -98,6 +100,27 @@ async def get_eval_run(
 
         raise HTTPException(status_code=404, detail="Eval run not found")
     return history.items[0]
+
+
+@router.get(
+    "/admin/traces",
+    tags=["admin"],
+    response_model=AdminTraceListResponse,
+    responses=ERROR_RESPONSES,
+)
+async def list_admin_traces(
+    service: Annotated[OperationsService, Depends(get_operations_service)],
+    uc: Annotated[TraceUseCaseType | None, Query()] = None,
+    destination_id: Annotated[str | None, Query(min_length=1, max_length=64)] = None,
+    search: Annotated[str | None, Query(min_length=1, max_length=128)] = None,
+    limit: Annotated[int, Query(ge=1, le=300)] = 100,
+) -> AdminTraceListResponse:
+    return await service.list_admin_traces(
+        uc=uc,
+        destination_id=destination_id,
+        search=search,
+        limit=limit,
+    )
 
 
 @router.post(

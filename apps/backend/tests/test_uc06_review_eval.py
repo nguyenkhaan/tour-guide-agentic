@@ -111,7 +111,7 @@ class Uc06ReviewEvalTests(unittest.TestCase):
         gold = json.loads(GOLD.read_text(encoding="utf-8"))
         ids = [case["case_id"] for case in cases]
 
-        self.assertEqual(len(cases), 16)
+        self.assertEqual(len(cases), 18)
         self.assertEqual(len(ids), len(set(ids)))
         self.assertEqual(set(ids), set(gold))
         self.assertTrue(
@@ -120,7 +120,7 @@ class Uc06ReviewEvalTests(unittest.TestCase):
                 for case in cases
             )
         )
-        self.assertEqual(sum(case["destination_id"] == "da-lat" for case in cases), 6)
+        self.assertEqual(sum(case["destination_id"] == "da-lat" for case in cases), 8)
         self.assertEqual(sum(case["destination_id"] == "nha-trang" for case in cases), 10)
         for case in cases:
             refs = {
@@ -168,7 +168,12 @@ class Uc06ReviewEvalTests(unittest.TestCase):
         )
         self.assertEqual(
             {case["case_id"] for case in cases if case["case_type"] == "restricted_area"},
-            {f"uc06-restriction-{scenario}-v1" for scenario in ("inside", "outside", "expired")},
+            {
+                "uc06-restriction-inside-v1",
+                "uc06-restriction-inside-da-lat-v1",
+                "uc06-restriction-outside-v1",
+                "uc06-restriction-expired-v1",
+            },
         )
 
     def test_restriction_gold_enforces_high_and_request_changes(self) -> None:
@@ -857,7 +862,10 @@ class Uc06RestrictionEvalTests(unittest.IsolatedAsyncioTestCase):
         ]
         for case in cases:
             case_id = case["case_id"]
-            inside = case_id == "uc06-restriction-inside-v1"
+            inside = case_id in {
+                "uc06-restriction-inside-v1",
+                "uc06-restriction-inside-da-lat-v1",
+            }
             itinerary = ItineraryDTO.model_validate(case["input"]["itinerary"])
             day = itinerary.days[0]
             slot = day.slots[0]
@@ -952,7 +960,10 @@ class Uc06RestrictionEvalTests(unittest.IsolatedAsyncioTestCase):
                     )
                     self.assertEqual(failures, [])
                     self.assertEqual(scores["false_positive_count"], 0)
-                    inside = case["case_id"] == "uc06-restriction-inside-v1"
+                    inside = case["case_id"] in {
+                        "uc06-restriction-inside-v1",
+                        "uc06-restriction-inside-da-lat-v1",
+                    }
                     self.assertEqual(scores["matched_error_count"], int(inside))
 
 

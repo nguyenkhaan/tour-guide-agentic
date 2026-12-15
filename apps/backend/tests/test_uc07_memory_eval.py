@@ -19,8 +19,8 @@ class Uc07MemoryEvalTests(unittest.TestCase):
         result = run_suite(spec, "offline")
 
         self.assertEqual(result.status, "passed")
-        self.assertEqual(result.metrics["case_count"], 10)
-        self.assertEqual(result.metrics["passed"], 10)
+        self.assertEqual(result.metrics["case_count"], 14)
+        self.assertEqual(result.metrics["passed"], 14)
         self.assertEqual(result.metrics["preference_use_rate"], 1.0)
         self.assertEqual(result.metrics["cross_user_leak_count"], 0)
         self.assertEqual(result.metrics["deleted_item_reuse_count"], 0)

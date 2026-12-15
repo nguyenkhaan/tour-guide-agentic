@@ -36,6 +36,7 @@ from src.agentic.tools.shared.poi_catalog import require_poi
 from src.agentic.trace.events import TraceEvent
 from src.agentic.trace.payload_filter import TOOL_PERMISSIONS, safe_trace_rule
 from src.agentic.workflows.planning.graph import build_planner_agent
+from src.agentic.workflows.planning.review_adapter import PlannerReviewAdapter
 from src.agentic.workflows.planning_review.graph import (
     PlanningDraft,
     PlanningReviewAgent,
@@ -83,7 +84,24 @@ class _FixtureWeather:
 
 
 class _FixtureTravel:
+    def __init__(self, case: dict[str, Any] | None = None) -> None:
+        self._verified = (
+            isinstance(case, dict) and case.get("input", {}).get("travel_scenario") == "verified"
+        )
+
     async def __call__(self, request: TravelTimeRequest) -> TravelTimeOutput:
+        if self._verified:
+            return TravelTimeOutput(
+                destination_id=request.destination_id,
+                from_poi_id=request.from_poi_id,
+                to_poi_id=request.to_poi_id,
+                mode=request.mode,
+                minutes=15,
+                distance_meters=3500.0,
+                source="openrouteservice",
+                source_url=None,
+                calculated_at=datetime.now(UTC),
+            )
         raise ToolError("unavailable", "get_travel_time")
 
 
@@ -205,7 +223,7 @@ def _review_tools(case: dict[str, Any], registry: DestinationRegistry) -> AgentT
         registry,
         PoiSearchTool(registry),
         _FixtureWeather(case),  # type: ignore[arg-type]
-        travel=_FixtureTravel(),  # type: ignore[arg-type]
+        travel=_FixtureTravel(case),  # type: ignore[arg-type]
         restricted_area=CheckRestrictedAreaTool(registry, clock=lambda: registry.checked_at)
         if isinstance(registry, _RestrictionFixtureRegistry)
         else None,
@@ -331,36 +349,9 @@ class Uc06ReviewAdapter(SuiteAdapter):
             )
 
             planner = build_planner_agent(runtime, tools, SkillRegistry(), registry)
+            revision = PlannerReviewAdapter(planner, profile, context.trip_id)
 
-            class PlannerRevision:
-                async def revise_for_review_findings(
-                    self,
-                    draft: PlanningDraft,
-                    reports: tuple[Any, ...],
-                    *,
-                    next_review_round: int,
-                ) -> PlanningDraft:
-                    feedback = [
-                        f"round {next_review_round}: {finding.rule} at {finding.slot_ref}: {finding.suggestion}"
-                        for report in reports
-                        for finding in report.findings
-                    ]
-                    result = await planner.plan(
-                        profile,
-                        trip_id=context.trip_id,
-                        feedback=feedback,
-                        previous_itinerary=draft.itinerary,
-                    )
-                    return PlanningDraft(
-                        itinerary=result.itinerary,
-                        trip_profile=profile,
-                        planner_validation=result.validation,
-                        verified_facts=draft.verified_facts,
-                    )
-
-            result = await PlanningReviewAgent(
-                PlannerRevision(), review_agent, runtime=runtime
-            ).coordinate(
+            result = await PlanningReviewAgent(revision, review_agent, runtime=runtime).coordinate(
                 PlanningDraft(
                     itinerary=ItineraryDTO.model_validate(itinerary),
                     verified_facts=request.verified_facts,

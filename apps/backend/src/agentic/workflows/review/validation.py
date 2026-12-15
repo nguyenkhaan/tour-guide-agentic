@@ -89,8 +89,13 @@ def required_fact_findings(
         travelers = facts.get("travelers") or {}
         children = travelers.get("children") or []
         has_young_child = any(type(age) is int and age <= _YOUNG_CHILD_MAX_AGE for age in children)
-        has_elderly = bool(travelers.get("elderly") or travelers.get("has_elderly")) or (
-            type(travelers.get("seniors")) is int and travelers["seniors"] > 0
+        has_elderly = (
+            bool(travelers.get("elderly") or travelers.get("has_elderly"))
+            or (type(travelers.get("seniors")) is int and travelers["seniors"] > 0)
+            or (
+                type(travelers.get("adults_aged_65_plus")) is int
+                and travelers["adults_aged_65_plus"] > 0
+            )
         )
         for item in facts["slots"]:
             ref = item["slot_id"]

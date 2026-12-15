@@ -12,6 +12,8 @@ export const statusLabels: Record<string, string> = {
   pass: 'Đạt',
   fail: 'Trượt',
   error: 'Lỗi',
+  success: 'Hoàn tất',
+  unavailable: 'Không khả dụng',
 };
 
 export function formatMetric(name: string, value: number | string): string {

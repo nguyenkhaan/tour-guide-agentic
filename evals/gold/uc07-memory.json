@@ -90,5 +90,45 @@
       "accessible_coordinate_count": 0,
       "scan_complete": true
     }
+  },
+  "uc07-trip-only-ram-constraint-v1": {
+    "synthetic": true,
+    "expected": {
+      "proposal_status": 200,
+      "apply_status": 200,
+      "storage_mode": "session_only",
+      "persisted_memory_count": 0,
+      "session_constraint_count": 1,
+      "applied_memory_count": 0,
+      "has_unverified_constraints": true
+    }
+  },
+  "uc07-allergy-and-food-policy-v1": {
+    "synthetic": true,
+    "expected": {
+      "confirm_status": 201,
+      "confirmed_kind": "dietary_allergy",
+      "excluded_any_candidate": true,
+      "applied_memory_count": 1,
+      "has_unverified_constraints": true
+    }
+  },
+  "uc07-visited-poi-deprioritized-v1": {
+    "synthetic": true,
+    "expected": {
+      "confirm_status": 201,
+      "confirmed_kind": "visited_poi",
+      "deprioritized_any_candidate": true,
+      "applied_memory_count": 1
+    }
+  },
+  "uc07-health-vs-logistics-split-v1": {
+    "synthetic": true,
+    "expected": {
+      "logistics_flagged_private": false,
+      "health_flagged_private": true,
+      "health_proposal_status": "needs_clarification",
+      "stored_without_consent": false
+    }
   }
 }

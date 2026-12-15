@@ -8,6 +8,7 @@ import {
 } from './api/evalApi';
 import { MonitorTab } from './components/MonitorTab';
 import { OverviewTab } from './components/OverviewTab';
+import { TraceTab } from './components/TraceTab';
 import type {
   EvalDashboardResponse,
   EvalJobStatusResponse,
@@ -16,10 +17,11 @@ import type {
   StartEvalRunRequest,
 } from './types/eval';
 
-type DashboardTab = 'overview' | 'monitor';
+type DashboardTab = 'overview' | 'monitor' | 'traces';
 
 export function App() {
   const [activeTab, setActiveTab] = useState<DashboardTab>('overview');
+  const [traceRefreshToken, setTraceRefreshToken] = useState<number>(0);
   const [runMode, setRunMode] = useState<EvalMode>('live');
   const [latestReport, setLatestReport] = useState<EvalDashboardResponse | null>(null);
   const [catalogSuites, setCatalogSuites] = useState<EvalSuiteCatalogItem[]>([]);
@@ -69,6 +71,7 @@ export function App() {
         return items.length ? items[0].job_id : null;
       });
       setStatusMessage('');
+      setTraceRefreshToken((prev) => prev + 1);
     } catch {
       setStatusMessage('Không tải được dữ liệu eval. Kiểm tra backend đang chạy và thử lại.');
     }
@@ -117,6 +120,8 @@ export function App() {
       void loadRuns().catch(() => {
         setStatusMessage('Không tải được danh sách phiên chạy.');
       });
+    } else if (tab === 'traces') {
+      setTraceRefreshToken((prev) => prev + 1);
     }
   };
 
@@ -194,6 +199,17 @@ export function App() {
             Lịch sử, tiến độ &amp; Token{' '}
             {hasRunningJob ? <span className="live-dot" aria-label="Đang chạy" /> : null}
           </button>
+          <button
+            id="tab-traces"
+            type="button"
+            role="tab"
+            className={`tab${activeTab === 'traces' ? ' active' : ''}`}
+            aria-selected={activeTab === 'traces'}
+            aria-controls="panel-traces"
+            onClick={() => handleTabSwitch('traces')}
+          >
+            Trace thực thi
+          </button>
         </nav>
 
         {activeTab === 'overview' ? (
@@ -205,7 +221,7 @@ export function App() {
             latestReport={latestReport}
             onTriggerRun={(payload) => void handleTriggerRun(payload)}
           />
-        ) : (
+        ) : activeTab === 'monitor' ? (
           <MonitorTab
             runsList={runsList}
             selectedJobId={selectedJobId}
@@ -214,6 +230,8 @@ export function App() {
             onSelectJob={setSelectedJobId}
             onTriggerRun={(payload) => void handleTriggerRun(payload)}
           />
+        ) : (
+          <TraceTab refreshToken={traceRefreshToken} />
         )}
       </section>
 
