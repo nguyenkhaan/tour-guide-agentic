@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.agentic.runtime.context import AuthenticatedRunContext
 from src.agentic.skills.runner import SkillRunner
 from src.agentic.tools.create_itinerary.contract import (
+    CreateItineraryChatbotToolInput,
     CreateItineraryToolInput,
     CreateItineraryToolOutput,
     summarize_days,
@@ -82,6 +83,52 @@ def check_draft_scope(draft: ItineraryResponse, destination_id: str, source: str
         raise ToolError("invalid_data", source)
 
 
+def resolve_scoped_destination(
+    context: AuthenticatedRunContext,
+    requested: str | None,
+    destinations: DestinationRegistry,
+    source: str,
+) -> str:
+    """Resolve one enabled destination without letting a pinned context switch scope."""
+    destination = context.destination_id
+    if destination is not None:
+        if requested is not None and requested != destination:
+            raise ToolError("invalid_data", source)
+    else:
+        if requested is None:
+            raise ToolError("invalid_data", source)
+        destination = requested
+    try:
+        destinations.get(destination)
+    except ValueError:
+        raise ToolError("invalid_data", source) from None
+    return destination
+
+
+def scoped_chatbot_context(
+    context: AuthenticatedRunContext, destination: str, source: str, *, trip_id=None
+) -> AuthenticatedRunContext:
+    if context.actor != "chatbot":
+        raise ToolError("permission_denied", source)
+    if context.destination_id is not None and context.destination_id != destination:
+        raise ToolError("invalid_data", source)
+    if context.trip_id is not None and trip_id is not None and context.trip_id != trip_id:
+        raise ToolError("invalid_data", source)
+    if context.destination_id == destination and (trip_id is None or context.trip_id == trip_id):
+        return context
+    return context.model_copy(update={"destination_id": destination, "trip_id": trip_id})
+
+
+def scoped_skill_runner(
+    runner: SkillRunner | None, context: AuthenticatedRunContext, source: str
+) -> SkillRunner | None:
+    if runner is None:
+        return None
+    if runner.context.actor != "chatbot" or runner.context.user_id != context.user_id:
+        raise ToolError("permission_denied", source)
+    return runner.with_context(context)
+
+
 def map_workflow_error(error: HTTPException, source: str) -> ToolError:
     if error.status_code in (401, 403):
         return ToolError("permission_denied", source)
@@ -131,15 +178,20 @@ class CreateItineraryTool:
         )
 
     async def execute(
-        self, context: AuthenticatedRunContext, arguments: CreateItineraryToolInput
+        self,
+        context: AuthenticatedRunContext,
+        arguments: CreateItineraryToolInput | CreateItineraryChatbotToolInput,
     ) -> CreateItineraryToolOutput:
-        if context.actor != "chatbot" or (
-            self._skills is not None and self._skills.context != context
-        ):
+        if context.actor != "chatbot":
             raise ToolError("permission_denied", NAME)
-        destination = context.destination_id
-        if destination is None:
-            raise ToolError("invalid_data", NAME)
+        destination = resolve_scoped_destination(
+            context,
+            getattr(arguments, "destination_id", None),
+            self._destinations,
+            NAME,
+        )
+        call_context = scoped_chatbot_context(context, destination, NAME)
+        skills = scoped_skill_runner(self._skills, call_context, NAME)
         args = arguments
         start, end, adults, budget = (
             args.start_date,
@@ -214,14 +266,14 @@ class CreateItineraryTool:
             )
 
         async def plan(_: UUID) -> ItineraryResponse:
-            return await self._create(context, profile, args)
+            return await self._create(call_context, profile, args)
 
         try:
-            if self._skills is None:
-                draft = await self._create(context, profile, args)
+            if skills is None:
+                draft = await self._create(call_context, profile, args)
             else:
-                skill = await self._skills.require("itinerary-planning", node=NAME)
-                draft = await self._skills.run(skill, plan, node=NAME)
+                skill = await skills.require("itinerary-planning", node=NAME)
+                draft = await skills.run(skill, plan, node=NAME)
         except HTTPException as error:
             if error.status_code != 422:
                 raise map_workflow_error(error, NAME) from None

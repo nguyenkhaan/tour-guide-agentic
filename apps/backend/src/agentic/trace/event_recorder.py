@@ -1,4 +1,6 @@
 # Gắn correlation fields đã xác thực và chuyển sự kiện đến trace sink.
+from __future__ import annotations
+
 from collections.abc import Mapping
 from datetime import UTC, datetime
 from time import perf_counter
@@ -26,6 +28,12 @@ class TraceRecorder:
     ) -> None:
         self._context = context
         self._sink = sink
+
+    def with_context(self, context: AuthenticatedRunContext) -> TraceRecorder:
+        """Keep the same immutable sink and correlation ids under a scoped destination."""
+        if context.run_id != self._context.run_id or context.user_id != self._context.user_id:
+            raise ValueError("Trace context cannot change identity or run")
+        return TraceRecorder(context, self._sink)
 
     async def record(
         self,

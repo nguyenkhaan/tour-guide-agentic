@@ -1,5 +1,6 @@
 from collections.abc import Awaitable, Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from typing import Literal
 
 from langchain_core.tools import StructuredTool
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -27,6 +28,7 @@ from src.agentic.tools.search_poi.tool import PoiSearchTool
 from src.agentic.tools.shared.contract import ToolError
 from src.agentic.workflows.narration.graph import NarrationGraph
 from src.services.destination_registry import DestinationRegistry
+from src.shared.trip_profile_dto import TripLanguage
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,15 +69,42 @@ def build_chatbot_capabilities(
     if context.actor != "chatbot":
         raise ToolError("permission_denied", "tool_registry")
     destination = context.destination_id
-    if destination is None:
-        raise ToolError("invalid_data", "tool_registry")
     registry = skill_registry or SkillRegistry()
     selected = sorted(CHATBOT_SKILL_NAMES) if skill_names is None else skill_names
     skills = tuple(registry.load(name) for name in selected)
     runner = SkillRunner(context, registry, runtime.trace)
     graph = narration_graph_instance
-    if graph is None and location_knowledge_runner is None and knowledge is not None:
+    if (
+        graph is None
+        and location_knowledge_runner is None
+        and knowledge is not None
+        and destination is not None
+    ):
         graph = NarrationGraph(runtime, knowledge.bind(destination), destinations)
+    if location_knowledge_runner is None and knowledge is not None:
+
+        async def dynamic_location(
+            call_context: AuthenticatedRunContext,
+            question: str,
+            poi_id: str | None,
+            language: TripLanguage,
+            mode: Literal["short", "detailed"],
+        ):
+            scoped_destination = call_context.destination_id
+            if scoped_destination is None:
+                raise ToolError("invalid_data", "query_location_knowledge")
+            scoped_runtime = replace(
+                runtime,
+                context=call_context,
+                trace=runtime.trace.with_context(call_context),
+            )
+            return await NarrationGraph(
+                scoped_runtime,
+                knowledge.bind(scoped_destination),
+                destinations,
+            ).run(question, poi_id, language, mode)
+
+        location_knowledge_runner = dynamic_location
     workflows = ChatbotWorkflowTools(
         CreateItineraryTool(
             destinations, session=session, runner=create_itinerary_runner, skills=runner
@@ -93,9 +122,7 @@ def build_chatbot_capabilities(
         else None,
         QueryLocationKnowledgeTool(
             destinations, runner=location_knowledge_runner, graph=graph, skills=runner
-        )
-        if graph is not None or location_knowledge_runner is not None
-        else None,
+        ),
     )
     tools = AgentToolRegistry(
         destinations,

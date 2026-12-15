@@ -25,6 +25,12 @@ class QueryLocationKnowledgeInput(BaseModel):
     mode: Literal["short", "detailed"] = "short"
 
 
+class QueryLocationKnowledgeChatbotInput(QueryLocationKnowledgeInput):
+    """Unpinned Chat tong input; every retrieval is scoped to this destination."""
+
+    destination_id: DestinationId
+
+
 class QueryLocationKnowledgeOutput(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 

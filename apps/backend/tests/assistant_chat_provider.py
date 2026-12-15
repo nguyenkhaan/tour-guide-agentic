@@ -9,6 +9,7 @@ class AssistantChatProvider:
     def __init__(self) -> None:
         self.requests: list[dict[str, Any]] = []
         self.answer = "A deterministic travel assistant reply."
+        self.tool_calls: list[list[dict[str, Any]]] = []
         self.fault: str | None = None
         self.release = Event()
 
@@ -42,6 +43,12 @@ class AssistantChatProvider:
                     return
 
                 answer = "   " if provider.fault == "empty" else provider.answer
+                tool_calls = provider.tool_calls.pop(0) if provider.tool_calls else None
+                message: dict[str, Any] = {"role": "assistant", "content": answer}
+                finish_reason = "stop"
+                if tool_calls:
+                    message = {"role": "assistant", "content": None, "tool_calls": tool_calls}
+                    finish_reason = "tool_calls"
                 self.respond(
                     200,
                     {
@@ -52,8 +59,8 @@ class AssistantChatProvider:
                         "choices": [
                             {
                                 "index": 0,
-                                "message": {"role": "assistant", "content": answer},
-                                "finish_reason": "stop",
+                                "message": message,
+                                "finish_reason": finish_reason,
                             }
                         ],
                         "usage": {"prompt_tokens": 9, "completion_tokens": 6, "total_tokens": 15},

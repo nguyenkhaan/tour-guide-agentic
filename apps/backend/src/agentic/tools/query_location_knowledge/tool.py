@@ -6,8 +6,14 @@ from uuid import UUID
 
 from src.agentic.runtime.context import AuthenticatedRunContext
 from src.agentic.skills.runner import SkillRunner
+from src.agentic.tools.create_itinerary.tool import (
+    resolve_scoped_destination,
+    scoped_chatbot_context,
+    scoped_skill_runner,
+)
 from src.agentic.tools.query_location_knowledge.contract import (
     LocationCitationSummary,
+    QueryLocationKnowledgeChatbotInput,
     QueryLocationKnowledgeInput,
     QueryLocationKnowledgeOutput,
 )
@@ -43,17 +49,22 @@ class QueryLocationKnowledgeTool:
         self._skills = skills
 
     async def execute(
-        self, context: AuthenticatedRunContext, arguments: QueryLocationKnowledgeInput
+        self,
+        context: AuthenticatedRunContext,
+        arguments: QueryLocationKnowledgeInput | QueryLocationKnowledgeChatbotInput,
     ) -> QueryLocationKnowledgeOutput:
-        if context.actor != "chatbot" or (
-            self._skills is not None and self._skills.context != context
-        ):
+        if context.actor != "chatbot":
             raise ToolError("permission_denied", NAME)
-        if self._graph is not None and self._runner is None and self._graph.context != context:
+        destination = resolve_scoped_destination(
+            context,
+            getattr(arguments, "destination_id", None),
+            self._destinations,
+            NAME,
+        )
+        call_context = scoped_chatbot_context(context, destination, NAME)
+        skills = scoped_skill_runner(self._skills, call_context, NAME)
+        if self._graph is not None and self._runner is None and self._graph.context != call_context:
             raise ToolError("permission_denied", NAME)
-        destination = context.destination_id
-        if destination is None:
-            raise ToolError("invalid_data", NAME)
         poi_id = arguments.poi_id
         if poi_id is not None:
             if not poi_id.startswith(destination + ":poi:"):
@@ -67,17 +78,36 @@ class QueryLocationKnowledgeTool:
         async def narrate(_: UUID | None) -> NarrationResponse:
             if self._runner is not None:
                 return await self._runner(
-                    context, question, poi_id, arguments.language, arguments.mode
+                    call_context, question, poi_id, arguments.language, arguments.mode
                 )
             if self._graph is not None:
                 return await self._graph.run(question, poi_id, arguments.language, arguments.mode)
             raise ToolError("unavailable", NAME)
 
-        if self._skills is None:
-            response = await narrate(None)
-        else:
-            skill = await self._skills.require("location-qa", node=NAME)
-            response = await self._skills.run(skill, narrate, node=NAME)
+        try:
+            if skills is None:
+                response = await narrate(None)
+            else:
+                skill = await skills.require("location-qa", node=NAME)
+                response = await skills.run(skill, narrate, node=NAME)
+        except ToolError as error:
+            if error.code != "unavailable":
+                raise
+            answer = (
+                "Hiện chưa thể trả lời."
+                if arguments.language == "vi"
+                else "Location knowledge is currently unavailable."
+            )
+            return QueryLocationKnowledgeOutput(
+                status="unavailable",
+                destination_id=destination,
+                poi_id=poi_id,
+                language=arguments.language,
+                mode=arguments.mode,
+                answer=answer,
+                warnings=("knowledge_unavailable",),
+                grounding_status="unverified",
+            )
         if response.destination_id != destination:
             raise ToolError("invalid_data", NAME)
 

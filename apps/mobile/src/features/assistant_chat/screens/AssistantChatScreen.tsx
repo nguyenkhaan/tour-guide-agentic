@@ -8,13 +8,16 @@ import type { AgentSession, Message, SendAssistantChatMessageRequest } from "../
 import { AppButton } from "../../../components/AppButton";
 import { AppScreen } from "../../../components/AppScreen";
 import { ScreenHeader } from "../../../components/ScreenHeader";
+import { useDestinationCovers } from "../../../components/trip/useDestinationCovers";
 import { useVoiceInput } from "../../../components/useVoiceInput";
 import { VoiceInputButton } from "../../../components/VoiceInputButton";
+import { openTripFromAnyTab } from "../../../navigation/tripRouting";
 import type { RootStackParamList } from "../../../navigation/types";
 import { tokens } from "../../../theme/tokens";
 import { useAuth } from "../../auth/AuthContext";
 import { ChatBubble, TypingBubble } from "../../conversation/components/ChatParts";
 import { actionErrorCopy, sendErrorCopy } from "../../conversation/conversationCopy";
+import { PlanBoardCard } from "../../trip/components/PlanBoardCard";
 import { styles } from "./AssistantChatScreen.styles";
 
 type Props = NativeStackScreenProps<RootStackParamList, "AssistantChat">;
@@ -22,7 +25,6 @@ type FailedAction = { message: string } & (
   { action: "send"; request: SendAssistantChatMessageRequest } | { action: "load" | "restore" }
 );
 const MAX_MESSAGE_LENGTH = 2000;
-const renderMessage = ({ item }: { item: Message }) => <ChatBubble message={item} />;
 const messageKey = (message: Message) => message.message_id;
 
 export function AssistantChatScreen(props: Props) {
@@ -41,8 +43,18 @@ function AssistantConversation({ navigation, route }: Props) {
   const [loading, setLoading] = useState(Boolean(savedId));
   const [restoring, setRestoring] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
+  const [destinationNames, setDestinationNames] = useState<Record<string, string>>({});
   const inFlight = useRef(false);
   const transcript = useRef<FlatList<Message>>(null);
+
+  useEffect(() => {
+    let current = true;
+    void api.getDestinations().then((catalog) => {
+      if (!current) return;
+      setDestinationNames(Object.fromEntries(catalog.items.map((item) => [item.destination_id, item.name_vi])));
+    }).catch(() => undefined);
+    return () => { current = false; };
+  }, [api]);
 
   useEffect(() => {
     if (!savedId) return;
@@ -76,6 +88,23 @@ function AssistantConversation({ navigation, route }: Props) {
   const archived = session?.status === "archived";
   const busy = pending !== null;
   const locked = loading || busy || restoring || Boolean(savedId && !session);
+  const planCards = messages.flatMap((message) => message.created_plans ?? []);
+  const covers = useDestinationCovers(api, planCards.flatMap((card) => card.destination_id ? [card.destination_id] : []));
+  const renderMessage = ({ item }: { item: Message }) => (
+    <View style={styles.message}>
+      <ChatBubble message={item} />
+      {item.created_plans?.length ? (
+        <View style={styles.createdPlans} testID="assistant-chat-created-plans">
+          {item.created_plans.map((card) => (
+            <PlanBoardCard key={card.trip_id} trip={card}
+              cover={covers[card.destination_id]}
+              destinationName={destinationNames[card.destination_id]}
+              onOpen={() => openTripFromAnyTab(navigation, card.trip_id)} />
+          ))}
+        </View>
+      ) : null}
+    </View>
+  );
   const changeDraft = (text: string) => {
     setDraft(text);
     setFailure((previous) => previous?.action === "send" ? null : previous);

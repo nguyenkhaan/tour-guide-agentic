@@ -13,17 +13,28 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.agentic.memory.contract import UserPreferenceSnapshot
 from src.agentic.runtime.context import AuthenticatedRunContext
-from src.agentic.tools.adjust_itinerary.contract import AdjustItineraryToolInput
+from src.agentic.tools.adjust_itinerary.contract import (
+    AdjustItineraryChatbotToolInput,
+    AdjustItineraryToolInput,
+)
 from src.agentic.tools.booking.tools import BookingToolSet
 from src.agentic.tools.check_restricted_area.contract import (
     RestrictedAreaArguments,
     RestrictedAreaOutput,
 )
 from src.agentic.tools.check_restricted_area.tool import CheckRestrictedAreaTool
-from src.agentic.tools.create_itinerary.contract import CreateItineraryToolInput
-from src.agentic.tools.get_opening_hours.contract import OpeningHoursArguments, OpeningHoursOutput
+from src.agentic.tools.create_itinerary.contract import (
+    CreateItineraryChatbotToolInput,
+    CreateItineraryToolInput,
+)
+from src.agentic.tools.create_itinerary.tool import resolve_scoped_destination
+from src.agentic.tools.get_opening_hours.contract import (
+    OpeningHoursArguments,
+    OpeningHoursOutput,
+    OpeningHoursRequest,
+)
 from src.agentic.tools.get_opening_hours.tool import GetOpeningHoursTool
-from src.agentic.tools.get_poi.contract import GetPoiArguments
+from src.agentic.tools.get_poi.contract import GetPoiArguments, GetPoiRequest
 from src.agentic.tools.get_poi.tool import GetPoiTool
 from src.agentic.tools.get_travel_time.contract import (
     TravelTimeArguments,
@@ -51,7 +62,10 @@ from src.agentic.tools.memory.contract import (
     MemoryWriteOutput,
 )
 from src.agentic.tools.memory.tools import MemoryToolSet
-from src.agentic.tools.query_location_knowledge.contract import QueryLocationKnowledgeInput
+from src.agentic.tools.query_location_knowledge.contract import (
+    QueryLocationKnowledgeChatbotInput,
+    QueryLocationKnowledgeInput,
+)
 from src.agentic.tools.search_poi.contract import (
     PoiSummary,
     SearchPoiArguments,
@@ -246,6 +260,10 @@ class AgentToolRegistry:
             chatbot_workflows=self._chatbot_workflows,
         )
 
+    @property
+    def destinations(self) -> DestinationRegistry:
+        return self._destinations
+
     def with_chatbot_workflows(self, chatbot_workflows: ChatbotWorkflowTools) -> AgentToolRegistry:
         return AgentToolRegistry(
             self._destinations,
@@ -265,19 +283,23 @@ class AgentToolRegistry:
         context: AuthenticatedRunContext,
     ) -> tuple[StructuredTool, ...]:
         self._validate_context(context)
-        destination_id = context.destination_id
-        if destination_id is None:
-            raise ToolError("invalid_data", "tool_registry")
+        pinned_destination = context.destination_id
+        unpinned = pinned_destination is None
+
+        def scoped(requested: str | None, source: str) -> str:
+            return resolve_scoped_destination(context, requested, self._destinations, source)
 
         async def search_poi(
             query: str = "",
             category: str | None = None,
             tags: tuple[str, ...] = (),
             limit: int = 10,
+            destination_id: str | None = None,
         ) -> SearchPoiOutput:
+            resolved = scoped(destination_id, "search_poi")
             result = await self._poi(
                 SearchPoiRequest(
-                    destination_id=destination_id,
+                    destination_id=resolved,
                     query=query,
                     category=category,
                     tags=tags,
@@ -288,14 +310,17 @@ class AgentToolRegistry:
                 validated = SearchPoiOutput.model_validate(result.model_dump())
             except (AttributeError, ValidationError):
                 raise ToolError("invalid_data", "search_poi") from None
-            if validated.destination_id != destination_id:
+            if validated.destination_id != resolved:
                 raise ToolError("invalid_data", "search_poi")
             return validated
 
-        async def get_weather_forecast(date: date) -> WeatherForecastOutput:
+        async def get_weather_forecast(
+            date: date, destination_id: str | None = None
+        ) -> WeatherForecastOutput:
+            resolved = scoped(destination_id, "get_weather_forecast")
             result = await self._weather(
                 WeatherForecastRequest(
-                    destination_id=destination_id,
+                    destination_id=resolved,
                     date=date,
                 )
             )
@@ -303,43 +328,54 @@ class AgentToolRegistry:
                 validated = WeatherForecastOutput.model_validate(result.model_dump())
             except (AttributeError, ValidationError):
                 raise ToolError("invalid_data", "get_weather_forecast") from None
-            if validated.destination_id != destination_id:
+            if validated.destination_id != resolved:
                 raise ToolError("invalid_data", "get_weather_forecast")
             return validated
 
-        async def get_poi(poi_id: str) -> PoiSummary:
-            result = await self._get_poi(destination_id, poi_id)
-            if result.destination_id != destination_id or result.poi_id != poi_id:
+        async def get_poi(poi_id: str, destination_id: str | None = None) -> PoiSummary:
+            resolved = scoped(destination_id, "get_poi")
+            result = await self._get_poi(resolved, poi_id)
+            if result.destination_id != resolved or result.poi_id != poi_id:
                 raise ToolError("invalid_data", "get_poi")
             return result
 
-        async def get_opening_hours(poi_id: str, date: date) -> OpeningHoursOutput:
-            result = await self._opening_hours(destination_id, poi_id, date)
-            if result.destination_id != destination_id or result.poi_id != poi_id:
+        async def get_opening_hours(
+            poi_id: str, date: date, destination_id: str | None = None
+        ) -> OpeningHoursOutput:
+            resolved = scoped(destination_id, "get_opening_hours")
+            result = await self._opening_hours(resolved, poi_id, date)
+            if result.destination_id != resolved or result.poi_id != poi_id:
                 raise ToolError("invalid_data", "get_opening_hours")
             return result
 
-        async def check_restricted_area(poi_id: str) -> RestrictedAreaOutput:
-            result = await self._restricted_area(destination_id, poi_id)
-            if result.destination_id != destination_id or result.poi_id != poi_id:
+        async def check_restricted_area(
+            poi_id: str, destination_id: str | None = None
+        ) -> RestrictedAreaOutput:
+            resolved = scoped(destination_id, "check_restricted_area")
+            result = await self._restricted_area(resolved, poi_id)
+            if result.destination_id != resolved or result.poi_id != poi_id:
                 raise ToolError("invalid_data", "check_restricted_area")
             return result
 
         async def get_travel_time(
-            from_poi_id: str, to_poi_id: str, mode: Literal["walking", "driving"]
+            from_poi_id: str,
+            to_poi_id: str,
+            mode: Literal["walking", "driving"],
+            destination_id: str | None = None,
         ) -> TravelTimeOutput:
             if self._travel is None:
                 raise ToolError("unavailable", "get_travel_time")
+            resolved = scoped(destination_id, "get_travel_time")
             result = await self._travel(
                 TravelTimeRequest(
-                    destination_id=destination_id,
+                    destination_id=resolved,
                     from_poi_id=from_poi_id,
                     to_poi_id=to_poi_id,
                     mode=mode,
                 )
             )
             if (
-                result.destination_id != destination_id
+                result.destination_id != resolved
                 or result.from_poi_id != from_poi_id
                 or result.to_poi_id != to_poi_id
             ):
@@ -351,7 +387,7 @@ class AgentToolRegistry:
                 coroutine=search_poi,
                 name="search_poi",
                 description=("Search verified public POIs for the authenticated trip destination."),
-                args_schema=SearchPoiArguments,
+                args_schema=SearchPoiRequest if unpinned else SearchPoiArguments,
                 infer_schema=False,
                 metadata={"permission": "read"},
                 tags=["read-only"],
@@ -360,7 +396,7 @@ class AgentToolRegistry:
                 coroutine=get_weather_forecast,
                 name="get_weather_forecast",
                 description=("Get a 24-hour forecast for the authenticated trip destination."),
-                args_schema=WeatherForecastArguments,
+                args_schema=WeatherForecastRequest if unpinned else WeatherForecastArguments,
                 infer_schema=False,
                 metadata={"permission": "read"},
                 tags=["read-only"],
@@ -369,7 +405,7 @@ class AgentToolRegistry:
                 coroutine=get_poi,
                 name="get_poi",
                 description="Read one public POI in the authenticated trip destination.",
-                args_schema=GetPoiArguments,
+                args_schema=GetPoiRequest if unpinned else GetPoiArguments,
                 infer_schema=False,
                 metadata={"permission": "read"},
                 tags=["read-only"],
@@ -378,7 +414,7 @@ class AgentToolRegistry:
                 coroutine=get_opening_hours,
                 name="get_opening_hours",
                 description="Read sourced opening hours; unverified hours remain null.",
-                args_schema=OpeningHoursArguments,
+                args_schema=OpeningHoursRequest if unpinned else OpeningHoursArguments,
                 infer_schema=False,
                 metadata={"permission": "read"},
                 tags=["read-only"],
@@ -400,7 +436,7 @@ class AgentToolRegistry:
                     coroutine=get_travel_time,
                     name="get_travel_time",
                     description="Get sourced POI-to-POI travel time for the authenticated destination.",
-                    args_schema=TravelTimeArguments,
+                    args_schema=TravelTimeRequest if unpinned else TravelTimeArguments,
                     infer_schema=False,
                     metadata={"permission": "read"},
                     tags=["read-only"],
@@ -494,7 +530,9 @@ class AgentToolRegistry:
                     ),
                 )
         if self._knowledge is not None and context.actor != "chatbot":
-            tools = (*tools, self._knowledge.bind(destination_id))
+            if pinned_destination is None:
+                raise ToolError("invalid_data", "tool_registry")
+            tools = (*tools, self._knowledge.bind(pinned_destination))
         if (
             self._booking is not None
             and context.actor not in REVIEWER_ACTORS
@@ -513,7 +551,7 @@ class AgentToolRegistry:
                         context,
                         "create_itinerary",
                         "Create a reviewed draft itinerary for the pinned destination. Ask about missing trip details before retrying.",
-                        CreateItineraryToolInput,
+                        CreateItineraryChatbotToolInput if unpinned else CreateItineraryToolInput,
                         workflows.create_itinerary.execute,
                     ),
                 )
@@ -523,10 +561,14 @@ class AgentToolRegistry:
                     _bind_chatbot_workflow(
                         context,
                         "adjust_itinerary",
-                        "Revise the active itinerary. Use numbered target_days for scoped changes. "
-                        "Omit lodging fields unless the traveler asks to change lodging. "
-                        "Omit expected_version unless already known; never guess it. Do not repeat a conflict.",
-                        AdjustItineraryToolInput,
+                        "Revise only the stops, pacing, or lodging of the existing itinerary on numbered target_days. "
+                        "This tool cannot shorten, extend, add, or remove trip days, and cannot change start_date or end_date. "
+                        "If the traveler wants a different number of days or dates, explain that truthfully or use create_itinerary for a new draft. "
+                        "Omit lodging fields unless the traveler asks to change lodging. Omit expected_version unless already known; never guess it. "
+                        "Do not repeat a conflict. Report only the exact dates, day count, stops, and version returned by the latest tool output. "
+                        "If warnings contains no_itinerary_changes_persisted, never claim any stop was added, removed, or changed; "
+                        "tell the user the stops remained unchanged and ask which specific place or exclusion they want.",
+                        AdjustItineraryChatbotToolInput if unpinned else AdjustItineraryToolInput,
                         workflows.adjust_itinerary.execute,
                     ),
                 )
@@ -537,7 +579,9 @@ class AgentToolRegistry:
                         context,
                         "query_location_knowledge",
                         "Answer questions about the pinned destination with reviewed evidence and citations.",
-                        QueryLocationKnowledgeInput,
+                        QueryLocationKnowledgeChatbotInput
+                        if unpinned
+                        else QueryLocationKnowledgeInput,
                         workflows.query_location_knowledge.execute,
                     ),
                 )
@@ -622,38 +666,82 @@ class AgentToolRegistry:
             "round": round_number,
         }
         safe_arguments: dict[str, object] = {}
-        poi_keys = {
-            "get_poi": ("poi_id",),
-            "get_opening_hours": ("poi_id",),
-            "check_restricted_area": ("poi_id",),
-            "get_travel_time": ("from_poi_id", "to_poi_id"),
-        }.get(name, ())
-        for key in poi_keys:
-            value = arguments.get(key)
-            if isinstance(value, str) and len(value) <= 128 and context.destination_id is not None:
-                try:
-                    require_poi(destinations, context.destination_id, value)
-                except ToolError:
-                    continue
-                safe_arguments[key] = value
-        if name == "get_travel_time" and arguments.get("mode") in ("walking", "driving"):
-            safe_arguments["mode"] = arguments["mode"]
-        if name == "search_poi" and type(arguments.get("limit")) is int:
-            limit = arguments["limit"]
-            if 1 <= limit <= 30:
-                safe_arguments["limit"] = limit
-        facts.update(arguments_redacted=safe_arguments, decision="allowed")
+        scoped_destinations = CHATBOT_WORKFLOW_NAMES | CHATBOT_TOOLS
+        resolved_destination = context.destination_id
+        scoped_trace = trace
         try:
+            if context.destination_id is None and name in scoped_destinations:
+                declared = arguments.get("destination_id")
+                if isinstance(declared, str):
+                    destinations.get(declared)
+                    resolved_destination = declared
+                elif name != "adjust_itinerary":
+                    raise ToolError("invalid_data", name)
+            elif resolved_destination is not None:
+                destinations.get(resolved_destination)
+            if resolved_destination is not None:
+                scoped_trace = trace.with_context(
+                    context.model_copy(update={"destination_id": resolved_destination})
+                )
+            poi_keys = {
+                "get_poi": ("poi_id",),
+                "get_opening_hours": ("poi_id",),
+                "check_restricted_area": ("poi_id",),
+                "get_travel_time": ("from_poi_id", "to_poi_id"),
+            }.get(name, ())
+            for key in poi_keys:
+                value = arguments.get(key)
+                if (
+                    isinstance(value, str)
+                    and len(value) <= 128
+                    and resolved_destination is not None
+                ):
+                    try:
+                        require_poi(destinations, resolved_destination, value)
+                    except ToolError:
+                        continue
+                    safe_arguments[key] = value
+            if name == "get_travel_time" and arguments.get("mode") in ("walking", "driving"):
+                safe_arguments["mode"] = arguments["mode"]
+            if name == "search_poi" and type(arguments.get("limit")) is int:
+                limit = arguments["limit"]
+                if 1 <= limit <= 30:
+                    safe_arguments["limit"] = limit
+            facts.update(arguments_redacted=safe_arguments, decision="allowed")
             if name in CHATBOT_WORKFLOW_NAMES and (
                 not isinstance(tool, _ChatbotWorkflowTool) or tool._bound_context != context
             ):
                 raise ToolError("permission_denied", name)
             result = await tool.ainvoke(arguments)
-            if (
-                name in CHATBOT_WORKFLOW_NAMES
-                and getattr(result, "destination_id", None) != context.destination_id
-            ):
-                raise ToolError("invalid_data", name)
+            if name in CHATBOT_WORKFLOW_NAMES:
+                result_destination = getattr(result, "destination_id", None)
+                if result_destination is None:
+                    if not (
+                        name == "adjust_itinerary"
+                        and getattr(result, "status", None) == "needs_clarification"
+                        and context.destination_id is None
+                    ):
+                        raise ToolError("invalid_data", name)
+                else:
+                    if (
+                        context.destination_id is not None
+                        and result_destination != context.destination_id
+                    ):
+                        raise ToolError("invalid_data", name)
+                    if (
+                        resolved_destination is not None
+                        and result_destination != resolved_destination
+                    ):
+                        raise ToolError("invalid_data", name)
+                    resolved_destination = result_destination
+                result_trip_id = getattr(result, "trip_id", None)
+                scope: dict[str, object] = {"destination_id": resolved_destination}
+                if isinstance(result_trip_id, str):
+                    try:
+                        scope["trip_id"] = UUID(result_trip_id)
+                    except ValueError:
+                        raise ToolError("invalid_data", name) from None
+                scoped_trace = trace.with_context(context.model_copy(update=scope))
         except (ToolError, ValidationError, ValueError, TypeError) as caught:
             mapped_error = (
                 caught if isinstance(caught, ToolError) else ToolError("invalid_data", name)
@@ -663,7 +751,7 @@ class AgentToolRegistry:
                 "permission_denied",
                 "approval_required",
             ):
-                await trace.record(
+                await scoped_trace.record(
                     node=node,
                     event_type="guardrail",
                     started=started,
@@ -676,7 +764,7 @@ class AgentToolRegistry:
                         "rule": "memory_write_authorization",
                     },
                 )
-            await trace.record(
+            await scoped_trace.record(
                 node=node,
                 event_type="tool_call",
                 started=started,
@@ -709,13 +797,13 @@ class AgentToolRegistry:
             summary.update(safe_arguments)
         elif (
             name == "search_poi"
-            and context.destination_id is not None
+            and resolved_destination is not None
             and not isinstance(result, dict)
         ):
             ids = []
             for item in result.items[:30]:
                 try:
-                    require_poi(destinations, context.destination_id, item.poi_id)
+                    require_poi(destinations, resolved_destination, item.poi_id)
                 except ToolError:
                     continue
                 ids.append(item.poi_id)
@@ -730,7 +818,7 @@ class AgentToolRegistry:
             or getattr(result, "checked_at", None)
             or datetime.now(UTC)
         )
-        await trace.record(
+        await scoped_trace.record(
             node=node,
             event_type="tool_call",
             started=started,
@@ -766,6 +854,8 @@ class AgentToolRegistry:
         if context.actor not in READ_ACTORS:
             raise ToolError("permission_denied", "tool_registry")
         if context.destination_id is None:
+            if context.actor == "chatbot":
+                return
             raise ToolError("invalid_data", "tool_registry")
         try:
             self._destinations.get(context.destination_id)

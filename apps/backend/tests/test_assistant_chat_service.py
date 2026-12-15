@@ -1,4 +1,6 @@
+import json
 import unittest
+from inspect import signature
 from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
@@ -66,6 +68,43 @@ class AssistantChatPromptTests(unittest.TestCase):
 
 
 class AssistantChatServiceTests(unittest.IsolatedAsyncioTestCase):
+    def test_constructor_exposes_destination_registry_and_capability_factory_seams(self) -> None:
+        parameters = signature(AssistantChatService).parameters
+        self.assertIn("destinations", parameters)
+        self.assertIn("capabilities_factory", parameters)
+
+    async def test_history_injects_compact_non_private_draft_context(self) -> None:
+        trip_id = uuid4()
+        db = AsyncMock(spec=AsyncSession)
+        rows = MagicMock()
+        rows.all.return_value = [
+            (
+                "assistant",
+                "Your draft is ready.",
+                {
+                    "created_plans": [
+                        {"trip_id": str(trip_id), "destination_id": "da-lat", "version": 2}
+                    ],
+                    "private_note": "traveler@example.com",
+                },
+            ),
+            ("user", "Create a Da Lat itinerary.", {}),
+        ]
+        db.execute.return_value = rows
+
+        history = await AssistantChatService(db)._history(uuid4(), "test-owner")
+
+        self.assertTrue(any(message.content == "Create a Da Lat itinerary." for message in history))
+        system = [message for message in history if isinstance(message, SystemMessage)]
+        self.assertTrue(system)
+        content = str(system[-1].content)
+        payload = json.loads(content[content.index("{") :])
+        self.assertEqual(
+            payload["draft_itineraries"],
+            [{"trip_id": str(trip_id), "destination_id": "da-lat", "version": 2}],
+        )
+        self.assertNotIn("traveler@example.com", content)
+
     async def test_rolls_back_read_transaction_before_awaiting_provider(self) -> None:
         db = AsyncMock(spec=AsyncSession)
         db.scalar.return_value = AgentSessionModel(status="active")
