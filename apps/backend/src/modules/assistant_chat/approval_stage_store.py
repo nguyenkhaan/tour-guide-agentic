@@ -125,6 +125,9 @@ class InMemoryApprovalStageStore:
                     and entry.status == "pending"
                 ):
                     self._set_status(entry, "superseded")
+                    request = getattr(entry, "request", None)
+                    if request is not None and hasattr(request, "model_copy"):
+                        entry.request = request.model_copy(update={"status": "superseded"})
                     superseded.append(approval_id)
             return superseded
 
@@ -192,7 +195,7 @@ class InMemoryTripSelectionStore:
     def __init__(self, *, ttl: timedelta = SELECTION_TTL) -> None:
         self._ttl = ttl
         self._entries: dict[UUID, TripSelectionRecord] = {}
-        self._active: dict[tuple[str, UUID], UUID] = {}
+        self._active: dict[tuple[str, UUID], tuple[UUID, datetime]] = {}
         self._active_selection: dict[tuple[str, UUID], UUID] = {}
         self._lock = RLock()
 
@@ -207,6 +210,7 @@ class InMemoryTripSelectionStore:
     ) -> TripSelectionRecord:
         issued = now or datetime.now(UTC)
         with self._lock:
+            self._prune_active(issued)
             for existing in list(self._entries.values()):
                 if (
                     existing.user_id == user_id
@@ -255,26 +259,41 @@ class InMemoryTripSelectionStore:
                 raise HTTPException(404, "Trip not found")
             record.status = "selected"
             record.selected_trip_id = trip_id
-            self._active[(user_id, session_id)] = trip_id
+            self._active[(user_id, session_id)] = (trip_id, record.expires_at)
             self._active_selection[(user_id, session_id)] = selection_id
             return record
 
     def active_trip(self, user_id: str, session_id: UUID, now: datetime) -> UUID | None:
         with self._lock:
-            selection_id = self._active_selection.get((user_id, session_id))
-            if selection_id is None:
+            key = (user_id, session_id)
+            active = self._active.get(key)
+            if active is None:
                 return None
-            record = self._entries.get(selection_id)
-            if record is None or record.expires_at <= now:
-                self._active.pop((user_id, session_id), None)
-                self._active_selection.pop((user_id, session_id), None)
+            trip_id, expires_at = active
+            selection_id = self._active_selection.get(key)
+            if selection_id is not None:
+                record = self._entries.get(selection_id)
+                if record is None or record.expires_at <= now:
+                    self._active.pop(key, None)
+                    self._active_selection.pop(key, None)
+                    return None
+            if expires_at <= now:
+                self._active.pop(key, None)
+                self._active_selection.pop(key, None)
                 return None
-            return self._active.get((user_id, session_id))
+            return trip_id
 
     def bind_active(self, user_id: str, session_id: UUID, trip_id: UUID, now: datetime) -> None:
         with self._lock:
-            self._active[(user_id, session_id)] = trip_id
+            self._prune_active(now)
+            self._active[(user_id, session_id)] = (trip_id, now + self._ttl)
             self._active_selection.pop((user_id, session_id), None)
+
+    def _prune_active(self, now: datetime) -> None:
+        for key, (_trip_id, expires_at) in list(self._active.items()):
+            if expires_at <= now:
+                self._active.pop(key, None)
+                self._active_selection.pop(key, None)
 
 
 ASSISTANT_APPROVALS = InMemoryApprovalStageStore()

@@ -1,5 +1,6 @@
 import asyncio
 import json
+import logging
 import os
 from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
@@ -94,11 +95,25 @@ from src.shared.trip_state_dto import TripState
 
 CapabilitiesFactory = Callable[[AgentRuntime, RetrieveKnowledgeTool | None], ChatbotCapabilities]
 KnowledgeFactory = Callable[[], AbstractAsyncContextManager[RetrieveKnowledgeTool | None]]
-_DECISION_LOCKS: dict[UUID, asyncio.Lock] = {}
+logger = logging.getLogger(__name__)
+_DECISION_LOCKS: dict[UUID, tuple[asyncio.Lock, int]] = {}
 
 
-def _decision_lock(approval_id: UUID) -> asyncio.Lock:
-    return _DECISION_LOCKS.setdefault(approval_id, asyncio.Lock())
+@asynccontextmanager
+async def _decision_lock(approval_id: UUID) -> AsyncIterator[None]:
+    lock, refs = _DECISION_LOCKS.get(approval_id, (asyncio.Lock(), 0))
+    _DECISION_LOCKS[approval_id] = (lock, refs + 1)
+    try:
+        async with lock:
+            yield
+    finally:
+        current = _DECISION_LOCKS.get(approval_id)
+        if current is not None:
+            cur_lock, cur_refs = current
+            if cur_refs <= 1:
+                _DECISION_LOCKS.pop(approval_id, None)
+            else:
+                _DECISION_LOCKS[approval_id] = (cur_lock, cur_refs - 1)
 
 
 def _authenticated(user: AuthenticatedUser) -> AuthenticatedUser:
@@ -255,6 +270,7 @@ class AssistantChatService:
         user: AuthenticatedUser,
         approvals: list[ApprovalRequestDTO],
         selections: list[TripSelectionDTO],
+        superseded_approvals: list[UUID],
     ) -> ChatbotCapabilities:
         if self._capabilities_factory is not None:
             return self._capabilities_factory(runtime, knowledge)
@@ -297,6 +313,7 @@ class AssistantChatService:
                 preview=preview,
                 action_type="create_itinerary",
                 approvals=approvals,
+                superseded_approvals=superseded_approvals,
             )
 
         async def stage_adjust(
@@ -308,6 +325,7 @@ class AssistantChatService:
                 preview=preview,
                 action_type="adjust_itinerary",
                 approvals=approvals,
+                superseded_approvals=superseded_approvals,
             )
 
         return build_chatbot_capabilities(
@@ -359,6 +377,7 @@ class AssistantChatService:
         events: list[TraceEvent] = []
         approvals: list[ApprovalRequestDTO] = []
         selections: list[TripSelectionDTO] = []
+        superseded_approvals: list[UUID] = []
 
         async def buffer(event: TraceEvent) -> None:
             events.append(event)
@@ -374,6 +393,7 @@ class AssistantChatService:
                     user=authenticated,
                     approvals=approvals,
                     selections=selections,
+                    superseded_approvals=superseded_approvals,
                 )
                 system_prompt = build_assistant_chat_system_prompt(
                     capabilities.skill_prompt_catalog, self._destinations
@@ -425,6 +445,18 @@ class AssistantChatService:
             if replay is not None:
                 return replay
 
+            if superseded_approvals or selections:
+                await self._sync_message_card_metadata(
+                    session_id,
+                    subject,
+                    approval_updates=(
+                        {str(aid): "superseded" for aid in superseded_approvals}
+                        if superseded_approvals
+                        else None
+                    ),
+                    supersede_active_selections=bool(selections),
+                )
+
             now = max(datetime.now(UTC), session.updated_at + timedelta(microseconds=1))
             user_message = MessageModel(
                 message_id=uuid4(),
@@ -468,11 +500,14 @@ class AssistantChatService:
         preview: StagedPlanPreview,
         action_type: str,
         approvals: list[ApprovalRequestDTO],
+        superseded_approvals: list[UUID] | None = None,
     ) -> ApprovalStageOutcome:
         now = datetime.now(UTC)
-        self._approval_stage_store.supersede_pending(
+        superseded_ids = self._approval_stage_store.supersede_pending(
             user.user_id, session_id, ("create_itinerary", "adjust_itinerary")
         )
+        if superseded_approvals is not None:
+            superseded_approvals.extend(superseded_ids)
         approval_id = uuid4()
         expires_at = now + timedelta(minutes=15)
         destination_name = preview.destination_id
@@ -533,7 +568,12 @@ class AssistantChatService:
         prepared = prepare_memory_input(content)
         try:
             result = await self._memory_proposals.suggest_for_input(user, prepared, trip_id=trip_id)
-        except Exception:
+        except Exception as exc:
+            logger.warning(
+                "Memory approval suggestion failed (%s) for session=%s",
+                type(exc).__name__,
+                session_id,
+            )
             return []
         if result is None or result.status != "proposed":
             return []
@@ -607,6 +647,7 @@ class AssistantChatService:
             if record.status != "pending":
                 raise HTTPException(409, "Approval is no longer pending")
             plans: tuple[PlanBoardCardDTO, ...] = ()
+            cards: tuple[tuple[PlanBoardCardDTO, int], ...] = ()
             memory_item = None
             try:
                 if record.action_type == "memory_save":
@@ -638,8 +679,24 @@ class AssistantChatService:
             except HTTPException as error:
                 if error.status_code == 409:
                     self._mark_approval(record, "conflict")
+                    await self._db.rollback()
+                    async with self._db.begin():
+                        await self._sync_message_card_metadata(
+                            session_id,
+                            subject,
+                            approval_updates={str(approval_id): "conflict"},
+                        )
                 raise
             approved = record.request.model_copy(update={"status": "approved"})
+            await self._db.rollback()
+            async with self._db.begin():
+                await self._sync_message_card_metadata(
+                    session_id,
+                    subject,
+                    approval_updates={str(approval_id): "approved"},
+                    created_cards=cards,
+                    target_approval_id=approval_id,
+                )
             self._approval_stage_store.mark(approval_id, "approved", request=approved)
             decision = AssistantApprovalDecisionResponse(
                 approval=approved,
@@ -675,6 +732,13 @@ class AssistantChatService:
             if record.action_type == "memory_save" and isinstance(record.payload, UUID):
                 self._memory_proposals.decline(subject, authenticated.jti, record.payload)
             cancelled = record.request.model_copy(update={"status": "cancelled"})
+            await self._db.rollback()
+            async with self._db.begin():
+                await self._sync_message_card_metadata(
+                    session_id,
+                    subject,
+                    approval_updates={str(approval_id): "cancelled"},
+                )
             self._approval_stage_store.mark(approval_id, "cancelled", request=cancelled)
             return AssistantApprovalDecisionResponse(approval=cancelled)
 
@@ -706,7 +770,133 @@ class AssistantChatService:
         selected = self._trip_selection_store.select(
             selection_id, subject, session_id, body.trip_id, now
         )
-        return selected.dto()
+        dto = selected.dto()
+        async with self._db.begin():
+            await self._sync_message_card_metadata(
+                session_id,
+                subject,
+                selection_update=dto,
+            )
+        return dto
+
+    async def _sync_message_card_metadata(
+        self,
+        session_id: UUID,
+        subject: str,
+        *,
+        approval_updates: dict[str, str] | None = None,
+        created_cards: tuple[tuple[PlanBoardCardDTO, int], ...] = (),
+        target_approval_id: UUID | None = None,
+        selection_update: TripSelectionDTO | None = None,
+        supersede_active_selections: bool = False,
+    ) -> None:
+        if (
+            not approval_updates
+            and not created_cards
+            and selection_update is None
+            and not supersede_active_selections
+        ):
+            return
+        result = await self._db.execute(
+            select(MessageModel)
+            .where(
+                MessageModel.agent_session_id == session_id,
+                MessageModel.user_id == subject,
+                MessageModel.role == "assistant",
+            )
+            .with_for_update()
+        )
+        rows = result.scalars().all()
+        for row in rows:
+            if not isinstance(row.metadata_json, dict):
+                continue
+            metadata = dict(row.metadata_json)
+            changed = False
+            matched_target = False
+
+            raw_approvals = metadata.get("approval_requests")
+            if approval_updates and isinstance(raw_approvals, list):
+                updated_approvals: list[object] = []
+                approvals_changed = False
+                for item in raw_approvals:
+                    if not isinstance(item, dict):
+                        updated_approvals.append(item)
+                        continue
+                    item_id = str(item.get("approval_id", ""))
+                    if item_id in approval_updates:
+                        approvals_changed = True
+                        if target_approval_id is not None and item_id == str(target_approval_id):
+                            matched_target = True
+                        next_item = dict(item)
+                        next_item["status"] = approval_updates[item_id]
+                        if next_item.get("action_type") == "memory_save":
+                            try:
+                                parsed = ApprovalRequestDTO.model_validate(next_item)
+                                next_item = _persisted_approval(parsed).model_dump(mode="json")
+                            except ValidationError:
+                                next_item["summary"] = (
+                                    "Một thông tin ghi nhớ đang chờ bạn xác nhận; "
+                                    "nội dung chỉ lưu sau khi đồng ý."
+                                )
+                                next_item["memory_preview"] = {
+                                    "statement": "Nội dung ghi nhớ đang chờ xác nhận.",
+                                    "requires_sensitive_consent": bool(
+                                        isinstance(next_item.get("memory_preview"), dict)
+                                        and next_item["memory_preview"].get(
+                                            "requires_sensitive_consent"
+                                        )
+                                    ),
+                                }
+                        updated_approvals.append(next_item)
+                    else:
+                        updated_approvals.append(item)
+                if approvals_changed:
+                    metadata["approval_requests"] = updated_approvals
+                    changed = True
+
+            if created_cards and matched_target:
+                existing_plans = list(metadata.get("created_plans") or [])
+                existing_versions = list(metadata.get("created_plan_versions") or [])
+                new_cards_by_id = {
+                    str(card.trip_id): card.model_dump(mode="json") for card, _ in created_cards
+                }
+                merged_plans = [
+                    item
+                    for item in existing_plans
+                    if not (isinstance(item, dict) and str(item.get("trip_id")) in new_cards_by_id)
+                ]
+                merged_plans.extend(card.model_dump(mode="json") for card, _ in created_cards)
+                metadata["created_plans"] = merged_plans
+
+                new_versions_by_id = {
+                    str(card.trip_id): {"trip_id": str(card.trip_id), "version": version}
+                    for card, version in created_cards
+                }
+                merged_versions = [
+                    item
+                    for item in existing_versions
+                    if not (
+                        isinstance(item, dict) and str(item.get("trip_id")) in new_versions_by_id
+                    )
+                ]
+                merged_versions.extend(new_versions_by_id.values())
+                metadata["created_plan_versions"] = merged_versions
+                changed = True
+
+            raw_selection = metadata.get("trip_selection")
+            if isinstance(raw_selection, dict):
+                sel_id = str(raw_selection.get("selection_id", ""))
+                if selection_update is not None and sel_id == str(selection_update.selection_id):
+                    metadata["trip_selection"] = selection_update.model_dump(mode="json")
+                    changed = True
+                elif supersede_active_selections and raw_selection.get("status") == "active":
+                    superseded_sel = dict(raw_selection)
+                    superseded_sel["status"] = "superseded"
+                    metadata["trip_selection"] = superseded_sel
+                    changed = True
+
+            if changed:
+                row.metadata_json = metadata
 
     def _mark_approval(self, record: StagedApprovalRecord, status: str) -> None:
         request = record.request.model_copy(update={"status": status})

@@ -200,10 +200,13 @@ function AssistantConversation({ navigation, route }: Props) {
       updateApproval(approvalId, decision?.approval?.status ?? "approved", decision?.created_plans ?? []);
     } catch (error) {
       const apiError = asApiClientError(error);
+      if (apiError.status === 409) {
+        updateApproval(approvalId, "conflict");
+      }
       setApprovalErrors((previous) => ({
         ...previous,
         [approvalId]: apiError.status === 409
-          ? "Xung đột phiên bản: lịch trình đã thay đổi. Vui lòng xem lại kế hoạch mới nhất."
+          ? "Phiên bản lịch trình không còn khớp. Vui lòng xem lại kế hoạch mới nhất."
           : apiError.message
       }));
     } finally {
@@ -220,10 +223,13 @@ function AssistantConversation({ navigation, route }: Props) {
       updateApproval(approvalId, decision?.approval?.status ?? "cancelled");
     } catch (error) {
       const apiError = asApiClientError(error);
+      if (apiError.status === 409) {
+        updateApproval(approvalId, "conflict");
+      }
       setApprovalErrors((previous) => ({
         ...previous,
         [approvalId]: apiError.status === 409
-          ? "Xung đột phiên bản: lịch trình đã thay đổi. Vui lòng xem lại kế hoạch mới nhất."
+          ? "Phiên bản lịch trình không còn khớp. Vui lòng xem lại kế hoạch mới nhất."
           : apiError.message
       }));
     } finally {

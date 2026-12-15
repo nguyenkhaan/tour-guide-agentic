@@ -1,0 +1,928 @@
+"""Regression tests for Fix Round 3 reviewer findings in Chat tong."""
+
+import unittest
+from contextlib import asynccontextmanager
+from datetime import UTC, date, datetime, timedelta
+from types import SimpleNamespace
+from typing import Any
+from unittest.mock import AsyncMock, MagicMock, patch
+from uuid import UUID, uuid4
+
+from fastapi import HTTPException
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.agentic.runtime.context import AuthenticatedRunContext
+from src.agentic.skills.registry import SkillRegistry
+from src.agentic.skills.runner import SkillRunner
+from src.agentic.tools.adjust_itinerary.contract import AdjustItineraryToolInput
+from src.agentic.tools.adjust_itinerary.tool import AdjustItineraryTool
+from src.agentic.tools.create_itinerary.contract import CreateItineraryToolInput
+from src.agentic.tools.create_itinerary.tool import CreateItineraryTool
+from src.agentic.tools.shared.contract import ApprovalStageOutcome, ToolError
+from src.agentic.trace.event_recorder import TraceRecorder
+from src.agentic.trace.events import TraceEvent
+from src.agentic.workflows.assistant_chat.contract import AssistantChatResult
+from src.middlewares.auth_middleware import AuthenticatedUser
+from src.models.agent_sessions import AgentSessionModel
+from src.models.messages import MessageModel
+from src.models.trip_states import TripStateModel
+from src.modules.assistant_chat.approval_dto import (
+    ApprovalReferenceDTO,
+    ApprovalRequestDTO,
+    ItineraryApprovalPreviewDTO,
+    TripSelectionItemDTO,
+)
+from src.modules.assistant_chat.approval_stage_store import (
+    InMemoryApprovalStageStore,
+    InMemoryTripSelectionStore,
+    StagedApprovalRecord,
+)
+from src.modules.assistant_chat.assistant_chat_dto import (
+    CancelAssistantApprovalRequest,
+    ConfirmAssistantApprovalRequest,
+    SelectAssistantTripRequest,
+    SendAssistantChatMessageRequest,
+)
+from src.modules.assistant_chat.assistant_chat_service import (
+    _DECISION_LOCKS,
+    AssistantChatService,
+)
+from src.modules.conversation.conversation_service import ConversationService
+from src.modules.trip.trip_dto import ReplanItineraryRequest
+from src.modules.trip.trip_planning_service import TripPlanningService
+from src.services.destination_registry import DestinationRegistry
+from src.shared.itinerary_dto import ItineraryResponse
+from src.shared.planning_preview import StagedPlanPreview
+from src.shared.trip_profile_dto import BudgetVnd, LodgingPreference, Travelers, TripProfile
+from src.shared.trip_state_dto import TripState
+
+START = date(2026, 12, 20)
+OWNER = "reviewer-fix-owner"
+MODULE = "src.modules.assistant_chat.assistant_chat_service"
+
+
+def _sample_itinerary(
+    trip_id: UUID,
+    *,
+    version: int = 1,
+    include_lodging: bool = False,
+) -> ItineraryResponse:
+    slots: list[dict[str, Any]] = [
+        {
+            "slot_id": "day-1-slot-1",
+            "poi_id": "da-lat:poi:001",
+            "poi_name": "Ga Đà Lạt",
+            "destination_id": "da-lat",
+            "start_time": "08:30:00",
+            "end_time": "10:00:00",
+            "slot_role": "activity",
+        },
+        {
+            "slot_id": "day-1-slot-2",
+            "poi_id": "da-lat:poi:002",
+            "poi_name": "Hồ Xuân Hương",
+            "destination_id": "da-lat",
+            "start_time": "10:30:00",
+            "end_time": "12:00:00",
+            "slot_role": "activity",
+        },
+    ]
+    if include_lodging:
+        slots.append(
+            {
+                "slot_id": "day-1-stay",
+                "poi_id": "da-lat:poi:026",
+                "poi_name": "Khách sạn Đà Lạt",
+                "destination_id": "da-lat",
+                "start_time": "14:00:00",
+                "end_time": "15:00:00",
+                "slot_role": "lodging_checkin",
+            }
+        )
+    return ItineraryResponse.model_validate(
+        {
+            "trip_id": trip_id,
+            "run_id": uuid4(),
+            "destination_id": "da-lat",
+            "version": version,
+            "status": "draft",
+            "validation_status": "valid",
+            "planner_rounds": 1,
+            "weather_status": {},
+            "itinerary": {
+                "trip_id": str(trip_id),
+                "destination_id": "da-lat",
+                "days": (
+                    {
+                        "day_number": 1,
+                        "date": START,
+                        "slots": tuple(slots),
+                    },
+                ),
+            },
+            "validation": {
+                "is_valid": True,
+                "status": "valid",
+                "violations": (),
+                "summary": {
+                    "total_cost_vnd": 0,
+                    "has_incomplete_budget": True,
+                    "total_activity_minutes": {},
+                    "total_walking_distance_m": {},
+                    "unverified_walking_legs": 0,
+                },
+            },
+            "review_round": 1,
+            "review_complete": True,
+            "requires_user_attention": False,
+        }
+    )
+
+
+def _sample_state(
+    trip_id: UUID,
+    *,
+    include_lodging: bool = False,
+    bookings: list[dict[str, Any]] | None = None,
+) -> TripState:
+    response = _sample_itinerary(trip_id, include_lodging=include_lodging)
+    profile = TripProfile(
+        destination_id="da-lat",
+        start_date=START,
+        end_date=START,
+        travelers=Travelers(adults=2, children=[]),
+        budget_vnd=BudgetVnd(total=5_000_000),
+        lodging=LodgingPreference(
+            mode="selected" if include_lodging else "none",
+            accommodation_poi_id="da-lat:poi:026" if include_lodging else None,
+        ),
+        route="plan",
+    )
+    return TripState(
+        profile=profile,
+        itinerary_confirmation="draft",
+        itinerary={
+            "itinerary": response.itinerary.model_dump(mode="json"),
+            "validation": response.validation.model_dump(mode="json"),
+        },
+        bookings=bookings or [],
+    )
+
+
+class _ScalarResult:
+    def __init__(self, rows: list[Any]) -> None:
+        self._rows = rows
+
+    def scalars(self) -> "_ScalarResult":
+        return self
+
+    def all(self) -> list[Any]:
+        return list(self._rows)
+
+
+class _InMemoryAssistantSession:
+    """Minimal in-memory session supporting AgentSessionModel, MessageModel, and TripStateModel."""
+
+    def __init__(self, *, session_row: AgentSessionModel, trips: list[TripStateModel]) -> None:
+        self.session_row = session_row
+        self.trips = {trip.trip_id: trip for trip in trips}
+        self.messages: list[MessageModel] = []
+
+    @asynccontextmanager
+    async def begin(self):
+        yield self
+
+    async def rollback(self) -> None:
+        return None
+
+    async def commit(self) -> None:
+        return None
+
+    async def flush(self) -> None:
+        return None
+
+    def add(self, row: Any) -> None:
+        if isinstance(row, MessageModel):
+            self.messages.append(row)
+        elif isinstance(row, TripStateModel):
+            self.trips[row.trip_id] = row
+
+    def add_all(self, rows: list[Any]) -> None:
+        for row in rows:
+            self.add(row)
+
+    async def scalar(self, statement: Any) -> Any:
+        text = str(statement)
+        if "FROM agent_sessions" in text:
+            return self.session_row
+        if "FROM trip_states" in text:
+            params = statement.compile().params
+            for value in params.values():
+                if isinstance(value, UUID) and value in self.trips:
+                    return self.trips[value]
+            return next(iter(self.trips.values()), None)
+        if "FROM messages" in text:
+            return None
+        return None
+
+    async def execute(self, statement: Any) -> Any:
+        text = str(statement)
+        if "FROM messages" in text:
+            assistant_rows = [row for row in self.messages if row.role == "assistant"]
+            return _ScalarResult(assistant_rows)
+        if "FROM trip_states" in text:
+            return _ScalarResult(list(self.trips.values()))
+        return _ScalarResult([])
+
+    async def scalars(self, statement: Any) -> _ScalarResult:
+        return await self.execute(statement)
+
+
+class TripSelectionAndSupersedeStoreTests(unittest.IsolatedAsyncioTestCase):
+    def test_bind_active_persists_until_ttl_and_cleans_up_after_expiry(self) -> None:
+        store = InMemoryTripSelectionStore(ttl=timedelta(minutes=15))
+        session_id = uuid4()
+        trip_id = uuid4()
+        issued = datetime(2026, 12, 15, 9, 0, tzinfo=UTC)
+
+        store.bind_active(OWNER, session_id, trip_id, issued)
+
+        self.assertEqual(
+            store.active_trip(OWNER, session_id, issued + timedelta(minutes=14)), trip_id
+        )
+        self.assertIsNone(store.active_trip(OWNER, session_id, issued + timedelta(minutes=15)))
+        self.assertNotIn((OWNER, session_id), store._active)
+
+    def test_supersede_pending_updates_request_status_when_present(self) -> None:
+        store = InMemoryApprovalStageStore()
+        session_id = uuid4()
+        now = datetime.now(UTC)
+        approval_id = uuid4()
+        request = ApprovalRequestDTO(
+            approval_id=approval_id,
+            action_type="create_itinerary",
+            status="pending",
+            title="Xác nhận lịch trình",
+            summary="Chờ xác nhận.",
+            references=ApprovalReferenceDTO(destination_id="da-lat"),
+            itinerary_preview=ItineraryApprovalPreviewDTO(days=()),
+            expires_at=now + timedelta(minutes=15),
+        )
+        record = StagedApprovalRecord(
+            approval_id=approval_id,
+            user_id=OWNER,
+            session_id=session_id,
+            action_type="create_itinerary",
+            status="pending",
+            expires_at=now + timedelta(minutes=15),
+            request=request,
+        )
+        store.put(record)
+
+        superseded = store.supersede_pending(OWNER, session_id, ("create_itinerary",))
+        self.assertEqual(superseded, [approval_id])
+        self.assertEqual(record.status, "superseded")
+        self.assertEqual(record.request.status, "superseded")
+
+    async def test_single_trip_auto_selection_persists_across_send_message_turns_until_ttl(
+        self,
+    ) -> None:
+        now = datetime(2026, 12, 15, 9, 0, tzinfo=UTC)
+        session_id = uuid4()
+        trip_id = uuid4()
+        session_row = AgentSessionModel(
+            agent_session_id=session_id,
+            user_id=OWNER,
+            kind="assistant_chat",
+            status="active",
+            created_at=now,
+            updated_at=now,
+        )
+        trip_row = TripStateModel(
+            trip_id=trip_id,
+            user_id=OWNER,
+            destination_id="da-lat",
+            title="Da Lat solo",
+            start_date=START,
+            end_date=START,
+            status="draft",
+            version=1,
+            state_json=_sample_state(trip_id).model_dump(mode="json"),
+            created_at=now,
+            updated_at=now,
+            expires_at=now + timedelta(days=1),
+        )
+        db = _InMemoryAssistantSession(session_row=session_row, trips=[trip_row])
+        selection_store = InMemoryTripSelectionStore(ttl=timedelta(minutes=15))
+        seen_contexts: list[AuthenticatedRunContext] = []
+
+        class _GraphStub:
+            def __init__(self, runtime: Any, capabilities: Any) -> None:
+                self._runtime = runtime
+                self._capabilities = capabilities
+
+            async def run(self, _messages: list[Any]) -> AssistantChatResult:
+                seen_contexts.append(self._runtime.context)
+                if len(seen_contexts) == 1:
+                    list_tool = self._capabilities.tool_registry.require(
+                        "list_user_trips", self._runtime.context
+                    )
+                    await self._capabilities.tool_registry.invoke_bound(
+                        list_tool,
+                        {},
+                        context=self._runtime.context,
+                        trace=self._runtime.trace,
+                        node="chatbot_tool",
+                        destinations=DestinationRegistry(),
+                    )
+                return AssistantChatResult(answer="Đã kiểm tra chuyến đi.")
+
+        service = AssistantChatService(
+            db,  # type: ignore[arg-type]
+            trip_selection_store=selection_store,
+            memory_proposals=SimpleNamespace(suggest_for_input=AsyncMock(return_value=None)),  # type: ignore[arg-type]
+        )
+        user = AuthenticatedUser(user_id=OWNER, role="user", jti="jti-single-trip")
+        clock = [now]
+
+        class _ClockDateTime(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return clock[0]
+
+        with (
+            patch(f"{MODULE}.datetime", _ClockDateTime),
+            patch("src.modules.assistant_chat.assistant_chat_service.create_agent_runtime") as rt,
+            patch(f"{MODULE}.AssistantChatGraph", _GraphStub),
+            patch(f"{MODULE}.agent_model_config") as cfg,
+            patch.object(service, "_history", AsyncMock(return_value=[])),
+            patch.object(service, "_write_trace", AsyncMock()),
+        ):
+            cfg.return_value = SimpleNamespace(context_window_tokens=None, max_output_tokens=100)
+            rt.side_effect = lambda **kwargs: SimpleNamespace(
+                context=kwargs["context"],
+                trace=TraceRecorder(kwargs["context"], kwargs["trace_sink"]),
+                model=MagicMock(),
+            )
+
+            await service.send_message(
+                session_id, SendAssistantChatMessageRequest(content="Xem chuyến đi"), user
+            )
+            clock[0] = now + timedelta(minutes=5)
+            await service.send_message(
+                session_id, SendAssistantChatMessageRequest(content="Chi tiết hơn"), user
+            )
+            clock[0] = now + timedelta(minutes=16)
+            await service.send_message(
+                session_id, SendAssistantChatMessageRequest(content="Sau TTL"), user
+            )
+
+        self.assertIsNone(seen_contexts[0].trip_id)
+        self.assertEqual(seen_contexts[1].trip_id, trip_id)
+        self.assertEqual(seen_contexts[1].destination_id, "da-lat")
+        self.assertIsNone(seen_contexts[2].trip_id)
+
+
+class PreviewSkillRunnerTraceTests(unittest.IsolatedAsyncioTestCase):
+    async def test_preview_mode_create_and_adjust_record_skill_call_traces(self) -> None:
+        destinations = DestinationRegistry()
+        trip_id = uuid4()
+        context = AuthenticatedRunContext(
+            user_id=OWNER,
+            trip_id=trip_id,
+            destination_id="da-lat",
+            actor="chatbot",
+        )
+        events: list[TraceEvent] = []
+
+        async def sink(event: TraceEvent) -> None:
+            events.append(event)
+
+        trace = TraceRecorder(context, sink)
+        skills = SkillRunner(context, SkillRegistry(), trace)
+        draft_response = _sample_itinerary(trip_id, version=1)
+        draft_state = _sample_state(trip_id)
+        create_preview = StagedPlanPreview(
+            user_id=OWNER,
+            trip_id=trip_id,
+            destination_id="da-lat",
+            response=draft_response,
+            state=draft_state,
+            expected_version=1,
+            is_new=True,
+        )
+        adjust_response = _sample_itinerary(trip_id, version=2)
+        adjust_preview = StagedPlanPreview(
+            user_id=OWNER,
+            trip_id=trip_id,
+            destination_id="da-lat",
+            response=adjust_response,
+            state=draft_state,
+            expected_version=1,
+            is_new=False,
+            previous_state=draft_state,
+        )
+
+        async def stager(_args: object, _preview: StagedPlanPreview) -> ApprovalStageOutcome:
+            return ApprovalStageOutcome(
+                approval_id=uuid4(), expires_at=datetime.now(UTC) + timedelta(minutes=15)
+            )
+
+        create_tool = CreateItineraryTool(
+            destinations,
+            runner=AsyncMock(return_value=create_preview),
+            skills=skills,
+            preview_stager=stager,
+        )
+        create_out = await create_tool.execute(
+            context,
+            CreateItineraryToolInput(
+                start_date=START,
+                end_date=START,
+                adults=2,
+                children=0,
+                budget_total_vnd=5_000_000,
+                lodging_mode="none",
+            ),
+        )
+        self.assertEqual(create_out.status, "preview_ready")
+
+        adjust_tool = AdjustItineraryTool(
+            destinations,
+            runner=AsyncMock(return_value=adjust_preview),
+            skills=skills,
+            version_resolver=AsyncMock(return_value=1),
+            preview_stager=stager,
+        )
+        adjust_out = await adjust_tool.execute(
+            context,
+            AdjustItineraryToolInput(budget_total_vnd=8_000_000),
+        )
+        self.assertEqual(adjust_out.status, "preview_ready")
+
+        skill_events = [event for event in events if event.event_type == "skill_call"]
+        self.assertEqual(
+            [event.payload.skill_name for event in skill_events],
+            ["itinerary-planning", "itinerary-adjustment"],
+        )
+        self.assertTrue(all(event.payload.status == "success" for event in skill_events))
+
+    async def test_preview_mode_enforces_skill_registry_guardrail_on_disallowed_skill(self) -> None:
+        destinations = DestinationRegistry()
+        context = AuthenticatedRunContext(
+            user_id=OWNER,
+            trip_id=None,
+            destination_id="da-lat",
+            actor="chatbot",
+        )
+        events: list[TraceEvent] = []
+
+        async def sink(event: TraceEvent) -> None:
+            events.append(event)
+
+        registry = MagicMock(spec=SkillRegistry)
+        registry.load.side_effect = ToolError("permission_denied", "skill_registry")
+        skills = SkillRunner(context, registry, TraceRecorder(context, sink))
+
+        async def stager(_args: object, _preview: StagedPlanPreview) -> ApprovalStageOutcome:
+            return ApprovalStageOutcome(
+                approval_id=uuid4(), expires_at=datetime.now(UTC) + timedelta(minutes=15)
+            )
+
+        create_tool = CreateItineraryTool(
+            destinations,
+            runner=AsyncMock(),
+            skills=skills,
+            preview_stager=stager,
+        )
+        with self.assertRaises(ToolError) as exc:
+            await create_tool.execute(
+                context,
+                CreateItineraryToolInput(
+                    start_date=START,
+                    end_date=START,
+                    adults=2,
+                    children=0,
+                    budget_total_vnd=5_000_000,
+                    lodging_mode="none",
+                ),
+            )
+        self.assertEqual(exc.exception.code, "permission_denied")
+        guardrails = [event for event in events if event.event_type == "guardrail"]
+        self.assertEqual(len(guardrails), 1)
+        self.assertEqual(guardrails[0].payload.rule, "skill_allowlist")
+
+
+class ConfirmedBookingProtectionTests(unittest.IsolatedAsyncioTestCase):
+    async def test_prepare_replan_context_blocks_excluding_confirmed_booking_slot(self) -> None:
+        trip_id = uuid4()
+        state = _sample_state(
+            trip_id,
+            bookings=[
+                {
+                    "status": "confirmed",
+                    "slot_id": "day-1-slot-1",
+                    "poi_id": "da-lat:poi:001",
+                }
+            ],
+        )
+        service = TripPlanningService(AsyncMock(spec=AsyncSession))
+        with self.assertRaises(HTTPException) as exc:
+            await service._prepare_replan_context(
+                "da-lat",
+                state,
+                ReplanItineraryRequest(
+                    expected_version=1,
+                    must_exclude_poi_ids=("da-lat:poi:001",),
+                ),
+            )
+        self.assertEqual(exc.exception.status_code, 409)
+        self.assertEqual(exc.exception.detail, "Cannot exclude a confirmed booking slot POI")
+
+    async def test_prepare_replan_context_blocks_dropping_confirmed_stay_booking(self) -> None:
+        trip_id = uuid4()
+        state = _sample_state(
+            trip_id,
+            include_lodging=True,
+            bookings=[{"status": "confirmed"}],
+        )
+        service = TripPlanningService(AsyncMock(spec=AsyncSession))
+        with self.assertRaises(HTTPException) as exc:
+            await service._prepare_replan_context(
+                "da-lat",
+                state,
+                ReplanItineraryRequest(
+                    expected_version=1,
+                    lodging_mode="none",
+                ),
+            )
+        self.assertEqual(exc.exception.status_code, 409)
+        self.assertIn("confirmed bookings", str(exc.exception.detail))
+
+    async def test_adjust_itinerary_tool_maps_confirmed_booking_409_to_conflict_issue(self) -> None:
+        trip_id = uuid4()
+        state = _sample_state(
+            trip_id,
+            bookings=[{"status": "confirmed", "slot_id": "day-1-slot-1"}],
+        )
+        now = datetime.now(UTC)
+        trip_row = TripStateModel(
+            trip_id=trip_id,
+            user_id=OWNER,
+            destination_id="da-lat",
+            title="Booked Da Lat trip",
+            start_date=START,
+            end_date=START,
+            status="draft",
+            version=1,
+            state_json=state.model_dump(mode="json"),
+            created_at=now,
+            updated_at=now,
+            expires_at=now + timedelta(days=1),
+        )
+        session_row = AgentSessionModel(
+            agent_session_id=uuid4(),
+            user_id=OWNER,
+            kind="assistant_chat",
+            status="active",
+            created_at=now,
+            updated_at=now,
+        )
+        db = _InMemoryAssistantSession(session_row=session_row, trips=[trip_row])
+        context = AuthenticatedRunContext(
+            user_id=OWNER, trip_id=trip_id, destination_id="da-lat", actor="chatbot"
+        )
+        events: list[TraceEvent] = []
+
+        async def sink(event: TraceEvent) -> None:
+            events.append(event)
+
+        async def stager(_args: object, _preview: StagedPlanPreview) -> ApprovalStageOutcome:
+            return ApprovalStageOutcome(approval_id=uuid4(), expires_at=now + timedelta(minutes=15))
+
+        tool = AdjustItineraryTool(
+            DestinationRegistry(),
+            session=db,  # type: ignore[arg-type]
+            skills=SkillRunner(context, SkillRegistry(), TraceRecorder(context, sink)),
+            preview_stager=stager,
+        )
+        with patch("src.modules.trip.trip_planning_service.create_agent_runtime") as rt:
+            rt.return_value = MagicMock()
+            output = await tool.execute(
+                context,
+                AdjustItineraryToolInput(must_exclude_poi_ids=("da-lat:poi:001",)),
+            )
+
+        self.assertEqual(output.status, "conflict")
+        self.assertIn("confirmed_booking_conflict", output.issues)
+
+
+class ReloadHydrationAndServiceNitsTests(unittest.IsolatedAsyncioTestCase):
+    async def test_reload_hydration_persists_confirm_cancel_conflict_supersede_and_select_trip(
+        self,
+    ) -> None:
+        now = datetime.now(UTC)
+        session_id = uuid4()
+        trip_create_id = uuid4()
+        trip_sel_1 = uuid4()
+        trip_sel_2 = uuid4()
+        session_row = AgentSessionModel(
+            agent_session_id=session_id,
+            user_id=OWNER,
+            kind="assistant_chat",
+            status="active",
+            created_at=now,
+            updated_at=now,
+        )
+        trip_1_row = TripStateModel(
+            trip_id=trip_sel_1,
+            user_id=OWNER,
+            destination_id="da-lat",
+            title="Trip 1",
+            start_date=START,
+            end_date=START,
+            status="draft",
+            version=1,
+            state_json=_sample_state(trip_sel_1).model_dump(mode="json"),
+            created_at=now,
+            updated_at=now,
+            expires_at=now + timedelta(days=1),
+        )
+        db = _InMemoryAssistantSession(session_row=session_row, trips=[trip_1_row])
+        approval_store = InMemoryApprovalStageStore()
+        selection_store = InMemoryTripSelectionStore()
+        user = AuthenticatedUser(user_id=OWNER, role="user", jti="jti-reload")
+
+        # 1. Seed initial assistant message with create_itinerary, memory_save, and trip_selection
+        superseded_approval_id = uuid4()
+        confirmed_approval_id = uuid4()
+        cancelled_approval_id = uuid4()
+        conflict_approval_id = uuid4()
+        selection_id = uuid4()
+        secret_statement = "Tôi bị dị ứng đậu phộng nặng."
+
+        create_preview = StagedPlanPreview(
+            user_id=OWNER,
+            trip_id=trip_create_id,
+            destination_id="da-lat",
+            response=_sample_itinerary(trip_create_id),
+            state=_sample_state(trip_create_id),
+            expected_version=1,
+            is_new=True,
+            title="Staged Da Lat",
+            start_date=START,
+            end_date=START,
+        )
+        create_req = ApprovalRequestDTO(
+            approval_id=confirmed_approval_id,
+            action_type="create_itinerary",
+            status="pending",
+            title="Xác nhận lịch trình",
+            summary="Chờ xác nhận.",
+            references=ApprovalReferenceDTO(destination_id="da-lat"),
+            itinerary_preview=ItineraryApprovalPreviewDTO(days=()),
+            expires_at=now + timedelta(minutes=15),
+        )
+        old_req = create_req.model_copy(update={"approval_id": superseded_approval_id})
+        conflict_req = create_req.model_copy(update={"approval_id": conflict_approval_id})
+        mem_proposal_id = uuid4()
+        mem_req = ApprovalRequestDTO(
+            approval_id=cancelled_approval_id,
+            action_type="memory_save",
+            status="pending",
+            title="Lưu ghi nhớ",
+            summary=secret_statement,
+            references=ApprovalReferenceDTO(
+                destination_id="da-lat", memory_proposal_id=mem_proposal_id
+            ),
+            memory_preview={
+                "statement": secret_statement,
+                "requires_sensitive_consent": True,
+            },
+            expires_at=now + timedelta(minutes=15),
+        )
+
+        approval_store.put(
+            StagedApprovalRecord(
+                approval_id=superseded_approval_id,
+                user_id=OWNER,
+                session_id=session_id,
+                action_type="create_itinerary",
+                status="pending",
+                expires_at=now + timedelta(minutes=15),
+                request=old_req,
+                payload=create_preview,
+            )
+        )
+        approval_store.put(
+            StagedApprovalRecord(
+                approval_id=confirmed_approval_id,
+                user_id=OWNER,
+                session_id=session_id,
+                action_type="create_itinerary",
+                status="pending",
+                expires_at=now + timedelta(minutes=15),
+                request=create_req,
+                payload=create_preview,
+            )
+        )
+        approval_store.put(
+            StagedApprovalRecord(
+                approval_id=cancelled_approval_id,
+                user_id=OWNER,
+                session_id=session_id,
+                action_type="memory_save",
+                status="pending",
+                expires_at=now + timedelta(minutes=15),
+                request=mem_req,
+                payload=mem_proposal_id,
+            )
+        )
+        approval_store.put(
+            StagedApprovalRecord(
+                approval_id=conflict_approval_id,
+                user_id=OWNER,
+                session_id=session_id,
+                action_type="create_itinerary",
+                status="pending",
+                expires_at=now + timedelta(minutes=15),
+                request=conflict_req,
+                payload=create_preview,
+            )
+        )
+        sel_record = selection_store.put(
+            selection_id,
+            OWNER,
+            session_id,
+            (
+                TripSelectionItemDTO(
+                    trip_id=trip_sel_1,
+                    title="Trip 1",
+                    destination_id="da-lat",
+                    start_date=START,
+                    end_date=START,
+                    status="draft",
+                ),
+                TripSelectionItemDTO(
+                    trip_id=trip_sel_2,
+                    title="Trip 2",
+                    destination_id="nha-trang",
+                    start_date=START,
+                    end_date=START,
+                    status="draft",
+                ),
+            ),
+            now=now,
+        )
+
+        from src.modules.assistant_chat.assistant_chat_service import _persisted_approval
+
+        msg_1 = MessageModel(
+            message_id=uuid4(),
+            agent_session_id=session_id,
+            user_id=OWNER,
+            role="assistant",
+            content="Đây là các đề xuất.",
+            citations_json=[],
+            metadata_json={
+                "approval_requests": [
+                    old_req.model_dump(mode="json"),
+                    create_req.model_dump(mode="json"),
+                    _persisted_approval(mem_req).model_dump(mode="json"),
+                    conflict_req.model_dump(mode="json"),
+                ],
+                "trip_selection": sel_record.dto().model_dump(mode="json"),
+            },
+            run_id=str(uuid4()),
+            created_at=now,
+        )
+        db.add(msg_1)
+
+        memory_service = SimpleNamespace(
+            suggest_for_input=AsyncMock(return_value=None),
+            decline=MagicMock(),
+        )
+        service = AssistantChatService(
+            db,  # type: ignore[arg-type]
+            approval_stage_store=approval_store,
+            trip_selection_store=selection_store,
+            memory_proposals=memory_service,  # type: ignore[arg-type]
+        )
+
+        # Simulate confirm (approved + created_plans), confirm 409 (conflict), cancel, select_trip, and supersede
+        committed_row = TripStateModel(
+            trip_id=trip_create_id,
+            user_id=OWNER,
+            destination_id="da-lat",
+            title="Staged Da Lat",
+            start_date=START,
+            end_date=START,
+            status="draft",
+            version=1,
+            state_json=_sample_state(trip_create_id).model_dump(mode="json"),
+            created_at=now,
+            updated_at=now,
+            expires_at=now + timedelta(days=1),
+        )
+
+        async def fake_commit_create(
+            _subject: str, preview: StagedPlanPreview
+        ) -> ItineraryResponse:
+            db.trips[preview.trip_id] = committed_row
+            return preview.response
+
+        with patch("src.modules.assistant_chat.assistant_chat_service.TripPlanningService") as tps:
+            tps.return_value.commit_staged_create = AsyncMock(side_effect=fake_commit_create)
+            decision = await service.confirm_approval(
+                session_id,
+                confirmed_approval_id,
+                ConfirmAssistantApprovalRequest(idempotency_key="confirm-0001"),
+                user,
+            )
+            self.assertEqual(decision.approval.status, "approved")
+
+            tps.return_value.commit_staged_create = AsyncMock(
+                side_effect=HTTPException(409, "Trip version conflict")
+            )
+            with self.assertRaises(HTTPException) as conflict_err:
+                await service.confirm_approval(
+                    session_id,
+                    conflict_approval_id,
+                    ConfirmAssistantApprovalRequest(idempotency_key="confirm-0002"),
+                    user,
+                )
+            self.assertEqual(conflict_err.exception.status_code, 409)
+
+        cancel_res = await service.cancel_approval(
+            session_id, cancelled_approval_id, CancelAssistantApprovalRequest(), user
+        )
+        self.assertEqual(cancel_res.approval.status, "cancelled")
+
+        select_res = await service.select_trip(
+            session_id, selection_id, SelectAssistantTripRequest(trip_id=trip_sel_1), user
+        )
+        self.assertEqual(select_res.status, "selected")
+        self.assertEqual(select_res.selected_trip_id, trip_sel_1)
+
+        # Simulate supersede_pending synced during a later send_message
+        superseded_ids = approval_store.supersede_pending(OWNER, session_id, ("create_itinerary",))
+        async with db.begin():
+            await service._sync_message_card_metadata(
+                session_id,
+                OWNER,
+                approval_updates={str(aid): "superseded" for aid in superseded_ids},
+            )
+
+        # Verify lock pruning NIT
+        self.assertEqual(_DECISION_LOCKS, {})
+
+        # Hydrate via ConversationService._to_message_response (same path as GET /messages)
+        hydrated = ConversationService._to_message_response(msg_1)
+        by_id = {item.approval_id: item for item in hydrated.approval_requests}
+        self.assertEqual(by_id[confirmed_approval_id].status, "approved")
+        self.assertEqual(by_id[conflict_approval_id].status, "conflict")
+        self.assertEqual(by_id[cancelled_approval_id].status, "cancelled")
+        self.assertEqual(by_id[superseded_approval_id].status, "superseded")
+        # Sensitive statement stayed redacted on reload
+        self.assertNotIn(secret_statement, str(msg_1.metadata_json))
+        self.assertEqual(
+            by_id[cancelled_approval_id].memory_preview.statement,  # type: ignore[union-attr]
+            "Nội dung ghi nhớ đang chờ xác nhận.",
+        )
+        # Committed created_plans hydrated
+        self.assertEqual([card.trip_id for card in hydrated.created_plans], [trip_create_id])
+        self.assertEqual(
+            msg_1.metadata_json.get("created_plan_versions"),
+            [{"trip_id": str(trip_create_id), "version": 1}],
+        )
+        # Trip selection hydrated
+        self.assertIsNotNone(hydrated.trip_selection)
+        assert hydrated.trip_selection is not None
+        self.assertEqual(hydrated.trip_selection.status, "selected")
+        self.assertEqual(hydrated.trip_selection.selected_trip_id, trip_sel_1)
+
+    async def test_memory_approvals_logs_exception_without_private_text(self) -> None:
+        session_id = uuid4()
+        secret_text = "Tôi bị dị ứng thuốc kháng sinh penicillin."
+        memory_proposals = SimpleNamespace(
+            suggest_for_input=AsyncMock(side_effect=RuntimeError(f"boom: {secret_text}"))
+        )
+        service = AssistantChatService(
+            AsyncMock(spec=AsyncSession),
+            memory_proposals=memory_proposals,  # type: ignore[arg-type]
+        )
+        user = AuthenticatedUser(user_id=OWNER, role="user", jti="jti-log")
+
+        with self.assertLogs(MODULE, level="WARNING") as captured:
+            approvals = await service._memory_approvals(user, secret_text, session_id, None)
+
+        self.assertEqual(approvals, [])
+        joined = "\n".join(captured.output)
+        self.assertIn("RuntimeError", joined)
+        self.assertIn(str(session_id), joined)
+        self.assertNotIn("penicillin", joined)
+        self.assertNotIn(secret_text, joined)
+
+
+if __name__ == "__main__":
+    unittest.main()

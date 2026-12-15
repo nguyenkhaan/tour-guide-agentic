@@ -35,6 +35,9 @@ from src.modules.trip.trip_planning_service import (
     _planning_profile,
     _PreparedReplanContext,
 )
+from src.modules.trip.trip_planning_service import (
+    protected_slots as _protected_slots,
+)
 from src.modules.trip.trip_service import TripCheckpointStore, TripService
 from src.services.destination_registry import DestinationRegistry
 from src.services.itinerary_validator import ItineraryValidator
@@ -51,34 +54,6 @@ from src.shared.trip_state_dto import PendingDecision, TripState
 
 def _slots(itinerary: ItineraryDTO) -> dict[str, SlotDTO]:
     return {slot.slot_id: slot for day in itinerary.days for slot in day.slots}
-
-
-def _protected_slots(state: TripState, itinerary: ItineraryDTO) -> set[str]:
-    protected = set(state.completed_slot_ids)
-    confirmed = [booking for booking in state.bookings if booking.get("status") == "confirmed"]
-    if not confirmed:
-        return protected
-    catalog = {
-        poi["poi_id"]: poi for poi in DestinationRegistry().list_pois(itinerary.destination_id)
-    }
-    for booking in confirmed:
-        slot_id = booking.get("slot_id")
-        poi_id = booking.get("poi_id")
-        if isinstance(slot_id, str):
-            protected.add(slot_id)
-        if isinstance(poi_id, str):
-            protected.update(
-                slot.slot_id for slot in _slots(itinerary).values() if slot.poi_id == poi_id
-            )
-        if not slot_id and not poi_id:
-            # Existing synthetic stay bookings have no slot reference; lock every lodging slot.
-            protected.update(
-                slot.slot_id
-                for slot in _slots(itinerary).values()
-                if slot.slot_role in LODGING_ROLES
-                or catalog.get(slot.poi_id, {}).get("category") == "accommodation"
-            )
-    return protected
 
 
 def _cost_delta(old: ItineraryDTO, validation: ValidationResult) -> int | None:

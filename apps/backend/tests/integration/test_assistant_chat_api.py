@@ -1128,3 +1128,177 @@ class AssistantChatApiTests(IsolatedSupabaseIntegrationTestCase):
             (OWNER, committed.trip_id, "da-lat", "persist_itinerary", "workflow_step"),
         )
         self.assertEqual(committed_traces[0]["payload"].get("operation"), "commit_staged_create")
+
+    async def test_reload_hydration_persists_approvals_selections_and_created_plans_in_postgres(
+        self,
+    ) -> None:
+        from src.agentic.workflows.planning.graph import build_planner_agent
+        from src.modules.trip.trip_service import TripService
+
+        destinations = DestinationRegistry()
+        draft_plan = _draft(_valid_day(), _valid_day())
+        planning_module = "src.modules.trip.trip_planning_service"
+
+        def fake_planner(runtime: AgentRuntime, **_kwargs: object):
+            planner_runtime = replace(runtime, model=_Model([draft_plan]))  # type: ignore[arg-type]
+            tools = AgentToolRegistry(
+                destinations,
+                PoiSearchTool(destinations),
+                _Weather(),
+                travel=_Travel(),  # type: ignore[arg-type]
+            )
+            return build_planner_agent(planner_runtime, tools, SkillRegistry(), destinations)
+
+        fake_review = SimpleNamespace(
+            coordinate=AsyncMock(
+                return_value=SimpleNamespace(
+                    review_results=(),
+                    review_rounds_completed=1,
+                    requires_user_attention=False,
+                    unresolved_high_findings=False,
+                )
+            )
+        )
+
+        assert self.test_sessionmaker is not None
+        async with self.test_sessionmaker() as database:
+            trips = TripService(database)
+            trip_one = await trips.create_trip(
+                OWNER,
+                destination_id="da-lat",
+                title="Da Lat Alpha",
+                start_date=START,
+                end_date=START + timedelta(days=1),
+                status="draft",
+                state_json={"schema_version": "1.0"},
+            )
+            trip_two = await trips.create_trip(
+                OWNER,
+                destination_id="da-lat",
+                title="Da Lat Beta",
+                start_date=START,
+                end_date=START + timedelta(days=1),
+                status="draft",
+                state_json={"schema_version": "1.0"},
+            )
+
+        session_id = (await self._create())["agent_session_id"]
+
+        with (
+            patch(f"{planning_module}.create_planner_agent", side_effect=fake_planner),
+            patch(f"{planning_module}.create_planning_review_agent", return_value=fake_review),
+        ):
+            # Turn 1: stage first create_itinerary + sensitive memory_save
+            self.provider.tool_calls.append(
+                _tool_call(
+                    "create_itinerary",
+                    CREATE_ARGS | {"destination_id": "da-lat"},
+                    "call-stage-create-1",
+                )
+            )
+            turn_1 = await self._send(
+                session_id,
+                {
+                    "content": "Tôi bị dị ứng hải sản nặng. Lập lịch trình Đà Lạt giúp tôi.",
+                    "client_turn_id": "reload-0001",
+                },
+            )
+            self.assertEqual(turn_1.status_code, 201, turn_1.text)
+            approvals_1 = turn_1.json()["assistant_message"]["approval_requests"]
+            create_1_id = next(
+                item["approval_id"]
+                for item in approvals_1
+                if item["action_type"] == "create_itinerary"
+            )
+            memory_id = next(
+                item["approval_id"] for item in approvals_1 if item["action_type"] == "memory_save"
+            )
+
+            # Turn 2: stage second create_itinerary -> supersedes first create_itinerary
+            self.provider.tool_calls.append(
+                _tool_call(
+                    "create_itinerary",
+                    CREATE_ARGS | {"destination_id": "da-lat", "title": "Da Lat Plan 2"},
+                    "call-stage-create-2",
+                )
+            )
+            turn_2 = await self._send(
+                session_id,
+                {
+                    "content": "Tạo lại phương án lịch trình Đà Lạt mới.",
+                    "client_turn_id": "reload-0002",
+                },
+            )
+            self.assertEqual(turn_2.status_code, 201, turn_2.text)
+            approvals_2 = turn_2.json()["assistant_message"]["approval_requests"]
+            create_2_id = next(
+                item["approval_id"]
+                for item in approvals_2
+                if item["action_type"] == "create_itinerary"
+            )
+
+        # Confirm second itinerary + cancel memory proposal
+        confirm_res = await self.client.post(
+            f"{CREATE}/{session_id}/approvals/{create_2_id}/confirm",
+            json={"idempotency_key": "reload-confirm-0001"},
+        )
+        self.assertEqual(confirm_res.status_code, 200, confirm_res.text)
+        committed_trip_id = confirm_res.json()["created_plans"][0]["trip_id"]
+
+        cancel_res = await self.client.post(
+            f"{CREATE}/{session_id}/approvals/{memory_id}/cancel",
+        )
+        self.assertEqual(cancel_res.status_code, 200, cancel_res.text)
+
+        # Turn 3: list_user_trips emits multi-trip selection, then select trip_two
+        self.provider.tool_calls.append(
+            _tool_call("list_user_trips", {"destination_id": "da-lat"}, "call-list-trips")
+        )
+        turn_3 = await self._send(
+            session_id,
+            {
+                "content": "Cho tôi xem các chuyến đi Đà Lạt.",
+                "client_turn_id": "reload-0003",
+            },
+        )
+        self.assertEqual(turn_3.status_code, 201, turn_3.text)
+        selection = turn_3.json()["assistant_message"]["trip_selection"]
+        self.assertIsNotNone(selection)
+        selection_id = selection["selection_id"]
+
+        select_res = await self.client.post(
+            f"{CREATE}/{session_id}/trip-selections/{selection_id}/select",
+            json={"trip_id": str(trip_two.trip_id)},
+        )
+        self.assertEqual(select_res.status_code, 200, select_res.text)
+        self.assertNotEqual(str(trip_one.trip_id), str(trip_two.trip_id))
+
+        # Reload messages via GET /api/agent-sessions/{agent_session_id}/messages
+        reloaded = await self.client.get(f"{SESSIONS}/{session_id}/messages")
+        self.assertEqual(reloaded.status_code, 200, reloaded.text)
+        assistant_msgs = [item for item in reloaded.json()["items"] if item["role"] == "assistant"]
+        self.assertEqual(len(assistant_msgs), 3)
+
+        msg1_approvals = {
+            item["approval_id"]: item for item in assistant_msgs[0]["approval_requests"]
+        }
+        self.assertEqual(msg1_approvals[create_1_id]["status"], "superseded")
+        self.assertEqual(msg1_approvals[memory_id]["status"], "cancelled")
+        self.assertNotIn(
+            "dị ứng hải sản",
+            json.dumps(assistant_msgs[0], ensure_ascii=False).lower(),
+        )
+
+        msg2_approvals = {
+            item["approval_id"]: item for item in assistant_msgs[1]["approval_requests"]
+        }
+        self.assertEqual(msg2_approvals[create_2_id]["status"], "approved")
+        self.assertEqual(
+            [plan["trip_id"] for plan in assistant_msgs[1]["created_plans"]],
+            [committed_trip_id],
+        )
+
+        msg3_selection = assistant_msgs[2]["trip_selection"]
+        self.assertIsNotNone(msg3_selection)
+        self.assertEqual(msg3_selection["status"], "selected")
+        self.assertEqual(msg3_selection["selected_trip_id"], str(trip_two.trip_id))

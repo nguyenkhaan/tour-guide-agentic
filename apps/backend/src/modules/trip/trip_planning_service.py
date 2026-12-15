@@ -406,6 +406,43 @@ def _build_itinerary_response(
     )
 
 
+def protected_slots(
+    state: TripState,
+    itinerary: ItineraryDTO,
+    *,
+    catalog: dict[str, dict[str, Any]] | None = None,
+) -> set[str]:
+    """Return slot IDs protected by completion or confirmed bookings."""
+    protected = set(state.completed_slot_ids)
+    confirmed = [booking for booking in state.bookings if booking.get("status") == "confirmed"]
+    if not confirmed:
+        return protected
+    poi_catalog = (
+        catalog
+        if catalog is not None
+        else {
+            poi["poi_id"]: poi for poi in DestinationRegistry().list_pois(itinerary.destination_id)
+        }
+    )
+    slots_by_id = {slot.slot_id: slot for day in itinerary.days for slot in day.slots}
+    for booking in confirmed:
+        slot_id = booking.get("slot_id")
+        poi_id = booking.get("poi_id")
+        if isinstance(slot_id, str):
+            protected.add(slot_id)
+        if isinstance(poi_id, str):
+            protected.update(slot.slot_id for slot in slots_by_id.values() if slot.poi_id == poi_id)
+        if not slot_id and not poi_id:
+            # Existing synthetic stay bookings have no slot reference; lock every lodging slot.
+            protected.update(
+                slot.slot_id
+                for slot in slots_by_id.values()
+                if slot.slot_role in LODGING_ROLES
+                or poi_catalog.get(slot.poi_id, {}).get("category") == "accommodation"
+            )
+    return protected
+
+
 @dataclass(frozen=True)
 class _PreparedReplanContext:
     profile: TripProfile
@@ -738,7 +775,11 @@ class TripPlanningService:
         sanitized_locked_slots: dict[int, tuple[SlotDTO, ...]] = {}
         target_days: tuple[int, ...] = ()
 
+        registry = DestinationRegistry()
+        catalog = {item["poi_id"]: item for item in registry.list_pois(destination_id)}
         completed_set = set(trip_state.completed_slot_ids)
+        protected_set = protected_slots(trip_state, saved, catalog=catalog)
+        booking_protected_set = protected_set - completed_set
         if body.target_days:
             target_days = tuple(sorted(body.target_days))
             target_day_set = set(target_days)
@@ -749,13 +790,18 @@ class TripPlanningService:
         for day in saved.days:
             day_locked: list[SlotDTO] = []
             for slot in day.slots:
-                if slot.slot_id in completed_set:
+                if slot.slot_id in protected_set:
                     if slot.poi_id in body.must_exclude_poi_ids and (
                         not target_days or day.day_number in target_days
                     ):
+                        detail = (
+                            "Cannot exclude a completed slot POI"
+                            if slot.slot_id in completed_set
+                            else "Cannot exclude a confirmed booking slot POI"
+                        )
                         raise HTTPException(
                             http_status.HTTP_409_CONFLICT,
-                            "Cannot exclude a completed slot POI",
+                            detail,
                         )
                     full_locked_slots[slot.slot_id] = slot
                     day_locked.append(slot.model_copy(update={"note": None}))
@@ -779,8 +825,6 @@ class TripPlanningService:
                 for day in saved.days
             ]
         )
-        registry = DestinationRegistry()
-        catalog = {item["poi_id"]: item for item in registry.list_pois(destination_id)}
         profile = trip_state.profile
         if body.budget_total_vnd is not None:
             profile = profile.model_copy(
@@ -810,7 +854,7 @@ class TripPlanningService:
             accommodation_id = None
         elif accommodation_id:
             mode = "selected"
-        anchored_hotels = {
+        anchored_by_completed_or_day = {
             slot.poi_id
             for day in saved.days
             for slot in day.slots
@@ -818,10 +862,22 @@ class TripPlanningService:
             and slot.slot_role in LODGING_ROLES
             and catalog.get(slot.poi_id, {}).get("category") == "accommodation"
         }
+        anchored_by_booking = {
+            slot.poi_id
+            for day in saved.days
+            for slot in day.slots
+            if slot.slot_id in booking_protected_set
+            and slot.slot_role in LODGING_ROLES
+            and catalog.get(slot.poi_id, {}).get("category") == "accommodation"
+        }
+        anchored_hotels = anchored_by_completed_or_day | anchored_by_booking
         if anchored_hotels and (mode == "none" or anchored_hotels != {accommodation_id}):
-            raise HTTPException(
-                409, "Cannot change accommodation anchored by completed slots or preserved days"
+            detail = (
+                "Cannot change accommodation anchored by confirmed bookings"
+                if anchored_by_booking and not anchored_by_completed_or_day
+                else "Cannot change accommodation anchored by completed slots or preserved days"
             )
+            raise HTTPException(409, detail)
         if accommodation_id in body.must_exclude_poi_ids:
             raise HTTPException(409, "Cannot exclude the locked accommodation")
         lodging = LodgingPreference(

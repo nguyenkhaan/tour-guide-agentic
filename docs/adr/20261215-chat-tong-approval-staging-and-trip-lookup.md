@@ -1,6 +1,6 @@
 # Standardized Chat Tong Approval Staging and Read-Only Trip Lookup
 
-- **Status:** `Proposed`
+- **Status:** `Accepted`
 - **Date:** `2026-12-15`
 - **Related Spec / PR:** `.pipeline/chat-tong-approvals-tools/spec.md`
 - **Supersedes:** `NONE` (extends [20261214-unpinned-chatbot-tools-and-assistant-integration.md](20261214-unpinned-chatbot-tools-and-assistant-integration.md))

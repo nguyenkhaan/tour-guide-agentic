@@ -832,9 +832,14 @@ class AgentToolRegistry:
                 scope: dict[str, object] = {"destination_id": resolved_destination}
                 if isinstance(result_trip_id, str):
                     try:
-                        scope["trip_id"] = UUID(result_trip_id)
+                        parsed_trip_id = UUID(result_trip_id)
                     except ValueError:
                         raise ToolError("invalid_data", name) from None
+                    if not (
+                        name == "create_itinerary"
+                        and getattr(result, "status", None) == "preview_ready"
+                    ):
+                        scope["trip_id"] = parsed_trip_id
                 scoped_trace = trace.with_context(context.model_copy(update=scope))
         except (ToolError, ValidationError, ValueError, TypeError) as caught:
             mapped_error = (
