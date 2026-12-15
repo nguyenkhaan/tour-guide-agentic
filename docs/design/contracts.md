@@ -211,7 +211,12 @@ Tạo phiên không chạy model, và giao diện chỉ tạo phiên khi gửi t
 `POST /api/assistant-chat/sessions/{agent_session_id}/messages` nhận `content` (1 đến 2000 ký tự sau khi cắt khoảng trắng) và `client_turn_id` tùy chọn (8 đến 64 ký tự thường, số hoặc gạch nối).
 Route gửi yêu cầu đúng owner từ JWT và đúng kind (404); phiên đã lưu trữ trả 409.
 Gửi lại mã lượt đã lưu với cùng nội dung sau lọc trả lại cùng `AssistantChatTurnResponse {run_id, user_message, assistant_message}` (201), còn nội dung khác trả 409.
-Graph dùng tối đa 20 tin nhắn gần nhất trong ngân sách ngữ cảnh, không gọi công cụ, RAG hoặc memory.
+Graph dùng tối đa 20 tin nhắn gần nhất trong ngân sách ngữ cảnh và chỉ gọi các công cụ Chat tổng đã được cho phép.
+Khi ngày hoặc giờ hiện tại có liên quan, model gọi công cụ chỉ đọc `get_current_datetime`; FastAPI trả về thời điểm hiện tại có múi giờ `Asia/Ho_Chi_Minh`.
+System prompt và khai báo công cụ giữ nguyên giữa các lượt; thời điểm chỉ xuất hiện trong kết quả công cụ sau khi được gọi.
+Model dùng thời điểm trả về để hiểu các ngày tương đối và hỏi lại khi ngày hoặc giờ còn mơ hồ hay mâu thuẫn.
+Giới hạn 1-5 ngày là độ dài chuyến đi, không phải hạn đặt trước; lịch trình ngoài khoảng dự báo vẫn có thể được lập với thời tiết `unavailable`.
+Việc xác định ngày không thay đổi quy trình duyệt và lưu lịch trình.
 Lỗi model trả 503 và không lưu một phần của lượt, còn trace `model_call` không chứa nội dung hội thoại.
 Đọc lịch sử, đổi tên, lưu trữ, khôi phục và xóa dùng các route `/api/agent-sessions` hiện có.
 Route ghi tin nhắn cũ và narration không chấp nhận kind mới.

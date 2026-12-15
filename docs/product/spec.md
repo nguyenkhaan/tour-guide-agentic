@@ -48,6 +48,9 @@ Trong pha UI/UX Cẩm nang, năng lực được duyệt gồm tab trung tâm `C
 
 Theo D-25, booking giả lập có `POST /api/trips/{trip_id}/booking/{search,hold,refresh-hold,approval,confirm,cancel}` và `GET /api/trips/{trip_id}/booking` để tải lại các booking đã lưu của owner. Mobile mở màn hình đặt chỗ từ lịch trình, hiển thị giá/chính sách/tổng chi/ngân sách rồi yêu cầu xác nhận riêng trước khi xin approval. Giá đổi cần xem lại và duyệt lại; retry sau mất phản hồi dùng lại cùng approval và idempotency key. Không có thanh toán thật. UI chưa kết nối API vẫn phải ghi Demo hoặc ẩn.
 
+Chat tổng gọi công cụ chỉ đọc `get_current_datetime` khi cần ngày, giờ hiện tại hoặc hiểu mốc tương đối của người dùng.
+FastAPI trả thời điểm theo `Asia/Ho_Chi_Minh` trong kết quả công cụ; system prompt và khai báo tool giữ ổn định giữa các lượt theo quyết định ngày 16/12/2026.
+
 ### 3.1. Hồ sơ và vòng đời lịch trình
 
 Các câu hỏi thiếu dữ kiện được trả về dưới dạng `ClarificationQuestion` có ID gắn với trip, kiểu input và giới hạn; mobile gửi `ClarificationAnswer` cùng `expected_version`. Chiều cao trẻ chỉ được hỏi khi POI đã chọn có rule giá đã xác minh yêu cầu ngưỡng chiều cao. POI được chọn truyền bằng `selected_poi_ids` và backend kiểm tra namespace/destination.

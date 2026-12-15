@@ -46,7 +46,9 @@ class CreateItineraryToolInput(BaseModel):
         default=None,
         description=(
             "First trip date in ISO format. Required for a draft; the inclusive date range "
-            "must stay under max_trip_days=5. Never infer it from the current day."
+            "has max_trip_days=5; there is no five-day advance limit. Call "
+            "get_current_datetime before resolving a traveler-supplied relative date; "
+            "do not assume a departure date."
         ),
     )
     end_date: date | None = Field(

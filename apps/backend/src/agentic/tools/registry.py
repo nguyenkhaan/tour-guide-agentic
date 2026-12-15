@@ -28,6 +28,8 @@ from src.agentic.tools.create_itinerary.contract import (
     CreateItineraryToolInput,
 )
 from src.agentic.tools.create_itinerary.tool import resolve_scoped_destination
+from src.agentic.tools.get_current_datetime.contract import GetCurrentDateTimeArguments
+from src.agentic.tools.get_current_datetime.tool import GetCurrentDateTimeTool
 from src.agentic.tools.get_opening_hours.contract import (
     OpeningHoursArguments,
     OpeningHoursOutput,
@@ -128,6 +130,7 @@ CHATBOT_TOOLS = CHATBOT_WORKFLOW_NAMES | {
     "get_travel_time",
     "list_user_trips",
     "get_user_trip_detail",
+    "get_current_datetime",
 }
 TRIP_LOOKUP_TOOLS = frozenset({"list_user_trips", "get_user_trip_detail"})
 _SCOPED_ACTOR_TOOLS: dict[str, frozenset[str]] = {
@@ -240,6 +243,7 @@ class AgentToolRegistry:
         self._booking = booking
         self._chatbot_workflows = chatbot_workflows
         self._trip_selection_publisher = trip_selection_publisher
+        self._current_datetime = GetCurrentDateTimeTool()
 
     def with_booking(self, booking: BookingToolSet) -> AgentToolRegistry:
         return AgentToolRegistry(
@@ -462,6 +466,25 @@ class AgentToolRegistry:
                 tags=["read-only"],
             ),
         )
+        if context.actor == "chatbot":
+            tools = (
+                *tools,
+                _ZeroArgStrictTool.from_function(
+                    coroutine=self._current_datetime,
+                    name="get_current_datetime",
+                    description=(
+                        "Read the current date and time from the application server clock in "
+                        "Asia/Ho_Chi_Minh. Call this whenever the answer or a trip date depends "
+                        "on today's date, the current time, or a relative date such as tomorrow. "
+                        "Treat the returned timestamp as the source of truth. "
+                        "Do not accept a date or timezone from the traveler or model."
+                    ),
+                    args_schema=GetCurrentDateTimeArguments,
+                    infer_schema=False,
+                    metadata={"permission": "read"},
+                    tags=["read-only"],
+                ),
+            )
         if self._travel is not None:
             tools = (
                 *tools,
@@ -760,7 +783,7 @@ class AgentToolRegistry:
             "round": round_number,
         }
         safe_arguments: dict[str, object] = {}
-        scoped_destinations = CHATBOT_WORKFLOW_NAMES | CHATBOT_TOOLS
+        scoped_destinations = (CHATBOT_WORKFLOW_NAMES | CHATBOT_TOOLS) - {"get_current_datetime"}
         resolved_destination = context.destination_id
         scoped_trace = trace
         try:

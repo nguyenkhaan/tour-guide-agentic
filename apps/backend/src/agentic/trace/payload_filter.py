@@ -33,6 +33,7 @@ TOOL_PERMISSIONS = {
     "query_location_knowledge": "read",
     "list_user_trips": "read",
     "get_user_trip_detail": "read",
+    "get_current_datetime": "read",
 }
 _CHATBOT_WORKFLOW_OUTCOMES = {
     "create_itinerary": (
