@@ -50,7 +50,7 @@ export function ApprovalRequestCard({ approval, onConfirm, onCancel, busy = fals
   const [sensitiveConsent, setSensitiveConsent] = useState(false);
   const preview = approval.itinerary_preview ?? approval.adjustment_preview;
   const sensitiveRequired = approval.memory_preview?.requires_sensitive_consent === true;
-  const closed = ["approved", "cancelled", "superseded", "expired"].includes(approval.status);
+  const closed = ["approved", "cancelled", "superseded", "expired", "conflict"].includes(approval.status);
   const disabled = busy || closed;
   const confirmDisabled = disabled || (sensitiveRequired && !sensitiveConsent);
   const warningLabel = preview?.costs?.has_unverified_cost || (preview?.costs?.unverified_cost_vnd ?? 0) > 0

@@ -7,6 +7,7 @@ import {
   createTourGuideApi,
   type AgentSession,
   type AssistantChatTurnResponse,
+  type TripSelection,
 } from "../src/api/client/tourGuideApi";
 import { ApprovalRequestCard } from "../src/features/assistant_chat/components/ApprovalRequestCard";
 import { AssistantChatScreen } from "../src/features/assistant_chat/screens/AssistantChatScreen";
@@ -150,5 +151,106 @@ describe("ApprovalRequestCard & AssistantChatScreen reviewer regressions", () =>
     expect(await screen.findByText("Xung đột")).toBeTruthy();
     expect(screen.queryByText("Đang chờ")).toBeNull();
     expect(screen.getByText(/Phiên bản lịch trình không còn khớp/)).toBeTruthy();
+    const confirm = screen.getByTestId("assistant-approval-confirm-approval-adjust-1");
+    const cancel = screen.getByTestId("assistant-approval-cancel-approval-adjust-1");
+    expect(confirm).toBeDisabled();
+    expect(cancel).toBeDisabled();
+    fireEvent.press(confirm);
+    fireEvent.press(cancel);
+    expect(api.confirmAssistantApproval).toHaveBeenCalledTimes(1);
+    expect(api.cancelAssistantApproval).not.toHaveBeenCalled();
   });
+
+  it.each(["explicit IDs without new cards", "new cards without metadata"])(
+    "closes older cards in the open chat using %s",
+    async (scenario) => {
+      const session: AgentSession = {
+        agent_session_id: "session-supersession",
+        kind: "assistant_chat",
+        status: "active",
+        created_at: timestamp,
+        updated_at: timestamp,
+      };
+      const picker = (suffix: string): TripSelection => ({
+        selection_id: `picker-${suffix}`,
+        status: "active",
+        selected_trip_id: null,
+        items: [{ trip_id: `trip-${suffix}`, title: `Chuyến ${suffix}`, status: "draft" }],
+      });
+      const makeTurn = (suffix: string, cards: Partial<AssistantChatTurnResponse["assistant_message"]>): AssistantChatTurnResponse => ({
+        run_id: `run-${suffix}`,
+        user_message: {
+          agent_session_id: session.agent_session_id,
+          message_id: `user-${suffix}`,
+          role: "user",
+          content: `Yêu cầu ${suffix}`,
+          created_at: timestamp,
+        },
+        assistant_message: {
+          agent_session_id: session.agent_session_id,
+          message_id: `assistant-${suffix}`,
+          role: "assistant",
+          content: `Trả lời ${suffix}`,
+          created_at: timestamp,
+          ...cards,
+        },
+      });
+      const explicit = scenario === "explicit IDs without new cards";
+      const first = makeTurn("first", {
+        approval_requests: [adjustApproval(), {
+          ...adjustApproval(),
+          approval_id: "memory-approval",
+          action_type: "memory_save",
+          adjustment_preview: null,
+          memory_preview: { statement: "Thích đi dạo", requires_sensitive_consent: false },
+        }],
+        trip_selection: picker("old"),
+      });
+      const second = makeTurn("second", explicit ? {
+        metadata_json: {
+          superseded_approval_ids: ["approval-adjust-1"],
+          superseded_selection_ids: ["picker-old"],
+        },
+      } : {
+        approval_requests: [adjustApproval({ approval_id: "approval-new" })],
+        trip_selection: picker("new"),
+      });
+      const api = {
+        ...createTourGuideApi(),
+        createAssistantChatSession: jest.fn().mockResolvedValue(session),
+        sendAssistantChatMessage: jest.fn().mockResolvedValueOnce(first).mockResolvedValueOnce(second),
+        listSessionMessages: jest.fn().mockResolvedValue({ items: [] }),
+        getDestinations: jest.fn().mockResolvedValue({ items: [] }),
+      };
+      render(
+        <AuthProvider api={api}>
+          <NavigationContainer>
+            <Stack.Navigator screenOptions={{ headerShown: false }}>
+              <Stack.Screen name="AssistantChat" component={AssistantChatScreen} />
+            </Stack.Navigator>
+          </NavigationContainer>
+        </AuthProvider>
+      );
+
+      const send = (content: string) => {
+        fireEvent.changeText(screen.getByTestId("assistant-chat-input"), content);
+        fireEvent.press(screen.getByTestId("assistant-chat-send"));
+      };
+      send(first.user_message.content);
+      expect(await screen.findByTestId("assistant-approval-confirm-approval-adjust-1")).toBeEnabled();
+      expect(screen.getByTestId("assistant-trip-select-trip-old")).toBeEnabled();
+
+      send(second.user_message.content);
+      expect(await screen.findByText(second.assistant_message.content)).toBeTruthy();
+      expect(screen.getByTestId("assistant-approval-confirm-approval-adjust-1")).toBeDisabled();
+      expect(screen.getByTestId("assistant-approval-cancel-approval-adjust-1")).toBeDisabled();
+      expect(screen.getByTestId("assistant-trip-select-trip-old")).toBeDisabled();
+      expect(screen.getByTestId("assistant-approval-confirm-memory-approval")).toBeEnabled();
+      if (!explicit) {
+        expect(screen.getByTestId("assistant-approval-confirm-approval-new")).toBeEnabled();
+        expect(screen.getByTestId("assistant-trip-select-trip-new")).toBeEnabled();
+      }
+      expect(api.listSessionMessages).not.toHaveBeenCalled();
+    },
+  );
 });

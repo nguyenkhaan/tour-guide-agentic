@@ -48,6 +48,10 @@ class ApprovalStageStore(Protocol):
         self, user_id: str, session_id: UUID, action_types: tuple[str, ...]
     ) -> list[UUID]: ...
 
+    def pending_ids(
+        self, user_id: str, session_id: UUID, action_types: tuple[str, ...], now: datetime
+    ) -> tuple[UUID, ...]: ...
+
     def find(
         self, approval_id: UUID, user_id: str, session_id: UUID, now: datetime
     ) -> Any | None: ...
@@ -131,6 +135,20 @@ class InMemoryApprovalStageStore:
                     superseded.append(approval_id)
             return superseded
 
+    def pending_ids(
+        self, user_id: str, session_id: UUID, action_types: tuple[str, ...], now: datetime
+    ) -> tuple[UUID, ...]:
+        with self._lock:
+            return tuple(
+                approval_id
+                for approval_id, entry in self._entries.items()
+                if entry.user_id == user_id
+                and entry.session_id == session_id
+                and entry.action_type in action_types
+                and entry.status == "pending"
+                and entry.expires_at > now
+            )
+
     def _prune(self, now: datetime) -> None:
         for approval_id, entry in list(self._entries.items()):
             if entry.expires_at <= now:
@@ -184,7 +202,13 @@ class TripSelectionStore(Protocol):
         self, selection_id: UUID, user_id: str, session_id: UUID, trip_id: UUID, now: datetime
     ) -> TripSelectionRecord: ...
 
-    def bind_active(self, user_id: str, session_id: UUID, trip_id: UUID, now: datetime) -> None: ...
+    def bind_active(
+        self, user_id: str, session_id: UUID, trip_id: UUID, now: datetime
+    ) -> tuple[UUID, ...]: ...
+
+    def active_selection_ids(
+        self, user_id: str, session_id: UUID, now: datetime
+    ) -> tuple[UUID, ...]: ...
 
     def active_trip(self, user_id: str, session_id: UUID, now: datetime) -> UUID | None: ...
 
@@ -211,13 +235,7 @@ class InMemoryTripSelectionStore:
         issued = now or datetime.now(UTC)
         with self._lock:
             self._prune_active(issued)
-            for existing in list(self._entries.values()):
-                if (
-                    existing.user_id == user_id
-                    and existing.session_id == session_id
-                    and existing.status == "active"
-                ):
-                    existing.status = "superseded"
+            self._supersede_active(user_id, session_id, issued)
             record = TripSelectionRecord(
                 selection_id=selection_id,
                 user_id=user_id,
@@ -283,11 +301,33 @@ class InMemoryTripSelectionStore:
                 return None
             return trip_id
 
-    def bind_active(self, user_id: str, session_id: UUID, trip_id: UUID, now: datetime) -> None:
+    def active_selection_ids(
+        self, user_id: str, session_id: UUID, now: datetime
+    ) -> tuple[UUID, ...]:
+        with self._lock:
+            return tuple(
+                selection_id
+                for selection_id, entry in self._entries.items()
+                if entry.user_id == user_id
+                and entry.session_id == session_id
+                and entry.status == "active"
+                and entry.expires_at > now
+            )
+
+    def _supersede_active(self, user_id: str, session_id: UUID, now: datetime) -> tuple[UUID, ...]:
+        superseded = self.active_selection_ids(user_id, session_id, now)
+        for selection_id in superseded:
+            self._entries[selection_id].status = "superseded"
+        return superseded
+
+    def bind_active(
+        self, user_id: str, session_id: UUID, trip_id: UUID, now: datetime
+    ) -> tuple[UUID, ...]:
         with self._lock:
             self._prune_active(now)
             self._active[(user_id, session_id)] = (trip_id, now + self._ttl)
             self._active_selection.pop((user_id, session_id), None)
+            return self._supersede_active(user_id, session_id, now)
 
     def _prune_active(self, now: datetime) -> None:
         for key, (_trip_id, expires_at) in list(self._active.items()):

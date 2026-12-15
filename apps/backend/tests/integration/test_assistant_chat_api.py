@@ -1092,7 +1092,9 @@ class AssistantChatApiTests(IsolatedSupabaseIntegrationTestCase):
             )
 
             async with self.test_sessionmaker() as database:
-                committed = await TripPlanningService(database).commit_staged_create(OWNER, preview)
+                committed = await TripPlanningService(database).commit_staged_create(
+                    OWNER, preview, commit=True
+                )
 
         self.assertEqual(committed.trip_id, preview.trip_id)
         self.assertEqual(committed.version, 1)

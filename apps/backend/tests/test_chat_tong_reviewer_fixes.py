@@ -1,7 +1,7 @@
-"""Regression tests for Fix Round 3 reviewer findings in Chat tong."""
+"""Regression tests for Chat tong reviewer findings."""
 
 import unittest
-from contextlib import asynccontextmanager
+from contextlib import ExitStack, asynccontextmanager
 from datetime import UTC, date, datetime, timedelta
 from types import SimpleNamespace
 from typing import Any
@@ -9,6 +9,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import UUID, uuid4
 
 from fastapi import HTTPException
+from langchain_core.messages import AIMessage, ToolMessage
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.agentic.runtime.context import AuthenticatedRunContext
@@ -44,17 +45,19 @@ from src.modules.assistant_chat.assistant_chat_dto import (
     SendAssistantChatMessageRequest,
 )
 from src.modules.assistant_chat.assistant_chat_service import (
-    _DECISION_LOCKS,
+    _SESSION_LOCKS,
     AssistantChatService,
 )
 from src.modules.conversation.conversation_service import ConversationService
 from src.modules.trip.trip_dto import ReplanItineraryRequest
 from src.modules.trip.trip_planning_service import TripPlanningService
+from src.modules.trip.trip_service import TripService
 from src.services.destination_registry import DestinationRegistry
 from src.shared.itinerary_dto import ItineraryResponse
 from src.shared.planning_preview import StagedPlanPreview
 from src.shared.trip_profile_dto import BudgetVnd, LodgingPreference, Travelers, TripProfile
 from src.shared.trip_state_dto import TripState
+from tests.test_assistant_chat_graph import _ScriptedToolModel, _tool_call
 
 START = date(2026, 12, 20)
 OWNER = "reviewer-fix-owner"
@@ -179,6 +182,9 @@ class _ScalarResult:
     def all(self) -> list[Any]:
         return list(self._rows)
 
+    def scalar_one_or_none(self) -> Any:
+        return self._rows[0] if self._rows else None
+
 
 class _InMemoryAssistantSession:
     """Minimal in-memory session supporting AgentSessionModel, MessageModel, and TripStateModel."""
@@ -236,6 +242,260 @@ class _InMemoryAssistantSession:
 
     async def scalars(self, statement: Any) -> _ScalarResult:
         return await self.execute(statement)
+
+
+class _TransactionalAssistantSession(_InMemoryAssistantSession):
+    in_transaction = False
+
+    @asynccontextmanager
+    async def begin(self):
+        self.in_transaction = True
+        trip_values = [(trip, trip.version, trip.state_json) for trip in self.trips.values()]
+        message_values = [(message, message.metadata_json) for message in self.messages]
+        message_count = len(self.messages)
+        try:
+            yield self
+        except Exception:
+            for trip, version, state in trip_values:
+                trip.version, trip.state_json = version, state
+            for message, metadata in message_values:
+                message.metadata_json = metadata
+            del self.messages[message_count:]
+            raise
+        finally:
+            self.in_transaction = False
+
+    async def rollback(self) -> None:
+        if self.in_transaction:
+            raise AssertionError("The transaction owner must handle rollback")
+
+    async def commit(self) -> None:
+        if self.in_transaction:
+            raise AssertionError("The transaction owner must handle commit")
+
+    @asynccontextmanager
+    async def begin_nested(self):
+        assert self.in_transaction
+        yield self
+
+    async def execute(self, statement: Any) -> _ScalarResult:
+        if str(statement).startswith("UPDATE trip_states"):
+            assert self.in_transaction
+            params = statement.compile().params
+            trip = self.trips[params["trip_id_1"]]
+            if trip.version != params["version_2"]:
+                return _ScalarResult([])
+            trip.state_json = params["state_json"]
+            trip.version += 1
+            return _ScalarResult([trip])
+        return await super().execute(statement)
+
+
+class TurnCommitTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self) -> None:
+        now = datetime.now(UTC)
+        self.session_id = uuid4()
+        self.trip_id = uuid4()
+        self.user = AuthenticatedUser(user_id=OWNER, role="user", jti="turn-commit")
+        self.before = _sample_state(self.trip_id)
+        self.trip = TripStateModel(
+            trip_id=self.trip_id,
+            user_id=OWNER,
+            destination_id="da-lat",
+            title="Da Lat trip",
+            start_date=START,
+            end_date=START,
+            status="draft",
+            version=1,
+            state_json=self.before.model_dump(mode="json"),
+            created_at=now,
+            updated_at=now,
+            expires_at=now + timedelta(days=1),
+        )
+        self.db = _TransactionalAssistantSession(
+            session_row=AgentSessionModel(
+                agent_session_id=self.session_id,
+                user_id=OWNER,
+                kind="assistant_chat",
+                status="active",
+                created_at=now,
+                updated_at=now,
+            ),
+            trips=[self.trip],
+        )
+        self.approvals = InMemoryApprovalStageStore()
+        self.selections = InMemoryTripSelectionStore()
+        self.service = AssistantChatService(
+            self.db,  # type: ignore[arg-type]
+            approval_stage_store=self.approvals,
+            trip_selection_store=self.selections,
+            memory_proposals=SimpleNamespace(suggest_for_input=AsyncMock(return_value=None)),  # type: ignore[arg-type]
+        )
+        stack = self.enterContext(ExitStack())
+        stack.enter_context(patch.object(self.service, "_history", AsyncMock(return_value=[])))
+        stack.enter_context(patch.object(self.service, "_write_trace", AsyncMock()))
+        stack.enter_context(patch.object(self.service, "_knowledge", self._no_knowledge))
+        profile = self.before.profile.model_copy(update={"budget_vnd": BudgetVnd(total=8_000_000)})
+        preview = StagedPlanPreview(
+            user_id=OWNER,
+            trip_id=self.trip_id,
+            destination_id="da-lat",
+            response=_sample_itinerary(self.trip_id, version=2),
+            state=self.before.model_copy(update={"profile": profile}),
+            expected_version=1,
+            is_new=False,
+            previous_state=self.before,
+        )
+        stack.enter_context(
+            patch.object(
+                TripPlanningService, "preview_replan_for_chat", AsyncMock(return_value=preview)
+            )
+        )
+        config = stack.enter_context(patch(f"{MODULE}.agent_model_config"))
+        config.return_value = SimpleNamespace(context_window_tokens=None, max_output_tokens=100)
+
+    @staticmethod
+    @asynccontextmanager
+    async def _no_knowledge():
+        yield None
+
+    async def _send(self, *answers):
+        model = _ScriptedToolModel(list(answers))
+        with patch(f"{MODULE}.create_agent_runtime") as runtime:
+            runtime.side_effect = lambda **kwargs: SimpleNamespace(
+                context=kwargs["context"],
+                trace=TraceRecorder(kwargs["context"], kwargs["trace_sink"]),
+                model=model,
+                model_provider="fake",
+                model_name="scripted-tool-model",
+            )
+            return await self.service.send_message(
+                self.session_id, SendAssistantChatMessageRequest(content="Đổi ngân sách"), self.user
+            )
+
+    def _adjust_call(self):
+        return _tool_call(
+            "adjust_itinerary",
+            {"trip_id": str(self.trip_id), "budget_total_vnd": 8_000_000},
+            "adjust",
+        )
+
+    async def _stage_adjustment(self):
+        result = await self._send(
+            self._adjust_call(), AIMessage(content="Bản điều chỉnh đã sẵn sàng.")
+        )
+        (approval,) = result.assistant_message.approval_requests
+        return approval
+
+    async def test_failed_followup_model_call_leaves_previous_approval_confirmable(self) -> None:
+        older = await self._stage_adjustment()
+        stored = self.db.messages[-1]
+
+        def fail_after_tool(messages, _tool_choice):
+            self.assertIsInstance(messages[-1], ToolMessage)
+            self.assertIn("approval_id", messages[-1].content)
+            raise ToolError("unavailable", "model")
+
+        with self.assertRaises(HTTPException) as error:
+            await self._send(self._adjust_call(), fail_after_tool)
+        self.assertEqual(error.exception.status_code, 503)
+        self.assertEqual(len(self.db.messages), 2)
+        self.assertEqual(stored.metadata_json["approval_requests"][0]["status"], "pending")
+        self.assertEqual(
+            self.approvals.pending_ids(
+                OWNER, self.session_id, ("adjust_itinerary",), datetime.now(UTC)
+            ),
+            (older.approval_id,),
+        )
+        decision = await self.service.confirm_approval(
+            self.session_id,
+            older.approval_id,
+            ConfirmAssistantApprovalRequest(idempotency_key="confirm-older"),
+            self.user,
+        )
+        self.assertEqual(decision.approval.status, "approved")
+
+    async def test_metadata_failure_rolls_back_adjustment_and_same_key_retries(self) -> None:
+        approval = await self._stage_adjustment()
+        stored = self.db.messages[-1]
+        request = ConfirmAssistantApprovalRequest(idempotency_key="confirm-retry")
+        sync = self.service._sync_message_card_metadata
+
+        async def fail_metadata(*args, **kwargs):
+            self.assertEqual(self.trip.version, 2)
+            await sync(*args, **kwargs)
+            raise RuntimeError("synthetic metadata write failure")
+
+        with patch.object(self.service, "_sync_message_card_metadata", side_effect=fail_metadata):
+            with self.assertRaisesRegex(RuntimeError, "synthetic metadata write failure"):
+                await self.service.confirm_approval(
+                    self.session_id, approval.approval_id, request, self.user
+                )
+
+        self.assertEqual(self.trip.version, 1)
+        self.assertEqual(self.trip.state_json, self.before.model_dump(mode="json"))
+        self.assertEqual(stored.metadata_json["approval_requests"][0]["status"], "pending")
+        record = self.approvals.get(approval.approval_id, OWNER, self.session_id, datetime.now(UTC))
+        self.assertIsNotNone(record)
+        self.assertEqual(record.idempotency_keys, {})
+
+        decision = await self.service.confirm_approval(
+            self.session_id, approval.approval_id, request, self.user
+        )
+        replay = await self.service.confirm_approval(
+            self.session_id, approval.approval_id, request, self.user
+        )
+        self.assertEqual(replay, decision)
+        self.assertEqual(decision.approval.status, "approved")
+        self.assertEqual(self.trip.version, 2)
+        self.assertEqual(stored.metadata_json["approval_requests"][0]["status"], "approved")
+        self.assertEqual(stored.metadata_json["created_plan_versions"][0]["version"], 2)
+
+    async def test_single_match_supersedes_prior_picker_without_a_new_card(self) -> None:
+        other_trip = TripStateModel(
+            trip_id=uuid4(),
+            user_id=OWNER,
+            destination_id="nha-trang",
+            status="draft",
+            version=1,
+        )
+        with patch.object(
+            TripService,
+            "list_trips",
+            side_effect=[([self.trip, other_trip], None), ([self.trip], None)],
+        ):
+            multi = await self._send(
+                _tool_call("list_user_trips", {}, "multi"), AIMessage(content="Chọn chuyến đi.")
+            )
+            single = await self._send(
+                _tool_call("list_user_trips", {"destination_id": "da-lat"}, "single"),
+                AIMessage(content="Đã chọn chuyến Đà Lạt."),
+            )
+
+        selection = multi.assistant_message.trip_selection
+        self.assertIsNotNone(selection)
+        self.assertIsNone(single.assistant_message.trip_selection)
+        self.assertEqual(
+            single.assistant_message.metadata_json["superseded_selection_ids"],
+            [str(selection.selection_id)],
+        )
+        self.assertEqual(
+            self.db.messages[1].metadata_json["trip_selection"]["status"], "superseded"
+        )
+        now = datetime.now(UTC)
+        self.assertEqual(
+            self.selections.get(selection.selection_id, OWNER, self.session_id, now).status,
+            "superseded",
+        )
+        self.assertEqual(self.selections.active_trip(OWNER, self.session_id, now), self.trip_id)
+        with self.assertRaises(HTTPException) as error:
+            await self.service.select_trip(
+                self.session_id,
+                selection.selection_id,
+                SelectAssistantTripRequest(trip_id=other_trip.trip_id),
+                self.user,
+            )
+        self.assertEqual(error.exception.status_code, 409)
 
 
 class TripSelectionAndSupersedeStoreTests(unittest.IsolatedAsyncioTestCase):
@@ -874,7 +1134,7 @@ class ReloadHydrationAndServiceNitsTests(unittest.IsolatedAsyncioTestCase):
             )
 
         # Verify lock pruning NIT
-        self.assertEqual(_DECISION_LOCKS, {})
+        self.assertEqual(_SESSION_LOCKS, {})
 
         # Hydrate via ConversationService._to_message_response (same path as GET /messages)
         hydrated = ConversationService._to_message_response(msg_1)
