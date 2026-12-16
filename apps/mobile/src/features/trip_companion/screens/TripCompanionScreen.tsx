@@ -340,7 +340,7 @@ export function TripCompanionScreen({ route, navigation }: Props) {
 
   return <AppScreen edges={["top"]} scroll={false}>
     {focused ? dialog : null}
-    <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={insets.top} style={styles.fill}>
+    <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} keyboardVerticalOffset={insets.top} style={styles.fill}>
       <View style={styles.header}>
         <ScreenHeader
           onBack={() => navigation.goBack()}

@@ -288,8 +288,47 @@ class AdminTracesApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200, response.text)
         by_run = {run["run_id"]: run for run in response.json()["runs"]}
         self.assertEqual(by_run[chatbot_run]["use_cases"], ["other"])
-        self.assertEqual(by_run[incident_run]["use_cases"], ["UC-04"])
+        self.assertEqual(by_run[incident_run]["use_cases"], ["UC-04", "UC-07"])
         self.assertEqual(by_run[unknown_run]["use_cases"], ["other"])
+
+    def test_uc07_is_tagged_by_memory_node_rule_or_tool_inside_other_features(self) -> None:
+        now = datetime.now(UTC)
+        narration_run = str(uuid4())
+        planner_run = str(uuid4())
+        plain_run = str(uuid4())
+        rows = [
+            _event(
+                run_id=narration_run,
+                feature="narration",
+                node="get_user_preferences",
+                event_type="tool_call",
+                payload={"status": "success", "tool_name": "get_user_preferences"},
+                created_at=now - timedelta(seconds=3),
+            ),
+            _event(
+                run_id=planner_run,
+                feature="itinerary",
+                node="validate_draft",
+                event_type="validator_run",
+                payload={"status": "success", "rule": "memory_constraint_conflict"},
+                created_at=now - timedelta(seconds=2),
+            ),
+            _event(
+                run_id=plain_run,
+                feature="narration",
+                node="narration_generate",
+                event_type="model_call",
+                created_at=now - timedelta(seconds=1),
+            ),
+        ]
+        with self._client_with_rows(rows) as client:
+            response = client.get("/api/admin/traces", params={"uc": "UC-07"})
+        self.assertEqual(response.status_code, 200, response.text)
+        body = response.json()
+        self.assertEqual({run["run_id"] for run in body["runs"]}, {narration_run, planner_run})
+        self.assertEqual(body["uc_counts"]["UC-07"], 2)
+        self.assertEqual(body["uc_counts"]["UC-03"], 2)
+        self.assertEqual(len(body["runs"][0]["events"]), 1)
 
 
 if __name__ == "__main__":

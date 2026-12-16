@@ -91,8 +91,20 @@ it("renders the full create-itinerary preview with verified and unverified costs
   expect(screen.getByText("Ga Đà Lạt")).toBeTruthy();
   expect(screen.getByText(/850\.000|850,000/)).toBeTruthy();
   expect(screen.getByText(/chưa xác (thực|minh)/i)).toBeTruthy();
+  expect(screen.queryByText(/lodging_hours_unverified/)).toBeNull();
+  expect(screen.queryByText(/Khoảng cách di chuyển/)).toBeNull();
+  fireEvent.press(screen.getByTestId("assistant-approval-warnings-approval-create-1"));
+  fireEvent.press(screen.getByTestId("assistant-approval-findings-approval-create-1"));
   expect(screen.getByText(/lodging_hours_unverified/)).toBeTruthy();
   expect(screen.getByText(/Khoảng cách di chuyển/)).toBeTruthy();
+  fireEvent.press(screen.getByTestId("assistant-approval-warnings-approval-create-1"));
+  expect(screen.queryByText(/lodging_hours_unverified/)).toBeNull();
+});
+
+it("shows approved details from the confirmed request", () => {
+  renderCard({ approval: approval({ status: "approved" }), onConfirm: jest.fn(), onCancel: jest.fn() });
+  expect(screen.getByText(/Đề xuất đã được phê duyệt/)).toBeTruthy();
+  expect(screen.getByText("Ga Đà Lạt")).toBeTruthy();
 });
 
 it("calls confirm and cancel with the server-issued approval id", () => {

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Switch, Text, View } from "react-native";
+import { Pressable, Switch, Text, View } from "react-native";
 
 import type { ApprovalRequest } from "../../../api/client/tourGuideApi";
 import { AppButton } from "../../../components/AppButton";
@@ -48,6 +48,8 @@ function formatCompactVnd(value: number): string {
 
 export function ApprovalRequestCard({ approval, onConfirm, onCancel, busy = false, error }: Props) {
   const [sensitiveConsent, setSensitiveConsent] = useState(false);
+  const [showWarnings, setShowWarnings] = useState(false);
+  const [showFindings, setShowFindings] = useState(false);
   const preview = approval.itinerary_preview ?? approval.adjustment_preview;
   const sensitiveRequired = approval.memory_preview?.requires_sensitive_consent === true;
   const closed = ["approved", "cancelled", "superseded", "expired", "conflict"].includes(approval.status);
@@ -68,6 +70,7 @@ export function ApprovalRequestCard({ approval, onConfirm, onCancel, busy = fals
         </View>
         <Text style={styles.title}>{approval.title}</Text>
         <Text style={styles.summary}>{approval.summary}</Text>
+        {approval.status === "approved" ? <Text style={styles.approved}>Đề xuất đã được phê duyệt. Nội dung bên dưới là dữ liệu đã được xác nhận.</Text> : null}
       </View>
 
       {preview?.days?.length ? (
@@ -122,15 +125,19 @@ export function ApprovalRequestCard({ approval, onConfirm, onCancel, busy = fals
 
       {preview?.warnings?.length ? (
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Cảnh báo</Text>
-          {preview.warnings.map((warning) => <Text key={`${approval.approval_id}-${warning}`} style={styles.warning}>{warning}</Text>)}
+          <Pressable accessibilityRole="button" accessibilityState={{ expanded: showWarnings }} onPress={() => setShowWarnings(!showWarnings)} testID={`assistant-approval-warnings-${approval.approval_id}`}>
+            <Text style={styles.sectionTitle}>Cảnh báo ({preview.warnings.length}) {showWarnings ? "▴" : "▾"}</Text>
+          </Pressable>
+          {showWarnings ? preview.warnings.map((warning) => <Text key={`${approval.approval_id}-${warning}`} style={styles.warning}>{warning}</Text>) : null}
         </View>
       ) : null}
 
       {preview?.review_findings?.length ? (
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Kết quả rà soát</Text>
-          {preview.review_findings.map((finding) => <Text key={`${approval.approval_id}-${finding}`} style={styles.finding}>{finding}</Text>)}
+          <Pressable accessibilityRole="button" accessibilityState={{ expanded: showFindings }} onPress={() => setShowFindings(!showFindings)} testID={`assistant-approval-findings-${approval.approval_id}`}>
+            <Text style={styles.sectionTitle}>Kết quả rà soát ({preview.review_findings.length}) {showFindings ? "▴" : "▾"}</Text>
+          </Pressable>
+          {showFindings ? preview.review_findings.map((finding) => <Text key={`${approval.approval_id}-${finding}`} style={styles.finding}>{finding}</Text>) : null}
         </View>
       ) : null}
 

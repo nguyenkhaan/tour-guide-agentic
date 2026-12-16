@@ -9,6 +9,7 @@ export const styles = StyleSheet.create({
   transcriptContent: { gap: 12, paddingVertical: 16 },
   message: { gap: 8 },
   createdPlans: { gap: 8 },
+  approvedPlans: { color: tokens.color.lagoonInk, fontFamily: tokens.font.semibold, fontSize: 13 },
   pending: { gap: 12 },
   welcome: { alignItems: "center", gap: 10, paddingTop: 32, paddingHorizontal: 20 },
   iconTile: { alignItems: "center", justifyContent: "center", width: 60, height: 60, borderRadius: 18, backgroundColor: tokens.color.roamBlueWash },

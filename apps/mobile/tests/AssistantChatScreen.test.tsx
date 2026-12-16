@@ -196,6 +196,15 @@ function turnWith(assistant: Record<string, unknown>): AssistantChatTurnResponse
 it("renders a pending approval card and confirms with a single-use idempotency key", async () => {
   const { api, mount } = setup();
   api.sendAssistantChatMessage.mockResolvedValueOnce(turnWith({ approval_requests: [approval] }));
+  api.confirmAssistantApproval.mockResolvedValueOnce({
+    approval: { ...approval, status: "approved", summary: "Lịch trình Đà Lạt đã được lưu." },
+    created_plans: [{
+      trip_id: "40e7c239-6a92-4d66-9acb-6d1cbff0ed9a", title: "Đà Lạt 2 ngày",
+      destination_id: "da-lat", status: "draft", itinerary_confirmation: "draft", created_at: timestamp,
+      start_date: "2026-12-20", end_date: "2026-12-21", budget_total_vnd: 850000,
+      day_count: 2, stop_count: 1, is_deleted: false, preview_stops: []
+    }]
+  });
   mount();
   submit("Lập kế hoạch Đà Lạt");
 
@@ -209,7 +218,10 @@ it("renders a pending approval card and confirms with a single-use idempotency k
     "approval-create-1",
     { idempotency_key: expect.stringMatching(/^[a-z0-9-]{8,64}$/), consent_to_sensitive_storage: false }
   );
-  expect(await screen.findByText(/Đã xác nhận|Đã lưu/)).toBeTruthy();
+  expect(await screen.findByText("Lịch trình Đà Lạt đã được lưu.")).toBeTruthy();
+  expect(screen.getByText(/Đề xuất đã được phê duyệt/)).toBeTruthy();
+  expect(screen.getByText("Chuyến đi đã được phê duyệt")).toBeTruthy();
+  expect(screen.getByTestId("chat-plan-card-40e7c239-6a92-4d66-9acb-6d1cbff0ed9a")).toBeTruthy();
 });
 
 it("renders trip-selection chips and binds the chosen owned trip to the session", async () => {

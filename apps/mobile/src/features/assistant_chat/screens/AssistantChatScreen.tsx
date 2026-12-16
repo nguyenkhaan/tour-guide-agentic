@@ -1,10 +1,11 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from "react-native";
+import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 
 import { asApiClientError } from "../../../api/client/errors";
-import type { AgentSession, Message, SendAssistantChatMessageRequest, TripSelection } from "../../../api/client/tourGuideApi";
+import type { AgentSession, ApprovalRequest, Message, SendAssistantChatMessageRequest, TripSelection } from "../../../api/client/tourGuideApi";
 import { AppButton } from "../../../components/AppButton";
 import { AppScreen } from "../../../components/AppScreen";
 import { ScreenHeader } from "../../../components/ScreenHeader";
@@ -73,6 +74,7 @@ export function AssistantChatScreen(props: Props) {
 
 function AssistantConversation({ navigation, route }: Props) {
   const { api } = useAuth();
+  const insets = useContext(SafeAreaInsetsContext);
   const savedId = route.params?.agentSessionId;
   const [session, setSession] = useState<AgentSession | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -138,6 +140,8 @@ function AssistantConversation({ navigation, route }: Props) {
       <ChatBubble message={item} rich />
       {item.created_plans?.length ? (
         <View style={styles.createdPlans} testID="assistant-chat-created-plans">
+          {item.approval_requests?.some((approval) => approval.status === "approved" && replacesItinerary(approval.action_type))
+            ? <Text style={styles.approvedPlans}>Chuyến đi đã được phê duyệt</Text> : null}
           {item.created_plans.map((card) => (
             <PlanBoardCard key={card.trip_id} trip={card}
               cover={covers[card.destination_id]}
@@ -208,7 +212,8 @@ function AssistantConversation({ navigation, route }: Props) {
   const updateApproval = (
     approvalId: string,
     status: string,
-    createdPlans: NonNullable<Message["created_plans"]>[number][] = []
+    createdPlans: NonNullable<Message["created_plans"]>[number][] = [],
+    confirmed?: ApprovalRequest
   ) => {
     setMessages((previous) => previous.map((message) => {
       if (!message.approval_requests?.some((approval) => approval.approval_id === approvalId)) {
@@ -218,7 +223,7 @@ function AssistantConversation({ navigation, route }: Props) {
         ...message,
         approval_requests: message.approval_requests.map((approval) => (
           approval.approval_id === approvalId
-            ? { ...approval, status: status as typeof approval.status }
+            ? { ...approval, ...confirmed, status: status as typeof approval.status }
             : approval
         )),
         created_plans: [
@@ -241,7 +246,7 @@ function AssistantConversation({ navigation, route }: Props) {
         idempotency_key: `approval-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`,
         consent_to_sensitive_storage: options.consent_to_sensitive_storage
       });
-      updateApproval(approvalId, decision?.approval?.status ?? "approved", decision?.created_plans ?? []);
+      updateApproval(approvalId, decision?.approval?.status ?? "approved", decision?.created_plans ?? [], decision?.approval);
     } catch (error) {
       const apiError = asApiClientError(error);
       if (apiError.status === 409) {
@@ -344,7 +349,7 @@ function AssistantConversation({ navigation, route }: Props) {
   const sendDisabled = locked || voice.active || !draft.trim();
 
   return <AppScreen scroll={false}>
-    <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.screen}>
+    <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} keyboardVerticalOffset={insets?.top ?? 0} style={styles.screen}>
       <ScreenHeader title={session?.title || "Trợ lý du lịch"} variant="centered"
         onBack={() => navigation.goBack()}
         right={<Pressable accessibilityRole="button" accessibilityLabel="Cuộc trò chuyện mới"
