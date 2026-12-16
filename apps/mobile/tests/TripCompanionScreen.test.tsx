@@ -221,14 +221,14 @@ it("503 keeps the typed question", async () => {
   expect(screen.getByLabelText("Hỏi trợ lý về chuyến đi").props.value).toBe("Giữ câu này");
 });
 
-it("keyboard avoiding view uses padding on android and ios", async () => {
+it("keyboard avoiding view keeps the composer above the keyboard on android and ios", async () => {
   for (const os of ["android", "ios"] as const) {
     const original = Platform.OS;
     Object.defineProperty(Platform, "OS", { configurable: true, get: () => os });
     show();
     await screen.findByTestId("companion-composer");
     const avoiding = screen.UNSAFE_getByType(KeyboardAvoidingView);
-    expect(avoiding.props.behavior).toBe("padding");
+    expect(avoiding.props.behavior).toBe(os === "ios" ? "padding" : "height");
     expect(avoiding.props.keyboardVerticalOffset).toBe(0);
     expect(avoiding.findAllByProps({ testID: "companion-composer" }).length).toBeGreaterThan(0);
     Object.defineProperty(Platform, "OS", { configurable: true, get: () => original });

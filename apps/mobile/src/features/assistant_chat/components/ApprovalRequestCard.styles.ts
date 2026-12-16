@@ -18,6 +18,7 @@ export const styles = StyleSheet.create({
   badgeText: { color: tokens.color.slate, fontFamily: tokens.font.semibold, fontSize: 11 },
   title: { color: tokens.color.ink, fontFamily: tokens.font.bold, fontSize: 16 },
   summary: { color: tokens.color.slate, fontFamily: tokens.font.regular, fontSize: 13, lineHeight: 20 },
+  approved: { color: tokens.color.lagoonInk, fontFamily: tokens.font.semibold, fontSize: 13, lineHeight: 20 },
   section: { gap: 6, paddingTop: 8, borderTopWidth: 1, borderTopColor: tokens.color.mist },
   sectionTitle: { color: tokens.color.inkSoft, fontFamily: tokens.font.semibold, fontSize: 13 },
   day: { gap: 4 },

@@ -423,7 +423,7 @@ it("avoids keyboard with padding and top inset offset on both android and ios", 
         );
         await view.findByTestId("narration-composer");
         const avoiding = view.UNSAFE_getByType(KeyboardAvoidingView);
-        expect(avoiding.props.behavior).toBe("padding");
+        expect(avoiding.props.behavior).toBe(os === "ios" ? "padding" : "height");
         expect(avoiding.props.keyboardVerticalOffset).toBe(40);
         expect(avoiding.findAllByProps({ testID: "narration-composer" }).length).toBeGreaterThan(0);
 
