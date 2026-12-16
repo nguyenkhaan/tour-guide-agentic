@@ -14,7 +14,7 @@ from uuid import UUID, uuid4
 
 import yaml
 from fastapi import HTTPException, status
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.models.audit_access_logs import AuditAccessLogModel
@@ -70,16 +70,29 @@ _TRACE_FEATURE_UC: dict[str, TraceUseCaseType] = {
     "memory": "UC-07",
 }
 _REVIEW_NODES = frozenset({"local_expert", "budget_checker", "safety_reviewer"})
+# UC-07 memory work runs inside other features' runs, so it is tagged by node/rule/tool.
+_UC07_NODES = frozenset({"memory_read", "memory_write", "confirmed_save"})
+_UC07_TOOLS = frozenset({"memory_read", "memory_write", "get_user_preferences"})
+
+
+def _is_uc07_event(row: TraceEventModel) -> bool:
+    payload = row.payload if isinstance(row.payload, dict) else {}
+    rule = payload.get("rule")
+    return (
+        row.node in _UC07_NODES
+        or (isinstance(rule, str) and rule.startswith("memory_"))
+        or payload.get("tool_name") in _UC07_TOOLS
+    )
 
 
 def _classify_trace_event_ucs(row: TraceEventModel) -> list[TraceUseCaseType]:
     feature = row.feature or "unknown"
     primary = _TRACE_FEATURE_UC.get(feature)
-    if primary is None:
-        return []
-    matched = [primary]
+    matched: list[TraceUseCaseType] = [primary] if primary is not None else []
     if feature == "itinerary" and (row.event_type == "review_finding" or row.node in _REVIEW_NODES):
         matched.append("UC-06")
+    if "UC-07" not in matched and _is_uc07_event(row):
+        matched.append("UC-07")
     return matched
 
 
@@ -1503,6 +1516,34 @@ class OperationsService:
         )
         result = await self.db.execute(stmt)
         rows = list(result.scalars().all())
+        # The newest-events window can push older UC-07 runs out; fetch those runs separately.
+        uc07_run_ids = (
+            select(TraceEventModel.run_id)
+            .where(
+                TraceEventModel.expires_at > func.now(),
+                or_(
+                    TraceEventModel.feature == "memory",
+                    TraceEventModel.node.in_(_UC07_NODES),
+                    TraceEventModel.payload["rule"].astext.like("memory\\_%"),
+                    TraceEventModel.payload["tool_name"].astext.in_(_UC07_TOOLS),
+                ),
+            )
+            .distinct()
+        )
+        uc07_stmt = (
+            select(TraceEventModel)
+            .where(
+                TraceEventModel.expires_at > func.now(),
+                TraceEventModel.run_id.in_(uc07_run_ids),
+            )
+            .order_by(TraceEventModel.created_at.desc(), TraceEventModel.event_id.desc())
+            .limit(_MAX_TRACE_EVENTS_FETCH)
+        )
+        seen = {row.event_id for row in rows}
+        for row in (await self.db.execute(uc07_stmt)).scalars().all():
+            if row.event_id not in seen:
+                seen.add(row.event_id)
+                rows.append(row)
 
         grouped: dict[str, list[TraceEventModel]] = {}
         for row in rows:
